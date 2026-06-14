@@ -1,0 +1,108 @@
+{
+  "id": 172,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir istisnayı yığın iziyle (stack trace) birlikte doğru biçimde loglamak", "en": "Log an exception correctly, together with its stack trace" },
+    { "tr": "Logla-ve-yeniden-fırlat ve istisnayı yutma gibi anti-desenlerden kaçınmak", "en": "Avoid anti-patterns like log-and-rethrow and swallowing the exception" },
+    { "tr": "java.util.logging seviyelerini seçmek ve mesaja bağlam eklemek", "en": "Choose java.util.logging levels and add context to the message" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İstisnayı Loglamanın Doğru Yolu", "en": "The Right Way to Log an Exception" },
+      "body": {
+        "tr": "Bir `catch` bloğuna düştüğünde, en kritik bilgi **yığın izidir (stack trace)** — hatanın nereden geldiğini, hangi metot zincirinden geçtiğini ve gerçek **nedenini (cause)** o anlatır. Loglamanın en yaygın hatası bu bilgiyi kaybetmektir.\n\nKlasik tuzak `Throwable`'ı bir `String`'e gömmektir:\n\n```java\n} catch (IOException e) {\n    // KÖTÜ: sadece mesajı loglar, yığın izini ve nedeni atar\n    logger.warning(\"Dosya okunamadı: \" + e.getMessage());\n}\n```\n\nBunun yerine, log API'sine **istisna nesnesini ayrı bir argüman olarak** vermelisin. `java.util.logging` (JUL) içinde doğru imza, son parametresi `Throwable` olan `log` aşırı yüklemesidir:\n\n```java\nimport java.util.logging.*;\n\nprivate static final Logger log = Logger.getLogger(FileService.class.getName());\n\ntry {\n    readConfig();\n} catch (IOException e) {\n    // İYİ: mesaj + tüm yığın izi + zincirleme neden loglanır\n    log.log(Level.SEVERE, \"Yapılandırma okunamadı\", e);\n}\n```\n\nLog çatısı `e`'yi alır ve `getMessage()` ile birlikte tüm yığın izini, hatta `Caused by:` satırlarını otomatik basar.\n\n> [!warn] `log.severe(\"...\" + e)` veya `log.severe(e.getMessage())` yazma. İlki yığın izi yerine sadece `toString()` koyar, ikincisi onu tamamen kaybeder. İstisnayı **ayrı argüman** olarak geç.",
+        "en": "When you land in a `catch` block, the most critical piece of information is the **stack trace** — it tells you where the error came from, which chain of methods it passed through, and its true **cause**. The most common logging mistake is losing that information.\n\nThe classic trap is squeezing the `Throwable` into a `String`:\n\n```java\n} catch (IOException e) {\n    // BAD: logs only the message, throws away the stack trace and the cause\n    logger.warning(\"Could not read file: \" + e.getMessage());\n}\n```\n\nInstead, you must pass the **exception object as a separate argument** to the logging API. In `java.util.logging` (JUL) the correct signature is the `log` overload whose last parameter is a `Throwable`:\n\n```java\nimport java.util.logging.*;\n\nprivate static final Logger log = Logger.getLogger(FileService.class.getName());\n\ntry {\n    readConfig();\n} catch (IOException e) {\n    // GOOD: logs the message + the full stack trace + the chained cause\n    log.log(Level.SEVERE, \"Could not read configuration\", e);\n}\n```\n\nThe logging framework takes `e` and automatically prints the full stack trace alongside `getMessage()`, including any `Caused by:` lines.\n\n> [!warn] Do not write `log.severe(\"...\" + e)` or `log.severe(e.getMessage())`. The first puts only `toString()` instead of the stack trace; the second loses it entirely. Pass the exception as a **separate argument**."
+      }
+    },
+    {
+      "heading": { "tr": "Seviyeler, Bağlam ve Yaygın Anti-Desenler", "en": "Levels, Context, and Common Anti-Patterns" },
+      "body": {
+        "tr": "JUL seviyeleri en yüksekten en düşüğe doğru bir önem sırası tanımlar:\n\n| Seviye | Ne zaman |\n|---|---|\n| `SEVERE` | Operasyonu durduran ciddi hata |\n| `WARNING` | Beklenmeyen ama kurtarılabilir durum |\n| `INFO` | Normal, dikkate değer olay |\n| `FINE` / `FINER` / `FINEST` | Ayrıntılı hata ayıklama izleri |\n\nMesaja **bağlam** ekle: hangi kullanıcı, hangi dosya, hangi istek kimliği? `e.getMessage()`'i mesaja kopyalama — istisna nesnesi onu zaten taşıyor.\n\n```java\ncatch (SQLException e) {\n    log.log(Level.SEVERE, \"Order \" + orderId + \" persist failed\", e);\n}\n```\n\nKaçınılması gereken üç büyük anti-desen:\n\n- **İstisnayı yutmak** — boş `catch {}` bloğu hatayı görünmez kılar. Hiçbir şey yapmayacaksan bile en azından logla.\n- **Logla ve yeniden fırlat** — aynı istisnayı hem loglayıp hem yukarı fırlatırsan, çağrı yığınının her katmanı onu tekrar loglar ve loglarda aynı hata 4-5 kez görünür. Kuralı şöyle hatırla: ya istisnayı **işle** (logla ve dur), ya da **yukarı fırlat** (üst katman loglasın) — ikisini birden yapma.\n- **`e.printStackTrace()`** — çıktıyı doğrudan `System.err`'e basar; log çatısını, seviyeleri ve hedefleri (dosya, JSON, merkezi toplama) tamamen atlar. Üretimde asla kullanma.\n\n> [!tip] Mesajları niyete göre yaz: bir log mesajı bir geliştiriciye \"ne oldu ve hangi bağlamda\" sorusunu yanıtlamalı; gizli verileri (parola, token) asla loglama.\n\n> [!note] `Logger`'ı genelde `private static final` bir alan olarak ve sınıf adıyla oluştururuz; böylece hangi sınıftan geldiği logda görünür.",
+        "en": "JUL levels define a severity order, from highest to lowest:\n\n| Level | When |\n|---|---|\n| `SEVERE` | Serious error that halts the operation |\n| `WARNING` | Unexpected but recoverable situation |\n| `INFO` | Normal, noteworthy event |\n| `FINE` / `FINER` / `FINEST` | Detailed debugging traces |\n\nAdd **context** to the message: which user, which file, which request id? Don't copy `e.getMessage()` into the message — the exception object already carries it.\n\n```java\ncatch (SQLException e) {\n    log.log(Level.SEVERE, \"Order \" + orderId + \" persist failed\", e);\n}\n```\n\nThree big anti-patterns to avoid:\n\n- **Swallowing the exception** — an empty `catch {}` block makes the error invisible. Even if you will do nothing else, at least log it.\n- **Log and rethrow** — if you both log the same exception and throw it upward, every layer of the call stack logs it again and the same error shows up 4-5 times in the logs. Remember the rule: either **handle** the exception (log it and stop) or **propagate** it (let the upper layer log) — never both.\n- **`e.printStackTrace()`** — it dumps output straight to `System.err`, bypassing the logging framework, its levels, and its destinations (file, JSON, central aggregation) entirely. Never use it in production.\n\n> [!tip] Write messages with intent: a log message should answer \"what happened and in what context\" for a developer; never log secret data (passwords, tokens).\n\n> [!note] We usually create the `Logger` as a `private static final` field named after the class, so the originating class is visible in the log."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l172-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir istisnanın tüm yığın izini (stack trace) java.util.logging ile loglamanın doğru yolu hangisidir?", "en": "Which is the correct way to log an exception's full stack trace with java.util.logging?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "log.severe(\"Hata: \" + e.getMessage());", "en": "log.severe(\"Error: \" + e.getMessage());" } },
+        { "id": "b", "text": { "tr": "log.log(Level.SEVERE, \"İşlem başarısız\", e);", "en": "log.log(Level.SEVERE, \"Operation failed\", e);" } },
+        { "id": "c", "text": { "tr": "log.severe(\"Hata: \" + e);", "en": "log.severe(\"Error: \" + e);" } },
+        { "id": "d", "text": { "tr": "e.printStackTrace();", "en": "e.printStackTrace();" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yığın izini korumak için istisnayı ayrı bir Throwable argümanı olarak geçmelisin: log(Level, message, throwable). getMessage() veya string birleştirme yığın izini ve nedeni kaybeder; printStackTrace() ise log çatısını tamamen atlar.", "en": "To preserve the stack trace you must pass the exception as a separate Throwable argument: log(Level, message, throwable). getMessage() or string concatenation loses the stack trace and the cause; printStackTrace() bypasses the logging framework entirely." }
+    },
+    {
+      "id": "l172-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod hangi anti-deseni gösterir?", "en": "Which anti-pattern does the code below show?" },
+      "code": "try {\n    transfer(amount);\n} catch (BankException e) {\n    log.log(Level.SEVERE, \"transfer failed\", e);\n    throw e;\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "İstisnayı yutma (swallowing)", "en": "Swallowing the exception" } },
+        { "id": "b", "text": { "tr": "Yanlış log seviyesi kullanımı", "en": "Using the wrong log level" } },
+        { "id": "c", "text": { "tr": "Logla ve yeniden fırlat (log-and-rethrow)", "en": "Log-and-rethrow" } },
+        { "id": "d", "text": { "tr": "getMessage() ile yığın izini kaybetme", "en": "Losing the stack trace with getMessage()" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "İstisna hem loglanıp hem yeniden fırlatılıyor. Üst katman da onu yakalayıp loglarsa aynı hata loglarda birden çok kez görünür. Ya işle (logla ve dur) ya da yukarı fırlat (üst katman loglasın) — ikisini birden yapma.", "en": "The exception is both logged and rethrown. If an upper layer also catches and logs it, the same error appears multiple times in the logs. Either handle it (log and stop) or propagate it (let the upper layer log) — not both." }
+    },
+    {
+      "id": "l172-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu catch bloğu istisnanın yığın izini kaybediyor. Onu koruyacak şekilde düzelt.", "en": "This catch block loses the exception's stack trace. Fix it so the trace is preserved." },
+      "code": "} catch (IOException e) {\n    log.severe(\"Read failed: \" + e.getMessage());\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "log.severe(\"Read failed: \" + e.toString());", "en": "log.severe(\"Read failed: \" + e.toString());" } },
+        { "id": "b", "text": { "tr": "log.log(Level.SEVERE, \"Read failed\", e);", "en": "log.log(Level.SEVERE, \"Read failed\", e);" } },
+        { "id": "c", "text": { "tr": "e.printStackTrace();", "en": "e.printStackTrace();" } },
+        { "id": "d", "text": { "tr": "log.warning(e.getMessage());", "en": "log.warning(e.getMessage());" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "İstisnayı log(Level, message, throwable) imzasındaki ayrı Throwable argümanı olarak vererek tüm yığın izini ve zincirleme nedeni koruruz. toString()/getMessage() yığın izini kaybeder; printStackTrace() log çatısını atlar.", "en": "Passing the exception as the separate Throwable argument of log(Level, message, throwable) preserves the full stack trace and the chained cause. toString()/getMessage() loses the trace; printStackTrace() bypasses the logging framework." }
+    },
+    {
+      "id": "l172-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir istisnayı en yüksek önem seviyesinde, yığın izini koruyarak loglamak için boşlukları doldur.", "en": "Fill in the blanks to log an exception at the highest severity while preserving the stack trace." },
+      "code": "log.log(Level.{{0}}, \"Could not connect\", {{1}});",
+      "blanks": [
+        { "accepted": ["SEVERE"], "width": 8 },
+        { "accepted": ["e", "ex", "exception"], "width": 6 }
+      ],
+      "hint": { "tr": "En yüksek JUL seviyesi ve yakalanan istisna değişkeni.", "en": "The highest JUL level and the caught exception variable." },
+      "explanation": { "tr": "Level.SEVERE en yüksek önem seviyesidir; istisna nesnesi (e) son argüman olarak verildiğinde tüm yığın izi loglanır.", "en": "Level.SEVERE is the highest severity; passing the exception object (e) as the last argument logs the full stack trace." }
+    },
+    {
+      "id": "l172-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Logger değil, doğru/yanlış desenleri gösteren basit bir simülasyon.)", "en": "What does this program print? (A simple simulation of right/wrong patterns, not a real Logger.)" },
+      "code": "public class Main {\n    static String logged = null;\n\n    static void log(String msg, Throwable t) {\n        // mimics JUL: message + full exception info\n        logged = msg + \" | \" + t.getClass().getSimpleName() + \": \" + t.getMessage();\n    }\n\n    static void risky() throws Exception {\n        throw new IllegalStateException(\"bad state\");\n    }\n\n    public static void main(String[] args) {\n        try {\n            risky();\n        } catch (Exception e) {\n            log(\"operation failed\", e);\n        }\n        System.out.println(logged);\n        System.out.println(logged != null);\n    }\n}",
+      "expected": "operation failed | IllegalStateException: bad state\ntrue",
+      "explanation": { "tr": "İstisna ayrı bir argüman olarak loglandığı için hem mesajı hem tipi hem de getMessage() değeri korunur. Gerçek bir Logger'da bunun yanına tam yığın izi de eklenir.", "en": "Because the exception is logged as a separate argument, its message, its type, and its getMessage() value are all preserved. A real Logger would also append the full stack trace alongside this." }
+    },
+    {
+      "id": "l172-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "safeParse(String) metodunu yaz: girdi geçerli bir int ise onu döndür; NumberFormatException olursa istisnayı verilen Logger'a Level.WARNING ile (istisnayı ayrı argüman olarak geçerek) logla ve -1 döndür. İstisnayı yutma veya yeniden fırlatma.", "en": "Write safeParse(String): if the input is a valid int, return it; if a NumberFormatException occurs, log it to the given Logger at Level.WARNING (passing the exception as a separate argument) and return -1. Do not swallow or rethrow the exception." },
+      "entryClass": "Solution",
+      "starter": "import java.util.logging.*;\n\npublic class Solution {\n    public static int safeParse(String input, Logger log) {\n        // TODO: parse input; on NumberFormatException log at WARNING (pass the exception) and return -1\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.logging.*;\n\npublic class Solution {\n    public static int safeParse(String input, Logger log) {\n        try {\n            return Integer.parseInt(input);\n        } catch (NumberFormatException e) {\n            log.log(Level.WARNING, \"Could not parse: \" + input, e);\n            return -1;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.*;\nimport java.util.logging.*;\n\nclass SolutionTest {\n    static class CapturingHandler extends Handler {\n        final List<LogRecord> records = new ArrayList<>();\n        public void publish(LogRecord r) { records.add(r); }\n        public void flush() {}\n        public void close() {}\n    }\n\n    private Logger freshLogger(CapturingHandler h) {\n        Logger log = Logger.getLogger(\"test-\" + System.nanoTime());\n        log.setUseParentHandlers(false);\n        log.setLevel(Level.ALL);\n        log.addHandler(h);\n        return log;\n    }\n\n    @Test\n    void parsesValidInt() {\n        CapturingHandler h = new CapturingHandler();\n        Logger log = freshLogger(h);\n        assertEquals(42, Solution.safeParse(\"42\", log));\n        assertTrue(h.records.isEmpty(), \"nothing should be logged on success\");\n    }\n\n    @Test\n    void returnsMinusOneAndLogsOnBadInput() {\n        CapturingHandler h = new CapturingHandler();\n        Logger log = freshLogger(h);\n        assertEquals(-1, Solution.safeParse(\"oops\", log));\n        assertEquals(1, h.records.size(), \"exactly one log record expected\");\n        LogRecord r = h.records.get(0);\n        assertEquals(Level.WARNING, r.getLevel());\n        assertNotNull(r.getThrown(), \"the exception must be passed as a separate argument\");\n        assertTrue(r.getThrown() instanceof NumberFormatException);\n    }\n}\n",
+      "hint": { "tr": "Integer.parseInt geçersiz girdide NumberFormatException fırlatır. log.log(Level.WARNING, mesaj, e) imzasını kullan ve return -1; yap.", "en": "Integer.parseInt throws NumberFormatException on invalid input. Use the log.log(Level.WARNING, message, e) signature and return -1;." },
+      "explanation": { "tr": "İstisnayı ayrı bir argüman olarak (LogRecord.getThrown() ile erişilebilir) geçmek yığın izini korur. Hatayı işleyip -1 döndürmek istisnayı ne yutar ne de yeniden fırlatır; doğru kurtarma davranışıdır.", "en": "Passing the exception as a separate argument (retrievable via LogRecord.getThrown()) preserves the stack trace. Handling the error and returning -1 neither swallows nor rethrows it; it is the correct recovery behavior." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 177,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir Thread'i Runnable vererek başlatmayı öğrenmek", "en": "Learn to start a Thread by handing it a Runnable" },
+    { "tr": "start() ile run() arasındaki kritik farkı kavramak", "en": "Grasp the critical difference between start() and run()" },
+    { "tr": "Thread'i Runnable'dan, lambda'dan ve alt sınıftan oluşturmayı karşılaştırmak", "en": "Compare creating a Thread from a Runnable, a lambda, and a subclass" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Thread Nedir?", "en": "What Is a Thread?" },
+      "body": {
+        "tr": "Bir **thread** (iş parçacığı), JVM içinde bağımsız çalışan bir yürütme yoludur. Şimdiye kadar yazdığın her program tek bir thread'de — **`main` thread**'inde — çalıştı. Birden fazla thread oluşturarak işleri *aynı anda* (eşzamanlı) yürütebilirsin.\n\nEn temel araç `java.lang.Thread` sınıfıdır. Bir thread'in yapacağı işi tanımlamanın iki yolu vardır:\n\n1. **`Runnable` vermek** (tercih edilen) — işi ayrı bir nesnede tanımlar, Thread'e parametre olarak verirsin.\n2. **`Thread`'i genişletmek** (extends) — `run()` metodunu geçersiz kılarsın. Daha az esnektir.\n\n`Runnable`, tek bir soyut metodu olan fonksiyonel bir arayüzdür:\n\n```java\n@FunctionalInterface\npublic interface Runnable {\n    void run();\n}\n```\n\nThread'in yapacağı işi `run()` içine koyarsın, ama thread'i **`start()`** çağrısıyla başlatırsın.\n\n> [!tip] `Runnable` fonksiyonel bir arayüz olduğundan, işi bir **lambda** ile çok kısa yazabilirsin: `new Thread(() -> System.out.println(\"hi\"))`.",
+        "en": "A **thread** is an independent path of execution inside the JVM. Every program you have written so far ran on a single thread — the **`main` thread**. By creating multiple threads you can run work *at the same time* (concurrently).\n\nThe most basic tool is the `java.lang.Thread` class. There are two ways to define the work a thread will do:\n\n1. **Pass a `Runnable`** (preferred) — you define the work in a separate object and hand it to the Thread.\n2. **Extend `Thread`** — you override its `run()` method. This is less flexible.\n\n`Runnable` is a functional interface with a single abstract method:\n\n```java\n@FunctionalInterface\npublic interface Runnable {\n    void run();\n}\n```\n\nYou put the thread's work inside `run()`, but you start the thread by calling **`start()`**.\n\n> [!tip] Because `Runnable` is a functional interface, you can write the work as a tiny **lambda**: `new Thread(() -> System.out.println(\"hi\"))`."
+      }
+    },
+    {
+      "heading": { "tr": "start() vs run(): Hayati Fark", "en": "start() vs run(): The Vital Difference" },
+      "body": {
+        "tr": "Yeni başlayanların en sık yaptığı hata `run()`'ı doğrudan çağırmaktır. İkisi *çok* farklıdır:\n\n- **`start()`** — JVM'e **yeni bir thread** oluşturmasını söyler; o yeni thread `run()`'ı çalıştırır. Çağrı hemen geri döner; iş arka planda devam eder.\n- **`run()`** — sadece sıradan bir metot çağrısıdır. Yeni thread oluşturmaz; işi **mevcut (çağıran) thread'de** çalıştırır. Yani eşzamanlılık olmaz!\n\n```java\nRunnable task = () -> System.out.println(\"Thread: \" + Thread.currentThread().getName());\n\nThread t = new Thread(task, \"worker\");\nt.start();   // yeni thread'de çalışır → \"Thread: worker\"\nt.run();     // YANLIŞ kullanım: main thread'inde çalışır → \"Thread: main\"\n```\n\nAyrıca bir thread'i **yalnızca bir kez** `start()` ile başlatabilirsin. Aynı `Thread` nesnesinde ikinci kez `start()` çağırmak `IllegalThreadStateException` fırlatır.\n\n> [!warn] `start()` yerine `run()` çağırırsan kod derlenir, hata vermez ve doğru çıktıyı bile yazabilir — ama hiç eşzamanlı çalışmaz. Bu sessiz bir hatadır.\n\nBir thread'in bitmesini beklemek için **`join()`** kullanılır:\n\n```java\nt.start();\nt.join();    // t bitene kadar çağıran thread bekler\n```",
+        "en": "The most common beginner mistake is calling `run()` directly. The two are *very* different:\n\n- **`start()`** — tells the JVM to create a **new thread**; that new thread runs `run()`. The call returns immediately while the work continues in the background.\n- **`run()`** — is just an ordinary method call. It creates no new thread; it runs the work **on the current (calling) thread**. So there is no concurrency!\n\n```java\nRunnable task = () -> System.out.println(\"Thread: \" + Thread.currentThread().getName());\n\nThread t = new Thread(task, \"worker\");\nt.start();   // runs on a new thread → \"Thread: worker\"\nt.run();     // WRONG usage: runs on the main thread → \"Thread: main\"\n```\n\nAlso, you can `start()` a thread **only once**. Calling `start()` a second time on the same `Thread` object throws `IllegalThreadStateException`.\n\n> [!warn] If you call `run()` instead of `start()` the code compiles, throws nothing, and may even print the right output — but it never runs concurrently. It is a silent bug.\n\nTo wait for a thread to finish, use **`join()`**:\n\n```java\nt.start();\nt.join();    // the calling thread waits until t finishes\n```"
+      }
+    },
+    {
+      "heading": { "tr": "Runnable'ı Thread'i Genişletmeye Tercih Et", "en": "Prefer Runnable to Extending Thread" },
+      "body": {
+        "tr": "`Thread`'i genişletmek de mümkündür, ama çoğu durumda kötü bir tercihtir:\n\n```java\n// Yöntem A: Thread'i genişletmek (önerilmez)\nclass Worker extends Thread {\n    @Override public void run() { System.out.println(\"working\"); }\n}\nnew Worker().start();\n\n// Yöntem B: Runnable vermek (önerilir)\nThread t = new Thread(() -> System.out.println(\"working\"));\nt.start();\n```\n\n`Runnable`'ı tercih etmenin nedenleri:\n\n- **Tek kalıtım sınırı:** `Thread`'i genişletirsen başka bir sınıfı genişletemezsin. `Runnable` bu zinciri serbest bırakır.\n- **Görev ile yürütme ayrımı:** `Runnable` *ne yapılacağını* tanımlar; *nasıl/nerede* çalıştırılacağı (Thread, `ExecutorService`, thread havuzu) ayrı bir karardır.\n- **Yeniden kullanılabilirlik:** Aynı `Runnable`'ı farklı yürütücülere verebilirsin.\n\nGerçek dünyada genellikle ham `Thread` bile kullanmazsın; `ExecutorService` ve thread havuzları tercih edilir (sonraki seviyelerde göreceğiz). Yine de altyapıyı anlamak için Thread/Runnable temelini bilmek şarttır.\n\n> [!note] Java 21'de **sanal thread'ler** (`Thread.ofVirtual().start(runnable)`) milyonlarca hafif thread oluşturmayı mümkün kılar. Onlar da aynı `Runnable` soyutlamasını kullanır.",
+        "en": "Extending `Thread` is possible, but in most cases a poor choice:\n\n```java\n// Approach A: extend Thread (not recommended)\nclass Worker extends Thread {\n    @Override public void run() { System.out.println(\"working\"); }\n}\nnew Worker().start();\n\n// Approach B: pass a Runnable (recommended)\nThread t = new Thread(() -> System.out.println(\"working\"));\nt.start();\n```\n\nReasons to prefer `Runnable`:\n\n- **Single-inheritance limit:** if you extend `Thread` you cannot extend any other class. `Runnable` frees up that slot.\n- **Separation of task from execution:** a `Runnable` defines *what* to do; *how/where* it runs (a Thread, an `ExecutorService`, a thread pool) is a separate decision.\n- **Reusability:** the same `Runnable` can be handed to different executors.\n\nIn the real world you often will not even use raw `Thread`; `ExecutorService` and thread pools are preferred (we will see these in later levels). Still, you must understand the Thread/Runnable foundation to grasp the machinery.\n\n> [!note] In Java 21 **virtual threads** (`Thread.ofVirtual().start(runnable)`) make it feasible to create millions of lightweight threads. They use the same `Runnable` abstraction."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l177-mcq-start-run",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Bir Thread nesnesinde start() yerine run() çağırırsan ne olur?", "en": "What happens if you call run() instead of start() on a Thread object?" },
+      "code": "Thread t = new Thread(() -> System.out.println(\"go\"));\nt.run();",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "İş yeni bir thread'de çalışır", "en": "The work runs on a new thread" } },
+        { "id": "b", "text": { "tr": "İş, çağıran (mevcut) thread'de çalışır; yeni thread oluşmaz", "en": "The work runs on the calling (current) thread; no new thread is created" } },
+        { "id": "c", "text": { "tr": "Derleme hatası verir", "en": "It causes a compile error" } },
+        { "id": "d", "text": { "tr": "IllegalThreadStateException fırlatır", "en": "It throws IllegalThreadStateException" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "run() sıradan bir metot çağrısıdır ve işi mevcut thread'de yürütür. Yeni bir thread başlatmak için start() gerekir.", "en": "run() is an ordinary method call and executes the work on the current thread. To start a new thread you must call start()." }
+    },
+    {
+      "id": "l177-predict-name",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Runnable task = () -> System.out.println(\"run on: \" + Thread.currentThread().getName());\n        Thread t = new Thread(task, \"worker\");\n        t.start();\n        t.join();\n        task.run();\n    }\n}\n",
+      "expected": "run on: worker\nrun on: main",
+      "hint": { "tr": "start() yeni thread'i ('worker') kullanır; doğrudan task.run() ise main thread'inde çalışır. join() sıralamayı garantiler.", "en": "start() uses the new thread ('worker'); a direct task.run() runs on the main thread. join() guarantees the order." },
+      "explanation": { "tr": "t.start() görevi 'worker' adlı yeni thread'de çalıştırır. t.join() onun bitmesini bekler, böylece çıktı sırası belirlidir. Ardından task.run() doğrudan main thread'inde çalışır.", "en": "t.start() runs the task on the new thread named 'worker'. t.join() waits for it to finish, so the output order is deterministic. Then task.run() runs directly on the main thread." }
+    },
+    {
+      "id": "l177-fix-double-start",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod ikinci start() çağrısında IllegalThreadStateException fırlatıyor. Doğru düzeltmeyi seç.", "en": "This code throws IllegalThreadStateException on the second start(). Pick the correct fix." },
+      "code": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.start();\nt.start(); // iki kez başlatılamaz",
+      "options": [
+        { "id": "a", "text": { "tr": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.start();\nThread t2 = new Thread(() -> System.out.println(\"work\"));\nt2.start();", "en": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.start();\nThread t2 = new Thread(() -> System.out.println(\"work\"));\nt2.start();" } },
+        { "id": "b", "text": { "tr": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.start();\nt.run();", "en": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.start();\nt.run();" } },
+        { "id": "c", "text": { "tr": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.start();\nt.join();\nt.start();", "en": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.start();\nt.join();\nt.start();" } },
+        { "id": "d", "text": { "tr": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.run();\nt.run();", "en": "Thread t = new Thread(() -> System.out.println(\"work\"));\nt.run();\nt.run();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bir Thread nesnesi yalnızca bir kez start() ile başlatılabilir. İşi iki kez bir thread'de çalıştırmak için iki ayrı Thread oluşturmalısın. join() bile aynı thread'i yeniden başlatmaya izin vermez.", "en": "A Thread object can be started only once. To run the work twice on threads you must create two separate Thread objects. Even join() does not allow restarting the same thread." }
+    },
+    {
+      "id": "l177-fill-create",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir Runnable'ı yeni bir thread'de başlatan satırları tamamla.", "en": "Complete the lines that start a Runnable on a new thread." },
+      "code": "Runnable task = () -> System.out.println(\"hi\");\nThread t = new {{0}}(task);\nt.{{1}}();",
+      "blanks": [
+        { "accepted": ["Thread"], "width": 8 },
+        { "accepted": ["start"], "width": 7 }
+      ],
+      "hint": { "tr": "Thread sınıfı bir Runnable alır; yeni thread'i başlatan metot run() değildir.", "en": "The Thread class takes a Runnable; the method that starts a new thread is not run()." },
+      "explanation": { "tr": "new Thread(task) görevi sarmalar ve t.start() yeni bir thread'de çalıştırır. run() çağırmak ise işi mevcut thread'de yürütürdü.", "en": "new Thread(task) wraps the work and t.start() runs it on a new thread. Calling run() instead would execute the work on the current thread." }
+    },
+    {
+      "id": "l177-order-lifecycle",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir görevi yeni bir thread'de çalıştırıp bitmesini beklemek için adımları sıraya koy.", "en": "Order the steps to run a task on a new thread and wait for it to finish." },
+      "lines": [
+        { "id": "s1", "text": "Runnable task = () -> System.out.println(\"work\");" },
+        { "id": "s2", "text": "Thread t = new Thread(task);" },
+        { "id": "s3", "text": "t.start();" },
+        { "id": "s4", "text": "t.join();" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce görevi (Runnable) tanımlarsın, onu bir Thread'e sararsın, start() ile başlatırsın ve join() ile bitmesini beklersin.", "en": "First define the task (Runnable), wrap it in a Thread, start it with start(), then wait for it to finish with join()." }
+    },
+    {
+      "id": "l177-code-runonthread",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "runOnThread(Runnable) metodunu, verilen görevi YENİ bir thread'de çalıştıracak ve o thread bitene kadar bekleyecek şekilde tamamla. Görev içinde işaretlenen bir AtomicBoolean'ın true olduğunu test doğrulayacak.", "en": "Complete runOnThread(Runnable) so it runs the given task on a NEW thread and waits until that thread finishes. The test verifies that an AtomicBoolean set inside the task becomes true." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // Runnable'ı yeni bir thread'de çalıştır ve bitmesini bekle.\n    // Run the Runnable on a new thread and wait for it to finish.\n    public static void runOnThread(Runnable task) throws InterruptedException {\n        // TODO: yeni bir Thread oluştur, başlat ve join() ile bekle\n        return;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static void runOnThread(Runnable task) throws InterruptedException {\n        Thread t = new Thread(task);\n        t.start();\n        t.join();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.concurrent.atomic.AtomicBoolean;\nimport java.util.concurrent.atomic.AtomicReference;\n\nclass SolutionTest {\n    @Test\n    void runsTaskAndWaits() throws InterruptedException {\n        AtomicBoolean ran = new AtomicBoolean(false);\n        Solution.runOnThread(() -> ran.set(true));\n        assertTrue(ran.get(), \"task should have run before runOnThread returned\");\n    }\n\n    @Test\n    void runsOnDifferentThread() throws InterruptedException {\n        AtomicReference<String> name = new AtomicReference<>(\"main\");\n        Solution.runOnThread(() -> name.set(Thread.currentThread().getName()));\n        assertNotEquals(Thread.currentThread().getName(), name.get());\n    }\n}\n",
+      "hint": { "tr": "new Thread(task) ile sar, start() ile başlat, join() ile bitmesini garanti et.", "en": "Wrap with new Thread(task), launch with start(), and guarantee completion with join()." },
+      "explanation": { "tr": "Görevi new Thread(task) ile sarıp start() çağırırsın; bu yeni bir thread başlatır. join() çağrısı metot dönmeden önce görevin tamamlanmasını garanti eder, böylece AtomicBoolean güvenle true olur.", "en": "You wrap the task with new Thread(task) and call start(), which launches a new thread. The join() call guarantees the task completes before the method returns, so the AtomicBoolean is safely true." }
+    }
+  ]
+}

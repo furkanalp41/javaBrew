@@ -1,0 +1,115 @@
+{
+  "id": 35,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Dört erişim seviyesini (private, package-private, protected, public) ve görünürlüklerini ayırt etmek", "en": "Distinguish the four access levels (private, package-private, protected, public) and their visibility" },
+    { "tr": "Kapsüllemeyi alanları private yapıp davranışı metotlarla açığa çıkararak uygulamak", "en": "Apply encapsulation by making fields private and exposing behavior through methods" },
+    { "tr": "Her üye için mümkün olan en dar erişim seviyesini seçmeyi alışkanlık edinmek", "en": "Make a habit of choosing the narrowest possible access level for each member" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Kapsülleme Nedir?", "en": "What Is Encapsulation?" },
+      "body": {
+        "tr": "**Kapsülleme (encapsulation)**, bir nesnenin iç durumunu (alanlarını) dış dünyadan gizleyip ona yalnızca tanımlı metotlar aracılığıyla erişilmesini sağlamaktır. Buna **bilgi gizleme (information hiding)** de denir.\n\nNeden? Çünkü alanları doğrudan açarsan, sınıfının iç yapısı dışarıya sızar ve onu **güvenle değiştiremezsin**. Alanları gizlersen, iç temsili istediğin zaman yeniden tasarlayabilirsin; dışarıdaki kod yalnızca metotlara bağlı kaldığı için kırılmaz.\n\n```java\npublic class BankAccount {\n    private long balanceCents;   // iç durum: gizli\n\n    public void deposit(long cents) {\n        if (cents <= 0) throw new IllegalArgumentException(\"cents <= 0\");\n        balanceCents += cents;\n    }\n\n    public long balanceCents() {\n        return balanceCents;\n    }\n}\n```\n\nBurada `balanceCents` doğrudan değiştirilemez; her değişiklik `deposit` içindeki kuraldan geçer. Bu sayede bakiyenin asla negatife dümen kıramamasını **garanti** edebiliriz.\n\n> [!tip] Kapsüllemenin pratik testi: \"Bir alanı sonradan kaldırabilir veya tipini değiştirebilir miyim?\" Cevap evet ise, alan iyi gizlenmiştir.",
+        "en": "**Encapsulation** means hiding an object's internal state (its fields) from the outside world and allowing access only through defined methods. This is also called **information hiding**.\n\nWhy? Because if you expose fields directly, your class's internal structure leaks out and you can no longer change it **safely**. If you hide the fields, you can redesign the internal representation whenever you want; outside code only depends on the methods, so it does not break.\n\n```java\npublic class BankAccount {\n    private long balanceCents;   // internal state: hidden\n\n    public void deposit(long cents) {\n        if (cents <= 0) throw new IllegalArgumentException(\"cents <= 0\");\n        balanceCents += cents;\n    }\n\n    public long balanceCents() {\n        return balanceCents;\n    }\n}\n```\n\nHere `balanceCents` cannot be changed directly; every change goes through the rule inside `deposit`. This lets us **guarantee** that the balance can never be steered negative.\n\n> [!tip] The practical test for encapsulation: \"Can I later remove a field or change its type?\" If the answer is yes, the field is well hidden."
+      }
+    },
+    {
+      "heading": { "tr": "Dört Erişim Seviyesi", "en": "The Four Access Levels" },
+      "body": {
+        "tr": "Java'da bir üyenin (alan, metot, iç sınıf) görünürlüğü dört seviyeden biriyle belirlenir. En dardan en genişe doğru:\n\n| Anahtar kelime | Aynı sınıf | Aynı paket | Alt sınıf (farklı paket) | Her yer |\n|---|---|---|---|---|\n| `private` | ✓ | ✗ | ✗ | ✗ |\n| *(yok)* package-private | ✓ | ✓ | ✗ | ✗ |\n| `protected` | ✓ | ✓ | ✓ | ✗ |\n| `public` | ✓ | ✓ | ✓ | ✓ |\n\n**Hiçbir anahtar kelime yazmamak** package-private (varsayılan) demektir — yani üye yalnızca aynı paketteki sınıflara görünür. `protected`, package-private'a ek olarak başka paketlerdeki **alt sınıflara** da erişim verir.\n\n```java\npackage shop;\n\npublic class Product {\n    private String sku;          // sadece Product içinde\n    String name;                 // shop paketi içinde (package-private)\n    protected double cost;       // shop + alt sınıflar\n    public double price;         // her yerde (genelde kötü fikir!)\n}\n```\n\n> [!warn] `protected` sandığından daha geniştir: hem alt sınıflara hem de **tüm pakete** açıktır. \"Korumalı\" adı yanıltıcıdır.\n\n> [!note] Üst seviye (top-level) sınıflar yalnızca `public` veya package-private olabilir; bir `.java` dosyasındaki üst seviye sınıfa `private` veya `protected` koyamazsın.",
+        "en": "In Java the visibility of a member (field, method, nested class) is set by one of four levels. From narrowest to widest:\n\n| Keyword | Same class | Same package | Subclass (other package) | Everywhere |\n|---|---|---|---|---|\n| `private` | ✓ | ✗ | ✗ | ✗ |\n| *(none)* package-private | ✓ | ✓ | ✗ | ✗ |\n| `protected` | ✓ | ✓ | ✓ | ✗ |\n| `public` | ✓ | ✓ | ✓ | ✓ |\n\n**Writing no keyword** means package-private (the default) — the member is visible only to classes in the same package. `protected` adds, on top of package-private, access for **subclasses** in other packages too.\n\n```java\npackage shop;\n\npublic class Product {\n    private String sku;          // only inside Product\n    String name;                 // within the shop package (package-private)\n    protected double cost;       // shop + subclasses\n    public double price;         // everywhere (usually a bad idea!)\n}\n```\n\n> [!warn] `protected` is wider than you think: it is open both to subclasses and to the **whole package**. The name \"protected\" is misleading.\n\n> [!note] Top-level classes can only be `public` or package-private; you cannot put `private` or `protected` on a top-level class in a `.java` file."
+      }
+    },
+    {
+      "heading": { "tr": "Erişilebilirliği En Aza İndir", "en": "Minimize Accessibility" },
+      "body": {
+        "tr": "İyi tasarımın altın kuralı: **her sınıfı ve üyeyi mümkün olan en erişilemez hale getir.** Bir üyenin erişimini ancak gerçekten gerektiğinde genişlet.\n\nNeden bu kadar önemli? Çünkü bir üye `public` olduğunda, dışarıdaki herkes ona bağımlı olabilir ve artık onu **özgürce değiştiremezsin** — geriye dönük uyumluluk seni esir alır. Dar erişim, sınıfını gelecekte değiştirmen için sana özgürlük tanır.\n\nPratik kurallar:\n- **Alanları neredeyse her zaman `private` yap.** İstisna: aynı paket içinde paylaşılan basit sabitler.\n- `public static final` sabitler dışında **public alan kullanma**; bunlar bile değişmez (immutable) bir tipe işaret etmeli.\n- Bir `public` dizi alanı **asla** güvenli değildir — `private final` yapıp savunmacı kopya veya değişmez liste döndür.\n\n```java\n// KÖTÜ: dışarıdan değiştirilebilir public dizi\npublic static final Thing[] VALUES = { ... };\n\n// İYİ: değişmez bir görünüm döndür\nprivate static final Thing[] VALUES = { ... };\npublic static List<Thing> values() {\n    return List.of(VALUES);\n}\n```\n\n> [!ej 15] Sınıfların ve üyelerin erişilebilirliğini en aza indir. Her şeyi olabildiğince private (veya package-private) yap; bir üyeyi yalnızca API'nin parçası olması gerektiğinde public yap. public sınıfların asla public (sabit olmayan) alanları olmamalı çünkü bu, sınıfın değişmezlerini (invariants) kontrol etmeni imkânsız kılar ve thread-safe olmasını engeller.\n\n> [!tip] Şüphedeysen daha dar olanı seç. Erişimi sonradan genişletmek kolaydır; daraltmak ise mevcut çağıranları kırar.",
+        "en": "The golden rule of good design: **make every class and member as inaccessible as possible.** Widen a member's access only when you genuinely must.\n\nWhy does this matter so much? Because once a member is `public`, everyone outside can depend on it and you can no longer **change it freely** — backward compatibility holds you hostage. Narrow access gives you the freedom to change your class in the future.\n\nPractical rules:\n- **Make fields `private` almost always.** Exception: simple constants shared within the same package.\n- Apart from `public static final` constants, **do not use public fields**; even those should point to an immutable type.\n- A `public` array field is **never** safe — make it `private final` and return a defensive copy or an immutable list.\n\n```java\n// BAD: a public array that anyone can mutate\npublic static final Thing[] VALUES = { ... };\n\n// GOOD: return an immutable view\nprivate static final Thing[] VALUES = { ... };\npublic static List<Thing> values() {\n    return List.of(VALUES);\n}\n```\n\n> [!ej 15] Minimize the accessibility of classes and members. Make everything as private (or package-private) as possible; make a member public only when it must be part of the API. Public classes should never have public (nonconstant) fields, because that makes it impossible to control the class's invariants and prevents it from being thread-safe.\n\n> [!tip] When in doubt, choose the narrower level. It is easy to widen access later; narrowing it breaks existing callers."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l35-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir üyeye hiçbir erişim belirteci yazmazsan (package-private), o üye nereden erişilebilir?", "en": "If you write no access modifier on a member (package-private), where is it accessible from?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yalnızca tanımlandığı sınıftan", "en": "Only from the class where it is declared" } },
+        { "id": "b", "text": { "tr": "Aynı paketteki tüm sınıflardan", "en": "From all classes in the same package" } },
+        { "id": "c", "text": { "tr": "Her yerden, public gibi", "en": "From everywhere, like public" } },
+        { "id": "d", "text": { "tr": "Yalnızca başka paketlerdeki alt sınıflardan", "en": "Only from subclasses in other packages" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Belirteç yokluğu package-private (varsayılan) demektir: üye yalnızca aynı paketteki sınıflara görünür, başka paketlere (alt sınıflar dahil) görünmez.", "en": "No modifier means package-private (the default): the member is visible only to classes in the same package, not to other packages (including subclasses)." }
+    },
+    {
+      "id": "l35-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 15'e göre, public bir sınıfta aşağıdakilerden hangisi neredeyse her zaman kötü bir fikirdir?", "en": "According to Effective Java Item 15, which of the following is almost always a bad idea in a public class?" },
+      "code": "public class Point {\n    public double x;\n    public double y;\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Alanları public yapmak", "en": "Making the fields public" } },
+        { "id": "b", "text": { "tr": "double tipini kullanmak", "en": "Using the double type" } },
+        { "id": "c", "text": { "tr": "Sınıfı public yapmak", "en": "Making the class public" } },
+        { "id": "d", "text": { "tr": "İki alana sahip olmak", "en": "Having two fields" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "public (sabit olmayan) alanlar sınıfın değişmezlerini kontrol etmeni engeller ve iç temsili sonradan değiştirmeni imkânsız kılar. Alanları private yapıp erişimci metotlar sunmalısın.", "en": "Public (nonconstant) fields prevent you from enforcing invariants and make it impossible to change the internal representation later. You should make the fields private and provide accessor methods." }
+    },
+    {
+      "id": "l35-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? deposit içindeki doğrulamaya dikkat et.", "en": "What does this program print? Watch the validation inside deposit." },
+      "code": "public class Main {\n    static class Account {\n        private long balance;\n        void deposit(long amount) {\n            if (amount <= 0) {\n                System.out.println(\"rejected\");\n                return;\n            }\n            balance += amount;\n        }\n        long balance() { return balance; }\n    }\n\n    public static void main(String[] args) {\n        Account a = new Account();\n        a.deposit(100);\n        a.deposit(-50);\n        a.deposit(25);\n        System.out.println(a.balance());\n    }\n}",
+      "expected": "rejected\n125",
+      "explanation": { "tr": "balance private olduğu için yalnızca deposit ile değişir. 100 kabul edilir, -50 'rejected' yazıp geri döner, 25 eklenir: 100 + 25 = 125. Kapsülleme negatif bakiyeyi engeller.", "en": "Because balance is private, it can only change through deposit. 100 is accepted, -50 prints 'rejected' and returns, 25 is added: 100 + 25 = 125. Encapsulation prevents a negative balance." }
+    },
+    {
+      "id": "l35-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Erişim seviyelerini en dardan (en az erişilebilir) en genişe (en çok erişilebilir) doğru sırala.", "en": "Order the access levels from narrowest (least accessible) to widest (most accessible)." },
+      "lines": [
+        { "id": "p", "text": "private" },
+        { "id": "pkg", "text": "package-private (no keyword)" },
+        { "id": "pro", "text": "protected" },
+        { "id": "pub", "text": "public" }
+      ],
+      "correctOrder": ["p", "pkg", "pro", "pub"],
+      "explanation": { "tr": "private (sadece sınıf) ⊂ package-private (paket) ⊂ protected (paket + alt sınıflar) ⊂ public (her yer). Her zaman en dar olanı seç.", "en": "private (class only) ⊂ package-private (package) ⊂ protected (package + subclasses) ⊂ public (everywhere). Always pick the narrowest one." }
+    },
+    {
+      "id": "l35-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sınıf kapsüllemeyi bozuyor: balance dışarıdan keyfi değiştirilebiliyor. Değişmezi (balance asla negatif olmaz) korumak için en iyi düzeltme hangisi?", "en": "This class breaks encapsulation: balance can be set to anything from outside. Which fix best preserves the invariant (balance is never negative)?" },
+      "code": "public class Wallet {\n    public long balance;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "private long balance; + public void add(long amount) { if (amount > 0) balance += amount; } + public long balance() { return balance; }", "en": "private long balance; + public void add(long amount) { if (amount > 0) balance += amount; } + public long balance() { return balance; }" } },
+        { "id": "b", "text": { "tr": "protected long balance;", "en": "protected long balance;" } },
+        { "id": "c", "text": { "tr": "public final long balance;", "en": "public final long balance;" } },
+        { "id": "d", "text": { "tr": "public long balance; + public void setBalance(long b) { balance = b; }", "en": "public long balance; + public void setBalance(long b) { balance = b; }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Alanı private yapıp yalnızca doğrulayan bir metotla değiştirmek değişmezi korur. protected hâlâ paket ve alt sınıflara açıktır; public final başlangıçtan sonra hiç değiştirilemez; setBalance ise yine keyfi (negatif) değer kabul eder.", "en": "Making the field private and changing it only through a validating method preserves the invariant. protected is still open to the package and subclasses; public final can never change after init; setBalance still accepts arbitrary (negative) values." }
+    },
+    {
+      "id": "l35-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Counter sınıfını kapsülle: count alanını private tut, increment() onu 1 artırsın, get() değeri döndürsün. count'un dışarıdan asla doğrudan azaltılamamasını sağla.", "en": "Encapsulate the Counter class: keep the count field private, increment() raises it by 1, get() returns the value. Ensure count can never be decreased directly from outside." },
+      "entryClass": "Counter",
+      "starter": "public class Counter {\n    // TODO: count alanını private yap\n    private int count;\n\n    public void increment() {\n        // TODO: count'u 1 artır\n    }\n\n    public int get() {\n        // TODO: count'u döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Counter {\n    private int count;\n\n    public void increment() {\n        count++;\n    }\n\n    public int get() {\n        return count;\n    }\n}\n",
+      "testClass": "CounterTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass CounterTest {\n    @Test\n    void startsAtZero() {\n        assertEquals(0, new Counter().get());\n    }\n\n    @Test\n    void incrementsByOne() {\n        Counter c = new Counter();\n        c.increment();\n        c.increment();\n        c.increment();\n        assertEquals(3, c.get());\n    }\n}\n",
+      "hint": { "tr": "count alanı zaten private. increment() içinde count++ yaz, get() içinde return count; yaz.", "en": "The count field is already private. Write count++ in increment(), and return count; in get()." },
+      "explanation": { "tr": "count private olduğu için dışarıdan yalnızca increment() ve get() ile etkileşilebilir; artırmaktan başka yol yoktur, böylece değer asla düşürülemez.", "en": "Because count is private, it can only be touched from outside via increment() and get(); there is no way other than increasing it, so the value can never be lowered." }
+    }
+  ]
+}

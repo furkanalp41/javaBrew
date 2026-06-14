@@ -1,0 +1,115 @@
+{
+  "id": 279,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Mockito ile bir bağımlılığın mock'unu oluşturup test edilen sınıfa enjekte etmek", "en": "Create a Mockito mock of a dependency and inject it into the class under test" },
+    { "tr": "when().thenReturn() ve thenThrow() ile davranışı belirlemek (stubbing)", "en": "Stub behavior with when().thenReturn() and thenThrow()" },
+    { "tr": "verify() ile etkileşimleri doğrulamak ve mock ile stub farkını anlamak", "en": "Verify interactions with verify() and distinguish a mock from a stub" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Mock? Bağımlılıkları İzole Etmek", "en": "Why Mock? Isolating Dependencies" },
+      "body": {
+        "tr": "Bir **birim testi (unit test)** yalnızca tek bir sınıfı sınamalıdır. Ama gerçek sınıflar nadiren yalnızdır: bir `OrderService`, bir `PaymentGateway`'e veya bir `Repository`'ye bağımlıdır. Testte gerçek ödeme ağ geçidini çağırmak istemezsin — yavaştır, ağ ister, hatta gerçek para harcar.\n\nÇözüm bir **test double** (test ikizi) kullanmaktır: gerçek bağımlılığın yerine geçen sahte bir nesne. Birkaç çeşidi vardır:\n\n| Tür | Ne yapar |\n|---|---|\n| **Dummy** | Sadece imzayı doldurur, kullanılmaz |\n| **Stub** | Sabit, önceden ayarlanmış cevaplar döndürür |\n| **Mock** | Önceden ayarlanır **ve** üzerindeki çağrılar doğrulanır |\n| **Fake** | Çalışan ama basitleştirilmiş bir gerçek (ör. bellek-içi DB) |\n\n**Mockito**, bu ikizleri elle yazmak yerine çalışma anında üreten en yaygın Java mock kütüphanesidir. Mock edilen tip için bir **proxy** oluşturur; metotlar varsayılan olarak \"boş\" değer (referanslar için `null`, `int` için `0`, `boolean` için `false`) döndürür.\n\n```java\nimport static org.mockito.Mockito.*;\n\nPaymentGateway gateway = mock(PaymentGateway.class);\n// Henüz stub'lanmadı: charge(...) varsayılan olarak false döner\n```\n\n> [!tip] Mock'lamadan önce sor: **\"Bu bağımlılığı gerçekten taklit etmem gerekiyor mu?\"** Saf, hızlı, yan etkisiz değer nesneleri için gerçeğini kullan; mock yalnızca yavaş/öngörülemez işbirlikçiler (collaborators) için anlamlıdır.",
+        "en": "A **unit test** should exercise a single class. But real classes are rarely alone: an `OrderService` depends on a `PaymentGateway` or a `Repository`. In a test you don't want to call the real payment gateway — it's slow, needs the network, and might even spend real money.\n\nThe solution is a **test double**: a fake object that stands in for the real dependency. There are several flavors:\n\n| Kind | What it does |\n|---|---|\n| **Dummy** | Just fills a signature, never used |\n| **Stub** | Returns fixed, pre-canned answers |\n| **Mock** | Pre-canned answers **and** its calls are verified |\n| **Fake** | A working but simplified real thing (e.g. in-memory DB) |\n\n**Mockito** is the most common Java mocking library; it generates these doubles at runtime instead of you writing them by hand. It creates a **proxy** for the mocked type whose methods return \"empty\" values by default (`null` for references, `0` for `int`, `false` for `boolean`).\n\n```java\nimport static org.mockito.Mockito.*;\n\nPaymentGateway gateway = mock(PaymentGateway.class);\n// Not stubbed yet: charge(...) returns false by default\n```\n\n> [!tip] Before reaching for a mock, ask: **\"Do I actually need to fake this dependency?\"** For pure, fast, side-effect-free value objects, use the real thing; mocking only pays off for slow/unpredictable collaborators."
+      }
+    },
+    {
+      "heading": { "tr": "Stubbing: when().thenReturn() ve thenThrow()", "en": "Stubbing: when().thenReturn() and thenThrow()" },
+      "body": {
+        "tr": "Bir mock'a ne döndüreceğini söylemeye **stubbing** denir. Temel kalıp `when(mock.metot(arg)).thenReturn(deger)`:\n\n```java\nUserRepository repo = mock(UserRepository.class);\nwhen(repo.findById(1L)).thenReturn(new User(1L, \"Ada\"));\nwhen(repo.findById(99L)).thenThrow(new NotFoundException());\n```\n\nArgümanları tam değerle değil de kalıpla eşlemek için **argument matchers** kullanılır (`any()`, `anyLong()`, `eq()`). **Kural:** bir çağrıda matcher kullanırsan, **tüm** argümanlar matcher olmalıdır:\n\n```java\nwhen(repo.save(any(User.class))).thenReturn(true);   // OK\n// when(repo.update(eq(1L), \"Ada\")) — DERLENMEZ/HATA: biri matcher biri ham değer\nwhen(repo.update(eq(1L), eq(\"Ada\"))).thenReturn(true); // doğru\n```\n\n`void` metotları stub'lamak için sıralama terstir: `doThrow(...).when(mock).metot()`.\n\n```java\ndoThrow(new IllegalStateException()).when(repo).delete(1L);\n```\n\nArdışık çağrılar farklı değerler döndürebilir:\n\n```java\nwhen(iterator.next()).thenReturn(\"a\").thenReturn(\"b\");\n// 1. çağrı \"a\", 2. çağrı \"b\", sonrası \"b\"\n```\n\n> [!warn] Mockito **final** ve **static** metotları (varsayılan ayarda) ve **private** metotları mock'layamaz; ayrıca `final` sınıfların mock'lanması için ek yapılandırma gerekir. İyi tasarım — arayüzlere programlama — mock'lamayı kolaylaştırır.\n\n> [!note] Stub'lanmamış bir metot çağrılırsa Mockito hata vermez; sessizce varsayılan değeri döndürür. Bu yüzden beklentilerini açıkça stub'la.",
+        "en": "Telling a mock what to return is called **stubbing**. The core pattern is `when(mock.method(arg)).thenReturn(value)`:\n\n```java\nUserRepository repo = mock(UserRepository.class);\nwhen(repo.findById(1L)).thenReturn(new User(1L, \"Ada\"));\nwhen(repo.findById(99L)).thenThrow(new NotFoundException());\n```\n\nTo match arguments by pattern instead of an exact value, use **argument matchers** (`any()`, `anyLong()`, `eq()`). **Rule:** if you use a matcher for one argument in a call, **all** arguments must be matchers:\n\n```java\nwhen(repo.save(any(User.class))).thenReturn(true);   // OK\n// when(repo.update(eq(1L), \"Ada\")) — ERROR: one matcher, one raw value\nwhen(repo.update(eq(1L), eq(\"Ada\"))).thenReturn(true); // correct\n```\n\nTo stub `void` methods the order is reversed: `doThrow(...).when(mock).method()`.\n\n```java\ndoThrow(new IllegalStateException()).when(repo).delete(1L);\n```\n\nConsecutive calls can return different values:\n\n```java\nwhen(iterator.next()).thenReturn(\"a\").thenReturn(\"b\");\n// 1st call \"a\", 2nd call \"b\", and \"b\" thereafter\n```\n\n> [!warn] Mockito cannot mock **final** or **static** methods (in the default setup) nor **private** methods; mocking `final` classes also needs extra configuration. Good design — programming to interfaces — keeps mocking easy.\n\n> [!note] Calling an un-stubbed method does not throw; Mockito silently returns the default value. So stub your expectations explicitly."
+      }
+    },
+    {
+      "heading": { "tr": "verify(): Etkileşimleri Doğrulamak", "en": "verify(): Verifying Interactions" },
+      "body": {
+        "tr": "Bir **stub** \"sınıfa girdiyi sağlar\"; bir **mock** ek olarak \"çıktının doğru etkileşimi yaptığını\" kontrol etmeni sağlar. Bunu `verify()` ile yaparsın:\n\n```java\norderService.placeOrder(order);\n\nverify(gateway).charge(order.total());          // tam 1 kez çağrıldı mı?\nverify(gateway, times(1)).charge(order.total());// aynısının açık hali\nverify(gateway, never()).refund(any());          // hiç çağrılmadı mı?\nverify(repo, atLeastOnce()).save(any(Order.class));\n```\n\nBeklenmeyen başka çağrı olmadığını garanti etmek için `verifyNoMoreInteractions(mock)` kullanılır. **JUnit 5** ile en temiz kurulum `@ExtendWith(MockitoExtension.class)` + alanlarda `@Mock` ve test edilen nesnede `@InjectMocks`:\n\n```java\n@ExtendWith(MockitoExtension.class)\nclass OrderServiceTest {\n    @Mock PaymentGateway gateway;\n    @InjectMocks OrderService service;   // gateway buraya enjekte edilir\n\n    @Test void chargesOnce() {\n        when(gateway.charge(100)).thenReturn(true);\n        service.placeOrder(new Order(100));\n        verify(gateway).charge(100);\n    }\n}\n```\n\nİletilen argümanı yakalamak için `ArgumentCaptor` kullanılır:\n\n```java\nArgumentCaptor<Order> cap = ArgumentCaptor.forClass(Order.class);\nverify(repo).save(cap.capture());\nassertEquals(100, cap.getValue().total());\n```\n\n> [!tip] **Davranışı stub'la, etkileşimi verify et — ama her ikisini birden değil.** Bir çağrıyı hem `when` ile stub'layıp hem de `verify` etmek çoğu zaman gereksiz tekrardır (\"over-specified\" test). Aynı metodu hem girdi hem çıktı amacıyla iki kez doğrulama.\n\n> [!warn] `verify`'ı **assertion**'dan önce çağır ve test ettiğin gerçek davranışa odaklan. Çok fazla `verify` testi kırılgan yapar: üretim kodundaki masum bir yeniden düzenleme (refactor) testi bozar. Mümkün olduğunda **durum (state)** doğrula, gerekiyorsa **etkileşim (interaction)** doğrula.",
+        "en": "A **stub** \"feeds input into the class\"; a **mock** additionally lets you check that \"the right interaction happened on the way out\". You do that with `verify()`:\n\n```java\norderService.placeOrder(order);\n\nverify(gateway).charge(order.total());          // called exactly once?\nverify(gateway, times(1)).charge(order.total());// the explicit form of the same\nverify(gateway, never()).refund(any());          // never called?\nverify(repo, atLeastOnce()).save(any(Order.class));\n```\n\nTo assert nothing unexpected happened, use `verifyNoMoreInteractions(mock)`. With **JUnit 5** the cleanest setup is `@ExtendWith(MockitoExtension.class)` plus `@Mock` on fields and `@InjectMocks` on the object under test:\n\n```java\n@ExtendWith(MockitoExtension.class)\nclass OrderServiceTest {\n    @Mock PaymentGateway gateway;\n    @InjectMocks OrderService service;   // gateway is injected here\n\n    @Test void chargesOnce() {\n        when(gateway.charge(100)).thenReturn(true);\n        service.placeOrder(new Order(100));\n        verify(gateway).charge(100);\n    }\n}\n```\n\nTo capture the argument that was passed, use an `ArgumentCaptor`:\n\n```java\nArgumentCaptor<Order> cap = ArgumentCaptor.forClass(Order.class);\nverify(repo).save(cap.capture());\nassertEquals(100, cap.getValue().total());\n```\n\n> [!tip] **Stub behavior, verify interactions — but not both.** Stubbing a call with `when` and also `verify`-ing it is usually redundant (an \"over-specified\" test). Don't assert the same method twice, once as input and once as output.\n\n> [!warn] Call `verify` before assertions and focus on the real behavior under test. Too many `verify`s make a test brittle: an innocent refactor in production code breaks the test. Prefer verifying **state** when you can, and verify **interaction** only when you must."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l279-mcq-default",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir mock'un henüz stub'lanmamış, `String` döndüren bir metodu çağrıldığında ne olur?", "en": "What happens when you call an un-stubbed method on a mock that returns a `String`?" },
+      "code": "MyService svc = mock(MyService.class);\nString result = svc.lookup(\"x\");  // never stubbed",
+      "options": [
+        { "id": "a", "text": { "tr": "Mockito bir istisna fırlatır", "en": "Mockito throws an exception" } },
+        { "id": "b", "text": { "tr": "`null` döner", "en": "It returns `null`" } },
+        { "id": "c", "text": { "tr": "Boş string `\"\"` döner", "en": "It returns the empty string `\"\"`" } },
+        { "id": "d", "text": { "tr": "Gerçek metot gövdesi çalışır", "en": "The real method body runs" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Mockito stub'lanmamış çağrılarda istisna atmaz; tip için varsayılan değeri döndürür. Referans tipler (String dahil) için bu `null`'dır; `int` için `0`, `boolean` için `false`, koleksiyonlar için boş koleksiyondur.", "en": "Mockito does not throw on un-stubbed calls; it returns the type's default. For reference types (including String) that is `null`; it is `0` for `int`, `false` for `boolean`, and an empty collection for collection return types." }
+    },
+    {
+      "id": "l279-mcq-stub-vs-mock",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir stub ile bir mock arasındaki temel ayrım nedir?", "en": "What is the key distinction between a stub and a mock?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Stub daha hızlıdır; mock daha yavaştır", "en": "A stub is faster; a mock is slower" } },
+        { "id": "b", "text": { "tr": "Stub sadece hazır cevaplar verir; mock ek olarak üzerindeki çağrıların doğrulanmasına (verify) izin verir", "en": "A stub only provides canned answers; a mock additionally lets you verify the calls made on it" } },
+        { "id": "c", "text": { "tr": "Stub yalnızca arayüzler için, mock yalnızca sınıflar için çalışır", "en": "A stub only works for interfaces, a mock only for classes" } },
+        { "id": "d", "text": { "tr": "Aralarında hiçbir fark yoktur; eş anlamlıdırlar", "en": "There is no difference; they are synonyms" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bir stub testin akışına girdi sağlar (önceden ayarlanmış dönüş değerleri). Bir mock bunu yapabilir ama asıl amacı *etkileşimleri doğrulamaktır*: hangi metodun, kaç kez, hangi argümanlarla çağrıldığını verify() ile kontrol edersin.", "en": "A stub feeds input into the flow (pre-canned return values). A mock can do that too, but its real purpose is *verifying interactions*: with verify() you check which method was called, how many times, and with which arguments." }
+    },
+    {
+      "id": "l279-predict-stub",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program elle yazılmış bir test double (stub) kullanıyor — tam olarak Mockito'nun otomatikleştirdiği fikir. Çıktısı nedir?", "en": "This program uses a hand-written test double (a stub) — exactly the idea Mockito automates. What does it print?" },
+      "code": "import java.util.*;\n\ninterface PaymentGateway {\n    boolean charge(int amount);\n}\n\nclass OrderService {\n    private final PaymentGateway gateway;\n    OrderService(PaymentGateway gateway) { this.gateway = gateway; }\n    String placeOrder(int amount) {\n        return gateway.charge(amount) ? \"PAID\" : \"DECLINED\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        // A stub: returns a canned answer (true only for 100) and records calls.\n        List<Integer> calls = new ArrayList<>();\n        PaymentGateway stub = amount -> {\n            calls.add(amount);\n            return amount == 100;\n        };\n        OrderService service = new OrderService(stub);\n        System.out.println(service.placeOrder(100));\n        System.out.println(service.placeOrder(40));\n        System.out.println(\"calls=\" + calls);\n    }\n}",
+      "expected": "PAID\nDECLINED\ncalls=[100, 40]",
+      "explanation": { "tr": "Lambda, `PaymentGateway` arayüzünün elle yazılmış bir test ikizidir. `charge(100)` true döndüğü için ilk sipariş PAID, `charge(40)` false döndüğü için ikincisi DECLINED olur. `calls` listesi her iki çağrıyı sırayla kaydeder — Mockito'nun arka planda etkileşimleri takip etmesinin manuel karşılığı.", "en": "The lambda is a hand-written test double for the `PaymentGateway` interface. Since `charge(100)` returns true the first order is PAID; since `charge(40)` returns false the second is DECLINED. The `calls` list records both invocations in order — the manual equivalent of how Mockito tracks interactions behind the scenes." }
+    },
+    {
+      "id": "l279-fix-matchers",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu stub satırı çalışma anında `InvalidUseOfMatchersException` fırlatıyor. Mockito kuralına uyacak şekilde düzelt.", "en": "This stubbing line throws `InvalidUseOfMatchersException` at runtime. Fix it so it obeys the Mockito rule." },
+      "code": "when(repo.update(anyLong(), \"Ada\")).thenReturn(true);",
+      "options": [
+        { "id": "a", "text": { "tr": "when(repo.update(anyLong(), eq(\"Ada\"))).thenReturn(true);", "en": "when(repo.update(anyLong(), eq(\"Ada\"))).thenReturn(true);" } },
+        { "id": "b", "text": { "tr": "when(repo.update(1L, \"Ada\")).thenReturn(true());", "en": "when(repo.update(1L, \"Ada\")).thenReturn(true());" } },
+        { "id": "c", "text": { "tr": "verify(repo.update(anyLong(), \"Ada\"));", "en": "verify(repo.update(anyLong(), \"Ada\"));" } },
+        { "id": "d", "text": { "tr": "when(repo.update(anyLong(), any())).thenReturn();", "en": "when(repo.update(anyLong(), any())).thenReturn();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Kural: bir çağrıda *bir* argüman matcher ise *tüm* argümanlar matcher olmalıdır. `anyLong()` bir matcher, `\"Ada\"` ise ham değerdir; bu yüzden ham değeri `eq(\"Ada\")` ile sarmalarsın. Seçenek (b) hâlâ ham değer karıştırır ve `true()` geçersizdir; (d) `thenReturn` için değer vermez.", "en": "The rule: if *one* argument in a call is a matcher, *all* arguments must be matchers. `anyLong()` is a matcher while `\"Ada\"` is a raw value, so you wrap the raw value in `eq(\"Ada\")`. Option (b) still mixes a raw value and `true()` is invalid; (d) gives `thenReturn` no value." }
+    },
+    {
+      "id": "l279-fill-annotations",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "JUnit 5 + Mockito kurulumunu tamamla: uzantı, bağımlılık alanı anotasyonu ve test edilen nesneye enjeksiyon anotasyonu.", "en": "Complete the JUnit 5 + Mockito setup: the extension, the dependency-field annotation, and the injection annotation on the object under test." },
+      "code": "@ExtendWith({{0}}.class)\nclass OrderServiceTest {\n    @{{1}} PaymentGateway gateway;\n    @{{2}} OrderService service;\n}",
+      "blanks": [
+        { "accepted": ["MockitoExtension"], "width": 18 },
+        { "accepted": ["Mock"], "width": 12 },
+        { "accepted": ["InjectMocks"], "width": 14 }
+      ],
+      "hint": { "tr": "Uzantı JUnit 5'i Mockito'ya bağlar; bir anotasyon mock alanları işaretler, diğeri mock'ları test edilen nesneye enjekte eder.", "en": "The extension wires JUnit 5 to Mockito; one annotation marks the mock fields, the other injects the mocks into the object under test." },
+      "explanation": { "tr": "`@ExtendWith(MockitoExtension.class)` Mockito anotasyonlarını her testten önce işler. `@Mock` her alan için bir mock oluşturur; `@InjectMocks` bu mock'ları `OrderService`'in yapıcısına/alanlarına enjekte eder — böylece elle `new` çağırman gerekmez.", "en": "`@ExtendWith(MockitoExtension.class)` processes the Mockito annotations before each test. `@Mock` creates a mock for each field; `@InjectMocks` injects those mocks into `OrderService`'s constructor/fields, so you don't have to `new` it up by hand." }
+    },
+    {
+      "id": "l279-code-mocking",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Mockito gerçekte ne yapar? Bir test double'ı elle yaz. `OrderService.checkout(amount)`: `gateway.charge(amount)` true ise \"OK\" döndürmeli, aksi halde \"FAIL\". Test ettiğin sınıfı tamamla; verilen test, charge'ı stub'layan ve çağrıyı doğrulayan bir test double kullanır.", "en": "What does Mockito actually do? Write a test double by hand. `OrderService.checkout(amount)` must return \"OK\" if `gateway.charge(amount)` is true, otherwise \"FAIL\". Complete the class under test; the provided test uses a hand-written double that stubs charge and verifies the call." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\ninterface PaymentGateway {\n    boolean charge(int amount);\n}\n\npublic class Solution {\n    private final PaymentGateway gateway;\n\n    public Solution(PaymentGateway gateway) {\n        this.gateway = gateway;\n    }\n\n    public String checkout(int amount) {\n        // TODO: charge the gateway; return \"OK\" if it succeeds, else \"FAIL\"\n        return \"\";\n    }\n}\n",
+      "solution": "import java.util.*;\n\ninterface PaymentGateway {\n    boolean charge(int amount);\n}\n\npublic class Solution {\n    private final PaymentGateway gateway;\n\n    public Solution(PaymentGateway gateway) {\n        this.gateway = gateway;\n    }\n\n    public String checkout(int amount) {\n        return gateway.charge(amount) ? \"OK\" : \"FAIL\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    // A hand-written mock: stubs the answer AND records interactions,\n    // which is exactly what Mockito generates for you at runtime.\n    static class GatewayMock implements PaymentGateway {\n        boolean stubbedAnswer;\n        List<Integer> chargedAmounts = new ArrayList<>();\n        GatewayMock(boolean answer) { this.stubbedAnswer = answer; }\n        @Override public boolean charge(int amount) {\n            chargedAmounts.add(amount);\n            return stubbedAnswer;\n        }\n    }\n\n    @Test\n    void returnsOkWhenChargeSucceeds() {\n        GatewayMock gateway = new GatewayMock(true);   // stub: charge -> true\n        Solution service = new Solution(gateway);\n        assertEquals(\"OK\", service.checkout(250));\n        // verify the interaction happened exactly once with the right argument\n        assertEquals(List.of(250), gateway.chargedAmounts);\n    }\n\n    @Test\n    void returnsFailWhenChargeDeclines() {\n        GatewayMock gateway = new GatewayMock(false);  // stub: charge -> false\n        Solution service = new Solution(gateway);\n        assertEquals(\"FAIL\", service.checkout(99));\n        assertEquals(1, gateway.chargedAmounts.size());\n    }\n}\n",
+      "hint": { "tr": "Yapıcıyla enjekte edilen `gateway`'i çağır: `gateway.charge(amount)`. Sonucuna göre bir ternary ile \"OK\" veya \"FAIL\" döndür.", "en": "Call the injected `gateway`: `gateway.charge(amount)`. Return \"OK\" or \"FAIL\" with a ternary based on the result." },
+      "explanation": { "tr": "`checkout`, enjekte edilen bağımlılığı çağırır ve sonucuna göre dallanır. Test, gerçek bir ödeme ağ geçidi yerine elle yazılmış bir double kullanır: dönüş değerini *stub'lar* (`stubbedAnswer`) ve çağrıları *kaydeder* (`chargedAmounts`) — Mockito'nun `mock()`, `when().thenReturn()` ve `verify()` ile otomatik yaptığı şeyin tam karşılığıdır. Bağımlılığı yapıcıyla enjekte etmek (constructor injection) test edilebilirliğin anahtarıdır.", "en": "`checkout` calls the injected dependency and branches on the result. The test uses a hand-written double instead of a real payment gateway: it *stubs* the return value (`stubbedAnswer`) and *records* the calls (`chargedAmounts`) — exactly what Mockito does automatically with `mock()`, `when().thenReturn()` and `verify()`. Injecting the dependency through the constructor (constructor injection) is the key to testability." }
+    }
+  ]
+}

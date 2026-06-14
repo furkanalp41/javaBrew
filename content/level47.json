@@ -1,0 +1,109 @@
+{
+  "id": 47,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Çok biçimliliğin (polymorphism) ne olduğunu ve neden faydalı olduğunu açıklamak", "en": "Explain what polymorphism is and why it is useful" },
+    { "tr": "Dinamik gönderim (dynamic dispatch) ile metotların çalışma anında nasıl seçildiğini anlamak", "en": "Understand how methods are selected at runtime via dynamic dispatch" },
+    { "tr": "Üst tip referansı üzerinden çalışan kod yazıp davranışı alt sınıflara devretmek", "en": "Write code against a supertype reference and delegate behavior to subclasses" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Çok Biçimlilik Nedir?", "en": "What Is Polymorphism?" },
+      "body": {
+        "tr": "**Çok biçimlilik** (polymorphism, \"çok şekillilik\"), aynı kodun farklı nesne tipleriyle çalışıp her tip için **doğru** davranışı sergileyebilmesidir. Bir üst tip (superclass veya interface) referansı, o tipin herhangi bir alt tipinin nesnesini tutabilir.\n\n```java\nclass Animal {\n    String sound() { return \"...\"; }\n}\nclass Dog extends Animal {\n    @Override String sound() { return \"Woof\"; }\n}\nclass Cat extends Animal {\n    @Override String sound() { return \"Meow\"; }\n}\n\nAnimal a = new Dog();   // üst tip referansı, alt tip nesnesi\nSystem.out.println(a.sound());  // \"Woof\"\n```\n\nBurada `a`'nın **derleme-anı tipi** (compile-time / static type) `Animal`'dır, ama **çalışma-anı tipi** (runtime / dynamic type) `Dog`'dur. `a.sound()` çağrıldığında JVM, nesnenin gerçek tipine bakarak `Dog.sound()`'u çalıştırır.\n\n> [!tip] Polimorfizm sayesinde `Animal` üzerinden yazılan kod, gelecekte eklenecek `Cow` veya `Sheep` gibi sınıflarla **değişmeden** çalışmaya devam eder.",
+        "en": "**Polymorphism** (\"many shapes\") means the same code can work with different object types and exhibit the **correct** behavior for each one. A supertype reference (a superclass or interface) can hold an object of any of its subtypes.\n\n```java\nclass Animal {\n    String sound() { return \"...\"; }\n}\nclass Dog extends Animal {\n    @Override String sound() { return \"Woof\"; }\n}\nclass Cat extends Animal {\n    @Override String sound() { return \"Meow\"; }\n}\n\nAnimal a = new Dog();   // supertype reference, subtype object\nSystem.out.println(a.sound());  // \"Woof\"\n```\n\nHere the **compile-time (static) type** of `a` is `Animal`, but its **runtime (dynamic) type** is `Dog`. When `a.sound()` is called, the JVM looks at the object's actual type and runs `Dog.sound()`.\n\n> [!tip] Thanks to polymorphism, code written against `Animal` keeps working **unchanged** with future classes such as `Cow` or `Sheep`."
+      }
+    },
+    {
+      "heading": { "tr": "Dinamik Gönderim (Dynamic Dispatch)", "en": "Dynamic Dispatch" },
+      "body": {
+        "tr": "Bir **instance metodu** çağırdığında, hangi gerçek metodun çalışacağına **çalışma anında**, referansın gösterdiği nesnenin tipine göre karar verilir. Buna **dinamik gönderim** (dynamic dispatch) veya geç bağlama (late binding) denir.\n\nÖnemli kural: gönderim **nesnenin tipine** bakar, **referansın bildirilen tipine** değil.\n\n```java\nAnimal[] zoo = { new Dog(), new Cat(), new Animal() };\nfor (Animal x : zoo) {\n    System.out.println(x.sound());  // Woof, Meow, ...\n}\n```\n\nÜç farklı `sound()` gövdesi, tek bir döngüden, hiç `if`/`instanceof` olmadan çağrılır. Eklenen her yeni `Animal` alt sınıfı bu döngüyü kullanmaya devam eder.\n\nDinamik gönderimin geçerli olduğu ve **olmadığı** durumlar:\n\n| Üye türü | Gönderim | Neye göre |\n|---|---|---|\n| `instance` metot (override edilebilir) | **dinamik** | nesnenin runtime tipi |\n| `static` metot | statik | referansın derleme-anı tipi |\n| alan (field) | statik | referansın derleme-anı tipi |\n| `private` / `final` metot | statik | derleme-anında çözülür |\n\n> [!warn] Alanlar (fields) override **edilmez**, gizlenir (hiding). `Animal a = new Dog(); a.name` ifadesi her zaman `Animal`'daki `name` alanını okur — alt sınıf aynı adlı bir alan tanımlasa bile.\n\n> [!note] `static` metotlar override edilmez, **gizlenir** (method hiding). Statik bir metodu referansın derleme-anı tipi belirler; bu yüzden statik metotları örnek referansı yerine `SinifAdi.metot()` biçiminde çağırmak daha açıktır.",
+        "en": "When you call an **instance method**, which actual method runs is decided **at runtime**, based on the type of the object the reference points to. This is called **dynamic dispatch** (or late binding).\n\nThe key rule: dispatch looks at the **object's type**, not the **declared type of the reference**.\n\n```java\nAnimal[] zoo = { new Dog(), new Cat(), new Animal() };\nfor (Animal x : zoo) {\n    System.out.println(x.sound());  // Woof, Meow, ...\n}\n```\n\nThree different `sound()` bodies are invoked from a single loop, with no `if`/`instanceof` at all. Every new `Animal` subclass you add keeps using this loop.\n\nWhere dynamic dispatch applies and where it does **not**:\n\n| Member kind | Dispatch | Based on |\n|---|---|---|\n| `instance` method (overridable) | **dynamic** | object's runtime type |\n| `static` method | static | reference's compile-time type |\n| field | static | reference's compile-time type |\n| `private` / `final` method | static | resolved at compile time |\n\n> [!warn] Fields are **not** overridden, they are hidden. `Animal a = new Dog(); a.name` always reads the `name` field declared in `Animal` — even if the subclass declares a field with the same name.\n\n> [!note] `static` methods are not overridden, they are **hidden** (method hiding). A static method is resolved by the reference's compile-time type, so it is clearer to call static methods as `ClassName.method()` rather than through an instance reference."
+      }
+    },
+    {
+      "heading": { "tr": "Polimorfizmi Kullanmak: Tipe Göre Kod Yazma", "en": "Using Polymorphism: Programming to a Type" },
+      "body": {
+        "tr": "Polimorfizmin asıl gücü, kodu **somut sınıflara değil, üst tipe** göre yazmaktır. Bir metot parametresi olarak `Animal` alırsan, çağıran taraf herhangi bir `Animal` alt tipini geçebilir; metodun gövdesini hiç değiştirmen gerekmez.\n\n```java\nstatic String describe(Animal animal) {\n    return \"It says \" + animal.sound();\n}\n\ndescribe(new Dog());  // \"It says Woof\"\ndescribe(new Cat());  // \"It says Meow\"\n```\n\nBu yaklaşım, uzun `if (x instanceof Dog) ... else if (x instanceof Cat) ...` zincirlerinin yerini alır. Yeni bir tip eklemek, yeni bir `else if` eklemek yerine yalnızca yeni bir alt sınıf yazmak demektir — açık/kapalı ilkesine (open/closed) uygun, bakımı kolay kod.\n\n> [!tip] Bazen alt tipin özel davranışına erişmen gerekir. O zaman `instanceof` ile kontrol edip **pattern matching** (Java 16+) ile temiz bir şekilde dönüştürebilirsin:\n>\n> ```java\n> if (animal instanceof Dog dog) {\n>     dog.fetch();   // sadece Dog'a özel\n> }\n> ```\n\n> [!note] `@Override` ek açıklaması zorunlu değildir ama her override'a eklemek iyi bir alışkanlıktır: yanlışlıkla yeni bir metot tanımladığında (örn. imza uyuşmazlığı) derleyici hata verir.",
+        "en": "The real power of polymorphism is writing code against the **supertype, not concrete classes**. If a method takes an `Animal` parameter, callers can pass any `Animal` subtype, and you never have to change the method body.\n\n```java\nstatic String describe(Animal animal) {\n    return \"It says \" + animal.sound();\n}\n\ndescribe(new Dog());  // \"It says Woof\"\ndescribe(new Cat());  // \"It says Meow\"\n```\n\nThis approach replaces long `if (x instanceof Dog) ... else if (x instanceof Cat) ...` chains. Adding a new type means writing a new subclass instead of adding a new `else if` — maintainable code that follows the open/closed principle.\n\n> [!tip] Sometimes you need a subtype's specific behavior. Then you can check with `instanceof` and convert cleanly using **pattern matching** (Java 16+):\n>\n> ```java\n> if (animal instanceof Dog dog) {\n>     dog.fetch();   // Dog-specific only\n> }\n> ```\n\n> [!note] The `@Override` annotation is not required, but adding it to every override is a good habit: if you accidentally declare a new method (e.g. a signature mismatch), the compiler reports an error."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l47-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir instance metot çağrısında, çalışacak gerçek metot neye göre seçilir?", "en": "When calling an instance method, what determines which actual method runs?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Referansın derleme-anı (bildirilen) tipine göre", "en": "By the reference's compile-time (declared) type" } },
+        { "id": "b", "text": { "tr": "Nesnenin çalışma-anı (gerçek) tipine göre", "en": "By the object's runtime (actual) type" } },
+        { "id": "c", "text": { "tr": "Her zaman üst sınıftaki sürüm seçilir", "en": "The superclass version is always chosen" } },
+        { "id": "d", "text": { "tr": "Değişkenin tanımlandığı satıra göre", "en": "By the line where the variable is declared" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Instance metotlar dinamik gönderime tabidir: JVM, referansın bildirilen tipine değil, nesnenin gerçek (runtime) tipine bakarak override edilmiş sürümü çalıştırır.", "en": "Instance methods use dynamic dispatch: the JVM runs the overridden version based on the object's actual (runtime) type, not the reference's declared type." }
+    },
+    {
+      "id": "l47-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Shape {\n        String name() { return \"shape\"; }\n    }\n    static class Circle extends Shape {\n        @Override String name() { return \"circle\"; }\n    }\n    static class Square extends Shape {\n        @Override String name() { return \"square\"; }\n    }\n    public static void main(String[] args) {\n        Shape[] shapes = { new Circle(), new Square(), new Shape() };\n        for (Shape s : shapes) {\n            System.out.println(s.name());\n        }\n    }\n}\n",
+      "expected": "circle\nsquare\nshape",
+      "hint": { "tr": "Her eleman için, dizinin bildirilen tipi Shape olsa da, gerçek nesnenin name() metodu çalışır.", "en": "For each element, even though the array's declared type is Shape, the actual object's name() runs." },
+      "explanation": { "tr": "Dinamik gönderim nedeniyle her çağrı, elemanın gerçek tipine göre çözülür: Circle, Square ve düz Shape sırasıyla kendi sürümlerini çalıştırır.", "en": "Because of dynamic dispatch, each call resolves to the element's actual type: Circle, Square, and a plain Shape each run their own version." }
+    },
+    {
+      "id": "l47-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Alan gizleme (field hiding) ve metot override birlikte: bu program ne yazdırır?", "en": "Field hiding and method overriding together: what does this program print?" },
+      "code": "public class Main {\n    static class Base {\n        String tag = \"base-field\";\n        String label() { return \"base-method\"; }\n    }\n    static class Sub extends Base {\n        String tag = \"sub-field\";\n        @Override String label() { return \"sub-method\"; }\n    }\n    public static void main(String[] args) {\n        Base b = new Sub();\n        System.out.println(b.tag);\n        System.out.println(b.label());\n    }\n}\n",
+      "expected": "base-field\nsub-method",
+      "hint": { "tr": "Alanlar override edilmez (referansın tipine göre çözülür); metotlar override edilir (nesnenin tipine göre çözülür).", "en": "Fields are not overridden (resolved by the reference type); methods are overridden (resolved by the object type)." },
+      "explanation": { "tr": "b'nin bildirilen tipi Base olduğundan b.tag, Base'in alanını (base-field) okur — alanlar gizlenir, override edilmez. Ama b.label() dinamik gönderimle Sub'ın sürümünü (sub-method) çalıştırır.", "en": "Since b's declared type is Base, b.tag reads Base's field (base-field) — fields are hidden, not overridden. But b.label() runs Sub's version (sub-method) via dynamic dispatch." }
+    },
+    {
+      "id": "l47-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "describe metodu yalnızca tek bir tip için çalışıyor ve her yeni şekil için bir else if eklemek gerekiyor. Polimorfizmi kullanan en iyi düzeltme hangisi?", "en": "The describe method works for only one type and needs a new else if for every new shape. Which fix best uses polymorphism?" },
+      "code": "static String describe(Shape s) {\n    if (s instanceof Circle) {\n        return \"area=\" + ((Circle) s).area();\n    }\n    return \"unknown\";\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return \"area=\" + s.area();  // area() Shape'te bildirilir, alt sınıflar override eder", "en": "return \"area=\" + s.area();  // area() declared in Shape, overridden by subclasses" } },
+        { "id": "b", "text": { "tr": "if (s instanceof Circle) { ... } else if (s instanceof Square) { ... } else if (s instanceof Triangle) { ... }", "en": "if (s instanceof Circle) { ... } else if (s instanceof Square) { ... } else if (s instanceof Triangle) { ... }" } },
+        { "id": "c", "text": { "tr": "return \"area=\" + ((Object) s).area();", "en": "return \"area=\" + ((Object) s).area();" } },
+        { "id": "d", "text": { "tr": "return \"area=\" + Shape.area(s);  // static metot olarak çağır", "en": "return \"area=\" + Shape.area(s);  // call as a static method" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "area() metodunu Shape'te bildirip alt sınıflarda override edersek, s.area() dinamik gönderimle doğru sürümü çalıştırır. instanceof zincirine ve cast'lere gerek kalmaz; yeni şekiller kodu değiştirmeden çalışır.", "en": "By declaring area() in Shape and overriding it in subclasses, s.area() runs the right version via dynamic dispatch. No instanceof chain or casts are needed, and new shapes work without changing this code." }
+    },
+    {
+      "id": "l47-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Üst tip referansı, alt tip nesnesi ve override. Boşlukları doldur.", "en": "Supertype reference, subtype object, and override. Fill in the blanks." },
+      "code": "class Animal {\n    String sound() { return \"...\"; }\n}\nclass Dog extends Animal {\n    {{0}}\n    String sound() { return \"Woof\"; }\n}\n\nAnimal a = new {{1}}();\nString s = a.sound();   // s == \"Woof\"",
+      "blanks": [
+        { "accepted": ["@Override"], "width": 12 },
+        { "accepted": ["Dog"], "width": 8 }
+      ],
+      "hint": { "tr": "İlk boşluk, üst sınıf metodunu doğru biçimde geçersiz kıldığını derleyiciye doğrulatan ek açıklamadır. İkincisi, davranışı 'Woof' veren alt sınıftır.", "en": "The first blank is the annotation that makes the compiler verify you correctly override the superclass method. The second is the subclass whose behavior yields 'Woof'." },
+      "explanation": { "tr": "@Override, sound() metodunu doğru override ettiğini garanti eder. a'nın gerçek tipi Dog olduğundan, a.sound() dinamik gönderimle \"Woof\" döndürür.", "en": "@Override guarantees you correctly override sound(). Since a's actual type is Dog, a.sound() returns \"Woof\" via dynamic dispatch." }
+    },
+    {
+      "id": "l47-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir Shape üst sınıfı (area() metodu 0.0 döndürür) ile Circle ve Rectangle alt sınıflarını tamamla; sonra totalArea(Shape[]) tüm alanları polimorfik olarak toplasın. Hiç instanceof kullanma.", "en": "Complete a Shape superclass (area() returns 0.0) with Circle and Rectangle subclasses; then totalArea(Shape[]) must sum all areas polymorphically. Do not use instanceof." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static class Shape {\n        double area() {\n            // TODO: return 0.0 by default\n            return -1;\n        }\n    }\n    static class Circle extends Shape {\n        final double r;\n        Circle(double r) { this.r = r; }\n        // TODO: override area() => 3.0 * r * r  (use 3.0 as pi)\n    }\n    static class Rectangle extends Shape {\n        final double w, h;\n        Rectangle(double w, double h) { this.w = w; this.h = h; }\n        // TODO: override area() => w * h\n    }\n\n    static double totalArea(Shape[] shapes) {\n        // TODO: sum area() of every shape using dynamic dispatch\n        return -1;\n    }\n}\n",
+      "solution": "public class Solution {\n    static class Shape {\n        double area() {\n            return 0.0;\n        }\n    }\n    static class Circle extends Shape {\n        final double r;\n        Circle(double r) { this.r = r; }\n        @Override double area() { return 3.0 * r * r; }\n    }\n    static class Rectangle extends Shape {\n        final double w, h;\n        Rectangle(double w, double h) { this.w = w; this.h = h; }\n        @Override double area() { return w * h; }\n    }\n\n    static double totalArea(Shape[] shapes) {\n        double sum = 0.0;\n        for (Shape s : shapes) {\n            sum += s.area();\n        }\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void circleArea() {\n        assertEquals(12.0, new Solution.Circle(2.0).area(), 1e-9);\n    }\n    @Test\n    void rectangleArea() {\n        assertEquals(6.0, new Solution.Rectangle(2.0, 3.0).area(), 1e-9);\n    }\n    @Test\n    void plainShapeAreaIsZero() {\n        assertEquals(0.0, new Solution.Shape().area(), 1e-9);\n    }\n    @Test\n    void totalIsPolymorphic() {\n        Solution.Shape[] shapes = {\n            new Solution.Circle(2.0),     // 12.0\n            new Solution.Rectangle(2.0, 3.0), // 6.0\n            new Solution.Shape()          // 0.0\n        };\n        assertEquals(18.0, Solution.totalArea(shapes), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "Her alt sınıfta @Override double area() { ... } yaz. totalArea içinde for-each ile s.area() topla; JVM her eleman için doğru sürümü seçer.", "en": "In each subclass write @Override double area() { ... }. In totalArea, sum s.area() with a for-each; the JVM picks the right version per element." },
+      "explanation": { "tr": "area() Shape'te bildirildiği için totalArea, dizinin gerçek tipini bilmeden çalışır. Her s.area() çağrısı dinamik gönderimle ilgili alt sınıfın sürümüne gider; toplam 12.0 + 6.0 + 0.0 = 18.0 olur.", "en": "Because area() is declared in Shape, totalArea works without knowing each element's actual type. Each s.area() call dispatches to the relevant subclass version; the total is 12.0 + 6.0 + 0.0 = 18.0." }
+    }
+  ]
+}

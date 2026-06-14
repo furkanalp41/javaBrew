@@ -1,0 +1,112 @@
+{
+  "id": 10,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "String'in neden değişmez (immutable) olduğunu açıklayabilmek", "en": "Explain why String is immutable" },
+    { "tr": "String literal'leri ile new String() arasındaki farkı ve string havuzunu (string pool) tanımak", "en": "Recognize the difference between string literals and new String(), and the string pool" },
+    { "tr": "String içeriğini == yerine equals() ile karşılaştırmayı öğrenmek", "en": "Learn to compare String content with equals() instead of ==" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "String Değişmezdir", "en": "Strings Are Immutable" },
+      "body": {
+        "tr": "Java'da `String` bir **değişmez (immutable)** sınıftır: bir `String` nesnesi oluşturulduktan sonra içindeki karakterler **asla değişmez**. `toUpperCase()`, `replace()`, `concat()` veya `+` gibi her işlem mevcut nesneyi değiştirmek yerine **yeni bir String nesnesi** döndürür.\n\n```java\nString s = \"hello\";\ns.toUpperCase();          // sonuç kullanılmadı, atılır\nSystem.out.println(s);     // hâlâ \"hello\"\n\nString upper = s.toUpperCase(); // yeni nesneyi yakala\nSystem.out.println(upper); // \"HELLO\"\n```\n\nYeni başlayanların en sık yaptığı hata, `s.toUpperCase();` çağırıp `s`'in değişmesini beklemektir. Değişmez bir tipte dönen değeri **yakalaman gerekir**.\n\n> [!tip] Değişmezliğin avantajları: thread-safe (iş parçacığı güvenli) olması, güvenle paylaşılabilmesi ve `HashMap` anahtarı olarak güvenle kullanılabilmesidir.\n\n> [!ej 17] Effective Java Madde 17: Değişebilirliği en aza indir. `String`, JDK'nin değişmez tasarımının bir örneğidir; sınıf `final`'dır, tüm alanlar `private final`'dır ve durumu değiştiren hiçbir metot yoktur. Kendi değer tiplerini de mümkün olduğunca değişmez tasarla.",
+        "en": "In Java, `String` is an **immutable** class: once a `String` object is created, its characters **never change**. Every operation such as `toUpperCase()`, `replace()`, `concat()`, or `+` returns a **brand-new String object** instead of modifying the existing one.\n\n```java\nString s = \"hello\";\ns.toUpperCase();          // result is unused, thrown away\nSystem.out.println(s);     // still \"hello\"\n\nString upper = s.toUpperCase(); // capture the new object\nSystem.out.println(upper); // \"HELLO\"\n```\n\nThe most common beginner mistake is calling `s.toUpperCase();` and expecting `s` to change. With an immutable type you **must capture** the returned value.\n\n> [!tip] Benefits of immutability: it is thread-safe, can be shared freely, and can be used safely as a `HashMap` key.\n\n> [!ej 17] Effective Java Item 17: Minimize mutability. `String` is a showcase of the JDK's immutable design; the class is `final`, all fields are `private final`, and there is no method that mutates its state. Design your own value types to be immutable whenever you can."
+      }
+    },
+    {
+      "heading": { "tr": "String Havuzu (Pool) ve new String()", "en": "The String Pool and new String()" },
+      "body": {
+        "tr": "JVM, bellekten tasarruf etmek için **string havuzu (string pool)** tutar. Aynı içeriğe sahip iki **literal** aynı nesneyi paylaşır:\n\n```java\nString a = \"java\";\nString b = \"java\";\nSystem.out.println(a == b); // true — ikisi de havuzdaki aynı nesne\n```\n\nAma `new String(\"...\")` her zaman **yeni** bir nesne (heap'te) oluşturur ve havuzu atlar:\n\n```java\nString c = new String(\"java\");\nSystem.out.println(a == c);        // false — farklı nesneler\nSystem.out.println(a.equals(c));   // true  — aynı içerik\n```\n\n| İfade | Nesne nerede? | == sonucu |\n|---|---|---|\n| `\"java\"` (literal) | string havuzu | aynı literal ile `true` |\n| `new String(\"java\")` | heap (yeni) | literal ile `false` |\n\n> [!note] `intern()` metodu bir String'in havuzdaki karşılığını döndürür, ama günlük kodda buna nadiren ihtiyaç duyarsın.\n\n> [!warn] `new String(\"...\")` neredeyse her zaman gereksizdir: fazladan nesne yaratır ve havuzu atlar. Sadece literal yaz: `String c = \"java\";`",
+        "en": "To save memory, the JVM keeps a **string pool**. Two **literals** with the same content share the same object:\n\n```java\nString a = \"java\";\nString b = \"java\";\nSystem.out.println(a == b); // true — both are the same pooled object\n```\n\nBut `new String(\"...\")` always creates a **new** object (on the heap) and bypasses the pool:\n\n```java\nString c = new String(\"java\");\nSystem.out.println(a == c);        // false — different objects\nSystem.out.println(a.equals(c));   // true  — same content\n```\n\n| Expression | Where is the object? | == result |\n|---|---|---|\n| `\"java\"` (literal) | string pool | `true` with same literal |\n| `new String(\"java\")` | heap (new) | `false` vs literal |\n\n> [!note] The `intern()` method returns a String's pooled counterpart, but you rarely need it in everyday code.\n\n> [!warn] `new String(\"...\")` is almost always pointless: it creates an extra object and skips the pool. Just write the literal: `String c = \"java\";`"
+      }
+    },
+    {
+      "heading": { "tr": "== vs equals(): İçerik Karşılaştırma", "en": "== vs equals(): Comparing Content" },
+      "body": {
+        "tr": "Bu, mülakatların klasik sorusudur. `==` operatörü **referansları** (nesnenin bellekteki kimliğini) karşılaştırır; `equals()` ise **içeriği** karşılaştırır.\n\n```java\nString x = new String(\"hi\");\nString y = new String(\"hi\");\nSystem.out.println(x == y);       // false — iki farklı nesne\nSystem.out.println(x.equals(y));  // true  — aynı karakterler\n```\n\nString'lerin **eşitliğini** kontrol etmek istediğinde **her zaman `equals()`** kullan. `==`'in bazen `true` vermesi (literal'ler havuzu paylaştığı için) seni yanıltmasın; bu bir tesadüftür, güvenilir değildir.\n\nBüyük/küçük harf duyarsız karşılaştırma için `equalsIgnoreCase()` vardır:\n\n```java\nSystem.out.println(\"Java\".equalsIgnoreCase(\"JAVA\")); // true\n```\n\n> [!tip] `null` güvenli karşılaştırma için sabiti başa koy: `\"yes\".equals(input)`. Böylece `input` null olsa bile `NullPointerException` atılmaz.",
+        "en": "This is a classic interview question. The `==` operator compares **references** (the object's identity in memory); `equals()` compares **content**.\n\n```java\nString x = new String(\"hi\");\nString y = new String(\"hi\");\nSystem.out.println(x == y);       // false — two distinct objects\nSystem.out.println(x.equals(y));  // true  — same characters\n```\n\nWhen you want to check String **equality**, **always use `equals()`**. Do not let `==` sometimes returning `true` (because literals share the pool) mislead you; that is a coincidence, not something to rely on.\n\nFor case-insensitive comparison there is `equalsIgnoreCase()`:\n\n```java\nSystem.out.println(\"Java\".equalsIgnoreCase(\"JAVA\")); // true\n```\n\n> [!tip] For a null-safe comparison, put the constant first: `\"yes\".equals(input)`. That way you avoid a `NullPointerException` even when `input` is null."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l10-mcq-immutable",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "String değişmez (immutable) olduğuna göre, s.toUpperCase() çağrısı ne yapar?", "en": "Since String is immutable, what does calling s.toUpperCase() do?" },
+      "code": "String s = \"hello\";\ns.toUpperCase();",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "s'in içeriğini \"HELLO\" yapar", "en": "Changes s in place to \"HELLO\"" } },
+        { "id": "b", "text": { "tr": "Yeni bir String döndürür, s değişmez", "en": "Returns a new String; s is unchanged" } },
+        { "id": "c", "text": { "tr": "Derleme hatası verir", "en": "Causes a compile error" } },
+        { "id": "d", "text": { "tr": "s'i null yapar", "en": "Sets s to null" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "String metotları mevcut nesneyi asla değiştirmez; yeni bir String döndürür. Dönen değer yakalanmadığı için burada atılır ve s hâlâ \"hello\"dur.", "en": "String methods never modify the existing object; they return a new String. Here the returned value is not captured, so it is discarded and s is still \"hello\"." }
+    },
+    {
+      "id": "l10-predict-pool",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String a = \"java\";\n        String b = \"java\";\n        String c = new String(\"java\");\n        System.out.println(a == b);\n        System.out.println(a == c);\n        System.out.println(a.equals(c));\n    }\n}\n",
+      "expected": "true\nfalse\ntrue",
+      "hint": { "tr": "Literal'ler havuzu paylaşır; new String() yeni nesne yaratır; equals() içeriği karşılaştırır.", "en": "Literals share the pool; new String() makes a new object; equals() compares content." },
+      "explanation": { "tr": "a ve b aynı havuz nesnesidir (true). c, new ile yaratıldığı için farklı bir nesnedir (false). Ama içerikleri aynı olduğundan equals() true döner.", "en": "a and b are the same pooled object (true). c is a different object because it was made with new (false). But their content is identical, so equals() returns true." }
+    },
+    {
+      "id": "l10-fixbug-equals",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Kullanıcı girdisi \"yes\" olsa bile bu kod doğru çalışmıyor. Hangi düzeltme doğru?", "en": "Even when the user input is \"yes\", this code does not work correctly. Which fix is right?" },
+      "code": "String input = new String(\"yes\");\nif (input == \"yes\") {\n    System.out.println(\"confirmed\");\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "if (input.equals(\"yes\"))", "en": "if (input.equals(\"yes\"))" } },
+        { "id": "b", "text": { "tr": "if (input = \"yes\")", "en": "if (input = \"yes\")" } },
+        { "id": "c", "text": { "tr": "if (input === \"yes\")", "en": "if (input === \"yes\")" } },
+        { "id": "d", "text": { "tr": "if (input != \"yes\")", "en": "if (input != \"yes\")" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "== referansları karşılaştırır ve new String() farklı bir nesne yarattığı için false döner. İçeriği karşılaştırmak için equals() kullanılır. Java'da === yoktur ve = bir atamadır.", "en": "== compares references and returns false because new String() created a different object. Use equals() to compare content. Java has no === operator, and = is an assignment." }
+    },
+    {
+      "id": "l10-fill-compare",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İçeriği karşılaştırmak için (büyük/küçük harf duyarlı ve duyarsız) doğru metotları yaz.", "en": "Write the correct methods to compare content (case-sensitive and case-insensitive)." },
+      "code": "boolean same = \"Java\".{{0}}(\"Java\");\nboolean loose = \"Java\".{{1}}(\"JAVA\");",
+      "blanks": [
+        { "accepted": ["equals"], "width": 16 },
+        { "accepted": ["equalsIgnoreCase"], "width": 18 }
+      ],
+      "hint": { "tr": "Biri tam içerik eşitliğini, diğeri harf büyüklüğünü göz ardı eden eşitliği kontrol eder.", "en": "One checks exact content equality, the other checks equality while ignoring letter case." },
+      "explanation": { "tr": "equals() karakterleri birebir karşılaştırır; equalsIgnoreCase() büyük/küçük harf farkını yok sayar. İkisi de boolean döner.", "en": "equals() compares characters exactly; equalsIgnoreCase() ignores case differences. Both return a boolean." }
+    },
+    {
+      "id": "l10-predict-concat",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String s = \"ab\";\n        String t = s.concat(\"cd\");\n        System.out.println(s);\n        System.out.println(t);\n        System.out.println(s.length() + \" \" + t.length());\n    }\n}\n",
+      "expected": "ab\nabcd\n2 4",
+      "hint": { "tr": "concat() s'i değiştirmez; yeni bir String döndürür.", "en": "concat() does not change s; it returns a new String." },
+      "explanation": { "tr": "String değişmez olduğu için s hâlâ \"ab\"dir (uzunluk 2). concat() yeni \"abcd\" String'ini döndürür ve t'ye atanır (uzunluk 4).", "en": "Because String is immutable, s is still \"ab\" (length 2). concat() returns a new \"abcd\" String assigned to t (length 4)." }
+    },
+    {
+      "id": "l10-code-normalize",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir String alıp baştaki/sondaki boşlukları temizleyip büyük harfe çeviren normalize(String) metodunu tamamla. Örn: \"  hello \" -> \"HELLO\".", "en": "Complete normalize(String) that trims leading/trailing whitespace and uppercases the input. e.g. \"  hello \" -> \"HELLO\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String normalize(String input) {\n        // TODO: boşlukları kırp ve büyük harfe çevir\n        return input;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String normalize(String input) {\n        return input.trim().toUpperCase();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void trimsAndUppercases() {\n        assertEquals(\"HELLO\", Solution.normalize(\"  hello \"));\n    }\n\n    @Test\n    void alreadyClean() {\n        assertEquals(\"JAVA\", Solution.normalize(\"java\"));\n    }\n\n    @Test\n    void mixedCaseWithSpaces() {\n        assertEquals(\"OPEN AI\", Solution.normalize(\"  Open ai  \"));\n    }\n}\n",
+      "hint": { "tr": "trim() boşlukları kırpar, toUpperCase() büyük harfe çevirir; ikisini zincirleyebilirsin. Her ikisi de yeni String döndürür.", "en": "trim() strips whitespace, toUpperCase() uppercases; you can chain them. Both return new Strings." },
+      "explanation": { "tr": "input.trim() baştaki/sondaki boşlukları kırpar, ardından .toUpperCase() büyük harfe çevirir. String değişmez olduğu için her çağrı yeni bir String döndürür ve zincirleme bu yüzden güvenlidir.", "en": "input.trim() strips leading/trailing whitespace, then .toUpperCase() uppercases it. Because String is immutable, each call returns a new String, which is why chaining is safe." }
+    }
+  ]
+}

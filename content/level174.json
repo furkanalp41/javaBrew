@@ -1,0 +1,117 @@
+{
+  "id": 174,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "finally bloğundaki bir return veya throw'un bekleyen istisnayı nasıl yuttuğunu anlamak", "en": "Understand how a return or throw in finally swallows a pending exception" },
+    { "tr": "finally'nin return değerini ne zaman değiştirip ne zaman değiştiremeyeceğini ayırt etmek", "en": "Distinguish when finally can and cannot change the returned value" },
+    { "tr": "Bu tuzaklardan try-with-resources ve sade finally ile kaçınmak", "en": "Avoid these pitfalls with try-with-resources and a plain finally" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "finally Her Zaman Çalışır — Ama Ne Zaman?", "en": "finally Always Runs — But When?" },
+      "body": {
+        "tr": "`finally` bloğu, `try` veya `catch` nasıl biterse bitsin (normal tamamlanma, `return`, `break`, `continue` ya da bir istisna) **neredeyse her zaman** çalışır. Tek istisnalar JVM'in zorla kapatılması (`System.exit`) veya çekirdeğin kilitlenmesidir. Bu yüzden temizlik kodu için doğru yerdir.\n\nÖnemli olan **sıralama**: `try` içinde bir `return` ifadesi varsa, dönüş değeri önce hesaplanır, sonra `finally` çalışır, en son değer çağırana döner.\n\n```java\nstatic String f() {\n    try {\n        return \"try\";\n    } finally {\n        System.out.println(\"cleanup\");\n    }\n}\n// f() çağrısı önce \"cleanup\" yazar, sonra \"try\" döndürür\n```\n\nBurada `finally` sadece bir yan etki (yazdırma) yaptığı için her şey beklenen gibi: değer korunur, temizlik yapılır. Sorun, `finally`'nin akışı **ele geçirmesiyle** başlar.\n\n> [!note] `finally`, `try`/`catch` normal biterken de istisnayla biterken de çalışır. Bu, onu kaynak kapatma ve durumu eski haline getirme için ideal kılar — ta ki içine kontrol akışı koyana kadar.",
+        "en": "The `finally` block runs **almost always**, no matter how `try` or `catch` ends (normal completion, `return`, `break`, `continue`, or an exception). The only exceptions are a forced JVM shutdown (`System.exit`) or a hard crash. That is why it is the right home for cleanup code.\n\nWhat matters is the **ordering**: if `try` has a `return`, the return value is computed first, then `finally` runs, and only then is the value handed back to the caller.\n\n```java\nstatic String f() {\n    try {\n        return \"try\";\n    } finally {\n        System.out.println(\"cleanup\");\n    }\n}\n// calling f() prints \"cleanup\" first, then returns \"try\"\n```\n\nHere `finally` only performs a side effect (printing), so everything behaves as expected: the value is preserved and cleanup happens. The trouble begins when `finally` **hijacks** the control flow.\n\n> [!note] `finally` runs whether `try`/`catch` finishes normally or with an exception. That makes it ideal for closing resources and restoring state — until you put control flow inside it."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzak 1: finally İçinde return İstisnayı Yutar", "en": "Pitfall 1: return in finally Swallows the Exception" },
+      "body": {
+        "tr": "En tehlikeli tuzak budur. `finally` içine bir `return` (ya da bir `throw`) koyarsan, `try` veya `catch` içinde bekleyen istisna **sessizce kaybolur**. Çağıran, hiçbir şey ters gitmemiş gibi bir değer alır.\n\n```java\nstatic int swallow() {\n    try {\n        throw new RuntimeException(\"boom\");\n    } finally {\n        return -1;   // istisnayı yutar!\n    }\n}\n// swallow() istisna fırlatmaz; sessizce -1 döndürür\n```\n\nBuradaki `RuntimeException` asla çağırana ulaşmaz. `finally` içindeki `return`, bekleyen istisnanın yerini alır. Aynı şey `finally` içinde yeni bir istisna fırlatırsan da olur: orijinal istisna kaybolur, yenisi onu ezer.\n\n```java\ntry {\n    throw new IllegalStateException(\"asıl hata\");\n} finally {\n    throw new RuntimeException(\"temizlik hatası\"); // asıl hatayı gizler\n}\n```\n\nİkinci durumda çağıran sadece `temizlik hatası`'nı görür; gerçek kök neden olan `asıl hata` izlenmeden yok olur. Bu, hata ayıklamayı bir kâbusa çevirir.\n\n> [!warn] `finally` bloğu içine **asla** `return`, `break`, `continue` koyma ve oradan istisna **fırlatma**. Bunların hepsi `try`/`catch`'teki bekleyen istisnayı veya dönüş değerini sessizce ezer.",
+        "en": "This is the most dangerous pitfall. If you put a `return` (or a `throw`) inside `finally`, an exception pending from `try` or `catch` is **silently discarded**. The caller receives a value as if nothing went wrong.\n\n```java\nstatic int swallow() {\n    try {\n        throw new RuntimeException(\"boom\");\n    } finally {\n        return -1;   // swallows the exception!\n    }\n}\n// swallow() throws nothing; it silently returns -1\n```\n\nThe `RuntimeException` here never reaches the caller. The `return` in `finally` replaces the pending exception. The same happens if you throw a new exception in `finally`: the original is lost and the new one overwrites it.\n\n```java\ntry {\n    throw new IllegalStateException(\"real failure\");\n} finally {\n    throw new RuntimeException(\"cleanup failure\"); // hides the real failure\n}\n```\n\nIn the second case the caller sees only `cleanup failure`; the true root cause `real failure` vanishes untraced. This turns debugging into a nightmare.\n\n> [!warn] **Never** put `return`, `break`, or `continue` inside a `finally` block, and never **throw** from one. All of these silently overwrite the pending exception or return value from `try`/`catch`."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzak 2: finally return Değerini Değiştirebilir mi?", "en": "Pitfall 2: Can finally Change the Returned Value?" },
+      "body": {
+        "tr": "Sezgilere aykırı bir kural: `try` içinde `return x;` çalıştığında, `x`'in değeri o an **kopyalanır** (return için bir tampona yazılır). `finally` içinde aynı yerel değişkeni değiştirmen, çoktan kopyalanmış olan dönüş değerini etkilemez.\n\n```java\nstatic int compute() {\n    int x = 20;\n    try {\n        return x;      // değer 20 'kilitlendi'\n    } finally {\n        x = 30;        // yerel değişkeni değiştirir, dönüş değerini DEĞİL\n    }\n}\n// compute() -> 20, 30 değil\n```\n\nAma dikkat: bu kural **ilkel değerler ve referansların kendisi** için geçerlidir. Eğer bir nesne döndürüyorsan, dönüş değeri o nesneye giden referanstır; `finally` içinde **nesnenin içini** değiştirirsen (örneğin listeye eleman eklersen) çağıran bu değişikliği görür, çünkü aynı nesneyi paylaşırlar.\n\nDönüş değerini gerçekten ezmenin tek yolu `finally` içine yeni bir `return` koymaktır — ki bu da Tuzak 1'deki yutma davranışına yol açar:\n\n```java\nstatic int g() {\n    try {\n        return 1;\n    } finally {\n        return 2;   // 1'i ezer; g() -> 2\n    }\n}\n```\n\n> [!tip] Karışıklığı tamamen önlemek için kuralı basit tut: `finally` yalnızca **temizlik** yapsın (kapat, kilidi bırak, eski hâle getir). Akış kontrolü (`return`/`throw`) ve dönüş değerini etkileyecek atamalar `finally` dışında kalsın.",
+        "en": "A counterintuitive rule: when `return x;` runs inside `try`, the value of `x` is **copied** at that moment (written to a buffer for the return). Modifying that same local variable inside `finally` does not affect the already-copied return value.\n\n```java\nstatic int compute() {\n    int x = 20;\n    try {\n        return x;      // the value 20 is 'locked in'\n    } finally {\n        x = 30;        // changes the local, NOT the returned value\n    }\n}\n// compute() -> 20, not 30\n```\n\nBut be careful: this rule applies to **primitive values and the reference itself**. If you return an object, the return value is the reference to that object; if you mutate the **object's contents** in `finally` (for example, add to a list), the caller sees that change, because they share the same object.\n\nThe only way to truly override the return value is to put a new `return` inside `finally` — which brings back the swallowing behavior from Pitfall 1:\n\n```java\nstatic int g() {\n    try {\n        return 1;\n    } finally {\n        return 2;   // overrides 1; g() -> 2\n    }\n}\n```\n\n> [!tip] To avoid the confusion entirely, keep the rule simple: let `finally` only do **cleanup** (close, release a lock, restore state). Keep control flow (`return`/`throw`) and assignments that affect the return value out of `finally`."
+      }
+    },
+    {
+      "heading": { "tr": "Doğru Yol: try-with-resources ve Sade finally", "en": "The Right Way: try-with-resources and a Plain finally" },
+      "body": {
+        "tr": "`finally` ile kaynak kapatmanın gizli bir tuzağı daha vardır: temizlik adımının kendisi bir istisna fırlatabilir ve asıl istisnayı gizleyebilir.\n\n```java\nInputStream in = open();\ntry {\n    use(in);                 // istisna A fırlatabilir\n} finally {\n    in.close();              // istisna B fırlatırsa, A kaybolur!\n}\n```\n\nBu klasik problemi **try-with-resources** zarifçe çözer: kaynağı otomatik kapatır ve kapatma sırasında oluşan istisnayı asıl istisnaya *bastırılmış (suppressed)* olarak ekler, böylece ikisi de korunur.\n\n```java\ntry (InputStream in = open()) {\n    use(in);                 // istisna A fırlatırsa A propagate olur\n}                            // close() istisna B fırlatırsa B, A'ya suppressed eklenir\n// e.getSuppressed() ile B'ye ulaşılabilir\n```\n\nKaynak değil de durum geri alma gibi bir temizlik gerekiyorsa, sade bir `finally` kullan — içine **akış kontrolü koymadan**:\n\n```java\nlock.lock();\ntry {\n    criticalSection();\n} finally {\n    lock.unlock();           // yalnızca temizlik, return/throw yok\n}\n```\n\nBu desende `criticalSection()` bir istisna fırlatırsa, kilit serbest bırakılır **ve** istisna düzgünce yukarı propagate olur — tam istediğimiz davranış.\n\n> [!tip] Kaynaklar için her zaman `try-with-resources` kullan; bastırılmış istisnalar sayesinde gerçek kök nedeni asla kaybetmezsin. Diğer temizlikler için sade `finally` yeterli — ama içini temizlikle sınırlı tut.",
+        "en": "Closing resources with `finally` hides another trap: the cleanup step itself can throw an exception and mask the real one.\n\n```java\nInputStream in = open();\ntry {\n    use(in);                 // may throw exception A\n} finally {\n    in.close();              // if this throws exception B, A is lost!\n}\n```\n\n**try-with-resources** solves this classic problem elegantly: it closes the resource automatically and attaches any exception thrown during closing to the primary exception as a *suppressed* one, so both are preserved.\n\n```java\ntry (InputStream in = open()) {\n    use(in);                 // if it throws A, A propagates\n}                            // if close() throws B, B is added to A as suppressed\n// B is reachable via e.getSuppressed()\n```\n\nIf the cleanup is not a resource but something like restoring state, use a plain `finally` — without putting **control flow** inside it:\n\n```java\nlock.lock();\ntry {\n    criticalSection();\n} finally {\n    lock.unlock();           // cleanup only, no return/throw\n}\n```\n\nIn this pattern, if `criticalSection()` throws, the lock is released **and** the exception propagates up cleanly — exactly the behavior we want.\n\n> [!tip] Always use `try-with-resources` for resources; thanks to suppressed exceptions you never lose the real root cause. For other cleanup, a plain `finally` is fine — just keep its body limited to cleanup."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l174-predict-swallow",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? finally içindeki return'e dikkat et.", "en": "What does this program print? Watch the return inside finally." },
+      "code": "public class Main {\n    static int risky() {\n        try {\n            throw new RuntimeException(\"boom\");\n        } finally {\n            return -1;\n        }\n    }\n\n    public static void main(String[] args) {\n        try {\n            System.out.println(risky());\n        } catch (RuntimeException e) {\n            System.out.println(\"caught\");\n        }\n    }\n}",
+      "expected": "-1",
+      "hint": { "tr": "finally içindeki return, bekleyen istisnanın yerine geçer.", "en": "A return inside finally replaces the pending exception." },
+      "explanation": { "tr": "try bloğu RuntimeException fırlatır ama finally içindeki `return -1;` bu istisnayı yutar. Bu yüzden catch hiç çalışmaz ve metot sessizce -1 döndürür; ekrana -1 yazılır.", "en": "The try block throws a RuntimeException, but the `return -1;` in finally swallows it. So the catch never runs and the method silently returns -1; -1 is printed." }
+    },
+    {
+      "id": "l174-predict-value",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? finally yerel değişkeni değiştiriyor.", "en": "What does this program print? finally mutates the local variable." },
+      "code": "public class Main {\n    static int compute() {\n        int x = 20;\n        try {\n            return x;\n        } finally {\n            x = 30;\n            System.out.println(\"in finally: \" + x);\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"result: \" + compute());\n    }\n}",
+      "expected": "in finally: 30\nresult: 20",
+      "hint": { "tr": "return ifadesi değeri kopyalar; finally yerel değişkeni değiştirse de dönüş değeri sabit kalır.", "en": "The return statement copies the value; even if finally changes the local, the returned value stays fixed." },
+      "explanation": { "tr": "`return x;` çalıştığında 20 değeri dönüş için kopyalanır. finally çalışır, x'i 30 yapar ve `in finally: 30` yazdırır — ama bu yerel değişkeni değiştirir, çoktan kilitlenmiş dönüş değerini değil. Sonuç hâlâ 20'dir.", "en": "When `return x;` runs, the value 20 is copied for the return. finally runs, sets x to 30 and prints `in finally: 30` — but that changes the local, not the already-locked return value. The result is still 20." }
+    },
+    {
+      "id": "l174-mcq-suppressed",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir finally bloğunda kaynak kapatılırken oluşan istisna asıl istisnayı gizliyorsa, bunu çözmenin en iyi yolu nedir?", "en": "If an exception thrown while closing a resource in a finally block masks the real exception, what is the best way to fix it?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kapatma kodunu try'ın başına taşımak", "en": "Move the closing code to the top of the try" } },
+        { "id": "b", "text": { "tr": "try-with-resources kullanmak; kapatma istisnası suppressed olarak eklenir", "en": "Use try-with-resources; the closing exception is added as suppressed" } },
+        { "id": "c", "text": { "tr": "finally içinde tüm istisnaları yutmak için boş bir catch koymak", "en": "Put an empty catch inside finally to swallow all exceptions" } },
+        { "id": "d", "text": { "tr": "Kapatmayı tamamen atlamak", "en": "Skip closing the resource entirely" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "try-with-resources, kaynağı otomatik kapatır ve kapatma sırasında oluşan istisnayı asıl istisnaya *suppressed* olarak ekler. Böylece her iki istisna da korunur ve `getSuppressed()` ile ulaşılabilir. Boş catch (c) istisnaları yutar, bu daha kötüdür.", "en": "try-with-resources closes the resource automatically and attaches any exception from closing to the primary exception as *suppressed*. Both exceptions are preserved and reachable via `getSuppressed()`. An empty catch (c) swallows exceptions, which is worse." }
+    },
+    {
+      "id": "l174-fixbug-finally",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot bir doğrulama hatasında istisna fırlatmalı ama hiç fırlatmıyor. Hatayı düzelt.", "en": "This method should throw on a validation error but never does. Fix the bug." },
+      "code": "static int parse(String s) {\n    try {\n        return Integer.parseInt(s);\n    } finally {\n        return 0;   // bug\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "finally içindeki return 0; satırını kaldır (gerekirse finally bloğunu da)", "en": "Remove the return 0; from finally (and the finally block if not needed)" } },
+        { "id": "b", "text": { "tr": "return 0;'ı return -1; ile değiştir", "en": "Replace return 0; with return -1;" } },
+        { "id": "c", "text": { "tr": "try'ı catch (Exception e) ile değiştir", "en": "Replace try with catch (Exception e)" } },
+        { "id": "d", "text": { "tr": "finally'yi catch (NumberFormatException e) { return 0; } yap", "en": "Make finally a catch (NumberFormatException e) { return 0; }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "finally içindeki `return 0;`, `Integer.parseInt` geçersiz girdide NumberFormatException fırlatsa bile onu yutar ve her zaman 0 döndürür. Çözüm, finally'den return'ü kaldırmaktır; böylece istisna düzgünce propagate olur. (d) ayrı bir davranış ekler ama asıl tuzak finally'deki return'dür.", "en": "The `return 0;` in finally swallows the NumberFormatException that `Integer.parseInt` throws on invalid input, always returning 0. The fix is to remove the return from finally so the exception propagates cleanly. (d) adds different behavior, but the actual bug is the return in finally." }
+    },
+    {
+      "id": "l174-order-flow",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "try bloğunda return varken çalışma sırasını doğru diz.", "en": "Order the execution steps when try contains a return." },
+      "lines": [
+        { "id": "s1", "text": "try bloğundaki ifadeler çalışır" },
+        { "id": "s2", "text": "return ifadesinin değeri hesaplanıp kopyalanır" },
+        { "id": "s3", "text": "finally bloğu çalışır (temizlik)" },
+        { "id": "s4", "text": "kopyalanan değer çağırana döndürülür" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce try çalışır, return'ün değeri hesaplanıp kopyalanır, sonra finally çalışır (bu yüzden temizlik dönüşten önce olur), en son kopyalanan değer çağırana verilir. finally değeri değiştirse bile kopya zaten alınmıştır.", "en": "First try runs, the return value is computed and copied, then finally runs (so cleanup happens before the return completes), and finally the copied value is handed to the caller. Even if finally mutates the variable, the copy was already taken." }
+    },
+    {
+      "id": "l174-code-safedivide",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "safeDivide(a, b) metodunu tamamla: a/b sonucunu döndür, ama her durumda (başarı ya da istisna) cleanupLog listesine \"closed\" ekle. b sıfırsa ArithmeticException finally tarafından YUTULMADAN propagate olmalı.", "en": "Complete safeDivide(a, b): return a/b, but in every case (success or exception) add \"closed\" to cleanupLog. When b is zero, the ArithmeticException must propagate WITHOUT being swallowed by finally." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static int safeDivide(int a, int b, List<String> cleanupLog) {\n        // TODO: a/b döndür, finally içinde cleanupLog'a \"closed\" ekle.\n        // finally içine return/throw KOYMA; istisnanın propagate olmasına izin ver.\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static int safeDivide(int a, int b, List<String> cleanupLog) {\n        try {\n            return a / b;\n        } finally {\n            cleanupLog.add(\"closed\");\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.ArrayList;\nimport java.util.List;\n\nclass SolutionTest {\n    @Test\n    void divides() {\n        List<String> log = new ArrayList<>();\n        assertEquals(5, Solution.safeDivide(10, 2, log));\n        assertEquals(List.of(\"closed\"), log);\n    }\n\n    @Test\n    void cleansUpThenPropagates() {\n        List<String> log = new ArrayList<>();\n        assertThrows(ArithmeticException.class, () -> Solution.safeDivide(1, 0, log));\n        assertEquals(List.of(\"closed\"), log);\n    }\n}\n",
+      "hint": { "tr": "return a / b; ifadesini try içine koy; finally yalnızca cleanupLog.add(\"closed\"); yapsın — return ya da throw içermesin.", "en": "Put return a / b; inside try; let finally only do cleanupLog.add(\"closed\"); — no return or throw." },
+      "explanation": { "tr": "return a / b; try içinde; cleanupLog.add(\"closed\"); finally içinde. b sıfırken bölme ArithmeticException fırlatır; finally temizliği yapar ama içinde return/throw olmadığı için istisna düzgünce propagate olur. Başarılı durumda da finally çalışır ve değer korunur.", "en": "return a / b; goes in try; cleanupLog.add(\"closed\"); goes in finally. When b is zero the division throws ArithmeticException; finally performs the cleanup but, having no return/throw, lets the exception propagate cleanly. On success finally also runs and the value is preserved." }
+    }
+  ]
+}

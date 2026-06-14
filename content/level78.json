@@ -1,0 +1,115 @@
+{
+  "id": 78,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Dizilerin kovaryant ve nesnelleştirilmiş (reified), generic'lerin değişmez (invariant) ve silinmiş (erased) olduğunu açıklamak", "en": "Explain that arrays are covariant and reified, while generics are invariant and erased" },
+    { "tr": "ArrayStoreException ile derleme zamanı tip güvenliği arasındaki farkı görmek", "en": "Contrast a runtime ArrayStoreException with compile-time type safety" },
+    { "tr": "Generic kodda dizi yerine List kullanmanın neden daha güvenli olduğunu kavramak", "en": "Understand why using List instead of arrays in generic code is safer" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Kovaryant Diziler, Değişmez Generic'ler", "en": "Covariant Arrays, Invariant Generics" },
+      "body": {
+        "tr": "Diziler ile generic tipler iki temel açıdan farklıdır. İlki **varyans**tır.\n\nDiziler **kovaryanttır**: `Sub`, `Super`'ın alt tipiyse, `Sub[]` de `Super[]`'in alt tipidir. Generic'ler ise **değişmezdir (invariant)**: birbirinden farklı `Type1` ve `Type2` için `List<Type1>`, `List<Type2>`'nin ne alt ne de üst tipidir.\n\nKulağa generic'ler kusurluymuş gibi gelebilir, ama asıl sorunlu olan dizilerdir. Aşağıdaki kod **derlenir** ama çalışma anında patlar:\n\n```java\n// Çalışma anında başarısız olur\nObject[] objectArray = new Long[1];\nobjectArray[0] = \"Listeye sığmam\"; // ArrayStoreException\n```\n\nAynı mantığı listelerle yazmaya çalışırsan **derlenmez**:\n\n```java\n// Derlenmez!\nList<Object> ol = new ArrayList<Long>(); // tip uyumsuzluğu\nol.add(\"Listeye sığmam\");\n```\n\nHer iki durumda da bir `Long` konteynerine `String` koyamazsın. Fark şudur: dizilerde hatayı **çalışma anında**, listelerde ise **derleme anında** öğrenirsin. Hataları erken yakalamak her zaman daha iyidir.\n\n> [!tip] Genel kural: hatayı ne kadar erken (derleme anında) yakalarsan, düzeltmesi o kadar ucuzdur.",
+        "en": "Arrays and generic types differ in two fundamental ways. The first is **variance**.\n\nArrays are **covariant**: if `Sub` is a subtype of `Super`, then `Sub[]` is a subtype of `Super[]`. Generics are **invariant**: for any two distinct types `Type1` and `Type2`, `List<Type1>` is neither a subtype nor a supertype of `List<Type2>`.\n\nThis might make generics sound deficient, but it is arrays that are flawed. This code **compiles** but fails at runtime:\n\n```java\n// Fails at runtime\nObject[] objectArray = new Long[1];\nobjectArray[0] = \"I don't fit in\"; // ArrayStoreException\n```\n\nIf you try the equivalent with lists, it **won't compile**:\n\n```java\n// Won't compile!\nList<Object> ol = new ArrayList<Long>(); // incompatible types\nol.add(\"I don't fit in\");\n```\n\nEither way you cannot put a `String` into a container of `Long`. The difference: with arrays you learn of the mistake **at runtime**, with lists **at compile time**. Catching errors early is always better.\n\n> [!tip] A general rule: the earlier you catch an error (at compile time), the cheaper it is to fix."
+      }
+    },
+    {
+      "heading": { "tr": "Nesnelleştirilmiş vs Silinmiş", "en": "Reified vs Erased" },
+      "body": {
+        "tr": "İkinci temel fark: diziler **nesnelleştirilmiştir (reified)**, generic'ler ise **tip silmeyle (erasure)** uygulanır.\n\nDiziler eleman tiplerini **çalışma anında bilir** ve zorunlu kılar — `Long[]`'a `String` koymaya kalkınca `ArrayStoreException` almanın sebebi budur. Generic'ler ise tip bilgilerini yalnızca **derleme anında** uygular; çalışma anında bu bilgi **silinir**. Silme, generic'lerin onlardan önce yazılmış kodla sorunsuz çalışmasını sağlamak içindir.\n\nBu iki farklılık yüzünden diziler ve generic'ler iyi anlaşamaz. **Generic dizi oluşturamazsın** — şunların hepsi yasadışıdır:\n\n```java\nnew List<String>[1]   // derleme hatası: generic array creation\nnew E[1]              // E bir tip parametresiyse: generic array creation\nList<Integer>[] a;    // tip olarak yasal ama new ile yaratılamaz\n```\n\nNeden yasak? Eğer izin verilseydi tip güvenliği çökerdi:\n\n```java\nList<String>[] stringLists = new List<String>[1]; // (1) varsayalım yasal\nList<Integer> intList = List.of(42);                // (2)\nObject[] objects = stringLists;                     // (3) kovaryans\nobjects[0] = intList;                               // (4) silme yüzünden geçer\nString s = stringLists[0].get(0);                   // (5) ClassCastException!\n```\n\nDerleyici (5) satırında **otomatik bir cast** ekler ve bir `Integer`'ı `String`'e çevirmeye çalışır — bu da patlar. Bunu engellemek için (1) satırı derleme anında reddedilir.\n\n> [!warn] `E`, `List<E>` veya `List<String>` gibi tiplere **generic dizi** yaratmak (`new E[]`, `new List<String>[]`) derlenmez. Çözüm: dizi yerine `List` kullan.\n\n> [!note] Genelliği temsil eden joker tip `List<?>[]` veya ham `List[]` yasaldır ama tip güvenliğini kaybedersin; tercih edilmez.",
+        "en": "The second fundamental difference: arrays are **reified**, whereas generics are implemented by **erasure**.\n\nArrays **know their element type at runtime** and enforce it — that is why you get an `ArrayStoreException` when storing a `String` into a `Long[]`. Generics enforce their type information only **at compile time** and **erase** it at runtime. Erasure is what allowed generics to interoperate with pre-existing code.\n\nBecause of these differences, arrays and generics do not mix well. **You cannot create a generic array** — all of these are illegal:\n\n```java\nnew List<String>[1]   // compile error: generic array creation\nnew E[1]              // where E is a type parameter: generic array creation\nList<Integer>[] a;    // legal as a type but cannot be created with new\n```\n\nWhy forbidden? If it were allowed, type safety would collapse:\n\n```java\nList<String>[] stringLists = new List<String>[1]; // (1) suppose it were legal\nList<Integer> intList = List.of(42);                // (2)\nObject[] objects = stringLists;                     // (3) covariance\nobjects[0] = intList;                               // (4) passes due to erasure\nString s = stringLists[0].get(0);                   // (5) ClassCastException!\n```\n\nThe compiler inserts an **automatic cast** at line (5) and tries to turn an `Integer` into a `String` — which fails. To prevent this, line (1) is rejected at compile time.\n\n> [!warn] Creating a **generic array** of a type like `E`, `List<E>`, or `List<String>` (`new E[]`, `new List<String>[]`) won't compile. The fix: use a `List` instead of an array.\n\n> [!note] The unbounded wildcard `List<?>[]` and the raw `List[]` are legal, but you lose type safety; they are not preferred."
+      }
+    },
+    {
+      "heading": { "tr": "Pratikte: Diziden Listeye Geçiş", "en": "In Practice: From Arrays to Lists" },
+      "body": {
+        "tr": "Generic bir tip yazarken dizi kullanmaya çalışırsan derleyici uyarıları ya da `@SuppressWarnings` ihtiyacıyla karşılaşırsın. Çoğu zaman alttaki diziyi bir `List` ile değiştirmek hem uyarıları ortadan kaldırır hem de kodu daha güvenli yapar.\n\nÖrneğin, rastgele bir eleman seçen generic bir sınıf düşün. Naif dizi tabanlı yaklaşım, denetlenmeyen (unchecked) cast'lere ve gizli `ClassCastException` riskine yol açar:\n\n```java\n// Riskli: generic dizi + denetlenmeyen cast\npublic class Chooser<T> {\n    private final Object[] choiceArray;\n    public Chooser(Collection<T> choices) {\n        choiceArray = choices.toArray();\n    }\n    public T choose() {\n        Random rnd = ThreadLocalRandom.current();\n        return (T) choiceArray[rnd.nextInt(choiceArray.length)]; // uyarı!\n    }\n}\n```\n\nDiziyi `List<T>` ile değiştirince cast tamamen kaybolur ve kod tip güvenli olur:\n\n```java\n// Güvenli: List<T>, cast yok, uyarı yok\npublic class Chooser<T> {\n    private final List<T> choiceList;\n    public Chooser(Collection<T> choices) {\n        choiceList = new ArrayList<>(choices);\n    }\n    public T choose() {\n        Random rnd = ThreadLocalRandom.current();\n        return choiceList.get(rnd.nextInt(choiceList.size()));\n    }\n}\n```\n\nİkinci sürüm biraz daha uzun ve belki bir tık daha yavaş olabilir; ama çalışma anında `ClassCastException` almayacağından emin olmaya değer.\n\n> [!ej 28] **Listeleri dizilere tercih et.** Diziler kovaryant ve nesnelleştirilmiştir; generic'ler değişmez ve silinmiştir. Bu yüzden diziler derleme anında değil çalışma anında tip güvenliği sağlar, generic'lerse tam tersi. İkisini karıştırmak zorsa, genellikle diziyi `List` ile değiştirmek doğru çözümdür.",
+        "en": "When writing a generic type, trying to use arrays leads to compiler warnings or the need for `@SuppressWarnings`. Often, replacing the underlying array with a `List` both removes the warnings and makes the code safer.\n\nFor example, consider a generic class that picks a random element. The naive array-based approach forces unchecked casts and risks a hidden `ClassCastException`:\n\n```java\n// Risky: generic array + unchecked cast\npublic class Chooser<T> {\n    private final Object[] choiceArray;\n    public Chooser(Collection<T> choices) {\n        choiceArray = choices.toArray();\n    }\n    public T choose() {\n        Random rnd = ThreadLocalRandom.current();\n        return (T) choiceArray[rnd.nextInt(choiceArray.length)]; // warning!\n    }\n}\n```\n\nReplacing the array with a `List<T>` makes the cast disappear entirely and the code typesafe:\n\n```java\n// Safe: List<T>, no cast, no warning\npublic class Chooser<T> {\n    private final List<T> choiceList;\n    public Chooser(Collection<T> choices) {\n        choiceList = new ArrayList<>(choices);\n    }\n    public T choose() {\n        Random rnd = ThreadLocalRandom.current();\n        return choiceList.get(rnd.nextInt(choiceList.size()));\n    }\n}\n```\n\nThe second version is slightly longer and perhaps a touch slower, but it is worth it to know you will never get a `ClassCastException` at runtime.\n\n> [!ej 28] **Prefer lists to arrays.** Arrays are covariant and reified; generics are invariant and erased. As a result, arrays provide runtime type safety but not compile-time type safety, and vice versa for generics. When mixing them is hard, the right fix is usually to replace the array with a `List`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l78-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Diziler ve generic tipler hakkında hangisi DOĞRUDUR?", "en": "Which statement about arrays and generic types is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Diziler kovaryant ve nesnelleştirilmiş, generic'ler değişmez ve silinmiştir", "en": "Arrays are covariant and reified; generics are invariant and erased" } },
+        { "id": "b", "text": { "tr": "Diziler değişmez ve silinmiş, generic'ler kovaryant ve nesnelleştirilmiştir", "en": "Arrays are invariant and erased; generics are covariant and reified" } },
+        { "id": "c", "text": { "tr": "Hem diziler hem generic'ler çalışma anında eleman tipini bilir", "en": "Both arrays and generics know their element type at runtime" } },
+        { "id": "d", "text": { "tr": "Hem diziler hem generic'ler kovaryanttır", "en": "Both arrays and generics are covariant" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Diziler kovaryant (Sub[], Super[]'in alt tipidir) ve nesnelleştirilmiştir (tipi çalışma anında bilir). Generic'ler değişmezdir ve tip silmeyle uygulanır (tip çalışma anında silinir).", "en": "Arrays are covariant (Sub[] is a subtype of Super[]) and reified (they know their type at runtime). Generics are invariant and implemented by erasure (the type is removed at runtime)." }
+    },
+    {
+      "id": "l78-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Object[] objectArray = new Long[1];\n        try {\n            objectArray[0] = \"I don't fit in\";\n            System.out.println(\"stored\");\n        } catch (ArrayStoreException e) {\n            System.out.println(\"ArrayStoreException\");\n        }\n    }\n}\n",
+      "expected": "ArrayStoreException",
+      "hint": { "tr": "Diziler nesnelleştirilmiştir: gerçek eleman tipini çalışma anında bilir ve zorunlu kılar.", "en": "Arrays are reified: they know and enforce their real element type at runtime." },
+      "explanation": { "tr": "objectArray aslında bir Long[]'dur. Kovaryans sayesinde Object[]'e atanabilir ama diziler tiplerini çalışma anında zorunlu kıldığından, içine String koymaya çalışmak ArrayStoreException fırlatır.", "en": "objectArray is really a Long[]. Covariance lets it be assigned to Object[], but because arrays enforce their type at runtime, attempting to store a String throws ArrayStoreException." }
+    },
+    {
+      "id": "l78-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki satırlardan hangisi DERLENMEZ?", "en": "Which of the following lines does NOT compile?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<String>[] a = new List<String>[1];", "en": "List<String>[] a = new List<String>[1];" } },
+        { "id": "b", "text": { "tr": "List<?>[] a = new List<?>[1];", "en": "List<?>[] a = new List<?>[1];" } },
+        { "id": "c", "text": { "tr": "List<String> a = new ArrayList<>();", "en": "List<String> a = new ArrayList<>();" } },
+        { "id": "d", "text": { "tr": "String[] a = new String[1];", "en": "String[] a = new String[1];" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "new List<String>[1] bir 'generic array creation' hatasıdır ve derlenmez; çünkü generic dizi oluşturmak tip güvenliğini kıracağından yasaktır. Joker tipli List<?>[] yaratmak ise yasaldır (tip güvensiz olsa da).", "en": "new List<String>[1] is a 'generic array creation' error and won't compile, because creating a generic array would break type safety. Creating List<?>[] with an unbounded wildcard is legal (though not typesafe)." }
+    },
+    {
+      "id": "l78-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu generic metot 'generic array creation' hatası veriyor. Hangi düzeltme tip güvenli ve derlenebilir?", "en": "This generic method gives a 'generic array creation' error. Which fix is typesafe and compiles?" },
+      "code": "static <E> List<E> twice(E e) {\n    E[] arr = new E[2]; // generic array creation - derlenmez\n    arr[0] = e;\n    arr[1] = e;\n    return Arrays.asList(arr);\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<E> list = new ArrayList<>(); list.add(e); list.add(e); return list;", "en": "List<E> list = new ArrayList<>(); list.add(e); list.add(e); return list;" } },
+        { "id": "b", "text": { "tr": "E[] arr = (E[]) new Object[2];", "en": "E[] arr = (E[]) new Object[2];" } },
+        { "id": "c", "text": { "tr": "Object[] arr = new E[2];", "en": "Object[] arr = new E[2];" } },
+        { "id": "d", "text": { "tr": "E[] arr = new E[]{e, e};", "en": "E[] arr = new E[]{e, e};" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Diziyi tamamen ArrayList ile değiştirmek hatayı kaldırır ve denetlenmeyen cast'e gerek bırakmaz; bu Item 28'in önerisidir. (E[]) new Object[2] derlenir ama denetlenmeyen uyarı verir ve gizli ClassCastException riski taşır; new E[...] içeren seçenekler hiç derlenmez.", "en": "Replacing the array with an ArrayList removes the error and needs no unchecked cast; this is the advice of Item 28. (E[]) new Object[2] compiles but yields an unchecked warning and risks a hidden ClassCastException; options that contain new E[...] do not compile at all." }
+    },
+    {
+      "id": "l78-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: Diziler ___ ve nesnelleştirilmiştir; generic'ler değişmez ve ___ ile uygulanır.", "en": "Fill the blanks: Arrays are ___ and reified; generics are invariant and implemented by ___." },
+      "code": "// Diziler: {{0}} + reified\n// Generic'ler: invariant + {{1}}",
+      "blanks": [
+        { "accepted": ["covariant", "kovaryant"], "width": 12 },
+        { "accepted": ["erasure", "tip silme", "silme"], "width": 12 }
+      ],
+      "hint": { "tr": "Birincisi Sub[]'in Super[]'in alt tipi olmasıdır; ikincisi generic tip bilgisinin çalışma anında kaybolmasıdır.", "en": "The first is that Sub[] is a subtype of Super[]; the second is that generic type info is lost at runtime." },
+      "explanation": { "tr": "Diziler kovaryanttır (covariant) ve tiplerini çalışma anında bilir (reified). Generic'ler değişmezdir (invariant) ve tip silme (erasure) ile uygulanır; tip bilgisi derlemeden sonra silinir.", "en": "Arrays are covariant and know their type at runtime (reified). Generics are invariant and are implemented by erasure; the type information is removed after compilation." }
+    },
+    {
+      "id": "l78-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Diziye dayalı, denetlenmeyen cast içeren bu generic sınıfı, dahili olarak bir List<T> kullanan tip güvenli bir sürüme dönüştür. pick(int) verilen indeksteki elemanı döndürmeli, size() eleman sayısını döndürmeli. (Item 28: Listeleri dizilere tercih et.)", "en": "Rewrite this array-based, unchecked-cast generic class into a typesafe version that uses a List<T> internally. pick(int) must return the element at the given index, and size() must return the count. (Item 28: prefer lists to arrays.)" },
+      "entryClass": "Box",
+      "starter": "import java.util.*;\n\npublic class Box<T> {\n    private final List<T> items;\n\n    public Box(Collection<T> source) {\n        // TODO: kaynaktan savunmacı bir kopya tut (Listeleri dizilere tercih et)\n        this.items = null;\n    }\n\n    public T pick(int index) {\n        // TODO: index'teki elemanı döndür\n        return null;\n    }\n\n    public int size() {\n        // TODO: eleman sayısını döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Box<T> {\n    private final List<T> items;\n\n    public Box(Collection<T> source) {\n        this.items = new ArrayList<>(source);\n    }\n\n    public T pick(int index) {\n        return items.get(index);\n    }\n\n    public int size() {\n        return items.size();\n    }\n}\n",
+      "testClass": "BoxTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass BoxTest {\n    @Test\n    void picksAndCounts() {\n        Box<String> box = new Box<>(List.of(\"a\", \"b\", \"c\"));\n        assertEquals(3, box.size());\n        assertEquals(\"a\", box.pick(0));\n        assertEquals(\"c\", box.pick(2));\n    }\n\n    @Test\n    void worksWithIntegers() {\n        Box<Integer> box = new Box<>(List.of(10, 20));\n        assertEquals(2, box.size());\n        assertEquals(20, box.pick(1));\n    }\n\n    @Test\n    void defensiveCopyIsIndependent() {\n        List<String> src = new ArrayList<>(List.of(\"x\"));\n        Box<String> box = new Box<>(src);\n        src.clear();\n        assertEquals(1, box.size());\n        assertEquals(\"x\", box.pick(0));\n    }\n}\n",
+      "hint": { "tr": "Yapıcıda new ArrayList<>(source) ile kopya tut; pick için items.get(index), size için items.size() kullan. Hiçbir cast'e gerek yok.", "en": "Hold a copy with new ArrayList<>(source) in the constructor; use items.get(index) for pick and items.size() for size. No cast is needed." },
+      "explanation": { "tr": "List<T> kullanmak generic dizi yaratma sorununu ve denetlenmeyen cast'i tamamen ortadan kaldırır: items.get(index) zaten T döndürür. Yapıcıda kopya almak (savunmacı kopya) kaynak değişse bile Box'ın bağımsız kalmasını sağlar.", "en": "Using a List<T> eliminates the generic-array-creation problem and the unchecked cast entirely: items.get(index) already returns T. Copying in the constructor (a defensive copy) keeps the Box independent even if the source is later mutated." }
+    }
+  ]
+}

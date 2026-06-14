@@ -1,0 +1,116 @@
+{
+  "id": 32,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Alanların bir nesnenin durumunu (state), metotların ise davranışını (behavior) temsil ettiğini açıklayabilmek", "en": "Explain that fields represent an object's state while methods represent its behavior" },
+    { "tr": "Örnek (instance) alanları ile yerel (local) değişkenleri ve onların varsayılan değerlerini ayırt etmek", "en": "Distinguish instance fields from local variables and know their default values" },
+    { "tr": "Bir nesnenin alanlarını okuyup değiştiren metotlar yazıp çağırabilmek", "en": "Write and call methods that read and mutate an object's fields" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Durum: Alanlar", "en": "State: Fields" },
+      "body": {
+        "tr": "Bir sınıf iki tür üye barındırır: **alanlar (fields)** verinin nerede saklandığını, **metotlar (methods)** ise o veriyle ne yapılabileceğini tanımlar. Alanlar nesnenin **durumunu (state)**, metotlar ise **davranışını (behavior)** temsil eder.\n\nSınıf gövdesinde, herhangi bir metodun *dışında* tanımlanan değişkenlere **örnek alanı (instance field)** denir. Her nesne kendi alan kopyasına sahiptir; bir nesnenin alanını değiştirmek diğerlerini etkilemez.\n\n```java\npublic class Counter {\n    int count;      // örnek alanı: her Counter kendi count'unu taşır\n    String label;   // başka bir örnek alanı\n}\n```\n\nİki ayrı nesne oluşturduğunda her birinin alanları bağımsızdır:\n\n```java\nCounter a = new Counter();\nCounter b = new Counter();\na.count = 5;\n// b.count hâlâ 0; a ve b farklı belleğe sahiptir\n```\n\n> [!note] Örnek alanları, **yerel değişkenlerin** aksine otomatik bir **varsayılan değerle** başlatılır: sayısal tipler `0` (ondalıklar `0.0`), `boolean` `false`, `char` `'\\u0000'`, nesne referansları `null`. Yerel değişkenler ise kullanılmadan önce mutlaka elle atanmalıdır.",
+        "en": "A class holds two kinds of members: **fields** define where data is stored, and **methods** define what can be done with that data. Fields represent the object's **state**, while methods represent its **behavior**.\n\nA variable declared in the class body, *outside* of any method, is called an **instance field**. Every object gets its own copy of each field; changing one object's field does not affect the others.\n\n```java\npublic class Counter {\n    int count;      // instance field: each Counter carries its own count\n    String label;   // another instance field\n}\n```\n\nWhen you create two separate objects, their fields are independent:\n\n```java\nCounter a = new Counter();\nCounter b = new Counter();\na.count = 5;\n// b.count is still 0; a and b have different memory\n```\n\n> [!note] Unlike **local variables**, instance fields are automatically initialized to a **default value**: numeric types to `0` (decimals to `0.0`), `boolean` to `false`, `char` to `'\\u0000'`, and object references to `null`. Local variables, by contrast, must be assigned before use."
+      }
+    },
+    {
+      "heading": { "tr": "Davranış: Metotlar", "en": "Behavior: Methods" },
+      "body": {
+        "tr": "**Metotlar**, bir nesnenin alanları üzerinde çalışan davranışlardır. Bir örnek metodu, üzerinde çağrıldığı nesnenin alanlarına doğrudan adlarıyla erişebilir.\n\n```java\npublic class Counter {\n    int count;\n\n    void increment() {   // davranış: durumu değiştirir\n        count++;         // bu nesnenin count alanını okur ve günceller\n    }\n\n    int get() {          // davranış: durumu okur ve döndürür\n        return count;\n    }\n}\n```\n\nKullanımı:\n\n```java\nCounter c = new Counter();\nc.increment();\nc.increment();\nSystem.out.println(c.get());  // 2\n```\n\nMetot içinde tanımlanan değişkenler **yerel değişkendir** ve yalnızca o metot çalışırken yaşar; metot bitince kaybolurlar. Bir alan ile aynı ada sahip bir yerel değişken (ya da parametre) varsa, yerel olan alanı **gölgeler (shadows)**:\n\n```java\nvoid setCount(int count) {\n    count = count;        // BUG: parametreyi kendine atar, alan değişmez!\n}\n```\n\n> [!warn] Yukarıdaki `count = count;` parametreyi kendine atar; örnek alanı hiç değişmez. Alanı kastettiğini netleştirmek için `this.count = count;` yazılır — `this`'i ileride ayrıntılı göreceğiz.",
+        "en": "**Methods** are the behaviors that operate on an object's fields. An instance method can access the fields of the object it was called on directly by name.\n\n```java\npublic class Counter {\n    int count;\n\n    void increment() {   // behavior: mutates state\n        count++;         // reads and updates this object's count field\n    }\n\n    int get() {          // behavior: reads and returns state\n        return count;\n    }\n}\n```\n\nUsing it:\n\n```java\nCounter c = new Counter();\nc.increment();\nc.increment();\nSystem.out.println(c.get());  // 2\n```\n\nVariables declared inside a method are **local variables** and live only while that method runs; they vanish when the method ends. If a local variable (or parameter) has the same name as a field, the local one **shadows** the field:\n\n```java\nvoid setCount(int count) {\n    count = count;        // BUG: assigns the parameter to itself, the field is unchanged!\n}\n```\n\n> [!warn] Above, `count = count;` assigns the parameter to itself; the instance field never changes. To make clear you mean the field, write `this.count = count;` — we will study `this` in detail later."
+      }
+    },
+    {
+      "heading": { "tr": "Alanları ve Metotları Birlikte Kullanmak", "en": "Putting Fields and Methods Together" },
+      "body": {
+        "tr": "İyi tasarlanmış bir sınıf, ilgili durumu (alanlar) ve onu yöneten davranışı (metotlar) tek bir birimde toplar. Aşağıdaki `BankAccount` bir bakiyeyi (alan) tutar ve onu güvenli biçimde değiştiren metotlar sunar.\n\n```java\npublic class BankAccount {\n    double balance;   // durum\n\n    void deposit(double amount) {     // davranış\n        balance = balance + amount;\n    }\n\n    boolean withdraw(double amount) { // davranış\n        if (amount > balance) {\n            return false;             // yetersiz bakiye\n        }\n        balance = balance - amount;\n        return true;\n    }\n}\n```\n\nMetotların birbirini ve aynı alanları paylaştığına dikkat et — hepsi aynı nesnenin `balance` alanı üzerinde çalışır:\n\n```java\nBankAccount acc = new BankAccount();\nacc.deposit(100.0);\nacc.withdraw(30.0);\nSystem.out.println(acc.balance);  // 70.0\n```\n\n> [!tip] Burada `balance` alanı `public` erişimle dışarıdan doğrudan yazılabilir durumda. Bunu daha güvenli kılmak için alanları gizleyip yalnızca metotlarla erişmek (kapsülleme) ileriki seviyelerde işlenir; şimdilik odak alan + metot ikilisinde.",
+        "en": "A well-designed class groups related state (fields) and the behavior that manages it (methods) into a single unit. The `BankAccount` below holds a balance (a field) and exposes methods that change it safely.\n\n```java\npublic class BankAccount {\n    double balance;   // state\n\n    void deposit(double amount) {     // behavior\n        balance = balance + amount;\n    }\n\n    boolean withdraw(double amount) { // behavior\n        if (amount > balance) {\n            return false;             // insufficient funds\n        }\n        balance = balance - amount;\n        return true;\n    }\n}\n```\n\nNotice the methods cooperate and share the same fields — they all operate on the same object's `balance` field:\n\n```java\nBankAccount acc = new BankAccount();\nacc.deposit(100.0);\nacc.withdraw(30.0);\nSystem.out.println(acc.balance);  // 70.0\n```\n\n> [!tip] Here the `balance` field is `public`, so it can be written directly from outside. Hiding fields and exposing them only through methods (encapsulation) makes this safer and is covered in later levels; for now the focus is the field + method pairing."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l32-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıfta alanlar (fields) ile metotlar (methods) sırasıyla neyi temsil eder?", "en": "In a class, what do fields and methods respectively represent?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Alanlar davranışı, metotlar durumu", "en": "Fields the behavior, methods the state" } },
+        { "id": "b", "text": { "tr": "Alanlar durumu (state), metotlar davranışı (behavior)", "en": "Fields the state, methods the behavior" } },
+        { "id": "c", "text": { "tr": "İkisi de yalnızca veri saklar", "en": "Both only store data" } },
+        { "id": "d", "text": { "tr": "İkisi de yalnızca kod çalıştırır", "en": "Both only run code" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Alanlar nesnenin verisini, yani durumunu tutar; metotlar ise o veri üzerinde çalışan davranışı tanımlar.", "en": "Fields hold the object's data, i.e. its state; methods define the behavior that operates on that data." }
+    },
+    {
+      "id": "l32-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Counter {\n        int count;\n        void increment() { count++; }\n        int get() { return count; }\n    }\n\n    public static void main(String[] args) {\n        Counter a = new Counter();\n        Counter b = new Counter();\n        a.increment();\n        a.increment();\n        b.increment();\n        System.out.println(a.get() + \" \" + b.get());\n    }\n}\n",
+      "expected": "2 1",
+      "hint": { "tr": "Her nesnenin kendi count alanı vardır; a ve b bağımsızdır.", "en": "Each object has its own count field; a and b are independent." },
+      "explanation": { "tr": "a ve b ayrı nesneler olduğu için count alanları bağımsızdır: a iki kez, b bir kez artırılır, dolayısıyla \"2 1\".", "en": "Because a and b are separate objects, their count fields are independent: a is incremented twice, b once, hence \"2 1\"." }
+    },
+    {
+      "id": "l32-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki sınıfta yeni bir nesne oluşturup hiçbir atama yapmadan alanları okursak ne elde ederiz?", "en": "In the class below, if we create a new object and read the fields without assigning anything, what do we get?" },
+      "code": "class Box {\n    int n;\n    boolean ready;\n    String name;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "n=0, ready=false, name=null", "en": "n=0, ready=false, name=null" } },
+        { "id": "b", "text": { "tr": "n=0, ready=true, name=\"\"", "en": "n=0, ready=true, name=\"\"" } },
+        { "id": "c", "text": { "tr": "Derleme hatası: alanlar başlatılmamış", "en": "Compile error: fields not initialized" } },
+        { "id": "d", "text": { "tr": "n=null, ready=null, name=null", "en": "n=null, ready=null, name=null" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Örnek alanları otomatik varsayılanlarla başlatılır: int için 0, boolean için false, referanslar için null. (Yerel değişkenler bunun aksine elle atanmalıdır.)", "en": "Instance fields are auto-initialized to defaults: 0 for int, false for boolean, null for references. (Local variables, in contrast, must be assigned manually.)" }
+    },
+    {
+      "id": "l32-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "setName metodu alanı güncellemiyor. Hatayı düzelten seçeneği seç.", "en": "setName does not update the field. Pick the option that fixes it." },
+      "code": "class Person {\n    String name;\n    void setName(String name) {\n        name = name;   // alan değişmiyor\n    }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "this.name = name;", "en": "this.name = name;" } },
+        { "id": "b", "text": { "tr": "name == name;", "en": "name == name;" } },
+        { "id": "c", "text": { "tr": "String name = name;", "en": "String name = name;" } },
+        { "id": "d", "text": { "tr": "return name;", "en": "return name;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Parametre, aynı adlı alanı gölgeler (shadows). this.name alanı ifade eder; this.name = name; parametreyi alana atar.", "en": "The parameter shadows the same-named field. this.name refers to the field; this.name = name; assigns the parameter to the field." }
+    },
+    {
+      "id": "l32-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir alanı artıran bir metodu tamamla.", "en": "Complete a method that increments a field." },
+      "code": "class Timer {\n    int seconds;\n    {{0}} tick() {\n        {{1}}++;\n    }\n}",
+      "blanks": [
+        { "accepted": ["void"], "width": 6 },
+        { "accepted": ["seconds"], "width": 9 }
+      ],
+      "hint": { "tr": "Metot bir değer döndürmüyorsa dönüş tipi void'dir; gövde içinde alan adı doğrudan kullanılır.", "en": "A method that returns nothing has return type void; the field name is used directly in the body." },
+      "explanation": { "tr": "tick() bir değer döndürmediği için void; gövdede seconds alanını doğrudan adıyla artırırız: seconds++.", "en": "tick() returns nothing so it is void; in the body we increment the seconds field directly by name: seconds++." }
+    },
+    {
+      "id": "l32-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir balance (bakiye) alanı ile bu alanı yöneten deposit ve withdraw metotlarını yaz. deposit, miktarı bakiyeye ekler. withdraw, bakiye yeterliyse miktarı düşürüp true, değilse hiçbir şey yapmadan false döndürür.", "en": "Write a balance field plus deposit and withdraw methods that manage it. deposit adds the amount to the balance. withdraw, if the balance is sufficient, subtracts the amount and returns true; otherwise it does nothing and returns false." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    double balance;\n\n    void deposit(double amount) {\n        // TODO: amount'u balance'a ekle\n    }\n\n    boolean withdraw(double amount) {\n        // TODO: yeterliyse düş ve true, değilse false döndür\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    double balance;\n\n    void deposit(double amount) {\n        balance = balance + amount;\n    }\n\n    boolean withdraw(double amount) {\n        if (amount > balance) {\n            return false;\n        }\n        balance = balance - amount;\n        return true;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void depositAddsToBalance() {\n        Solution s = new Solution();\n        s.deposit(100.0);\n        assertEquals(100.0, s.balance, 1e-9);\n        s.deposit(50.0);\n        assertEquals(150.0, s.balance, 1e-9);\n    }\n\n    @Test\n    void withdrawSucceedsWhenEnough() {\n        Solution s = new Solution();\n        s.deposit(100.0);\n        assertTrue(s.withdraw(30.0));\n        assertEquals(70.0, s.balance, 1e-9);\n    }\n\n    @Test\n    void withdrawFailsWhenNotEnough() {\n        Solution s = new Solution();\n        s.deposit(20.0);\n        assertFalse(s.withdraw(50.0));\n        assertEquals(20.0, s.balance, 1e-9);\n    }\n}\n",
+      "hint": { "tr": "Metotlar aynı balance alanını paylaşır. withdraw'da önce yeterlilik kontrolü yap, sonra balance'ı güncelle.", "en": "Both methods share the same balance field. In withdraw, check sufficiency first, then update balance." },
+      "explanation": { "tr": "deposit, balance alanını amount kadar artırır; withdraw ise miktar bakiyeden büyükse false döner, aksi halde balance'ı düşürüp true döner. İkisi de aynı nesnenin balance durumunu paylaşır.", "en": "deposit increases the balance field by amount; withdraw returns false if the amount exceeds the balance, otherwise it subtracts and returns true. Both share the same object's balance state." }
+    }
+  ]
+}

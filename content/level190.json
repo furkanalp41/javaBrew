@@ -1,0 +1,112 @@
+{
+  "id": 190,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Deadlock'un dört Coffman koşulunu ve nasıl oluştuğunu açıklamak", "en": "Explain the four Coffman conditions of deadlock and how it arises" },
+    { "tr": "İki kilidin ters sırada alınmasının nasıl deadlock'a yol açtığını tanımak", "en": "Recognize how acquiring two locks in opposite orders causes deadlock" },
+    { "tr": "Tutarlı kilit sıralamasıyla deadlock'u önlemek", "en": "Prevent deadlock with a consistent lock ordering" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Deadlock Nedir?", "en": "What Is Deadlock?" },
+      "body": {
+        "tr": "**Deadlock (kilitlenme)**, iki veya daha fazla iş parçacığının (thread) her birinin diğerinin elindeki bir kaynağı beklemesi ve hiçbirinin asla ilerleyememesidir. Klasik benzetme: iki kişi dar bir koridorda karşılaşır, ikisi de aynı anda kenara çekilmeyi karşısındakinin yapmasını bekler ve sonsuza kadar öylece kalırlar.\n\nEn yaygın senaryo, **iki kilidin farklı sıralarda alınmasıdır**. Thread A önce `lock1` sonra `lock2` ister; Thread B ise önce `lock2` sonra `lock1` ister. Eğer A `lock1`'i, B de `lock2`'yi tam aynı anda kaparsa, ikisi de karşıdakinin tuttuğu ikinci kilidi sonsuza dek bekler.\n\n```java\n// Thread A çalıştırır\nsynchronized (lock1) {\n    synchronized (lock2) { /* iş */ }\n}\n\n// Thread B çalıştırır — TERS SIRA: tehlikeli!\nsynchronized (lock2) {\n    synchronized (lock1) { /* iş */ }\n}\n```\n\n> [!warn] Deadlock genellikle **olasılığa bağlıdır**: kod %99 sorunsuz çalışıp test ortamından geçebilir, ardından üretimde belirli bir zamanlamada birden kilitlenebilir. Bu yüzden 'çalışıyor gibi görünmesi' güvende olduğun anlamına gelmez.",
+        "en": "**Deadlock** is when two or more threads each wait for a resource the other holds, so none of them can ever proceed. The classic analogy: two people meet in a narrow hallway, each waits for the other to step aside first, and they stay stuck forever.\n\nThe most common scenario is **acquiring two locks in different orders**. Thread A wants `lock1` then `lock2`; Thread B wants `lock2` then `lock1`. If A grabs `lock1` and B grabs `lock2` at exactly the same moment, each waits forever for the second lock the other is holding.\n\n```java\n// Thread A runs\nsynchronized (lock1) {\n    synchronized (lock2) { /* work */ }\n}\n\n// Thread B runs — OPPOSITE ORDER: dangerous!\nsynchronized (lock2) {\n    synchronized (lock1) { /* work */ }\n}\n```\n\n> [!warn] Deadlock is usually **probabilistic**: the code can run fine 99% of the time and pass your tests, then suddenly lock up in production under a particular timing. So 'it seems to work' does not mean you are safe."
+      }
+    },
+    {
+      "heading": { "tr": "Dört Coffman Koşulu", "en": "The Four Coffman Conditions" },
+      "body": {
+        "tr": "Bir deadlock'un oluşabilmesi için **dört koşulun aynı anda** sağlanması gerekir. Bunlara Coffman koşulları denir. Herhangi birini kırarsan deadlock imkânsız hale gelir.\n\n| Koşul | Açıklama |\n|---|---|\n| **Mutual exclusion** (karşılıklı dışlama) | Bir kaynak aynı anda yalnızca bir thread tarafından tutulabilir. |\n| **Hold and wait** (tut ve bekle) | Thread bir kilidi tutarken başka bir kilit için bekler. |\n| **No preemption** (önceleme yok) | Bir kilit, sahibinden zorla alınamaz; gönüllü bırakılmalıdır. |\n| **Circular wait** (döngüsel bekleme) | T1 → T2 → ... → T1 şeklinde bekleme zinciri bir döngü oluşturur. |\n\nPratikte saldırılması en kolay koşul **circular wait**'tir. Tüm thread'ler kilitleri **aynı küresel sırayla** alırsa döngü oluşamaz, dolayısıyla deadlock da oluşamaz.\n\n> [!tip] Deadlock'u 'düzeltmek' için genellikle dört koşuldan birini, çoğunlukla circular wait'i ortadan kaldıracak bir tasarım seçeriz; çünkü diğer üçü çoğu eşzamanlı programda doğal olarak vardır.",
+        "en": "For a deadlock to occur, **four conditions must hold simultaneously**. These are the Coffman conditions. Break any one of them and deadlock becomes impossible.\n\n| Condition | Description |\n|---|---|\n| **Mutual exclusion** | A resource can be held by only one thread at a time. |\n| **Hold and wait** | A thread holds one lock while waiting for another. |\n| **No preemption** | A lock cannot be forcibly taken from its owner; it must be released voluntarily. |\n| **Circular wait** | A waiting chain T1 → T2 → ... → T1 forms a cycle. |\n\nIn practice the easiest condition to attack is **circular wait**. If all threads acquire locks in the **same global order**, no cycle can form, so no deadlock can occur.\n\n> [!tip] To 'fix' deadlock we usually pick a design that eliminates one of the four conditions, most often circular wait, because the other three exist naturally in most concurrent programs."
+      }
+    },
+    {
+      "heading": { "tr": "Önleme: Tutarlı Kilit Sıralaması", "en": "Prevention: Consistent Lock Ordering" },
+      "body": {
+        "tr": "En sağlam çözüm: **her thread kilitleri her zaman aynı sırayla alsın.** Eğer her iki thread de önce `lock1` sonra `lock2` alırsa, döngüsel bekleme asla oluşamaz.\n\nPeki sıralama doğal değilse? Nesnelerin `System.identityHashCode` değeri gibi sabit, sıralanabilir bir anahtara göre kilitleri sırala. İki hesap arasında para transferi klasik örnektir:\n\n```java\nvoid transfer(Account from, Account to, long amount) {\n    Account first  = from.id < to.id ? from : to;\n    Account second = from.id < to.id ? to   : from;\n    synchronized (first.lock) {       // her zaman düşük id önce\n        synchronized (second.lock) {  // sonra yüksek id\n            from.balance -= amount;\n            to.balance   += amount;\n        }\n    }\n}\n```\n\nBaşka teknikler:\n\n- **`tryLock` ile zaman aşımı:** `ReentrantLock.tryLock(timeout)` ile kilit alınamazsa geri çekil, sahip olduklarını bırak ve tekrar dene. Bu, **hold-and-wait** koşulunu kırar.\n- **Kilit kapsamını daralt:** Kilidi olabildiğince kısa tut; iç içe kilit ihtiyacını azalt.\n- **Kilit içinde yabancı (alien) metot çağırma:** Davranışını bilmediğin bir geri çağırma (callback) içeride başka bir kilit alabilir ve deadlock yaratabilir.\n\n> [!note] JDK, çalışan bir programda deadlock'u tespit etmene yardım eder: `jstack <pid>` veya bir thread dump, \"Found one Java-level deadlock\" satırıyla döngüye karışan thread'leri ve kilitleri listeler.",
+        "en": "The most robust solution: **every thread always acquires locks in the same order.** If both threads acquire `lock1` before `lock2`, a circular wait can never form.\n\nWhat if there is no natural order? Order the locks by some stable, sortable key, such as the objects' `System.identityHashCode`. Transferring money between two accounts is the classic example:\n\n```java\nvoid transfer(Account from, Account to, long amount) {\n    Account first  = from.id < to.id ? from : to;\n    Account second = from.id < to.id ? to   : from;\n    synchronized (first.lock) {       // always lower id first\n        synchronized (second.lock) {  // then higher id\n            from.balance -= amount;\n            to.balance   += amount;\n        }\n    }\n}\n```\n\nOther techniques:\n\n- **`tryLock` with a timeout:** with `ReentrantLock.tryLock(timeout)`, if you cannot acquire a lock, back off, release what you hold, and retry. This breaks the **hold-and-wait** condition.\n- **Shrink lock scope:** hold locks as briefly as possible; reduce the need for nested locks.\n- **Never call alien methods while holding a lock:** a callback whose behavior you do not control may acquire another lock and create a deadlock.\n\n> [!note] The JDK helps you detect deadlock in a running program: `jstack <pid>` or a thread dump prints a \"Found one Java-level deadlock\" line listing the threads and locks involved in the cycle."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l190-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İki kilitli klasik deadlock'a hangisi neden olur?", "en": "Which of these causes the classic two-lock deadlock?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İki thread kilitleri ters sıralarda alır", "en": "Two threads acquire the locks in opposite orders" } },
+        { "id": "b", "text": { "tr": "Tek bir thread tek bir kilidi alır", "en": "A single thread acquires a single lock" } },
+        { "id": "c", "text": { "tr": "İki thread aynı kilidi aynı sırada alır", "en": "Two threads acquire the same lock in the same order" } },
+        { "id": "d", "text": { "tr": "Hiçbir thread herhangi bir kilit almaz", "en": "No thread acquires any lock" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "A önce lock1 sonra lock2, B ise önce lock2 sonra lock1 alırsa döngüsel bekleme oluşur ve her ikisi de karşıdakinin tuttuğu ikinci kilidi sonsuza dek bekler.", "en": "If A takes lock1 then lock2 while B takes lock2 then lock1, a circular wait forms and each waits forever for the second lock the other holds." }
+    },
+    {
+      "id": "l190-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi bir Coffman (deadlock) koşulu DEĞİLDİR?", "en": "Which of the following is NOT a Coffman (deadlock) condition?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Mutual exclusion (karşılıklı dışlama)", "en": "Mutual exclusion" } },
+        { "id": "b", "text": { "tr": "Hold and wait (tut ve bekle)", "en": "Hold and wait" } },
+        { "id": "c", "text": { "tr": "Preemption (önceleme)", "en": "Preemption" } },
+        { "id": "d", "text": { "tr": "Circular wait (döngüsel bekleme)", "en": "Circular wait" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Dört koşuldan biri 'no preemption' (önceleme YOK), yani kilit zorla alınamaz. 'Preemption'ın kendisi bir deadlock koşulu değildir; aksine onun olmaması deadlock'a katkıda bulunur.", "en": "One of the four conditions is 'no preemption' (a lock cannot be forcibly taken). 'Preemption' itself is not a deadlock condition; rather its absence contributes to deadlock." }
+    },
+    {
+      "id": "l190-fix-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu transfer metodu ters yönlü çağrılarda deadlock'a açıktır. Deadlock'u önleyen düzeltmeyi seç.", "en": "This transfer method is prone to deadlock under opposite-direction calls. Pick the fix that prevents it." },
+      "code": "void transfer(Account from, Account to, long amount) {\n    synchronized (from.lock) {\n        synchronized (to.lock) {\n            from.balance -= amount;\n            to.balance   += amount;\n        }\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Kilitleri hesabın id'sine göre sırala: önce düşük id, sonra yüksek id alınsın.", "en": "Order the locks by account id: acquire the lower id first, then the higher id." } },
+        { "id": "b", "text": { "tr": "İç synchronized bloğunu kaldır, sadece from.lock'u tut.", "en": "Remove the inner synchronized block and hold only from.lock." } },
+        { "id": "c", "text": { "tr": "Her iki synchronized bloğunu da kaldır.", "en": "Remove both synchronized blocks." } },
+        { "id": "d", "text": { "tr": "Aynı kodu Thread.sleep(100) ile sar.", "en": "Wrap the same code in Thread.sleep(100)." } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Tüm thread'ler kilitleri aynı küresel sırayla (örn. id'ye göre) alırsa döngüsel bekleme oluşamaz, bu da deadlock'u imkânsız kılar. Kilidi tamamen kaldırmak (b, c) eşzamanlılık güvenliğini bozar; sleep (d) yalnızca olasılığı değiştirir, sorunu çözmez.", "en": "If all threads acquire locks in the same global order (e.g. by id), no circular wait can form, making deadlock impossible. Removing locks (b, c) breaks thread safety; sleep (d) only changes the odds, it does not fix the bug." }
+    },
+    {
+      "id": "l190-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Çalışan bir programdaki deadlock'u JDK ile tespit etmek için cümleyi tamamla.", "en": "Complete the sentence about detecting deadlock in a running program with the JDK." },
+      "code": "Komut satırından bir thread dump almak için {{0}} <pid> kullanılır;\nthread'ler kilitleri her zaman aynı {{1}} ile alarak döngüsel beklemeyi önler.",
+      "blanks": [
+        { "accepted": ["jstack"], "width": 8 },
+        { "accepted": ["sıra", "order", "sırayla", "sıralama"], "width": 10 }
+      ],
+      "hint": { "tr": "İlki bir JDK aracı (j ile başlar), ikincisi kilit alma 'order'ıyla ilgilidir.", "en": "The first is a JDK tool (starts with j), the second relates to the lock acquisition 'order'." },
+      "explanation": { "tr": "jstack <pid> bir thread dump basar ve 'Found one Java-level deadlock' satırını gösterir. Tutarlı bir kilit sırası ise döngüsel beklemeyi en baştan engeller.", "en": "jstack <pid> prints a thread dump and shows the 'Found one Java-level deadlock' line. A consistent lock order prevents the circular wait in the first place." }
+    },
+    {
+      "id": "l190-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Her iki thread de kilitleri AYNI sırayla aldığı için deadlock oluşmaz.", "en": "What does this program print? Both threads acquire the locks in the SAME order, so no deadlock occurs." },
+      "code": "public class Main {\n    static final Object A = new Object();\n    static final Object B = new Object();\n\n    static void work(String name) {\n        synchronized (A) {\n            synchronized (B) {\n                System.out.println(name + \" done\");\n            }\n        }\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Thread t1 = new Thread(() -> work(\"t1\"));\n        Thread t2 = new Thread(() -> work(\"t2\"));\n        t1.start();\n        t1.join();\n        t2.start();\n        t2.join();\n        System.out.println(\"finished\");\n    }\n}",
+      "expected": "t1 done\nt2 done\nfinished",
+      "explanation": { "tr": "t1 önce başlatılıp join ile bitirilir, sonra t2. İkisi de A→B sırasıyla kilit aldığından döngüsel bekleme oluşmaz; çıktı sıralı ve deterministiktir.", "en": "t1 is started and joined first, then t2. Both acquire locks in A→B order, so no circular wait forms; the output is sequential and deterministic." }
+    },
+    {
+      "id": "l190-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki kilidi DETERMİNİSTİK ve tutarlı bir sırada alan safeOrder(a, b) metodunu tamamla: dönen dizinin [0]'ı identityHashCode'u küçük olan kilit, [1]'i büyük olan kilit olsun. Böylece transfer'i hangi yönde çağırırsan çağır kilitler hep aynı sırayla alınır.", "en": "Complete safeOrder(a, b) so it returns the two locks in a DETERMINISTIC, consistent order: index [0] is the lock with the smaller identityHashCode and [1] the larger. This way the locks are always taken in the same order regardless of call direction." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // Return {a, b} or {b, a} so that element [0] always has the\n    // smaller System.identityHashCode. This gives a stable global\n    // ordering used to acquire locks and avoid deadlock.\n    public static Object[] safeOrder(Object a, Object b) {\n        // TODO: order by System.identityHashCode\n        return new Object[] { a, b };\n    }\n}\n",
+      "solution": "public class Solution {\n    public static Object[] safeOrder(Object a, Object b) {\n        if (System.identityHashCode(a) <= System.identityHashCode(b)) {\n            return new Object[] { a, b };\n        }\n        return new Object[] { b, a };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sameOrderRegardlessOfArguments() {\n        Object x = new Object();\n        Object y = new Object();\n        Object[] ab = Solution.safeOrder(x, y);\n        Object[] ba = Solution.safeOrder(y, x);\n        // The chosen order must be identical no matter the call direction.\n        assertSame(ab[0], ba[0]);\n        assertSame(ab[1], ba[1]);\n    }\n\n    @Test\n    void firstHasSmallerOrEqualHash() {\n        Object x = new Object();\n        Object y = new Object();\n        Object[] r = Solution.safeOrder(x, y);\n        assertTrue(System.identityHashCode(r[0]) <= System.identityHashCode(r[1]));\n    }\n\n    @Test\n    void returnsBothLocks() {\n        Object x = new Object();\n        Object y = new Object();\n        Object[] r = Solution.safeOrder(x, y);\n        assertEquals(2, r.length);\n        assertTrue((r[0] == x && r[1] == y) || (r[0] == y && r[1] == x));\n    }\n}\n",
+      "hint": { "tr": "System.identityHashCode(a) ve System.identityHashCode(b) değerlerini karşılaştır; küçük olanı diziye önce koy.", "en": "Compare System.identityHashCode(a) and System.identityHashCode(b); put the smaller one first in the array." },
+      "explanation": { "tr": "İki kilidi sabit, sıralanabilir bir anahtara (burada identityHashCode) göre sıralayarak her thread'in onları aynı küresel sırayla almasını garanti edersin; bu da döngüsel beklemeyi ve dolayısıyla deadlock'u önler.", "en": "By ordering the two locks by a stable, sortable key (here identityHashCode) you guarantee every thread acquires them in the same global order, which prevents circular wait and therefore deadlock." }
+    }
+  ]
+}

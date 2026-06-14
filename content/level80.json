@@ -1,0 +1,115 @@
+{
+  "id": 80,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Generics ile varargs birleştiğinde neden heap kirliliği (heap pollution) oluştuğunu açıklayabilmek", "en": "Explain why heap pollution arises when generics meet varargs" },
+    { "tr": "Bir generic varargs metodunun gerçekten güvenli olduğu durumda @SafeVarargs ile uyarıyı doğru şekilde bastırmak", "en": "Correctly suppress the warning with @SafeVarargs when a generic varargs method is genuinely safe" },
+    { "tr": "Güvensiz generic varargs desenlerini fark edip List parametresiyle yeniden tasarlamak", "en": "Recognize unsafe generic varargs patterns and redesign them with a List parameter" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Varargs Aslında Bir Dizidir", "en": "Varargs Is Really an Array" },
+      "body": {
+        "tr": "Bir metoda `T... args` yazdığında derleyici bunu gizlice **`T[] args`** dizisine çevirir. Çağrı yerinde de senin için bir dizi oluşturur. Sorun şu ki **diziler ve generics birbirine uymaz**: diziler *reified* (tip bilgisi çalışma anında saklanır) iken generics *erased* (silinir).\n\nBu yüzden `List<String>[]` gibi bir generic dizi **doğrudan oluşturulamaz** — derleyici reddeder. Ama bir varargs parametresi gizlice tam da böyle bir dizi yaratabilir. Sonuç: derleyici, generic bir varargs parametresi gördüğünde sana bir **denetlenmeyen uyarı (unchecked warning)** verir.\n\n```java\nstatic <T> void method(T... args) {\n    // args'ın gerçek tipi Object[]'tir, T[] gibi davranır\n}\n\nList<String> a = List.of(\"x\");\nList<String> b = List.of(\"y\");\nmethod(a, b); // uyarı: Possible heap pollution from parameterized vararg type\n```\n\n> [!note] Varargs, Java 5'te koleksiyon fabrika metotları (`List.of`, `EnumSet.of`) için eklendi ve çok faydalıdır. Generics ile birleşince ortaya çıkan kusur dikkatli kullanımla yönetilebilir.",
+        "en": "When you write `T... args` in a method, the compiler silently turns it into a **`T[] args`** array, and creates an array for you at the call site. The problem is that **arrays and generics don't mix**: arrays are *reified* (their type is retained at runtime) while generics are *erased* (their type is wiped out).\n\nThat is why a generic array such as `List<String>[]` **cannot be created directly** — the compiler rejects it. Yet a varargs parameter quietly creates exactly such an array. The result: whenever the compiler sees a generic varargs parameter, it gives you an **unchecked warning**.\n\n```java\nstatic <T> void method(T... args) {\n    // the real type of args is Object[], it merely behaves like T[]\n}\n\nList<String> a = List.of(\"x\");\nList<String> b = List.of(\"y\");\nmethod(a, b); // warning: Possible heap pollution from parameterized vararg type\n```\n\n> [!note] Varargs was added in Java 5 alongside collection factory methods (`List.of`, `EnumSet.of`) and is genuinely useful. The flaw that appears when it meets generics can be managed with care."
+      }
+    },
+    {
+      "heading": { "tr": "Heap Kirliliği Nedir?", "en": "What Is Heap Pollution?" },
+      "body": {
+        "tr": "**Heap kirliliği**, parametreli bir tipteki bir değişkenin, o tipte olmaması gereken bir nesneye işaret etmesidir. Bu olduğunda, programın *hiç* açık dönüşüm (cast) yazmadığın bir yerde `ClassCastException` ile çökebilir — bu da generics'in vaat ettiği tip güvenliğini bozar.\n\nKlasik tehlikeli örnek: generic varargs dizisini dışarıya sızdırmak.\n\n```java\nstatic <T> T[] toArray(T... args) {\n    return args; // dizi referansını dışarı sızdırıyoruz!\n}\n\nstatic <T> T[] pickTwo(T a, T b, T c) {\n    return toArray(a, b); // çalışma anında Object[] döner\n}\n\npublic static void main(String[] args) {\n    String[] strings = pickTwo(\"a\", \"b\", \"c\"); // ClassCastException!\n}\n```\n\nHiç cast yazmadık ama `pickTwo`, derleyicinin gizlice eklediği `(String[])` dönüşümü yüzünden patlar; çünkü `toArray` aslında bir `Object[]` döndürür. **Generic varargs dizisine yazmak veya onu döndürmek/sızdırmak güvensizdir.**\n\n> [!ej 32] Generics ve varargs'ı dikkatli birleştir. Genel kural: bir generic varargs dizisine bir değer **yazma** ve diziye olan **referansı dışarı sızdırma**. Bu iki kuralı çiğnemiyorsan metot tipik olarak güvenlidir.\n\n> [!warn] Güvenlik kuralı: (1) varargs dizisinde hiçbir şey **saklama/yazma**, (2) dizinin **referansını** güvenilmeyen koda **verme**. Sadece elemanları **okuyorsan** metodun güvenlidir.",
+        "en": "**Heap pollution** occurs when a variable of a parameterized type points to an object that is not of that type. When this happens the program can crash with a `ClassCastException` in a spot where you wrote *no* explicit cast at all — breaking the type safety generics are supposed to give you.\n\nThe classic dangerous example: leaking the generic varargs array to the outside.\n\n```java\nstatic <T> T[] toArray(T... args) {\n    return args; // we leak a reference to the array!\n}\n\nstatic <T> T[] pickTwo(T a, T b, T c) {\n    return toArray(a, b); // at runtime this returns an Object[]\n}\n\npublic static void main(String[] args) {\n    String[] strings = pickTwo(\"a\", \"b\", \"c\"); // ClassCastException!\n}\n```\n\nWe wrote no cast, yet `pickTwo` blows up because of the `(String[])` cast the compiler silently inserts; `toArray` actually returns an `Object[]`. **Writing to a generic varargs array, or returning/leaking it, is unsafe.**\n\n> [!ej 32] Combine generics and varargs judiciously. The rule of thumb: never **store** a value into a generic varargs array, and never **let a reference** to that array escape. If you break neither rule, the method is typically safe.\n\n> [!warn] Safety rule: (1) do not **store/write** anything into the varargs array, and (2) do not **hand the array reference** to untrusted code. If you only **read** the elements, the method is safe."
+      }
+    },
+    {
+      "heading": { "tr": "@SafeVarargs ve Daha İyi Alternatif", "en": "@SafeVarargs and a Better Alternative" },
+      "body": {
+        "tr": "Metodunun gerçekten güvenli olduğundan eminsen (yukarıdaki iki kuralı çiğnemiyorsan), `@SafeVarargs` ile hem kendi metodundaki hem de her çağırandaki denetlenmeyen uyarıları bastırırsın. Bu, çağıranlara \"bu metot güvenli, bana güvenebilirsin\" sözüdür.\n\n```java\n@SafeVarargs\nstatic <T> List<T> flatten(List<? extends T>... lists) {\n    List<T> result = new ArrayList<>();\n    for (List<? extends T> list : lists) {\n        result.addAll(list); // sadece OKUYORUZ, diziye yazmıyoruz\n    }\n    return result; // varargs dizisini değil, yeni bir List döndürüyoruz\n}\n```\n\n`@SafeVarargs` yalnızca **geçersiz kılınamayan (override edilemeyen)** metotlara konabilir: `static`, `final` örnek metotları ve Java 9+ ile `private` örnek metotları. Çünkü bir alt sınıf metodu güvensiz şekilde override edebilirse söz tutulamaz.\n\nDaha temiz ve çoğu zaman tercih edilen alternatif: varargs yerine bir **`List` parametresi** kullanmak. Bu tamamen tip güvenlidir, hiç uyarı üretmez ve `@SafeVarargs`'a ihtiyaç bırakmaz.\n\n```java\nstatic <T> List<T> flatten(List<List<? extends T>> lists) {\n    List<T> result = new ArrayList<>();\n    for (List<? extends T> list : lists) {\n        result.addAll(list);\n    }\n    return result;\n}\n// Çağrı: flatten(List.of(a, b, c));\n```\n\n> [!tip] Şüphedeysen varargs yerine `List` kabul et. `List.of(...)` ile çağırmak neredeyse aynı kadar kullanışlıdır ve dizi/generics çakışmasını tamamen ortadan kaldırır.",
+        "en": "If you are sure your method is genuinely safe (you break neither rule above), `@SafeVarargs` suppresses the unchecked warnings both in your method and at every call site. It is a promise to callers: \"this method is safe, you can trust me.\"\n\n```java\n@SafeVarargs\nstatic <T> List<T> flatten(List<? extends T>... lists) {\n    List<T> result = new ArrayList<>();\n    for (List<? extends T> list : lists) {\n        result.addAll(list); // we only READ, we never write into the array\n    }\n    return result; // we return a new List, not the varargs array\n}\n```\n\n`@SafeVarargs` may only go on methods that **cannot be overridden**: `static` methods, `final` instance methods, and, since Java 9, `private` instance methods. That is because if a subclass could override the method unsafely, the promise could not be kept.\n\nA cleaner and often preferred alternative: take a **`List` parameter** instead of varargs. It is fully type-safe, produces no warnings, and removes the need for `@SafeVarargs` altogether.\n\n```java\nstatic <T> List<T> flatten(List<List<? extends T>> lists) {\n    List<T> result = new ArrayList<>();\n    for (List<? extends T> list : lists) {\n        result.addAll(list);\n    }\n    return result;\n}\n// Call: flatten(List.of(a, b, c));\n```\n\n> [!tip] When in doubt, accept a `List` instead of varargs. Calling it with `List.of(...)` is almost as convenient and eliminates the array/generics clash entirely."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l80-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Derleyici bir generic varargs parametresi (`T... args`) için neden denetlenmeyen uyarı üretir?", "en": "Why does the compiler emit an unchecked warning for a generic varargs parameter (`T... args`)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Varargs Java 21'de kullanımdan kaldırıldığı için", "en": "Because varargs is deprecated in Java 21" } },
+        { "id": "b", "text": { "tr": "Varargs gizlice bir generic dizi oluşturur; diziler reified, generics ise erased olduğu için heap kirliliği mümkün olur", "en": "Because varargs silently creates a generic array; since arrays are reified but generics are erased, heap pollution becomes possible" } },
+        { "id": "c", "text": { "tr": "Generic metotlar her zaman bir uyarı ürettiği için", "en": "Because all generic methods always produce a warning" } },
+        { "id": "d", "text": { "tr": "Varargs her zaman null geçirdiği için", "en": "Because varargs always passes null" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`T... args` derleyici tarafından `T[] args` dizisine çevrilir. `List<String>[]` gibi generic diziler normalde yasaktır çünkü diziler tiplerini çalışma anında taşır (reified) ama generics silinir (erased). Bu uyumsuzluk heap kirliliğine yol açabileceği için uyarı verilir.", "en": "`T... args` is turned into a `T[] args` array by the compiler. Generic arrays like `List<String>[]` are normally forbidden because arrays carry their type at runtime (reified) while generics are erased. That mismatch can lead to heap pollution, hence the warning." }
+    },
+    {
+      "id": "l80-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`@SafeVarargs` aşağıdaki metotlardan hangisine yasal olarak konabilir?", "en": "On which of the following methods may `@SafeVarargs` legally be placed?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "void process(String... a)", "en": "void process(String... a)" } },
+        { "id": "b", "text": { "tr": "public <T> List<T> build(T... a)", "en": "public <T> List<T> build(T... a)" } },
+        { "id": "c", "text": { "tr": "static <T> List<T> build(T... a)", "en": "static <T> List<T> build(T... a)" } },
+        { "id": "d", "text": { "tr": "protected <T> void each(T... a)", "en": "protected <T> void each(T... a)" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "`@SafeVarargs` yalnızca geçersiz kılınamayan metotlara konabilir: `static`, `final` örnek metotları ve Java 9+ ile `private` örnek metotları. (a) generic varargs içermez. (b) ve (d) override edilebilen örnek metotlardır, bu yüzden reddedilir. Sadece (c) static olduğu için geçerlidir.", "en": "`@SafeVarargs` may only go on methods that cannot be overridden: `static`, `final` instance methods, and (since Java 9) `private` instance methods. (a) has no generic varargs. (b) and (d) are overridable instance methods, so they are rejected. Only (c) is valid because it is static." }
+    },
+    {
+      "id": "l80-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Metot varargs dizisini sızdırmaz, sadece okur.)", "en": "What does this program print? (The method does not leak the varargs array; it only reads it.)" },
+      "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    @SafeVarargs\n    static <T> List<T> listOf(T... elems) {\n        List<T> result = new ArrayList<>();\n        for (T e : elems) {\n            result.add(e);\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        List<String> names = listOf(\"Ada\", \"Linus\", \"Grace\");\n        System.out.println(names.size());\n        System.out.println(names.get(1));\n    }\n}\n",
+      "expected": "3\nLinus",
+      "hint": { "tr": "varargs üç eleman alır, hepsi listeye eklenir; indeks 1 ikinci elemandır.", "en": "The varargs receives three elements, all added to the list; index 1 is the second element." },
+      "explanation": { "tr": "`listOf` üç String alır, bunları yeni bir `List`'e kopyalar ve döndürür. Boyut 3'tür ve sıfır tabanlı indekslemede `get(1)` ikinci eleman olan \"Linus\"'tur. Metot diziye yazmadığı ve referansı sızdırmadığı için güvenlidir.", "en": "`listOf` receives three Strings, copies them into a new `List`, and returns it. The size is 3 and with zero-based indexing `get(1)` is the second element, \"Linus\". The method is safe because it neither writes to the array nor leaks its reference." }
+    },
+    {
+      "id": "l80-fixbug-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu metot, generic varargs dizisini döndürerek (sızdırarak) çağıranlarda gizli bir ClassCastException'a yol açar. Hangi düzeltme bunu güvenli kılar?", "en": "This method returns (leaks) the generic varargs array, causing a hidden ClassCastException in callers. Which fix makes it safe?" },
+      "code": "static <T> T[] dangerous(T... args) {\n    return args; // generic varargs dizisini dışarı sızdırıyor\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "@SafeVarargs ekle ama gövdeyi aynı bırak: return args;", "en": "Add @SafeVarargs but keep the body: return args;" } },
+        { "id": "b", "text": { "tr": "Diziyi sızdırmak yerine yeni bir List döndür: static <T> List<T> safe(T... args) { return new ArrayList<>(Arrays.asList(args)); }", "en": "Return a new List instead of leaking the array: static <T> List<T> safe(T... args) { return new ArrayList<>(Arrays.asList(args)); }" } },
+        { "id": "c", "text": { "tr": "args dizisinin ilk elemanına bir değer yaz: args[0] = null; return args;", "en": "Write a value into the array's first element: args[0] = null; return args;" } },
+        { "id": "d", "text": { "tr": "Dönüş tipini Object[] yapıp yine args döndür: static <T> Object[] dangerous(T... args) { return args; }", "en": "Change the return type to Object[] and still return args: static <T> Object[] dangerous(T... args) { return args; }" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Asıl sorun, generic varargs dizisine olan referansın dışarı sızması (return args). Çözüm, diziyi sızdırmayı tamamen bırakıp elemanları güvenli bir koleksiyona kopyalayarak döndürmektir. (a) güvenli olmayan bir metoda yanlış bir güvenlik sözü verir. (c) diziye yazarak durumu kötüleştirir. (d) tip güvenliğini kaybeder.", "en": "The real problem is leaking a reference to the generic varargs array (return args). The fix is to stop leaking the array entirely and instead copy the elements into a safe collection and return that. (a) makes a false safety promise about an unsafe method. (c) makes it worse by writing into the array. (d) loses type safety." }
+    },
+    {
+      "id": "l80-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bu güvenli generic varargs metodundaki annotation ve dönüş tipini tamamla.", "en": "Complete the annotation and return type in this safe generic varargs method." },
+      "code": "@{{0}}\nstatic <T> {{1}}<T> merge(List<? extends T>... lists) {\n    List<T> out = new ArrayList<>();\n    for (List<? extends T> l : lists) out.addAll(l);\n    return out;\n}",
+      "blanks": [
+        { "accepted": ["SafeVarargs"], "width": 14 },
+        { "accepted": ["List"], "width": 8 }
+      ],
+      "hint": { "tr": "Annotation çağıranlardaki uyarıyı bastırır; metot bir dizi değil bir koleksiyon döndürür.", "en": "The annotation suppresses the warning for callers; the method returns a collection, not an array." },
+      "explanation": { "tr": "`@SafeVarargs`, metodun güvenli olduğunu (diziye yazılmıyor, referans sızdırılmıyor) belirtir ve çağıranlardaki uyarıyı susturur. Metot, varargs dizisi yerine yeni bir `List` döndürdüğü için tip güvenlidir.", "en": "`@SafeVarargs` declares that the method is safe (it does not write to the array nor leak its reference) and silences the warning for callers. The method returns a new `List` rather than the varargs array, so it is type-safe." }
+    },
+    {
+      "id": "l80-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Birden çok `List<? extends T>` alıp hepsinin elemanlarını sırayla içeren tek bir `List<T>` döndüren güvenli, generic bir varargs metodu olan `concatAll` yaz. Varargs dizisine yazmadan ve referansını sızdırmadan, `@SafeVarargs` ekleyerek uyarıyı bastır.", "en": "Write a safe, generic varargs method `concatAll` that takes several `List<? extends T>` and returns a single `List<T>` containing all their elements in order. Add `@SafeVarargs` to suppress the warning, without writing to the varargs array or leaking its reference." },
+      "entryClass": "Solution",
+      "starter": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Solution {\n    // TODO: @SafeVarargs ekle ve metodu tamamla\n    static <T> List<T> concatAll(List<? extends T>... lists) {\n        // TODO: tüm listelerin elemanlarını sırayla yeni bir List'e topla\n        return null;\n    }\n}\n",
+      "solution": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Solution {\n    @SafeVarargs\n    static <T> List<T> concatAll(List<? extends T>... lists) {\n        List<T> result = new ArrayList<>();\n        for (List<? extends T> list : lists) {\n            result.addAll(list);\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void concatenatesInOrder() {\n        List<Integer> r = Solution.concatAll(List.of(1, 2), List.of(3), List.of(4, 5));\n        assertEquals(List.of(1, 2, 3, 4, 5), r);\n    }\n\n    @Test\n    void handlesSingleAndEmpty() {\n        List<String> r = Solution.concatAll(List.of(\"a\"), List.of());\n        assertEquals(List.of(\"a\"), r);\n    }\n\n    @Test\n    void returnsNewMutableList() {\n        List<Integer> r = Solution.concatAll(List.of(7));\n        r.add(8);\n        assertEquals(List.of(7, 8), r);\n    }\n}\n",
+      "hint": { "tr": "Yeni bir `ArrayList<T>` oluştur, varargs üzerinde döngü kur ve her listeyi `addAll` ile ekle; varargs dizisinin kendisini döndürme.", "en": "Create a new `ArrayList<T>`, loop over the varargs and `addAll` each list; do not return the varargs array itself." },
+      "explanation": { "tr": "Metot yalnızca varargs dizisinin elemanlarını okur (`addAll`), diziye hiçbir şey yazmaz ve dizinin referansını döndürmez — bunun yerine yeni bir `List` döndürür. Bu iki kural sağlandığı için `@SafeVarargs` yasal ve doğrudur.", "en": "The method only reads the elements of the varargs array (`addAll`), writes nothing into the array, and does not return the array reference — it returns a fresh `List` instead. Because both rules hold, `@SafeVarargs` is both legal and correct." }
+    }
+  ]
+}

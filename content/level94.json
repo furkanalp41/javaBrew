@@ -1,0 +1,100 @@
+{
+  "id": 94,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Collections sınıfının sort, reverse ve shuffle gibi statik yardımcılarını kullanmak", "en": "Use the Collections class's static helpers like sort, reverse and shuffle" },
+    { "tr": "min, max, frequency ve binarySearch ile koleksiyonları sorgulamak", "en": "Query collections with min, max, frequency and binarySearch" },
+    { "tr": "unmodifiableList, emptyList ve singletonList ile güvenli sarmalayıcılar üretmek", "en": "Produce safe wrappers with unmodifiableList, emptyList and singletonList" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Collections Sınıfı Nedir?", "en": "What Is the Collections Class?" },
+      "body": {
+        "tr": "`java.util.Collections` (sondaki **s**'ye dikkat — tekil `Collection` arayüzüyle karıştırma!) tamamen **statik metotlardan** oluşan bir yardımcı sınıftır. Kendisi bir koleksiyon değildir; var olan koleksiyonlar üzerinde çalışan hazır algoritmalar sunar.\n\nEn çok kullanılan metotlar şunlardır:\n\n| Metot | Ne yapar |\n|---|---|\n| `sort(list)` | Listeyi doğal sıraya göre **yerinde** sıralar |\n| `sort(list, cmp)` | Verilen `Comparator` ile sıralar |\n| `reverse(list)` | Eleman sırasını ters çevirir |\n| `shuffle(list)` | Elemanları rastgele karıştırır |\n| `max(coll)` / `min(coll)` | En büyük / en küçük elemanı döndürür |\n| `frequency(coll, o)` | `o`'ya eşit eleman sayısını döndürür |\n\n```java\nList<Integer> nums = new ArrayList<>(List.of(3, 1, 2));\nCollections.sort(nums);      // [1, 2, 3] — yerinde değişir\nCollections.reverse(nums);   // [3, 2, 1]\nint biggest = Collections.max(nums); // 3\n```\n\n> [!tip] `Collections.sort(list)` listeyi **yerinde** (in place) değiştirir, yeni liste döndürmez. Aynı işi `list.sort(null)` ile de yapabilirsin.\n\n> [!warn] Sıralama ve `max`/`min` çağrıları, elemanların `Comparable` olmasını ya da bir `Comparator` verilmesini gerektirir; aksi halde `ClassCastException` alırsın.",
+        "en": "`java.util.Collections` (mind the trailing **s** — do not confuse it with the singular `Collection` interface!) is a utility class made entirely of **static methods**. It is not a collection itself; it offers ready-made algorithms that operate on existing collections.\n\nThe most commonly used methods are:\n\n| Method | What it does |\n|---|---|\n| `sort(list)` | Sorts the list **in place** by natural order |\n| `sort(list, cmp)` | Sorts with the given `Comparator` |\n| `reverse(list)` | Reverses the element order |\n| `shuffle(list)` | Randomly shuffles the elements |\n| `max(coll)` / `min(coll)` | Returns the largest / smallest element |\n| `frequency(coll, o)` | Returns how many elements equal `o` |\n\n```java\nList<Integer> nums = new ArrayList<>(List.of(3, 1, 2));\nCollections.sort(nums);      // [1, 2, 3] — mutated in place\nCollections.reverse(nums);   // [3, 2, 1]\nint biggest = Collections.max(nums); // 3\n```\n\n> [!tip] `Collections.sort(list)` changes the list **in place**; it does not return a new list. You can do the same with `list.sort(null)`.\n\n> [!warn] Sorting and `max`/`min` calls require the elements to be `Comparable` or a `Comparator` to be supplied; otherwise you get a `ClassCastException`."
+      }
+    },
+    {
+      "heading": { "tr": "Arama, Döndürme ve Doldurma", "en": "Searching, Rotating and Filling" },
+      "body": {
+        "tr": "`Collections.binarySearch(list, key)` **sıralı** bir listede ikili arama yapar ve elemanın indeksini döndürür. Liste sıralı değilse sonuç tanımsızdır.\n\n```java\nList<Integer> nums = new ArrayList<>(List.of(10, 20, 30, 40));\nint i = Collections.binarySearch(nums, 30); // 2\nint miss = Collections.binarySearch(nums, 25); // negatif: -(eklenme noktası) - 1\n```\n\nEleman bulunamazsa sonuç **negatiftir**: `-(insertionPoint) - 1`. Örneğin 25, indeks 2'ye eklenmeliydi; dönüş `-(2) - 1 = -3` olur.\n\nDiğer faydalı metotlar:\n\n- `Collections.fill(list, obj)` — tüm elemanları `obj` ile değiştirir.\n- `Collections.swap(list, i, j)` — iki indeksi takas eder.\n- `Collections.rotate(list, d)` — elemanları `d` adım döndürür.\n- `Collections.replaceAll(list, oldV, newV)` — eşleşen elemanları değiştirir.\n\n```java\nList<String> xs = new ArrayList<>(List.of(\"a\", \"b\", \"c\", \"d\"));\nCollections.rotate(xs, 1); // [d, a, b, c]\nCollections.swap(xs, 0, 3); // [c, a, b, d]\n```\n\n> [!note] `binarySearch`, `sort` ile aynı düzeni kullanmalıdır. Listeyi bir `Comparator` ile sıraladıysan, aramayı da aynı `Comparator` ile yapmalısın.",
+        "en": "`Collections.binarySearch(list, key)` performs a binary search on a **sorted** list and returns the element's index. If the list is not sorted, the result is undefined.\n\n```java\nList<Integer> nums = new ArrayList<>(List.of(10, 20, 30, 40));\nint i = Collections.binarySearch(nums, 30); // 2\nint miss = Collections.binarySearch(nums, 25); // negative: -(insertion point) - 1\n```\n\nIf the element is not found, the result is **negative**: `-(insertionPoint) - 1`. For example 25 would belong at index 2, so the return is `-(2) - 1 = -3`.\n\nOther useful methods:\n\n- `Collections.fill(list, obj)` — replaces every element with `obj`.\n- `Collections.swap(list, i, j)` — swaps two indices.\n- `Collections.rotate(list, d)` — rotates elements by `d` steps.\n- `Collections.replaceAll(list, oldV, newV)` — replaces matching elements.\n\n```java\nList<String> xs = new ArrayList<>(List.of(\"a\", \"b\", \"c\", \"d\"));\nCollections.rotate(xs, 1); // [d, a, b, c]\nCollections.swap(xs, 0, 3); // [c, a, b, d]\n```\n\n> [!note] `binarySearch` must use the same ordering as `sort`. If you sorted the list with a `Comparator`, you must search with that same `Comparator`."
+      }
+    },
+    {
+      "heading": { "tr": "Değiştirilemez ve Boş Koleksiyonlar", "en": "Unmodifiable and Empty Collections" },
+      "body": {
+        "tr": "`Collections` ayrıca **güvenli sarmalayıcılar** sunar. `Collections.unmodifiableList(list)` salt-okunur bir **görünüm** (view) döndürür: değiştirmeye çalışırsan `UnsupportedOperationException` fırlatılır.\n\n```java\nList<String> base = new ArrayList<>(List.of(\"x\", \"y\"));\nList<String> ro = Collections.unmodifiableList(base);\nro.add(\"z\"); // UnsupportedOperationException\n```\n\n> [!warn] Bu bir **görünümdür**, kopya değil. Altta yatan `base` listesini değiştirirsen, `ro` üzerinden de değişiklik görünür. Tam izolasyon istiyorsan önce savunmacı kopya al.\n\nBoş ve tekil koleksiyonlar için pratik fabrikalar:\n\n- `Collections.emptyList()` — değiştirilemez boş liste (null yerine ideal).\n- `Collections.singletonList(x)` — tek elemanlı değiştirilemez liste.\n- `Collections.nCopies(n, x)` — `x`'in `n` kopyasından oluşan değiştirilemez liste.\n\n```java\nList<String> none = Collections.emptyList();        // []\nList<String> one  = Collections.singletonList(\"hi\"); // [hi]\nList<String> three = Collections.nCopies(3, \"=\");    // [=, =, =]\n```\n\n> [!tip] Java 9+ ile `List.of(...)`, `Set.of(...)`, `Map.of(...)` çoğu durumda daha kısa ve modern bir alternatiftir. Yine de `Collections.emptyList()` jenerik tip çıkarımında ve eski kodda hâlâ çok kullanışlıdır.",
+        "en": "`Collections` also provides **safe wrappers**. `Collections.unmodifiableList(list)` returns a read-only **view**: if you try to mutate it, an `UnsupportedOperationException` is thrown.\n\n```java\nList<String> base = new ArrayList<>(List.of(\"x\", \"y\"));\nList<String> ro = Collections.unmodifiableList(base);\nro.add(\"z\"); // UnsupportedOperationException\n```\n\n> [!warn] This is a **view**, not a copy. If you mutate the underlying `base` list, the change is visible through `ro` too. If you want full isolation, take a defensive copy first.\n\nHandy factories for empty and singleton collections:\n\n- `Collections.emptyList()` — an unmodifiable empty list (ideal instead of null).\n- `Collections.singletonList(x)` — an unmodifiable single-element list.\n- `Collections.nCopies(n, x)` — an unmodifiable list of `n` copies of `x`.\n\n```java\nList<String> none = Collections.emptyList();        // []\nList<String> one  = Collections.singletonList(\"hi\"); // [hi]\nList<String> three = Collections.nCopies(3, \"=\");    // [=, =, =]\n```\n\n> [!tip] Since Java 9, `List.of(...)`, `Set.of(...)`, `Map.of(...)` are often a shorter, more modern alternative. Still, `Collections.emptyList()` remains very useful for generic type inference and in older code."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l94-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Değiştirilemez bir listeye eleman eklemeye çalışırsan ne olur?", "en": "What happens if you try to add an element to an unmodifiable list?" },
+      "code": "List<String> ro = Collections.unmodifiableList(new ArrayList<>(List.of(\"a\")));\nro.add(\"b\");",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Eleman sessizce yok sayılır", "en": "The element is silently ignored" } },
+        { "id": "b", "text": { "tr": "UnsupportedOperationException fırlatılır", "en": "An UnsupportedOperationException is thrown" } },
+        { "id": "c", "text": { "tr": "Derleme hatası oluşur", "en": "A compile error occurs" } },
+        { "id": "d", "text": { "tr": "Liste otomatik olarak büyür", "en": "The list grows automatically" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "unmodifiableList salt-okunur bir görünüm döndürür; herhangi bir değiştirme metodu çalışma anında UnsupportedOperationException fırlatır.", "en": "unmodifiableList returns a read-only view; any mutating method throws an UnsupportedOperationException at runtime." }
+    },
+    {
+      "id": "l94-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = new ArrayList<>(List.of(3, 1, 2));\n        Collections.sort(nums);\n        Collections.reverse(nums);\n        System.out.println(nums);\n        System.out.println(Collections.max(nums));\n    }\n}\n",
+      "expected": "[3, 2, 1]\n3",
+      "explanation": { "tr": "sort listeyi [1, 2, 3] yapar, reverse onu [3, 2, 1]'e çevirir. max her zaman doğal sıraya göre en büyük elemanı (3) döndürür; liste sırası önemli değildir.", "en": "sort makes the list [1, 2, 3], reverse turns it into [3, 2, 1]. max always returns the largest element by natural order (3), regardless of the list's current order." }
+    },
+    {
+      "id": "l94-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Listeyi yerinde sıralayan ve içinde kaç tane 2 olduğunu sayan metotları yaz.", "en": "Write the methods that sort the list in place and count how many 2s it contains." },
+      "code": "Collections.{{0}}(nums);\nint count = Collections.{{1}}(nums, 2);",
+      "blanks": [
+        { "accepted": ["sort"], "width": 8 },
+        { "accepted": ["frequency"], "width": 12 }
+      ],
+      "hint": { "tr": "Biri sıralar, diğeri bir değere eşit eleman sayısını verir.", "en": "One sorts, the other gives the count of elements equal to a value." },
+      "explanation": { "tr": "Collections.sort listeyi yerinde sıralar; Collections.frequency(coll, o) ise koleksiyonda o'ya eşit eleman sayısını döndürür.", "en": "Collections.sort sorts the list in place; Collections.frequency(coll, o) returns the number of elements equal to o in the collection." }
+    },
+    {
+      "id": "l94-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod, sıralanmamış bir listede binarySearch kullandığı için yanlış sonuç verebilir. Doğru düzeltmeyi seç.", "en": "This code may give a wrong result because it uses binarySearch on an unsorted list. Pick the correct fix." },
+      "code": "List<Integer> nums = new ArrayList<>(List.of(30, 10, 20));\nint i = Collections.binarySearch(nums, 20);",
+      "options": [
+        { "id": "a", "text": { "tr": "Collections.shuffle(nums);\nint i = Collections.binarySearch(nums, 20);", "en": "Collections.shuffle(nums);\nint i = Collections.binarySearch(nums, 20);" } },
+        { "id": "b", "text": { "tr": "Collections.sort(nums);\nint i = Collections.binarySearch(nums, 20);", "en": "Collections.sort(nums);\nint i = Collections.binarySearch(nums, 20);" } },
+        { "id": "c", "text": { "tr": "Collections.reverse(nums);\nint i = Collections.binarySearch(nums, 20);", "en": "Collections.reverse(nums);\nint i = Collections.binarySearch(nums, 20);" } },
+        { "id": "d", "text": { "tr": "int i = Collections.max(nums, 20);", "en": "int i = Collections.max(nums, 20);" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "binarySearch yalnızca sıralı bir liste üzerinde doğru çalışır. Aramadan önce Collections.sort ile listeyi sıralamak gerekir; shuffle veya reverse sıralı düzen sağlamaz.", "en": "binarySearch only works correctly on a sorted list. You must sort with Collections.sort before searching; shuffle or reverse do not produce a sorted order." }
+    },
+    {
+      "id": "l94-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "secondLargest(list) metodunu, listedeki ikinci en büyük FARKLI değeri döndürecek şekilde tamamla. Collections yardımcılarını kullanabilirsin. Liste değiştirilmemeli (önce kopyala).", "en": "Complete secondLargest(list) so it returns the second largest DISTINCT value in the list. You may use Collections helpers. The input list must not be mutated (copy first)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static int secondLargest(List<Integer> list) {\n        // TODO: ikinci en büyük farklı değeri döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static int secondLargest(List<Integer> list) {\n        List<Integer> copy = new ArrayList<>(new TreeSet<>(list));\n        Collections.sort(copy);\n        return copy.get(copy.size() - 2);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void basic() {\n        assertEquals(20, Solution.secondLargest(new ArrayList<>(List.of(10, 30, 20))));\n    }\n\n    @Test\n    void withDuplicates() {\n        assertEquals(8, Solution.secondLargest(new ArrayList<>(List.of(9, 9, 8, 8, 5))));\n    }\n\n    @Test\n    void doesNotMutateInput() {\n        List<Integer> in = new ArrayList<>(List.of(3, 1, 2));\n        Solution.secondLargest(in);\n        assertEquals(List.of(3, 1, 2), in);\n    }\n}\n",
+      "hint": { "tr": "Önce TreeSet ile yinelenenleri kaldır, sonra bir kopyayı sırala ve sondan ikinci elemanı al.", "en": "First remove duplicates with a TreeSet, then sort a copy and take the second-to-last element." },
+      "explanation": { "tr": "TreeSet hem yinelenenleri kaldırır hem de sıralar; bir ArrayList'e kopyalayıp sondan ikinci (size()-2) elemanı döndürmek ikinci en büyük farklı değeri verir. Girdi listesi hiç değiştirilmediği için savunmacı kopya korunur.", "en": "A TreeSet both removes duplicates and sorts; copying it into an ArrayList and returning the second-to-last (size()-2) element yields the second largest distinct value. Because the input list is never mutated, the defensive copy is preserved." }
+    }
+  ]
+}

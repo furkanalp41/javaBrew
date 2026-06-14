@@ -1,0 +1,116 @@
+{
+  "id": 129,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Collectors.groupingBy ile bir akışı sınıflandırma anahtarına göre gruplara ayırabilmek", "en": "Partition a stream into groups by a classifier key using Collectors.groupingBy" },
+    { "tr": "Aşağı akış (downstream) collector'larla her grubu özetleyebilmek (counting, mapping, summingInt, joining)", "en": "Summarize each group with downstream collectors (counting, mapping, summingInt, joining)" },
+    { "tr": "Üç argümanlı groupingBy ile sonuç Map tipini ve sıralamasını kontrol edebilmek", "en": "Control the result Map's type and ordering with the three-argument groupingBy" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "groupingBy: Akışı Sözlüğe Dönüştürmek", "en": "groupingBy: From Stream to Dictionary" },
+      "body": {
+        "tr": "`Collectors.groupingBy` bir akışın elemanlarını, verdiğin bir **sınıflandırma fonksiyonunun (classifier)** ürettiği anahtara göre gruplara böler. Sonuç bir `Map<K, List<T>>`'tir: anahtar grup adıdır, değer ise o gruba düşen elemanların listesidir. SQL'deki `GROUP BY` ile aynı zihinsel modeldir.\n\n```java\nList<String> words = List.of(\"apple\", \"banana\", \"avocado\", \"cherry\", \"blueberry\");\n\nMap<Character, List<String>> byFirstLetter =\n    words.stream()\n         .collect(Collectors.groupingBy(w -> w.charAt(0)));\n\n// {a=[apple, avocado], b=[banana, blueberry], c=[cherry]}\n```\n\nSınıflandırma fonksiyonu her eleman için **bir anahtar** üretir; aynı anahtarı paylaşan elemanlar aynı listede toplanır. Eleman sırası akıştaki **karşılaşma sırasını (encounter order)** korur.\n\n> [!tip] `groupingBy`'ın tek argümanlı biçimi, anahtarları varsayılan olarak bir `HashMap` içinde toplar ve grupları `ArrayList` olarak biriktirir. Anahtar sırasına güvenme; sıra gerekiyorsa üç argümanlı biçimi kullan.\n\n> [!warn] Sınıflandırma fonksiyonu **`null` döndürmemelidir**. `HashMap` `null` anahtara izin verse de, `groupingBy`'ın sözleşmesi `null` anahtarı garanti etmez ve bazı uygulamalarda `NullPointerException` fırlatır.",
+        "en": "`Collectors.groupingBy` splits a stream's elements into groups by the key produced by a **classifier function** you supply. The result is a `Map<K, List<T>>`: the key is the group name and the value is the list of elements that fell into that group. It's the same mental model as SQL's `GROUP BY`.\n\n```java\nList<String> words = List.of(\"apple\", \"banana\", \"avocado\", \"cherry\", \"blueberry\");\n\nMap<Character, List<String>> byFirstLetter =\n    words.stream()\n         .collect(Collectors.groupingBy(w -> w.charAt(0)));\n\n// {a=[apple, avocado], b=[banana, blueberry], c=[cherry]}\n```\n\nThe classifier produces **one key** per element; elements sharing a key are collected into the same list. The order of elements within a group preserves the stream's **encounter order**.\n\n> [!tip] The single-argument form of `groupingBy` collects keys into a `HashMap` by default and accumulates each group into an `ArrayList`. Don't rely on key order; if you need ordering, use the three-argument form.\n\n> [!warn] The classifier must **not return `null`**. Even though a `HashMap` allows a `null` key, the contract of `groupingBy` does not guarantee one and some implementations throw a `NullPointerException`."
+      }
+    },
+    {
+      "heading": { "tr": "Aşağı Akış Collector'ları: Gruptaki Listeyi Özetlemek", "en": "Downstream Collectors: Summarizing Each Group" },
+      "body": {
+        "tr": "Çoğu zaman bize grubun kendisi değil, grup hakkında bir **özet** lazımdır: kaç eleman var, toplam ne, isimleri birleştir, vb. İki argümanlı `groupingBy(classifier, downstream)` her gruba ikinci bir collector uygular ve değer tipini `List<T>` olmaktan çıkarır.\n\n```java\nrecord Employee(String dept, int salary) {}\nList<Employee> staff = List.of(\n    new Employee(\"ENG\", 100), new Employee(\"ENG\", 120),\n    new Employee(\"HR\", 80),  new Employee(\"HR\", 90));\n\n// Departman başına eleman sayısı  ->  Map<String, Long>\nMap<String, Long> headcount =\n    staff.stream().collect(\n        Collectors.groupingBy(Employee::dept, Collectors.counting()));\n// {ENG=2, HR=2}\n\n// Departman başına toplam maaş  ->  Map<String, Integer>\nMap<String, Integer> payroll =\n    staff.stream().collect(\n        Collectors.groupingBy(Employee::dept,\n            Collectors.summingInt(Employee::salary)));\n// {ENG=220, HR=170}\n```\n\nSık kullanılan aşağı akış collector'ları:\n\n| Downstream | Değer tipi | Ne yapar |\n|---|---|---|\n| `counting()` | `Long` | Gruptaki eleman sayısı |\n| `summingInt(fn)` | `Integer` | Bir alanın toplamı |\n| `averagingDouble(fn)` | `Double` | Ortalama |\n| `mapping(fn, toList())` | `List<R>` | Her elemanı dönüştürüp topla |\n| `joining(\", \")` | `String` | String'leri birleştir |\n| `maxBy(cmp)` | `Optional<T>` | Gruptaki en büyük |\n\n> [!note] `mapping` neredeyse her zaman bir aşağı akış collector'ı olarak kullanılır: önce her elemanı dönüştürür, sonra dönüşen değerleri ikinci bir collector'a (`toList()`, `toSet()`, `joining()` ...) iletir.",
+        "en": "Often we don't want the group itself but a **summary** of it: how many elements, what total, joined names, and so on. The two-argument `groupingBy(classifier, downstream)` applies a second collector to each group and changes the value type away from `List<T>`.\n\n```java\nrecord Employee(String dept, int salary) {}\nList<Employee> staff = List.of(\n    new Employee(\"ENG\", 100), new Employee(\"ENG\", 120),\n    new Employee(\"HR\", 80),  new Employee(\"HR\", 90));\n\n// Headcount per department  ->  Map<String, Long>\nMap<String, Long> headcount =\n    staff.stream().collect(\n        Collectors.groupingBy(Employee::dept, Collectors.counting()));\n// {ENG=2, HR=2}\n\n// Total salary per department  ->  Map<String, Integer>\nMap<String, Integer> payroll =\n    staff.stream().collect(\n        Collectors.groupingBy(Employee::dept,\n            Collectors.summingInt(Employee::salary)));\n// {ENG=220, HR=170}\n```\n\nCommon downstream collectors:\n\n| Downstream | Value type | What it does |\n|---|---|---|\n| `counting()` | `Long` | Number of elements in the group |\n| `summingInt(fn)` | `Integer` | Sum of a field |\n| `averagingDouble(fn)` | `Double` | Average |\n| `mapping(fn, toList())` | `List<R>` | Transform each element, then collect |\n| `joining(\", \")` | `String` | Join strings together |\n| `maxBy(cmp)` | `Optional<T>` | The largest in the group |\n\n> [!note] `mapping` is almost always used as a downstream collector: it first transforms each element and then feeds the transformed values into a second collector (`toList()`, `toSet()`, `joining()`, ...)."
+      }
+    },
+    {
+      "heading": { "tr": "Üç Argümanlı groupingBy ve İç İçe Gruplama", "en": "Three-Argument groupingBy and Nested Grouping" },
+      "body": {
+        "tr": "Sonuç Map'inin **tipini** veya anahtarlarının **sırasını** kontrol etmek istersen, üç argümanlı biçimi kullan: `groupingBy(classifier, mapFactory, downstream)`. `mapFactory` boş bir Map üreten bir tedarikçidir (`Supplier`).\n\n```java\n// Anahtarları sıralı tutmak için TreeMap kullan\nMap<String, Long> sorted =\n    staff.stream().collect(Collectors.groupingBy(\n        Employee::dept,\n        TreeMap::new,                 // mapFactory\n        Collectors.counting()));      // downstream\n// {ENG=2, HR=2}  (anahtarlar her zaman alfabetik)\n```\n\nAşağı akış collector'ının kendisi de bir `groupingBy` olabilir; bu **iki düzeyli (nested) gruplama** verir:\n\n```java\nMap<String, Map<Boolean, List<Employee>>> byDeptThenSenior =\n    staff.stream().collect(Collectors.groupingBy(\n        Employee::dept,\n        Collectors.groupingBy(e -> e.salary() >= 100)));\n```\n\nBurada dış anahtar departman, iç anahtar ise \"kıdemli mi\" (`salary >= 100`) sorusudur.\n\n> [!tip] Sadece bir alana göre tek bir elemanı anahtarla eşleştireceksen (gruplar değil), `groupingBy` yerine `toMap` kullan. `groupingBy` her anahtar için bir **koleksiyon** üretir; `toMap` ise tekil değerler üretir ve çakışan anahtarlarda birleştirici (merge) işlevi ister.\n\n> [!warn] `mapping`, `flatMapping` ve `filtering` gibi collector'lar **yalnızca** aşağı akışta anlamlıdır — bunları en üst seviyede `stream().collect(mapping(...))` gibi kullanmak nadiren istediğin şeydir; genelde bir `groupingBy`/`partitioningBy` içine gömülürler.",
+        "en": "When you want to control the result Map's **type** or the **order** of its keys, use the three-argument form: `groupingBy(classifier, mapFactory, downstream)`. The `mapFactory` is a `Supplier` that produces an empty Map.\n\n```java\n// Use a TreeMap to keep keys sorted\nMap<String, Long> sorted =\n    staff.stream().collect(Collectors.groupingBy(\n        Employee::dept,\n        TreeMap::new,                 // mapFactory\n        Collectors.counting()));      // downstream\n// {ENG=2, HR=2}  (keys are always alphabetical)\n```\n\nThe downstream collector can itself be a `groupingBy`, giving **two-level (nested) grouping**:\n\n```java\nMap<String, Map<Boolean, List<Employee>>> byDeptThenSenior =\n    staff.stream().collect(Collectors.groupingBy(\n        Employee::dept,\n        Collectors.groupingBy(e -> e.salary() >= 100)));\n```\n\nHere the outer key is the department and the inner key is whether the employee is senior (`salary >= 100`).\n\n> [!tip] If you map a key to a single element (not a group), use `toMap` instead of `groupingBy`. `groupingBy` produces a **collection** per key; `toMap` produces single values and requires a merge function for key collisions.\n\n> [!warn] Collectors like `mapping`, `flatMapping`, and `filtering` only make sense **downstream** — using them at the top level like `stream().collect(mapping(...))` is rarely what you want; they are usually nested inside a `groupingBy`/`partitioningBy`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l129-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Tek argümanlı `Collectors.groupingBy(classifier)` çağrısının döndürdüğü Map'in değer tipi nedir?", "en": "What is the value type of the Map returned by the single-argument `Collectors.groupingBy(classifier)`?" },
+      "code": "Map<K, ?> result = stream.collect(Collectors.groupingBy(classifier));",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<T>", "en": "List<T>" } },
+        { "id": "b", "text": { "tr": "Set<T>", "en": "Set<T>" } },
+        { "id": "c", "text": { "tr": "Long", "en": "Long" } },
+        { "id": "d", "text": { "tr": "Optional<T>", "en": "Optional<T>" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Aşağı akış collector'ı verilmediğinde varsayılan `toList()` kullanılır, dolayısıyla her grup bir `List<T>` olur ve sonuç `Map<K, List<T>>` tipindedir.", "en": "With no downstream collector the default is `toList()`, so each group is a `List<T>` and the result is a `Map<K, List<T>>`." }
+    },
+    {
+      "id": "l129-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? (TreeMap anahtar sırasına dikkat et.)", "en": "What does this program print? (Watch the TreeMap key order.)" },
+      "code": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"apple\", \"banana\", \"avocado\", \"cherry\", \"blueberry\");\n        Map<Character, Long> counts = words.stream()\n            .collect(Collectors.groupingBy(\n                w -> w.charAt(0),\n                TreeMap::new,\n                Collectors.counting()));\n        System.out.println(counts);\n    }\n}\n",
+      "expected": "{a=2, b=2, c=1}",
+      "hint": { "tr": "Her kelimenin ilk harfine göre say: a ile başlayanlar, b ile başlayanlar, c ile başlayanlar. TreeMap anahtarları alfabetik sırada tutar.", "en": "Count by first letter: words starting with a, with b, with c. A TreeMap keeps keys in alphabetical order." },
+      "explanation": { "tr": "apple ve avocado -> a=2; banana ve blueberry -> b=2; cherry -> c=1. `counting()` `Long` üretir ve `TreeMap` anahtarları sıralı yazdırır.", "en": "apple and avocado -> a=2; banana and blueberry -> b=2; cherry -> c=1. `counting()` yields `Long` and the `TreeMap` prints keys in sorted order." }
+    },
+    {
+      "id": "l129-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Her departmandaki çalışanların **isimlerini** virgülle ayrılmış tek bir String'de toplamak istiyorsun: `Map<String, String>`. Hangi aşağı akış collector'ı doğrudur?", "en": "You want to collect the **names** of employees in each department into a single comma-separated String: `Map<String, String>`. Which downstream collector is correct?" },
+      "code": "groupingBy(Employee::dept, /* ??? */)",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "mapping(Employee::name, joining(\", \"))", "en": "mapping(Employee::name, joining(\", \"))" } },
+        { "id": "b", "text": { "tr": "joining(\", \")", "en": "joining(\", \")" } },
+        { "id": "c", "text": { "tr": "summingInt(Employee::name)", "en": "summingInt(Employee::name)" } },
+        { "id": "d", "text": { "tr": "counting()", "en": "counting()" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`joining` yalnızca `CharSequence` akışlarıyla çalışır; akıştaki elemanlar `Employee` olduğu için önce `mapping(Employee::name, ...)` ile her elemanı String'e dönüştürür, sonra `joining(\", \")`'a iletiriz. Doğrudan `joining(\", \")` kullanmak derlenmez.", "en": "`joining` works only on streams of `CharSequence`; since the elements are `Employee`, we first transform each with `mapping(Employee::name, ...)` and then feed it to `joining(\", \")`. Using `joining(\", \")` directly would not compile." }
+    },
+    {
+      "id": "l129-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Amaç: kategoriye göre fiyat **toplamı** (`Map<String, Integer>`) üretmek. Aşağıdaki kod yanlış değer tipi (`Map<String, List<Product>>`) üretiyor. Hangi düzeltme doğrudur?", "en": "Goal: produce the **sum** of prices per category (`Map<String, Integer>`). The code below produces the wrong value type (`Map<String, List<Product>>`). Which fix is correct?" },
+      "code": "Map<String, Integer> totals = products.stream()\n    .collect(Collectors.groupingBy(Product::category));",
+      "options": [
+        { "id": "a", "text": { "tr": "Collectors.groupingBy(Product::category, Collectors.summingInt(Product::price))", "en": "Collectors.groupingBy(Product::category, Collectors.summingInt(Product::price))" } },
+        { "id": "b", "text": { "tr": "Collectors.groupingBy(Product::category, Collectors.counting())", "en": "Collectors.groupingBy(Product::category, Collectors.counting())" } },
+        { "id": "c", "text": { "tr": "Collectors.groupingBy(Product::price)", "en": "Collectors.groupingBy(Product::price)" } },
+        { "id": "d", "text": { "tr": "Collectors.toMap(Product::category, Product::price)", "en": "Collectors.toMap(Product::category, Product::price)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Her grubun fiyatlarını toplamak için aşağı akışta `summingInt(Product::price)` gerekir; bu, değer tipini `List<Product>`'tan `Integer`'a çevirir. `counting()` adet verir, `toMap` ise çakışan kategorilerde merge işlevi olmadan hata fırlatır.", "en": "To sum the prices of each group you need `summingInt(Product::price)` downstream, which turns the value type from `List<Product>` into `Integer`. `counting()` gives a count, and `toMap` throws on duplicate categories without a merge function." }
+    },
+    {
+      "id": "l129-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Boşlukları doldur: sayıları çift/tek olmalarına göre grupla ve her grubu bir `List<Integer>` olarak topla.", "en": "Fill the blanks: group numbers by even/odd and collect each group as a `List<Integer>`." },
+      "code": "Map<Boolean, List<Integer>> g = nums.stream()\n    .collect(Collectors.{{0}}(n -> n % 2 == 0));",
+      "blanks": [
+        { "accepted": ["groupingBy"], "width": 12 }
+      ],
+      "hint": { "tr": "Bir akışı bir koşulun (anahtar fonksiyonunun) sonucuna göre gruplara ayıran collector'ın adı.", "en": "The name of the collector that splits a stream into groups by the result of a key function." },
+      "explanation": { "tr": "`groupingBy(n -> n % 2 == 0)` her sayı için bir `Boolean` anahtar üretir; tek argümanlı biçim değerleri varsayılan olarak `List<Integer>` olarak biriktirir, böylece sonuç `Map<Boolean, List<Integer>>` olur.", "en": "`groupingBy(n -> n % 2 == 0)` produces a `Boolean` key per number; the single-argument form accumulates values into a `List<Integer>` by default, so the result is `Map<Boolean, List<Integer>>`." }
+    },
+    {
+      "id": "l129-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "`wordCountByLength` metodunu tamamla: verilen kelime listesini **uzunluğa göre** grupla ve her grubun **eleman sayısını** döndür. Sonuç `Map<Integer, Long>` olmalı (uzunluk -> o uzunluktaki kelime sayısı). `Collectors.groupingBy` ve `Collectors.counting()` kullan.", "en": "Complete `wordCountByLength`: group the given list of words **by length** and return the **count** of words in each group. The result must be a `Map<Integer, Long>` (length -> number of words of that length). Use `Collectors.groupingBy` and `Collectors.counting()`." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    public static Map<Integer, Long> wordCountByLength(List<String> words) {\n        // TODO: uzunluğa göre grupla, her grubu say\n        return Map.of();\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    public static Map<Integer, Long> wordCountByLength(List<String> words) {\n        return words.stream()\n            .collect(Collectors.groupingBy(String::length, Collectors.counting()));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void groupsByLengthAndCounts() {\n        Map<Integer, Long> r = Solution.wordCountByLength(\n            List.of(\"hi\", \"by\", \"cat\", \"dog\", \"fish\"));\n        assertEquals(3, r.size());\n        assertEquals(2L, r.get(2));\n        assertEquals(2L, r.get(3));\n        assertEquals(1L, r.get(4));\n    }\n\n    @Test\n    void emptyInput() {\n        assertTrue(Solution.wordCountByLength(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "Sınıflandırma fonksiyonu olarak `String::length`, aşağı akış collector'ı olarak `Collectors.counting()` kullan.", "en": "Use `String::length` as the classifier and `Collectors.counting()` as the downstream collector." },
+      "explanation": { "tr": "`groupingBy(String::length, counting())` her kelimeyi uzunluğuna göre gruplar ve her grupta `counting()` ile eleman sayısını (`Long`) üretir; sonuç `Map<Integer, Long>` olur.", "en": "`groupingBy(String::length, counting())` groups each word by its length and uses `counting()` to produce the number of elements (`Long`) per group; the result is a `Map<Integer, Long>`." }
+    }
+  ]
+}

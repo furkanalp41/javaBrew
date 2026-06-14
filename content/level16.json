@@ -1,0 +1,111 @@
+{
+  "id": 16,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Geleneksel for döngüsünün üç parçasını (başlatma, koşul, güncelleme) yazabilmek", "en": "Write the three parts of a traditional for loop (init, condition, update)" },
+    { "tr": "Diziler ve koleksiyonlar üzerinde for-each (gelişmiş for) döngüsü kullanmak", "en": "Use the for-each (enhanced for) loop over arrays and collections" },
+    { "tr": "for ile for-each arasında doğru seçimi yapmak ve yaygın tuzaklardan kaçınmak", "en": "Choose correctly between for and for-each and avoid common pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Geleneksel for Döngüsü", "en": "The Traditional for Loop" },
+      "body": {
+        "tr": "Geleneksel `for` döngüsü, bir işi belirli sayıda tekrarlamak için en yaygın araçtır. Üç parçası vardır ve hepsi noktalı virgülle ayrılır:\n\n```java\nfor (başlatma; koşul; güncelleme) {\n    // gövde\n}\n```\n\n1. **Başlatma** (init) — döngü başlamadan **bir kez** çalışır; genelde sayaç tanımlar.\n2. **Koşul** (condition) — her tekrar **öncesi** kontrol edilir; `true` ise gövde çalışır.\n3. **Güncelleme** (update) — her tekrar **sonrası** çalışır; genelde sayacı artırır.\n\n```java\nfor (int i = 0; i < 5; i++) {\n    System.out.println(\"i = \" + i);\n}\n// i = 0, 1, 2, 3, 4 yazar (5 dahil değil)\n```\n\nSayaç `i` döngüye **özeldir**: kapsamı yalnızca `for` bloğudur, dışarıda erişemezsin. Bu, değişkenin ömrünü kısa tutar ve hata yüzeyini daraltır.\n\n> [!tip] `i < 5` yazınca döngü 5 kez çalışır (0,1,2,3,4). `i <= 5` yazsaydın 6 kez çalışırdı. Sınır hatalarına (off-by-one) dikkat et.",
+        "en": "The traditional `for` loop is the most common tool for repeating work a fixed number of times. It has three parts, all separated by semicolons:\n\n```java\nfor (init; condition; update) {\n    // body\n}\n```\n\n1. **Init** — runs **once** before the loop starts; usually declares a counter.\n2. **Condition** — checked **before** each iteration; the body runs while it is `true`.\n3. **Update** — runs **after** each iteration; usually increments the counter.\n\n```java\nfor (int i = 0; i < 5; i++) {\n    System.out.println(\"i = \" + i);\n}\n// prints i = 0, 1, 2, 3, 4 (5 is excluded)\n```\n\nThe counter `i` is **local** to the loop: its scope is only the `for` block, so you cannot touch it outside. This keeps the variable's lifetime short and shrinks the surface for bugs.\n\n> [!tip] `i < 5` runs the loop 5 times (0,1,2,3,4). Writing `i <= 5` would run it 6 times. Watch out for off-by-one errors."
+      }
+    },
+    {
+      "heading": { "tr": "for-each (Gelişmiş for)", "en": "for-each (Enhanced for)" },
+      "body": {
+        "tr": "Bir dizinin veya koleksiyonun **her elemanını** gezmek istediğinde indeks (`i`) tutmak gürültülüdür ve hata kaynağıdır. Java 5 ile gelen **for-each** döngüsü bunu temizler:\n\n```java\nint[] sayilar = { 10, 20, 30 };\nfor (int s : sayilar) {\n    System.out.println(s);\n}\n// 10, 20, 30 yazar\n```\n\nİki nokta üst üste (`:`) \"içindeki her eleman için\" diye okunur. Burada `s`, her tekrarda bir sonraki elemanın **kopyasını** alır; indeks değişkeni, sınır kontrolü ve `arr[i]` erişimi tamamen ortadan kalkar.\n\nfor-each, diziler **ve** `Iterable` arayüzünü uygulayan her koleksiyon (`List`, `Set`, ...) üzerinde çalışır:\n\n```java\nList<String> isimler = List.of(\"Ada\", \"Linus\", \"Grace\");\nfor (String isim : isimler) {\n    System.out.println(isim);\n}\n```\n\n> [!ej 58] Geleneksel for döngüleri yerine for-each döngülerini tercih et. for-each, indeks ve iterator değişkenlerini ortadan kaldırarak hataları azaltır, kodu daha kısa ve okunabilir yapar; üstelik dizi ve koleksiyonda aynı sözdizimi çalışır.\n\n> [!warn] for-each ile döngü değişkenine atama yapmak (`s = 99;`) dizinin kendisini **değiştirmez** — yalnızca yerel kopyayı değiştirir. Elemanları yerinde değiştirmek istiyorsan indeksli `for` kullanmalısın.",
+        "en": "When you want to visit **every element** of an array or collection, keeping an index (`i`) is noisy and error-prone. The **for-each** loop, added in Java 5, cleans this up:\n\n```java\nint[] numbers = { 10, 20, 30 };\nfor (int n : numbers) {\n    System.out.println(n);\n}\n// prints 10, 20, 30\n```\n\nThe colon (`:`) reads as \"for each element in\". Here `n` receives a **copy** of the next element on each iteration; the index variable, the bounds check, and the `arr[i]` access all disappear.\n\nfor-each works over arrays **and** any collection that implements `Iterable` (`List`, `Set`, ...):\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nfor (String name : names) {\n    System.out.println(name);\n}\n```\n\n> [!ej 58] Prefer for-each loops to traditional for loops. for-each eliminates the index and iterator variables, reducing bugs and making code shorter and more readable; and the same syntax works for both arrays and collections.\n\n> [!warn] Assigning to the loop variable in a for-each (`n = 99;`) does **not** change the array — it only changes the local copy. To mutate elements in place you must use an indexed `for`."
+      }
+    },
+    {
+      "heading": { "tr": "Hangisini Ne Zaman?", "en": "Which One, When?" },
+      "body": {
+        "tr": "for-each varsayılan tercihin olmalı. Ama bazı durumlarda **indekse** gerçekten ihtiyaç duyarsın; o zaman geleneksel `for`'a dönersin.\n\n| Durum | Önerilen |\n|---|---|\n| Her elemana sadece bakmak | **for-each** |\n| İndeks gerekli (örn. `i` yazdırmak) | geleneksel `for` |\n| Dizi elemanını yerinde değiştirmek | geleneksel `for` |\n| Ters/atlamalı/iki sayaçlı gezinme | geleneksel `for` |\n| İki listeyi paralel gezmek | geleneksel `for` |\n\nGeleneksel `for`'un esnekliği şu örnekte görülür — geriye doğru ve ikişer artarak:\n\n```java\nfor (int i = 10; i > 0; i -= 2) {\n    System.out.print(i + \" \");   // 10 8 6 4 2\n}\n```\n\nfor-each böyle özel adımları ifade edemez; tüm elemanları baştan sona, birer birer gezer.\n\n> [!note] Stream API (`list.forEach(...)`, `IntStream.range(...)`) daha sonra göreceğin üçüncü bir yoldur. Şimdilik basit döngüler için for ve for-each yeterli ve genelde daha okunabilirdir.",
+        "en": "for-each should be your default choice. But in some cases you genuinely need the **index**; then you fall back to the traditional `for`.\n\n| Situation | Recommended |\n|---|---|\n| Only reading each element | **for-each** |\n| Index needed (e.g. printing `i`) | traditional `for` |\n| Mutating an array element in place | traditional `for` |\n| Reverse / stepped / two-counter traversal | traditional `for` |\n| Walking two lists in parallel | traditional `for` |\n\nThe flexibility of the traditional `for` shows in this example — going backwards and stepping by two:\n\n```java\nfor (int i = 10; i > 0; i -= 2) {\n    System.out.print(i + \" \");   // 10 8 6 4 2\n}\n```\n\nfor-each cannot express such custom steps; it walks every element from first to last, one at a time.\n\n> [!note] The Stream API (`list.forEach(...)`, `IntStream.range(...)`) is a third way you will meet later. For now, for and for-each are enough for simple loops and are usually more readable."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l16-mcq-parts",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Geleneksel for döngüsünün üç parçası sırasıyla hangileridir?", "en": "What are the three parts of a traditional for loop, in order?" },
+      "options": [
+        { "id": "a", "text": { "tr": "koşul; başlatma; güncelleme", "en": "condition; init; update" } },
+        { "id": "b", "text": { "tr": "başlatma; koşul; güncelleme", "en": "init; condition; update" } },
+        { "id": "c", "text": { "tr": "başlatma; güncelleme; koşul", "en": "init; update; condition" } },
+        { "id": "d", "text": { "tr": "güncelleme; koşul; başlatma", "en": "update; condition; init" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sözdizimi for (başlatma; koşul; güncelleme) şeklindedir: başlatma bir kez, koşul her tekrar öncesi, güncelleme her tekrar sonrası çalışır.", "en": "The syntax is for (init; condition; update): init runs once, the condition is checked before each iteration, and the update runs after each iteration." }
+    },
+    {
+      "id": "l16-predict-sum",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int[] data = { 3, 5, 7 };\n        int sum = 0;\n        for (int x : data) {\n            sum += x;\n        }\n        System.out.println(sum);\n    }\n}\n",
+      "expected": "15",
+      "hint": { "tr": "for-each her elemanı sırayla x'e atar; hepsini topla.", "en": "for-each assigns each element to x in turn; add them all up." },
+      "explanation": { "tr": "for-each döngüsü 3, 5 ve 7'yi sırayla x'e atar ve sum'a ekler: 3 + 5 + 7 = 15.", "en": "The for-each loop assigns 3, 5, and 7 to x in turn and adds them to sum: 3 + 5 + 7 = 15." }
+    },
+    {
+      "id": "l16-predict-mutate",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "for-each içinde döngü değişkenine atama yapılıyor. Bu program ne yazdırır?", "en": "The loop variable is assigned inside a for-each. What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int[] nums = { 1, 2, 3 };\n        for (int n : nums) {\n            n = n * 10;\n        }\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        System.out.println(total);\n    }\n}\n",
+      "expected": "6",
+      "hint": { "tr": "n yalnızca elemanın bir kopyasıdır; diziye geri yazılmaz.", "en": "n is only a copy of the element; it is not written back to the array." },
+      "explanation": { "tr": "İlk döngüde n elemanın kopyasıdır, ona 10 ile çarpıp atamak diziyi değiştirmez. Dizi hâlâ {1, 2, 3}; toplamı 1 + 2 + 3 = 6.", "en": "In the first loop n is a copy of the element, so multiplying it by 10 does not change the array. The array is still {1, 2, 3}; its total is 1 + 2 + 3 = 6." }
+    },
+    {
+      "id": "l16-fix-offbyone",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu döngü diziyi gezerken ArrayIndexOutOfBoundsException fırlatıyor. Hangi düzeltme doğrudur?", "en": "This loop throws ArrayIndexOutOfBoundsException while traversing the array. Which fix is correct?" },
+      "code": "int[] a = { 4, 8, 15 };\nfor (int i = 0; i <= a.length; i++) {\n    System.out.println(a[i]);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "for (int i = 0; i < a.length; i++)", "en": "for (int i = 0; i < a.length; i++)" } },
+        { "id": "b", "text": { "tr": "for (int i = 1; i <= a.length; i++)", "en": "for (int i = 1; i <= a.length; i++)" } },
+        { "id": "c", "text": { "tr": "for (int i = 0; i <= a.size(); i++)", "en": "for (int i = 0; i <= a.size(); i++)" } },
+        { "id": "d", "text": { "tr": "for (int i = 0; i < a.length(); i++)", "en": "for (int i = 0; i < a.length(); i++)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "hint": { "tr": "Geçerli indeksler 0'dan length - 1'e kadardır; koşul < olmalı.", "en": "Valid indices run from 0 to length - 1; the condition must use <." },
+      "explanation": { "tr": "Diziler 0-tabanlıdır, yani son geçerli indeks a.length - 1'dir. <= ile i, a.length değerine ulaşır ve sınırı aşar. Doğru koşul i < a.length. (Not: dizide .length bir alandır, .length() değil; .size() ise List içindir.)", "en": "Arrays are 0-based, so the last valid index is a.length - 1. With <=, i reaches a.length and overruns. The correct condition is i < a.length. (Note: arrays use the .length field, not .length(); .size() is for List.)" }
+    },
+    {
+      "id": "l16-fill-foreach",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "names listesindeki her ismi yazdıran for-each döngüsünü tamamla.", "en": "Complete the for-each loop that prints each name in the names list." },
+      "code": "List<String> names = List.of(\"Ada\", \"Grace\");\nfor (String name {{0}} names) {\n    System.out.println(name {{1}} \"!\");\n}",
+      "blanks": [
+        { "accepted": [":"], "width": 4 },
+        { "accepted": ["+"], "width": 4 }
+      ],
+      "hint": { "tr": "for-each ayırıcısı iki nokta üst üstedir; String'leri birleştirmek için + kullanılır.", "en": "The for-each separator is a colon; use + to concatenate Strings." },
+      "explanation": { "tr": "for-each sözdizimi for (Tip eleman : koleksiyon) şeklindedir; iki nokta \"içindeki her eleman için\" diye okunur. + operatörü String'leri birleştirir, yani \"Ada!\" ve \"Grace!\" yazılır.", "en": "The for-each syntax is for (Type element : collection); the colon reads as \"for each element in\". The + operator concatenates Strings, so it prints \"Ada!\" and \"Grace!\"." }
+    },
+    {
+      "id": "l16-code-counteven",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Verilen dizideki çift sayıların adedini döndüren countEvens metodunu bir döngü kullanarak tamamla.", "en": "Complete countEvens, which returns how many numbers in the given array are even, using a loop." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int countEvens(int[] nums) {\n        // TODO: nums içindeki çift sayıları say ve döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int countEvens(int[] nums) {\n        int count = 0;\n        for (int n : nums) {\n            if (n % 2 == 0) {\n                count++;\n            }\n        }\n        return count;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsEvens() {\n        assertEquals(3, Solution.countEvens(new int[]{1, 2, 3, 4, 6}));\n    }\n\n    @Test\n    void noEvens() {\n        assertEquals(0, Solution.countEvens(new int[]{1, 3, 5}));\n    }\n\n    @Test\n    void emptyArray() {\n        assertEquals(0, Solution.countEvens(new int[]{}));\n    }\n\n    @Test\n    void includesZero() {\n        assertEquals(2, Solution.countEvens(new int[]{0, 7, 8}));\n    }\n}\n",
+      "hint": { "tr": "Bir sayaç tut, her elemanı for-each ile gez ve n % 2 == 0 ise sayacı artır.", "en": "Keep a counter, walk each element with a for-each, and increment when n % 2 == 0." },
+      "explanation": { "tr": "for-each ile her elemanı geziyoruz; n % 2 == 0 koşulu sayının çift olup olmadığını söyler (0 da çifttir). Eşleşen her elemanda count'u artırıp sonunda döndürürüz.", "en": "We walk each element with a for-each; the condition n % 2 == 0 tells whether the number is even (0 is even too). For each match we increment count and return it at the end." }
+    }
+  ]
+}

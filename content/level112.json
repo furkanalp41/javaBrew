@@ -1,0 +1,114 @@
+{
+  "id": 112,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Lambda ile anonim sınıf arasındaki anlamsal farkları (özellikle this) açıklayabilmek", "en": "Explain the semantic differences between a lambda and an anonymous class, especially this" },
+    { "tr": "Lambda'nın hangi durumlarda anonim sınıfın yerini alamayacağını bilmek", "en": "Know the cases where a lambda cannot replace an anonymous class" },
+    { "tr": "Effective Java Madde 42'yi uygulayarak lambda'yı tercih etmek", "en": "Apply Effective Java Item 42 and favor lambdas" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İki Sözdizimi, Aynı Amaç Değil", "en": "Two Syntaxes, Not the Same Thing" },
+      "body": {
+        "tr": "Java 8 öncesinde, tek metotlu bir arayüzü \"yerinde\" gerçeklemenin tek yolu **anonim sınıf**tı. Lambda'lar bunu çok daha kısa hale getirir, ama ikisi **eşdeğer değildir** — yalnızca bazı durumlarda birbirinin yerine geçer.\n\nAynı `Runnable`'ı iki şekilde yazalım:\n\n```java\n// Anonim sınıf\nRunnable r1 = new Runnable() {\n    @Override public void run() {\n        System.out.println(\"merhaba\");\n    }\n};\n\n// Lambda\nRunnable r2 = () -> System.out.println(\"merhaba\");\n```\n\nİkisi de bir `Runnable` üretir, ama derleyici bunları **farklı** şekilde ele alır:\n\n| Özellik | Anonim sınıf | Lambda |\n|---|---|---|\n| Üretilen tür | Ayrı bir `.class` dosyası | Çalışma anında `invokedynamic` |\n| `this` | **Anonim örneğin kendisi** | **Çevreleyen** örnek |\n| Kaç soyut metot | İstediğin kadar | **Tam olarak 1** (SAM) |\n| Örnek alanı tutabilir mi | Evet | Hayır |\n| Soyut sınıfı gerçekleyebilir mi | Evet | Hayır (yalnızca arayüz) |\n\n> [!ej 42] Anonim sınıflar yerine lambda'ları tercih et. Lambda'lar daha kısa, daha okunabilir ve niyeti daha net ifade eder; ama yalnızca işlevsel bir nesneye ihtiyacın olduğunda kullan.",
+        "en": "Before Java 8, the only way to implement a single-method interface \"inline\" was an **anonymous class**. Lambdas make this far shorter, but the two are **not equivalent** — they only interchange in certain cases.\n\nLet's write the same `Runnable` both ways:\n\n```java\n// Anonymous class\nRunnable r1 = new Runnable() {\n    @Override public void run() {\n        System.out.println(\"hello\");\n    }\n};\n\n// Lambda\nRunnable r2 = () -> System.out.println(\"hello\");\n```\n\nBoth produce a `Runnable`, but the compiler treats them **differently**:\n\n| Trait | Anonymous class | Lambda |\n|---|---|---|\n| What's generated | A separate `.class` file | `invokedynamic` at runtime |\n| `this` | **The anonymous instance itself** | **The enclosing** instance |\n| Number of abstract methods | As many as you like | **Exactly 1** (SAM) |\n| Can hold instance fields | Yes | No |\n| Can implement an abstract class | Yes | No (interfaces only) |\n\n> [!ej 42] Prefer lambdas to anonymous classes. Lambdas are shorter, more readable, and express intent more clearly — but use them only when you need a function object."
+      }
+    },
+    {
+      "heading": { "tr": "this Farkı: En Önemli Tuzak", "en": "The this Difference: The Biggest Trap" },
+      "body": {
+        "tr": "En kritik fark `this` kelimesinin neye işaret ettiğidir.\n\n- **Anonim sınıfta** `this`, anonim sınıf örneğinin **kendisini** gösterir.\n- **Lambda'da** `this`, lambda'yı çevreleyen **dış sınıf örneğini** gösterir. Lambda yeni bir kapsam (scope) oluşturmaz.\n\n```java\nclass Widget {\n    private String name = \"Widget\";\n\n    Runnable anonymous() {\n        return new Runnable() {\n            @Override public void run() {\n                // this == anonim Runnable örneği\n                System.out.println(this.getClass().getSimpleName());\n            }\n        };\n    }\n\n    Runnable lambda() {\n        return () -> System.out.println(this.name); // this == Widget örneği\n    }\n}\n```\n\nAnonim sınıf içinde dış nesneye ulaşmak istersen `Widget.this` yazman gerekir. Lambda içinde ise sadece `this` yeterlidir; çünkü zaten dış nesneyi ifade eder.\n\n> [!warn] Bir anonim sınıfı lambda'ya çevirirken `this` kullanan bir kod varsa anlamı **sessizce değişebilir**. Önce `this`'in neye işaret ettiğini kontrol et.\n\nAyrıca lambda'lar **gölgeleme (shadowing) yapmaz**: lambda parametresi, çevreleyen kapsamdaki bir değişkenle aynı ada sahip olamaz. Anonim sınıfta ise bir alan dış değişkeni gölgeleyebilir.",
+        "en": "The most critical difference is what `this` refers to.\n\n- **In an anonymous class**, `this` refers to the **anonymous instance itself**.\n- **In a lambda**, `this` refers to the **enclosing instance** — a lambda does not create a new scope.\n\n```java\nclass Widget {\n    private String name = \"Widget\";\n\n    Runnable anonymous() {\n        return new Runnable() {\n            @Override public void run() {\n                // this == the anonymous Runnable instance\n                System.out.println(this.getClass().getSimpleName());\n            }\n        };\n    }\n\n    Runnable lambda() {\n        return () -> System.out.println(this.name); // this == the Widget instance\n    }\n}\n```\n\nInside an anonymous class, to reach the outer object you must write `Widget.this`. Inside a lambda, plain `this` is enough — it already denotes the outer object.\n\n> [!warn] When converting an anonymous class to a lambda, if the code uses `this`, its meaning can **change silently**. Check what `this` points to first.\n\nLambdas also do **not shadow**: a lambda parameter cannot share a name with a variable in the enclosing scope. In an anonymous class, a field may shadow an outer variable."
+      }
+    },
+    {
+      "heading": { "tr": "Lambda'nın Yetmediği Yerler", "en": "Where Lambdas Fall Short" },
+      "body": {
+        "tr": "Lambda her zaman daha iyi olsa da, anonim sınıf hâlâ gereklidir. Lambda'yı **kullanamayacağın** durumlar:\n\n1. **Birden fazla soyut metot** gerektiğinde. Lambda yalnızca *fonksiyonel* arayüzler (tek soyut metot, SAM) içindir.\n2. **Soyut sınıf** örneklemen gerektiğinde. Lambda yalnızca arayüzler içindir.\n3. Metot gövdesinden **kendine** (`this` ile) ulaşman gerektiğinde — örneğin özyinelemeli bir geri çağırma (callback) kaydı.\n4. Lambda gövdesi **uzun ve karmaşık** (birkaç satırdan fazla) olduğunda. Okunabilirlik için bunu adlandırılmış bir metoda taşı.\n\n```java\n// Soyut sınıf -> lambda OLMAZ, anonim sınıf gerekir\nabstract class Task { abstract void run(); }\nTask t = new Task() { void run() { /* ... */ } };\n\n// İki soyut metot -> lambda OLMAZ\ninterface Handler {\n    void onOk();\n    void onError();\n}\n```\n\nAyrıca lambda'lar **kendi kendini belgelemeli**dir: bir veya iki satırı geçerse, anonim sınıftan bile okunması zorlaşır. İyi adlandırılmış bir metoda çıkarıp **metot referansı** kullanmak çoğu zaman en temiz çözümdür.\n\n> [!tip] Lambda'lar isimsizdir, bu yüzden işlevleri açıklayıcı olmalıdır. Kendini açıklamayan üç satırdan uzun bir lambda yazmaktan kaçın.\n\n> [!note] Hem anonim sınıflar hem lambda'lar yalnızca **effectively final** yerel değişkenleri yakalayabilir. Bu konuda ikisi de aynı kurala uyar.",
+        "en": "Even though lambdas are usually better, anonymous classes are still necessary. Cases where you **cannot** use a lambda:\n\n1. When you need **more than one abstract method**. A lambda is only for *functional* interfaces (one abstract method, SAM).\n2. When you must instantiate an **abstract class**. A lambda only works for interfaces.\n3. When you need to refer to **yourself** (via `this`) from the body — e.g. registering a recursive callback.\n4. When the lambda body is **long and complex** (more than a few lines). Move it into a named method for readability.\n\n```java\n// Abstract class -> NO lambda, an anonymous class is required\nabstract class Task { abstract void run(); }\nTask t = new Task() { void run() { /* ... */ } };\n\n// Two abstract methods -> NO lambda\ninterface Handler {\n    void onOk();\n    void onError();\n}\n```\n\nLambdas should also be **self-documenting**: past a line or two, they become harder to read than even an anonymous class. Extracting to a well-named method and using a **method reference** is often the cleanest fix.\n\n> [!tip] Lambdas lack names, so their behavior must be self-explanatory. Avoid writing a lambda longer than three lines that does not explain itself.\n\n> [!note] Both anonymous classes and lambdas can only capture **effectively final** local variables. They follow the same rule here."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l112-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir lambda gövdesi içindeki `this` neyi gösterir?", "en": "What does `this` refer to inside a lambda body?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Lambda'nın kendi örneğini", "en": "The lambda's own instance" } },
+        { "id": "b", "text": { "tr": "Lambda'yı çevreleyen (dış) örneği", "en": "The enclosing (outer) instance" } },
+        { "id": "c", "text": { "tr": "Her zaman null'ı", "en": "Always null" } },
+        { "id": "d", "text": { "tr": "Çağrılan fonksiyonel arayüzü", "en": "The functional interface being called" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Lambda yeni bir kapsam oluşturmaz; `this` çevreleyen sınıf örneğine işaret eder. Anonim sınıfta ise `this` anonim örneğin kendisidir.", "en": "A lambda does not create a new scope; `this` points to the enclosing class instance. In an anonymous class, `this` is the anonymous instance itself." }
+    },
+    {
+      "id": "l112-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi için lambda KULLANILAMAZ, anonim sınıf gerekir?", "en": "For which of the following can you NOT use a lambda, requiring an anonymous class?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Tek soyut metotlu bir arayüzü gerçeklemek", "en": "Implementing a single-abstract-method interface" } },
+        { "id": "b", "text": { "tr": "Runnable üretmek", "en": "Producing a Runnable" } },
+        { "id": "c", "text": { "tr": "İki soyut metotlu bir arayüzü gerçeklemek", "en": "Implementing an interface with two abstract methods" } },
+        { "id": "d", "text": { "tr": "Comparator gerçeklemek", "en": "Implementing a Comparator" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Lambda yalnızca fonksiyonel arayüzler (tek soyut metot) içindir. İki soyut metot varsa SAM koşulu bozulur ve anonim sınıf gerekir.", "en": "A lambda only works for functional interfaces (a single abstract method). With two abstract methods the SAM condition is broken, so an anonymous class is required." }
+    },
+    {
+      "id": "l112-predict-this",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    private final String label = \"OUTER\";\n\n    Runnable makeLambda() {\n        return () -> System.out.println(this.label);\n    }\n\n    Runnable makeAnon() {\n        return new Runnable() {\n            @Override public void run() {\n                System.out.println(this.getClass().getSimpleName().isEmpty()\n                    ? \"anon\" : \"named\");\n            }\n        };\n    }\n\n    public static void main(String[] args) {\n        Main m = new Main();\n        m.makeLambda().run();\n        m.makeAnon().run();\n    }\n}",
+      "expected": "OUTER\nanon",
+      "hint": { "tr": "Lambda'da `this` dış Main örneğidir. Anonim sınıfın adı yoktur, bu yüzden getSimpleName() boş döner.", "en": "In the lambda `this` is the outer Main instance. An anonymous class has no name, so getSimpleName() returns empty." },
+      "explanation": { "tr": "Lambda içindeki `this.label`, dış Main örneğinin alanı olan \"OUTER\"'ı yazar. Anonim sınıfın bir adı yoktur; getSimpleName() boş string döndürür, bu yüzden \"anon\" yazılır.", "en": "`this.label` in the lambda prints \"OUTER\", the field of the outer Main instance. An anonymous class has no name; getSimpleName() returns an empty string, so it prints \"anon\"." }
+    },
+    {
+      "id": "l112-fix-lambda",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor: Comparator iki soyut metoda sahip değil ama lambda yanlış yazılmış. Doğru düzeltme hangisi?", "en": "This code does not compile: the lambda is written incorrectly. Which fix is correct?" },
+      "code": "Comparator<String> byLen =\n    (String a) -> a.length();",
+      "options": [
+        { "id": "a", "text": { "tr": "Comparator<String> byLen = (a, b) -> Integer.compare(a.length(), b.length());", "en": "Comparator<String> byLen = (a, b) -> Integer.compare(a.length(), b.length());" } },
+        { "id": "b", "text": { "tr": "Comparator<String> byLen = (String a) -> { return a.length(); };", "en": "Comparator<String> byLen = (String a) -> { return a.length(); };" } },
+        { "id": "c", "text": { "tr": "Comparator<String> byLen = a -> a.length;", "en": "Comparator<String> byLen = a -> a.length;" } },
+        { "id": "d", "text": { "tr": "Comparator<String> byLen = () -> 0;", "en": "Comparator<String> byLen = () -> 0;" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "Comparator.compare(a, b) iki parametre alır ve bir int döndürür. Lambda imzası bu soyut metota uymalıdır: (a, b) -> int. Tek parametreli bir lambda Comparator'a uymaz.", "en": "Comparator.compare(a, b) takes two parameters and returns an int. The lambda signature must match that abstract method: (a, b) -> int. A single-parameter lambda does not fit Comparator." }
+    },
+    {
+      "id": "l112-fill-syntax",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Aynı Runnable'ı önce anonim sınıf, sonra lambda olarak tamamla.", "en": "Complete the same Runnable as an anonymous class first, then as a lambda." },
+      "code": "Runnable a = new Runnable() {\n    @Override public void {{0}}() {\n        System.out.println(\"hi\");\n    }\n};\nRunnable b = {{1}} -> System.out.println(\"hi\");",
+      "blanks": [
+        { "accepted": ["run"], "width": 6 },
+        { "accepted": ["()"], "width": 6 }
+      ],
+      "hint": { "tr": "Runnable'ın tek soyut metodu run()'dır. Parametresiz lambda boş parantezle başlar.", "en": "Runnable's single abstract method is run(). A no-arg lambda starts with empty parentheses." },
+      "explanation": { "tr": "Anonim sınıf, arayüzün soyut metodu olan run()'ı geçersiz kılar. Lambda ise aynı metodu temsil eder; parametresi olmadığı için () ile yazılır.", "en": "The anonymous class overrides run(), the interface's abstract method. The lambda represents the same method; having no parameters, it is written with ()." }
+    },
+    {
+      "id": "l112-code-fromlen",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "byLength() metodunu, String'leri uzunluğa göre artan sıralayan bir Comparator döndürecek şekilde bir LAMBDA ile tamamla.", "en": "Complete byLength() so it returns a Comparator that orders Strings by ascending length, using a LAMBDA." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Comparator;\n\npublic class Solution {\n    public static Comparator<String> byLength() {\n        // TODO: uzunluğa göre sıralayan bir Comparator döndür (lambda kullan)\n        return null;\n    }\n}\n",
+      "solution": "import java.util.Comparator;\n\npublic class Solution {\n    public static Comparator<String> byLength() {\n        return (a, b) -> Integer.compare(a.length(), b.length());\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.*;\n\nclass SolutionTest {\n    @Test\n    void sortsByLength() {\n        List<String> list = new ArrayList<>(List.of(\"ccc\", \"a\", \"bb\"));\n        list.sort(Solution.byLength());\n        assertEquals(List.of(\"a\", \"bb\", \"ccc\"), list);\n    }\n\n    @Test\n    void comparatorReturnsSign() {\n        Comparator<String> c = Solution.byLength();\n        assertTrue(c.compare(\"a\", \"bbb\") < 0);\n        assertTrue(c.compare(\"bbb\", \"a\") > 0);\n        assertEquals(0, c.compare(\"xy\", \"ab\"));\n    }\n}\n",
+      "hint": { "tr": "Comparator iki parametre alır: (a, b). Integer.compare(a.length(), b.length()) güvenli ve taşmasız bir sonuç verir.", "en": "Comparator takes two parameters: (a, b). Integer.compare(a.length(), b.length()) gives a safe, overflow-free result." },
+      "explanation": { "tr": "Comparator fonksiyonel bir arayüz olduğu için lambda ile yazılabilir. (a, b) -> Integer.compare(a.length(), b.length()) compare(a, b) metodunu gerçekler ve uzunluğa göre artan sıralama sağlar.", "en": "Because Comparator is a functional interface, it can be written as a lambda. (a, b) -> Integer.compare(a.length(), b.length()) implements compare(a, b) and yields ascending order by length." }
+    }
+  ]
+}

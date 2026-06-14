@@ -1,0 +1,117 @@
+{
+  "id": 185,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Java Bellek Modeli'nin (JMM) ne olduğunu ve neden var olduğunu açıklayabilmek", "en": "Explain what the Java Memory Model (JMM) is and why it exists" },
+    { "tr": "Yeniden sıralama (reordering), görünürlük ve atomiklik kavramlarını ayırt etmek", "en": "Distinguish between reordering, visibility, and atomicity" },
+    { "tr": "Veri yarışı (data race) ile yarış durumunu (race condition) ayırmak ve doğru senkronizasyon aracını seçmek", "en": "Tell a data race apart from a race condition and pick the right synchronization tool" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "JMM Neden Var?", "en": "Why Does the JMM Exist?" },
+      "body": {
+        "tr": "Tek bir iş parçacığında (single-threaded) program, yazdığın sıraya göre satır satır çalışıyormuş gibi görünür. Ama bu bir yanılsamadır: derleyici, JIT ve CPU performans için talimatları **yeniden sıralayabilir (reorder)**, değerleri register'larda veya çekirdek başına önbellekte (cache) tutabilir. Tek iş parçacığında bunu fark etmezsin çünkü sonuç her zaman seri yürütmeyle (as-if-serial) tutarlı kalır.\n\nBirden fazla iş parçacığı **paylaşılan, değişebilir (mutable) durum** üzerinde çalışınca bu varsayım çöker. Bir thread'in yaptığı yazma, başka bir thread'e **hiç görünmeyebilir**, geç görünebilir veya **yanlış sırada** görünebilir.\n\n**Java Bellek Modeli (JMM)**, JLS Bölüm 17'de tanımlanan resmi sözleşmedir: bir thread'deki bir yazmanın hangi koşullarda başka bir thread tarafından **görülmek zorunda** olduğunu belirler. JMM olmadan \"doğru\" eşzamanlı program yazmak imkânsız olurdu, çünkü davranış JVM'e, işletim sistemine ve donanıma göre değişirdi.\n\n```java\n// İki çekirdek, paylaşılan iki alan — senkronizasyon yok\nint x = 0, y = 0;\n// Thread A:            // Thread B:\nx = 1;                 // int r1 = y;\ny = 1;                 // int r2 = x;\n```\n\nBurada Thread B, `r1 == 1` görüp yine de `r2 == 0` görebilir; çünkü Thread A'daki yazmalar B'ye farklı sırada görünebilir. JMM, bunun ne zaman mümkün olduğunu kesin kurallara bağlar.\n\n> [!note] JMM bir **donanım modeli değildir**; x86, ARM, POWER gibi çok farklı bellek mimarilerinin üzerine konan tek, taşınabilir bir soyutlamadır. \"Bir kez yaz, her yerde aynı eşzamanlılık semantiği\" sağlar.",
+        "en": "A single-threaded program appears to execute line by line in the order you wrote it. But that is an illusion: the compiler, the JIT and the CPU may **reorder** instructions for performance, and keep values in registers or in per-core caches. You never notice this in a single thread because the result always stays consistent with serial (as-if-serial) execution.\n\nThe moment multiple threads operate on **shared, mutable state**, that assumption collapses. A write made by one thread may **never become visible** to another, may become visible late, or may appear to happen **in the wrong order**.\n\nThe **Java Memory Model (JMM)**, defined in JLS Chapter 17, is the formal contract: it specifies under which conditions a write in one thread is **guaranteed to be seen** by another. Without the JMM, writing a \"correct\" concurrent program would be impossible, because behavior would vary across the JVM, the operating system and the hardware.\n\n```java\n// Two cores, two shared fields — no synchronization\nint x = 0, y = 0;\n// Thread A:            // Thread B:\nx = 1;                 // int r1 = y;\ny = 1;                 // int r2 = x;\n```\n\nHere Thread B may observe `r1 == 1` and yet still observe `r2 == 0`, because the writes in Thread A can become visible to B in a different order. The JMM pins down precisely when this is allowed.\n\n> [!note] The JMM is **not a hardware model**; it is a single, portable abstraction laid on top of very different memory architectures such as x86, ARM and POWER. It gives you \"write once, same concurrency semantics everywhere\"."
+      }
+    },
+    {
+      "heading": { "tr": "Üç Sorun: Yeniden Sıralama, Görünürlük, Atomiklik", "en": "Three Problems: Reordering, Visibility, Atomicity" },
+      "body": {
+        "tr": "JMM'nin çözdüğü sorunlar üç başlıkta toplanır. Bunları ayırt etmek senkronizasyon hatalarının çoğunu anlamanın anahtarıdır.\n\n| Sorun | Anlamı | Tipik belirti |\n|---|---|---|\n| **Görünürlük (visibility)** | Bir thread'in yazdığını diğeri okuyabiliyor mu? | Sonsuz döngü; bayrağı (flag) gören thread güncellemeyi hiç fark etmez |\n| **Yeniden sıralama (reordering)** | İşlemler kaynaktaki sırada mı görünür? | Yarı kurulmuş (partially constructed) nesne; \"imkânsız\" durumlar |\n| **Atomiklik (atomicity)** | İşlem bölünmez mi, yoksa araya girilebilir mi? | Kayıp güncellemeler (lost updates); `count++` ile yanlış toplam |\n\n**Görünürlük** problemi: senkronizasyon olmadan, bir thread bir alanı güncellese bile diğer thread eski değeri sonsuza dek okuyabilir.\n\n```java\nclass Flag {\n    boolean running = true;          // volatile DEĞİL\n    void stop() { running = false; }\n    void loop() { while (running) { /* ... */ } } // sonsuza dek dönebilir\n}\n```\n\n**Atomiklik** problemi: `count++` aslında üç işlemdir — oku, artır, yaz. İki thread araya girerse bir artış kaybolur. `long` ve `double` yazmaları bile 32-bit JVM'lerde atomik olmayabilir (her biri iki 32-bit yarıya bölünebilir).\n\n```java\nlong counter = 0;\n// counter++  ==  long t = counter; t = t + 1; counter = t;  (bölünebilir)\n```\n\n> [!tip] Bu üç sorunu birbirinden ayır: `volatile` görünürlük ve sıralamayı çözer ama **atomikliği çözmez**. `count++` gibi okuma-değiştirme-yazma için `synchronized` veya `AtomicLong` gerekir.\n\n> [!warn] \"Tek thread'te çalışıyor, demek ki kod doğru\" yanılgısına düşme. JMM ihlalleri çoğu çalıştırmada **görünmez** kalır ve yalnızca yük altında, belirli donanımda veya yıllar sonra ortaya çıkar.",
+        "en": "The problems the JMM addresses fall into three buckets. Telling them apart is the key to understanding most synchronization bugs.\n\n| Problem | Meaning | Typical symptom |\n|---|---|---|\n| **Visibility** | Can one thread read what another wrote? | Infinite loop; the thread reading a flag never sees the update |\n| **Reordering** | Do operations appear in source order? | Partially constructed object; \"impossible\" states |\n| **Atomicity** | Is an operation indivisible, or can it be interleaved? | Lost updates; wrong total from `count++` |\n\nThe **visibility** problem: without synchronization, even after one thread updates a field, another thread may keep reading the stale value forever.\n\n```java\nclass Flag {\n    boolean running = true;          // NOT volatile\n    void stop() { running = false; }\n    void loop() { while (running) { /* ... */ } } // may spin forever\n}\n```\n\nThe **atomicity** problem: `count++` is really three steps — read, increment, write. If two threads interleave, one increment is lost. Even `long` and `double` writes may be non-atomic on 32-bit JVMs (each can be split into two 32-bit halves).\n\n```java\nlong counter = 0;\n// counter++  ==  long t = counter; t = t + 1; counter = t;  (divisible)\n```\n\n> [!tip] Keep these three apart: `volatile` fixes visibility and ordering but does **not** fix atomicity. For a read-modify-write like `count++` you need `synchronized` or `AtomicLong`.\n\n> [!warn] Do not fall for \"it works on one thread, so the code is correct.\" JMM violations stay **invisible** on most runs and surface only under load, on particular hardware, or years later."
+      }
+    },
+    {
+      "heading": { "tr": "Veri Yarışı vs Yarış Durumu", "en": "Data Race vs Race Condition" },
+      "body": {
+        "tr": "İki terim sık karıştırılır ama JMM açısından farklıdırlar.\n\n- **Veri yarışı (data race):** İki thread aynı, **non-volatile** alana erişir, en az biri yazar ve aralarında **happens-before** ilişkisi (senkronizasyon) yoktur. Veri yarışı **dilin bir kuralının ihlalidir**; JMM, davranışı tümüyle tanımsız bırakmaz ama \"out-of-thin-air\" (yoktan değer üretimi) dışındaki neredeyse her tuhaflığa izin verir.\n- **Yarış durumu (race condition):** Programın doğruluğu, olayların **göreli zamanlamasına** bağlıdır. Tüm erişimler senkronize olsa bile (yani veri yarışı yoksa) yarış durumu yaşanabilir. Klasik örnek **check-then-act** (kontrol-et-sonra-davran).\n\n```java\n// Yarış durumu — her erişim atomik olsa bile yanlış\nif (!map.containsKey(key)) {   // check\n    map.put(key, value);        // act — araya başka thread girebilir\n}\n```\n\nBurada `containsKey` ile `put` ayrı ayrı atomik olsa bile, ikisi **arasında** başka bir thread `key`'i ekleyebilir. Çözüm tek atomik işlem: `map.putIfAbsent(key, value)` veya `computeIfAbsent`.\n\nÖzetle: **veri yarışını** `synchronized`/`volatile`/`Atomic*` ile **happens-before** kurarak ortadan kaldırırsın; **yarış durumunu** ise birleşik işlemi (compound action) tek bir atomik adıma indirerek çözersin.\n\n```java\n// Veri yarışını ortadan kaldırma — happens-before kur\nvolatile boolean ready;     // görünürlük + sıralama garantisi\n```\n\n> [!tip] \"Veri yarışı yok\" ile \"thread-safe\" aynı şey değildir. Doğru senkronize edilmiş ama mantığı check-then-act olan kod, hâlâ bozuktur.",
+        "en": "The two terms are often confused, but they differ from the JMM's point of view.\n\n- **Data race:** Two threads access the same **non-volatile** field, at least one writes, and there is **no happens-before** relationship (no synchronization) between them. A data race is a **violation of a language rule**; the JMM does not leave behavior fully undefined, but it permits almost any oddity short of \"out-of-thin-air\" values.\n- **Race condition:** The correctness of the program depends on the **relative timing** of events. You can have a race condition even when every access is synchronized (i.e. there is no data race). The classic example is **check-then-act**.\n\n```java\n// Race condition — wrong even if each access is atomic\nif (!map.containsKey(key)) {   // check\n    map.put(key, value);        // act — another thread can slip in between\n}\n```\n\nHere, even if `containsKey` and `put` are each atomic, another thread can insert `key` **between** the two calls. The fix is a single atomic operation: `map.putIfAbsent(key, value)` or `computeIfAbsent`.\n\nIn short: you remove a **data race** by establishing **happens-before** with `synchronized`/`volatile`/`Atomic*`; you fix a **race condition** by collapsing the compound action into one atomic step.\n\n```java\n// Removing a data race — establish happens-before\nvolatile boolean ready;     // visibility + ordering guarantee\n```\n\n> [!tip] \"No data race\" is not the same as \"thread-safe.\" Code that is correctly synchronized but whose logic is check-then-act is still broken."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l185-mcq-1",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Java Bellek Modeli'nin (JMM) temel amacı nedir?", "en": "What is the core purpose of the Java Memory Model (JMM)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çöp toplamanın (garbage collection) ne zaman çalışacağını belirlemek", "en": "Decide when garbage collection runs" } },
+        { "id": "b", "text": { "tr": "Bir thread'deki bir yazmanın hangi koşulda başka bir thread tarafından görülmesinin garanti edildiğini tanımlamak", "en": "Define under which conditions a write in one thread is guaranteed visible to another thread" } },
+        { "id": "c", "text": { "tr": "Her CPU çekirdeğine eşit miktarda yığın (heap) bellek ayırmak", "en": "Allocate an equal amount of heap memory to each CPU core" } },
+        { "id": "d", "text": { "tr": "Yöntem çağrılarının yığıt (stack) üzerindeki sırasını korumak", "en": "Preserve the order of method calls on the stack" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "JMM, paylaşılan değişebilir veriye erişen thread'ler arasında görünürlük ve sıralama garantilerini (happens-before) tanımlayan resmi sözleşmedir. GC veya bellek ayırmayla ilgisi yoktur.", "en": "The JMM is the formal contract defining visibility and ordering guarantees (happens-before) between threads accessing shared mutable data. It has nothing to do with GC or memory allocation." }
+    },
+    {
+      "id": "l185-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki sorunlardan hangisi `volatile` ile ÇÖZÜLMEZ?", "en": "Which of the following problems is NOT solved by `volatile`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Bir thread'in yazdığı bayrağın başka thread tarafından görülmesi (görünürlük)", "en": "Another thread seeing a flag written by one thread (visibility)" } },
+        { "id": "b", "text": { "tr": "volatile yazma etrafındaki yeniden sıralamanın engellenmesi", "en": "Preventing reordering around the volatile write" } },
+        { "id": "c", "text": { "tr": "`count++` gibi okuma-değiştirme-yazma işleminin atomik olması", "en": "Making a read-modify-write like `count++` atomic" } },
+        { "id": "d", "text": { "tr": "Güncel değerin önbellek yerine ana bellekten okunması", "en": "Reading the latest value from main memory rather than a cache" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "volatile görünürlük ve sıralama (happens-before) sağlar ama bölünmez bir okuma-değiştirme-yazma garanti etmez. `count++` için synchronized veya AtomicInteger gerekir.", "en": "volatile provides visibility and ordering (happens-before) but does not guarantee an indivisible read-modify-write. For `count++` you need synchronized or AtomicInteger." }
+    },
+    {
+      "id": "l185-mcq-3",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki kod parçası hangi tür hatayı içerir?", "en": "What kind of bug does the following snippet contain?" },
+      "code": "if (!set.contains(x)) {\n    set.add(x);   // set thread-safe olsa bile\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Veri yarışı (data race): erişimler senkronize değil", "en": "Data race: the accesses are not synchronized" } },
+        { "id": "b", "text": { "tr": "Yarış durumu (race condition): check-then-act bölünmez değil", "en": "Race condition: the check-then-act is not indivisible" } },
+        { "id": "c", "text": { "tr": "Bellek sızıntısı (memory leak)", "en": "A memory leak" } },
+        { "id": "d", "text": { "tr": "Hiçbiri: kod thread-safe", "en": "None: the code is thread-safe" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`set` tamamen thread-safe (her metot atomik) olsa bile, contains ile add ARASINDA başka bir thread x'i ekleyebilir. Bu bir yarış durumudur; çözüm birleşik işlemi tek atomik adıma indirmektir (ör. add metodunun döndürdüğü boolean sonucunu kullanmak).", "en": "Even if `set` is fully thread-safe (each method atomic), another thread can add x BETWEEN contains and add. That is a race condition; the fix is to collapse the compound action into one atomic step (e.g. rely on the boolean returned by add)." }
+    },
+    {
+      "id": "l185-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? (synchronized blok happens-before kurar, sayım kaybı olmaz)", "en": "What does this program print? (the synchronized block establishes happens-before, so no counts are lost)" },
+      "code": "public class Main {\n    static int counter = 0;\n    static final Object lock = new Object();\n\n    public static void main(String[] args) throws InterruptedException {\n        Runnable task = () -> {\n            for (int i = 0; i < 100_000; i++) {\n                synchronized (lock) {\n                    counter++;\n                }\n            }\n        };\n        Thread t1 = new Thread(task);\n        Thread t2 = new Thread(task);\n        t1.start();\n        t2.start();\n        t1.join();\n        t2.join();\n        System.out.println(counter);\n    }\n}",
+      "expected": "200000",
+      "hint": { "tr": "İki thread'in her biri 100_000 kez artırıyor; kilit her artışı atomik yapıyor ve join() okumadan önce happens-before kuruyor.", "en": "Each of the two threads increments 100_000 times; the lock makes every increment atomic, and join() establishes happens-before before the read." },
+      "explanation": { "tr": "synchronized blok hem atomikliği (her counter++ bölünmez) hem görünürlüğü sağlar. join() ana thread için happens-before kurar, böylece son değer kesin olarak 2 × 100_000 = 200000 görünür.", "en": "The synchronized block provides both atomicity (each counter++ is indivisible) and visibility. join() establishes happens-before for the main thread, so the final value is deterministically 2 × 100_000 = 200000." }
+    },
+    {
+      "id": "l185-fix-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bir thread `stop()` çağırınca `run()` döngüsü güvenilir şekilde sonlanmıyor (görünürlük sorunu). Hatayı düzelten seçeneği seç.", "en": "When one thread calls `stop()`, the `run()` loop does not reliably terminate (a visibility problem). Pick the option that fixes it." },
+      "code": "class Worker {\n    boolean running = true;\n    void stop() { running = false; }\n    void run() {\n        while (running) { /* work */ }\n    }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "private boolean running = true;", "en": "private boolean running = true;" } },
+        { "id": "b", "text": { "tr": "volatile boolean running = true;", "en": "volatile boolean running = true;" } },
+        { "id": "c", "text": { "tr": "static boolean running = true;", "en": "static boolean running = true;" } },
+        { "id": "d", "text": { "tr": "final boolean running = true;", "en": "final boolean running = true;" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bayrak `volatile` yapılınca, stop()'taki yazma run()'daki okumaya happens-before ile bağlanır; okuyan thread güncellemeyi garanti görür. private/static görünürlüğü çözmez; final ise zaten yeniden atanamaz olurdu.", "en": "Making the flag `volatile` links the write in stop() to the read in run() via happens-before, so the reading thread is guaranteed to see the update. private/static do not fix visibility; final would not even be reassignable." }
+    },
+    {
+      "id": "l185-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Thread-safe bir sayaç yaz. `increment()` çağrıları farklı thread'lerden yapılsa bile hiçbir artış kaybolmamalı. `AtomicLong` kullanarak atomik okuma-değiştirme-yazma sağla; `get()` güncel değeri döndürsün.", "en": "Write a thread-safe counter. No increment may be lost even when `increment()` is called from different threads. Use `AtomicLong` to provide an atomic read-modify-write; `get()` returns the current value." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.atomic.AtomicLong;\n\npublic class Solution {\n    private final AtomicLong count = new AtomicLong(0);\n\n    // Atomik olarak 1 artır\n    public void increment() {\n        // TODO: count'u atomik olarak artır\n    }\n\n    // Güncel değeri döndür\n    public long get() {\n        // TODO: count'un değerini döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.concurrent.atomic.AtomicLong;\n\npublic class Solution {\n    private final AtomicLong count = new AtomicLong(0);\n\n    public void increment() {\n        count.incrementAndGet();\n    }\n\n    public long get() {\n        return count.get();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void startsAtZero() {\n        Solution s = new Solution();\n        assertEquals(0L, s.get());\n    }\n\n    @Test\n    void singleThreadIncrements() {\n        Solution s = new Solution();\n        for (int i = 0; i < 1000; i++) s.increment();\n        assertEquals(1000L, s.get());\n    }\n\n    @Test\n    void noLostUpdatesUnderContention() throws InterruptedException {\n        Solution s = new Solution();\n        int threads = 8;\n        int perThread = 50_000;\n        Thread[] ts = new Thread[threads];\n        for (int t = 0; t < threads; t++) {\n            ts[t] = new Thread(() -> {\n                for (int i = 0; i < perThread; i++) s.increment();\n            });\n        }\n        for (Thread th : ts) th.start();\n        for (Thread th : ts) th.join();\n        assertEquals((long) threads * perThread, s.get());\n    }\n}\n",
+      "hint": { "tr": "AtomicLong.incrementAndGet() okuma-değiştirme-yazmayı tek bölünmez işlemde yapar. get() ise mevcut değeri döndürür.", "en": "AtomicLong.incrementAndGet() performs the read-modify-write as one indivisible operation. get() returns the current value." },
+      "explanation": { "tr": "AtomicLong, alttaki CAS (compare-and-set) donanım talimatıyla kilitsiz ve atomik artış sağlar; bu hem atomikliği hem görünürlüğü (her atomik işlem happens-before kurar) garanti eder, böylece yoğun çekişme altında bile artış kaybolmaz.", "en": "AtomicLong provides a lock-free, atomic increment via the underlying CAS (compare-and-set) hardware instruction; this guarantees both atomicity and visibility (each atomic op establishes happens-before), so no increment is lost even under heavy contention." }
+    }
+  ]
+}

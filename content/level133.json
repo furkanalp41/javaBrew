@@ -1,0 +1,116 @@
+{
+  "id": 133,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "mapToInt, mapToLong ve mapToDouble ile bir Stream'i ilkel akışa dönüştürmek", "en": "Convert a Stream into a primitive stream using mapToInt, mapToLong and mapToDouble" },
+    { "tr": "IntStream'in sum, average, range gibi özel metotlarını kullanmak", "en": "Use IntStream's specialized methods such as sum, average and range" },
+    { "tr": "İlkel akışlarla kutulamayı (boxing) önleyip performans kazanmak", "en": "Avoid boxing with primitive streams to gain performance" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden İlkel Akışlar?", "en": "Why Primitive Streams?" },
+      "body": {
+        "tr": "Sıradan bir `Stream<Integer>` her elemanı bir `Integer` **nesnesi** olarak tutar. Sayılarla toplama, ortalama gibi işlemler yaparken her değer sürekli **kutulanır** (boxing) ve **kutudan çıkarılır** (unboxing). Bu hem bellek hem hız maliyeti getirir.\n\nJava bunu çözmek için üç **ilkel akış** sunar:\n\n| Akış | Eleman tipi | Üretmek için |\n|---|---|---|\n| `IntStream` | `int` | `mapToInt` |\n| `LongStream` | `long` | `mapToLong` |\n| `DoubleStream` | `double` | `mapToDouble` |\n\nBu akışlar değerleri kutulamadan, ham ilkel tipte saklar. Üstelik `Stream<T>` üzerinde bulunmayan `sum()`, `average()`, `max()` gibi sayısal kısa yollar getirir.\n\n```java\nList<String> words = List.of(\"java\", \"brew\", \"go\");\nint totalChars = words.stream()\n        .mapToInt(String::length)   // Stream<String> -> IntStream\n        .sum();                     // 4 + 4 + 2 = 10\nSystem.out.println(totalChars);     // 10\n```\n\n> [!note] `mapToInt`, kendisine verilen `ToIntFunction<T>` ile her elemanı bir `int`'e eşler ve sonucu bir `IntStream` olarak döndürür."
+        ,
+        "en": "An ordinary `Stream<Integer>` holds each element as an `Integer` **object**. When you add or average numbers, every value is constantly **boxed** and **unboxed**. That costs both memory and speed.\n\nTo solve this Java offers three **primitive streams**:\n\n| Stream | Element type | Produced with |\n|---|---|---|\n| `IntStream` | `int` | `mapToInt` |\n| `LongStream` | `long` | `mapToLong` |\n| `DoubleStream` | `double` | `mapToDouble` |\n\nThese streams store values as raw primitives, without boxing. They also add numeric shortcuts like `sum()`, `average()` and `max()` that `Stream<T>` does not have.\n\n```java\nList<String> words = List.of(\"java\", \"brew\", \"go\");\nint totalChars = words.stream()\n        .mapToInt(String::length)   // Stream<String> -> IntStream\n        .sum();                     // 4 + 4 + 2 = 10\nSystem.out.println(totalChars);     // 10\n```\n\n> [!note] `mapToInt` maps each element to an `int` using the supplied `ToIntFunction<T>` and returns the result as an `IntStream`."
+      }
+    },
+    {
+      "heading": { "tr": "IntStream'in Sayısal Süper Güçleri", "en": "IntStream's Numeric Superpowers" },
+      "body": {
+        "tr": "`IntStream` doğrudan sayısal sonuçlar üreten terminal işlemler sağlar:\n\n- `sum()` → `int` toplam\n- `average()` → `OptionalDouble` (akış boş olabilir!)\n- `max()` / `min()` → `OptionalInt`\n- `summaryStatistics()` → sayı, toplam, min, max, ortalama tek geçişte\n\nAyrıca aralık üretmek için iki fabrika metodu vardır:\n\n```java\nIntStream.range(1, 5);     // 1, 2, 3, 4   (üst sınır hariç)\nIntStream.rangeClosed(1, 5); // 1, 2, 3, 4, 5 (üst sınır dahil)\n\nint sum = IntStream.rangeClosed(1, 100).sum(); // 5050\nSystem.out.println(sum);\n```\n\n`average()` neden `OptionalDouble` döndürür? Çünkü boş bir akışın ortalaması tanımsızdır:\n\n```java\nOptionalDouble avg = IntStream.of(2, 4, 6).average();\nSystem.out.println(avg.getAsDouble()); // 4.0\n```\n\n> [!tip] Bir koleksiyondaki sayıların ortalamasını alırken `mapToInt(...).average()` zincirini kullan; `Stream<Integer>` üzerinde böyle hazır bir `average()` yoktur.",
+        "en": "`IntStream` provides terminal operations that directly produce numeric results:\n\n- `sum()` → an `int` total\n- `average()` → an `OptionalDouble` (the stream might be empty!)\n- `max()` / `min()` → an `OptionalInt`\n- `summaryStatistics()` → count, sum, min, max and average in one pass\n\nThere are also two factory methods for generating ranges:\n\n```java\nIntStream.range(1, 5);       // 1, 2, 3, 4   (upper bound excluded)\nIntStream.rangeClosed(1, 5); // 1, 2, 3, 4, 5 (upper bound included)\n\nint sum = IntStream.rangeClosed(1, 100).sum(); // 5050\nSystem.out.println(sum);\n```\n\nWhy does `average()` return an `OptionalDouble`? Because the average of an empty stream is undefined:\n\n```java\nOptionalDouble avg = IntStream.of(2, 4, 6).average();\nSystem.out.println(avg.getAsDouble()); // 4.0\n```\n\n> [!tip] To average the numbers in a collection, use the `mapToInt(...).average()` chain; `Stream<Integer>` has no such ready-made `average()`."
+      }
+    },
+    {
+      "heading": { "tr": "İleri-Geri: boxed ve mapToObj", "en": "Round Trip: boxed and mapToObj" },
+      "body": {
+        "tr": "Bazen ilkel bir akıştan tekrar nesne akışına geçmen gerekir; örneğin `collect(Collectors.toList())` çağırmak için. Bunun iki yolu vardır:\n\n- `boxed()` → `IntStream`'i `Stream<Integer>`'a çevirir.\n- `mapToObj(...)` → her `int`'i istediğin bir nesneye eşler.\n\n```java\nList<Integer> squares = IntStream.rangeClosed(1, 4)\n        .map(n -> n * n)          // hala IntStream: 1, 4, 9, 16\n        .boxed()                  // Stream<Integer>\n        .collect(Collectors.toList());\nSystem.out.println(squares); // [1, 4, 9, 16]\n\nList<String> labels = IntStream.range(0, 3)\n        .mapToObj(i -> \"#\" + i)   // IntStream -> Stream<String>\n        .collect(Collectors.toList());\nSystem.out.println(labels); // [#0, #1, #2]\n```\n\nKutulamanın gerçek bir maliyeti vardır: Effective Java, gereksiz kutulamadan kaçınmanı önerir. Bir döngüde yanlışlıkla `int` yerine `Integer` kullanmak, görünmez bir şekilde milyonlarca nesne yaratabilir.\n\n> [!ej 61] İlkel tipleri kutulanmış tiplere tercih et. Sayısal işlemler için `Stream<Integer>` yerine `IntStream` kullan; bu, otomatik kutulama/kutudan çıkarma yükünü ortadan kaldırır ve `NullPointerException` riskini azaltır.\n\n> [!warn] `IntStream.average()` bir `OptionalDouble` döndürür, `double` değil. Doğrudan `getAsDouble()` çağırmadan önce akışın boş olmadığından emin ol, yoksa `NoSuchElementException` alırsın.",
+        "en": "Sometimes you need to go from a primitive stream back to an object stream, for example to call `collect(Collectors.toList())`. There are two ways:\n\n- `boxed()` → turns an `IntStream` into a `Stream<Integer>`.\n- `mapToObj(...)` → maps each `int` to an object of your choice.\n\n```java\nList<Integer> squares = IntStream.rangeClosed(1, 4)\n        .map(n -> n * n)          // still IntStream: 1, 4, 9, 16\n        .boxed()                  // Stream<Integer>\n        .collect(Collectors.toList());\nSystem.out.println(squares); // [1, 4, 9, 16]\n\nList<String> labels = IntStream.range(0, 3)\n        .mapToObj(i -> \"#\" + i)   // IntStream -> Stream<String>\n        .collect(Collectors.toList());\nSystem.out.println(labels); // [#0, #1, #2]\n```\n\nBoxing has a real cost: Effective Java advises you to avoid unnecessary boxing. Accidentally using `Integer` instead of `int` in a loop can invisibly create millions of objects.\n\n> [!ej 61] Prefer primitive types to boxed primitives. For numeric work use `IntStream` instead of `Stream<Integer>`; it eliminates the auto-boxing/unboxing overhead and reduces the risk of a `NullPointerException`.\n\n> [!warn] `IntStream.average()` returns an `OptionalDouble`, not a `double`. Make sure the stream is non-empty before calling `getAsDouble()` directly, or you will get a `NoSuchElementException`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l133-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir `Stream<String>` üzerindeki kelimelerin toplam harf sayısını kutulamadan hesaplamak için hangi zincir doğrudur?", "en": "Which chain correctly computes the total letter count of words in a `Stream<String>` without boxing?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": ".map(String::length).sum()", "en": ".map(String::length).sum()" } },
+        { "id": "b", "text": { "tr": ".mapToInt(String::length).sum()", "en": ".mapToInt(String::length).sum()" } },
+        { "id": "c", "text": { "tr": ".mapToObj(String::length).sum()", "en": ".mapToObj(String::length).sum()" } },
+        { "id": "d", "text": { "tr": ".boxed().sum()", "en": ".boxed().sum()" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`mapToInt` bir `IntStream` üretir; `sum()` yalnızca ilkel akışlarda vardır. `map` bir `Stream<Integer>` döndürür ve `Stream`'in `sum()`'ı yoktur; `mapToObj` ise nesne akışına geri döner.", "en": "`mapToInt` produces an `IntStream`, and `sum()` exists only on primitive streams. `map` returns a `Stream<Integer>`, which has no `sum()`; `mapToObj` goes back to an object stream." }
+    },
+    {
+      "id": "l133-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.stream.IntStream;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"alpha\", \"go\", \"java\");\n        int total = words.stream()\n                .mapToInt(String::length)\n                .sum();\n        double avg = IntStream.rangeClosed(1, 5).average().getAsDouble();\n        System.out.println(total);\n        System.out.println(avg);\n    }\n}\n",
+      "expected": "11\n3.0",
+      "explanation": { "tr": "Uzunluklar 5 + 2 + 4 = 11. `rangeClosed(1, 5)` 1..5 üretir, toplamı 15, ortalaması 15/5 = 3.0. `average()` bir `OptionalDouble` döndürdüğü için `getAsDouble()` ile değeri alırız.", "en": "Lengths are 5 + 2 + 4 = 11. `rangeClosed(1, 5)` yields 1..5, summing to 15 with average 15/5 = 3.0. Since `average()` returns an `OptionalDouble`, we extract the value with `getAsDouble()`." }
+    },
+    {
+      "id": "l133-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod derlenmiyor: `Stream<Integer>` üzerinde `sum()` yok. Toplamı en temiz şekilde nasıl hesaplarız?", "en": "This code does not compile: `Stream<Integer>` has no `sum()`. What is the cleanest way to compute the total?" },
+      "code": "int total = numbers.stream()\n        .map(n -> n * 2)\n        .sum(); // hata / error: cannot find symbol sum()",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "int total = numbers.stream().mapToInt(n -> n * 2).sum();", "en": "int total = numbers.stream().mapToInt(n -> n * 2).sum();" } },
+        { "id": "b", "text": { "tr": "int total = numbers.stream().map(n -> n * 2).count();", "en": "int total = numbers.stream().map(n -> n * 2).count();" } },
+        { "id": "c", "text": { "tr": "int total = numbers.stream().mapToObj(n -> n * 2).sum();", "en": "int total = numbers.stream().mapToObj(n -> n * 2).sum();" } },
+        { "id": "d", "text": { "tr": "int total = numbers.stream().map(n -> n * 2).boxed().sum();", "en": "int total = numbers.stream().map(n -> n * 2).boxed().sum();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`mapToInt` akışı bir `IntStream`'e çevirir ve orada `sum()` mevcuttur. `count()` toplamı değil eleman sayısını verir; `mapToObj` nesne akışına döner; `boxed` zaten bir `IntStream` gerektirir ama burada elde yoktur.", "en": "`mapToInt` converts the stream to an `IntStream` where `sum()` exists. `count()` gives the number of elements, not the total; `mapToObj` returns an object stream; `boxed` already requires an `IntStream`, which we don't have here." }
+    },
+    {
+      "id": "l133-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "1'den 10'a kadar (10 dahil) olan sayıların toplamını veren akışı tamamla.", "en": "Complete the stream that sums the numbers from 1 to 10 (inclusive)." },
+      "code": "int sum = IntStream.{{0}}(1, 10).{{1}}();",
+      "blanks": [
+        { "accepted": ["rangeClosed"], "width": 14 },
+        { "accepted": ["sum"], "width": 8 }
+      ],
+      "hint": { "tr": "Üst sınırı dahil etmek için `range` değil onun 'kapalı' kardeşini kullan; ardından sayısal terminal işlemi çağır.", "en": "To include the upper bound, use the 'closed' sibling of `range`; then call the numeric terminal operation." },
+      "explanation": { "tr": "`rangeClosed(1, 10)` 1..10 üretir (10 dahil), `sum()` ise toplamı (55) döndürür. `range(1, 10)` olsaydı 10 hariç kalır ve 45 verirdi.", "en": "`rangeClosed(1, 10)` yields 1..10 (10 included), and `sum()` returns the total (55). With `range(1, 10)` the 10 would be excluded, giving 45." }
+    },
+    {
+      "id": "l133-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir kelime listesinden, uzunlukların karelerini içeren bir `List<Integer>` üreten zinciri sıraya koy.", "en": "Order the chain that turns a list of words into a `List<Integer>` of the squares of their lengths." },
+      "lines": [
+        { "id": "a", "text": "words.stream()" },
+        { "id": "b", "text": ".mapToInt(String::length)" },
+        { "id": "c", "text": ".map(len -> len * len)" },
+        { "id": "d", "text": ".boxed()" },
+        { "id": "e", "text": ".collect(Collectors.toList());" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e"],
+      "explanation": { "tr": "Önce akış başlatılır, `mapToInt` ile `IntStream`'e geçilir, ilkel `map` ile kareler alınır, `boxed()` ile `Stream<Integer>`'a dönülür ve son olarak `collect` ile listeye toplanır.", "en": "First open the stream, switch to an `IntStream` with `mapToInt`, square the values with the primitive `map`, return to a `Stream<Integer>` with `boxed()`, and finally gather into a list with `collect`." }
+    },
+    {
+      "id": "l133-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`averageLength` metodunu, verilen listedeki kelimelerin ortalama uzunluğunu döndürecek şekilde tamamla. Liste boşsa 0.0 döndür. İlkel akış kullan (kutulama yok).", "en": "Complete `averageLength` so it returns the average length of the words in the given list. Return 0.0 if the list is empty. Use a primitive stream (no boxing)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.stream.IntStream;\n\npublic class Solution {\n    public static double averageLength(List<String> words) {\n        // TODO: mapToInt + average kullan, boş listede 0.0 döndür\n        return 0.0;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.stream.IntStream;\n\npublic class Solution {\n    public static double averageLength(List<String> words) {\n        return words.stream()\n                .mapToInt(String::length)\n                .average()\n                .orElse(0.0);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import java.util.List;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void averagesLengths() {\n        assertEquals(4.0, Solution.averageLength(List.of(\"java\", \"brew\", \"code\")), 1e-9);\n    }\n\n    @Test\n    void mixedLengths() {\n        assertEquals(3.0, Solution.averageLength(List.of(\"go\", \"java\")), 1e-9);\n    }\n\n    @Test\n    void emptyListReturnsZero() {\n        assertEquals(0.0, Solution.averageLength(List.of()), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "`mapToInt(String::length)` bir `IntStream` verir; `average()` bir `OptionalDouble` döndürür. Boş durumda varsayılan için `orElse(0.0)` kullan.", "en": "`mapToInt(String::length)` gives an `IntStream`; `average()` returns an `OptionalDouble`. Use `orElse(0.0)` for the empty case default." },
+      "explanation": { "tr": "`mapToInt` ile ilkel `IntStream`'e geçeriz, `average()` ile `OptionalDouble` alırız ve `orElse(0.0)` ile boş liste durumunu güvenle ele alırız. Bu, kutulamayı önler ve `getAsDouble()`'ın boş akışta atacağı istisnayı engeller.", "en": "We switch to a primitive `IntStream` with `mapToInt`, obtain an `OptionalDouble` from `average()`, and safely handle the empty case with `orElse(0.0)`. This avoids boxing and prevents the exception `getAsDouble()` would throw on an empty stream." }
+    }
+  ]
+}

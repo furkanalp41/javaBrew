@@ -1,0 +1,117 @@
+{
+  "id": 46,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Geçersiz kılma (override) ile aşırı yükleme (overload) arasındaki farkı ayırt etmek", "en": "Distinguish overriding from overloading" },
+    { "tr": "Geçersiz kılma kurallarını (imza, dönüş tipi, erişim, istisnalar) uygulamak", "en": "Apply the rules of overriding (signature, return type, access, exceptions)" },
+    { "tr": "@Override anotasyonunu doğru kullanmak ve neden gerekli olduğunu anlamak", "en": "Use @Override correctly and understand why it matters" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Geçersiz Kılma Nedir?", "en": "What Is Overriding?" },
+      "body": {
+        "tr": "**Geçersiz kılma (overriding)**, bir alt sınıfın, üst sınıftan miras aldığı bir örnek metodun gövdesini kendi davranışıyla **yeniden tanımlamasıdır**. Üst sınıf bir varsayılan davranış sunar; alt sınıf onu kendi ihtiyacına göre değiştirir.\n\nGeçersiz kılma çalışma anında **dinamik gönderim (dynamic dispatch)** ile çözülür: hangi metodun çağrılacağı, referansın derleme-zamanı tipine değil, nesnenin **gerçek (çalışma anı) tipine** göre belirlenir.\n\n```java\nclass Animal {\n    String sound() { return \"...\"; }\n}\n\nclass Dog extends Animal {\n    @Override\n    String sound() { return \"Woof\"; }   // Animal.sound()'u geçersiz kılar\n}\n\nAnimal a = new Dog();   // referans tipi Animal, nesne tipi Dog\nSystem.out.println(a.sound());   // \"Woof\" — Dog'un sürümü çağrılır\n```\n\nDikkat: yalnızca **örnek metotları** geçersiz kılınır. `static` metotlar gizlenir (hiding), alanlar gizlenir; `private` ve `final` metotlar ise hiç geçersiz kılınamaz.\n\n> [!note] Geçersiz kılınan üst sınıf sürümüne `super.sound()` ile hâlâ ulaşabilirsin; bu, davranışı tamamen değiştirmek yerine genişletmek için kullanışlıdır.",
+        "en": "**Overriding** is when a subclass **redefines** the body of an instance method it inherits from a superclass, giving it its own behavior. The superclass provides a default; the subclass changes it to suit its needs.\n\nOverriding is resolved at runtime through **dynamic dispatch**: which method runs depends on the **actual (runtime) type** of the object, not on the compile-time type of the reference.\n\n```java\nclass Animal {\n    String sound() { return \"...\"; }\n}\n\nclass Dog extends Animal {\n    @Override\n    String sound() { return \"Woof\"; }   // overrides Animal.sound()\n}\n\nAnimal a = new Dog();   // reference type Animal, object type Dog\nSystem.out.println(a.sound());   // \"Woof\" — Dog's version is called\n```\n\nNote: only **instance methods** are overridden. `static` methods are hidden, fields are hidden; `private` and `final` methods cannot be overridden at all.\n\n> [!note] You can still reach the overridden superclass version with `super.sound()`; this is handy for extending the behavior rather than fully replacing it."
+      }
+    },
+    {
+      "heading": { "tr": "Geçersiz Kılma vs Aşırı Yükleme", "en": "Overriding vs Overloading" },
+      "body": {
+        "tr": "Bu ikisi sürekli karıştırılır ama tamamen farklıdır:\n\n| | Geçersiz Kılma (override) | Aşırı Yükleme (overload) |\n|---|---|---|\n| Nerede | Alt sınıf, üst sınıf | Aynı sınıf (ya da kalıtım) |\n| İmza | **Aynı** ad + aynı parametreler | Aynı ad, **farklı** parametreler |\n| Çözüm | Çalışma anı (dinamik) | Derleme anı (statik) |\n| Anahtar | `@Override` ile işaretlenir | İşaretlenmez |\n\n```java\nclass Printer {\n    void print(String s) { System.out.println(\"str: \" + s); }\n    void print(int i)    { System.out.println(\"int: \" + i); }   // OVERLOAD\n}\n\nclass LoudPrinter extends Printer {\n    @Override\n    void print(String s) { System.out.println(\"STR: \" + s.toUpperCase()); } // OVERRIDE\n}\n```\n\nEn yaygın hata, geçersiz kılmak isterken **yanlışlıkla aşırı yüklemektir**. Örneğin `Object`'in `equals(Object o)` metodunu geçersiz kılmak isterken `equals(MyType o)` yazmak yeni bir aşırı yüklenmiş metot oluşturur ve `Object.equals` hâlâ devrededir.\n\n> [!ej 40] Geçersiz kıldığın her metoda **`@Override` anotasyonu** koy. Derleyici, gerçekten bir üst sınıf metodunu geçersiz kılıp kılmadığını kontrol eder; imzayı yanlış yazarsan (örneğin `equals(MyType)`) derleme hatası alır, bug'ı çalışma anında değil derleme anında yakalarsın.",
+        "en": "These two are constantly confused but are completely different:\n\n| | Overriding | Overloading |\n|---|---|---|\n| Where | Subclass vs superclass | Same class (or inherited) |\n| Signature | **Same** name + same params | Same name, **different** params |\n| Resolution | Runtime (dynamic) | Compile time (static) |\n| Marker | Marked with `@Override` | Not marked |\n\n```java\nclass Printer {\n    void print(String s) { System.out.println(\"str: \" + s); }\n    void print(int i)    { System.out.println(\"int: \" + i); }   // OVERLOAD\n}\n\nclass LoudPrinter extends Printer {\n    @Override\n    void print(String s) { System.out.println(\"STR: \" + s.toUpperCase()); } // OVERRIDE\n}\n```\n\nThe most common mistake is **accidentally overloading** when you meant to override. For example, intending to override `Object`'s `equals(Object o)` but writing `equals(MyType o)` creates a brand-new overloaded method, and `Object.equals` is still in effect.\n\n> [!ej 40] Put the **`@Override` annotation** on every method you intend to override. The compiler checks that you really are overriding a superclass method; if you get the signature wrong (e.g. `equals(MyType)`) you get a compile error, catching the bug at compile time instead of at runtime."
+      }
+    },
+    {
+      "heading": { "tr": "Geçersiz Kılmanın Kuralları", "en": "The Rules of Overriding" },
+      "body": {
+        "tr": "Geçerli bir geçersiz kılma için derleyicinin uyguladığı kurallar:\n\n1. **Aynı ad ve aynı parametre listesi** (tip + sıra). Aksi halde aşırı yükleme olur.\n2. **Dönüş tipi** aynı olmalı veya **kovaryant (covariant)** olmalı — yani üst sınıfın dönüş tipinin bir alt tipi olabilir.\n3. **Erişim belirteci** daraltılamaz; aynı veya daha geniş olmalı (`protected` → `public` olur, ama `protected` → `private` olmaz).\n4. **Kontrol edilen (checked) istisnalar** genişletilemez; alt sınıf metodu daha fazla veya daha geniş checked istisna fırlatamaz (daha az veya daha dar fırlatabilir).\n5. `static`, `final` ve `private` metotlar geçersiz kılınamaz.\n\n```java\nclass Shape {\n    protected Shape copy() throws Exception { return this; }\n}\n\nclass Circle extends Shape {\n    @Override\n    public Circle copy() {        // kovaryant dönüş (Circle <: Shape),\n        return new Circle();      // daha geniş erişim (public),\n    }                             // daha az istisna (yok) — hepsi geçerli\n}\n```\n\n> [!warn] Geçersiz kılan metot, üst sürümden **daha geniş** bir checked istisna **fırlatamaz**. Ancak `RuntimeException` gibi unchecked istisnalar bu kurala tabi değildir — istediğin kadar fırlatabilirsin.\n\n> [!tip] Bir metodun geçersiz kılınmasını engellemek istiyorsan onu `final` yap. Bu, alt sınıfların kritik bir davranışı bozmasını önler ve sözleşmeni korur.",
+        "en": "The rules the compiler enforces for a valid override:\n\n1. **Same name and same parameter list** (types + order). Otherwise it is overloading.\n2. **Return type** must be the same or **covariant** — that is, it may be a subtype of the superclass's return type.\n3. **Access modifier** cannot be narrowed; it must be the same or wider (`protected` → `public` is fine, but `protected` → `private` is not).\n4. **Checked exceptions** cannot be broadened; the subclass method may not throw more or broader checked exceptions (it may throw fewer or narrower ones).\n5. `static`, `final`, and `private` methods cannot be overridden.\n\n```java\nclass Shape {\n    protected Shape copy() throws Exception { return this; }\n}\n\nclass Circle extends Shape {\n    @Override\n    public Circle copy() {        // covariant return (Circle <: Shape),\n        return new Circle();      // wider access (public),\n    }                             // fewer exceptions (none) — all valid\n}\n```\n\n> [!warn] An overriding method **cannot throw** a **broader** checked exception than the superclass version. Unchecked exceptions such as `RuntimeException` are not subject to this rule — you may throw as many as you like.\n\n> [!tip] If you want to prevent a method from being overridden, make it `final`. This stops subclasses from breaking a critical behavior and protects your contract."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l46-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki iki metot arasındaki ilişki nedir?", "en": "What is the relationship between the two methods below?" },
+      "code": "class Base {\n    void run(String s) { }\n}\nclass Child extends Base {\n    void run(int n) { }\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Child, Base.run'u geçersiz kılar (override)", "en": "Child overrides Base.run" } },
+        { "id": "b", "text": { "tr": "Child, run'u aşırı yükler (overload), çünkü parametreler farklı", "en": "Child overloads run, because the parameters differ" } },
+        { "id": "c", "text": { "tr": "Bu kod derlenmez", "en": "This code does not compile" } },
+        { "id": "d", "text": { "tr": "Base.run gizlenir (hiding)", "en": "Base.run is hidden" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Aynı ad ama farklı parametre listesi (String vs int) aşırı yüklemedir, geçersiz kılma değil. Geçersiz kılma için imzanın tıpatıp aynı olması gerekir; bu yüzden `@Override` koysaydık derleme hatası alırdık.", "en": "Same name but a different parameter list (String vs int) is overloading, not overriding. Overriding requires an identical signature; that is why adding `@Override` would have produced a compile error." }
+    },
+    {
+      "id": "l46-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Animal {\n        String sound() { return \"...\"; }\n        String describe() { return \"I say \" + sound(); }\n    }\n    static class Cat extends Animal {\n        @Override\n        String sound() { return \"Meow\"; }\n    }\n    public static void main(String[] args) {\n        Animal a = new Cat();\n        System.out.println(a.sound());\n        System.out.println(a.describe());\n    }\n}",
+      "expected": "Meow\nI say Meow",
+      "hint": { "tr": "describe() içindeki sound() çağrısı da dinamik gönderime tabidir; nesnenin gerçek tipi Cat'tir.", "en": "The sound() call inside describe() is also subject to dynamic dispatch; the object's actual type is Cat." },
+      "explanation": { "tr": "Nesnenin gerçek tipi Cat olduğundan `sound()` çağrıları Cat.sound()'a gider — describe() Animal'da tanımlı olsa bile içindeki sound() çağrısı dinamik olarak çözülür ve \"Meow\" döner.", "en": "Because the object's actual type is Cat, the `sound()` calls dispatch to Cat.sound() — even though describe() is defined in Animal, its inner sound() call is resolved dynamically and yields \"Meow\"." }
+    },
+    {
+      "id": "l46-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Geliştirici equals'ı geçersiz kılmak istedi ama @Override derleme hatası veriyor. Doğru düzeltme hangisi?", "en": "The developer wanted to override equals but @Override gives a compile error. Which fix is correct?" },
+      "code": "class Point {\n    final int x, y;\n    Point(int x, int y) { this.x = x; this.y = y; }\n\n    @Override\n    public boolean equals(Point p) {        // compile error\n        return p != null && x == p.x && y == p.y;\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public boolean equals(Object o) { return o instanceof Point p && x == p.x && y == p.y; }", "en": "public boolean equals(Object o) { return o instanceof Point p && x == p.x && y == p.y; }" } },
+        { "id": "b", "text": { "tr": "@Override anotasyonunu sil, gerisi aynı kalsın", "en": "Delete the @Override annotation, keep the rest the same" } },
+        { "id": "c", "text": { "tr": "Metodu static yap: public static boolean equals(Point p)", "en": "Make the method static: public static boolean equals(Point p)" } },
+        { "id": "d", "text": { "tr": "Dönüş tipini Boolean (sarmalayıcı) yap", "en": "Change the return type to Boolean (the wrapper)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Object.equals'ın imzası `equals(Object)`'tir. `equals(Point)` yazmak yeni bir aşırı yüklenmiş metot oluşturur, geçersiz kılmaz; bu yüzden @Override hata verir. Doğru çözüm parametreyi Object alıp instanceof ile tip denetimi yapmaktır. (b) hatayı gizler ama bug devam eder.", "en": "Object.equals has the signature `equals(Object)`. Writing `equals(Point)` creates a new overloaded method, not an override; that is why @Override errors. The correct fix is to take an Object parameter and check the type with instanceof. Option (b) hides the error but the bug remains." }
+    },
+    {
+      "id": "l46-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: geçersiz kılınan üst sınıf sürümünü çağırıp davranışı genişlet.", "en": "Fill the blanks: call the overridden superclass version and extend the behavior." },
+      "code": "class Logger {\n    void log(String m) { System.out.println(m); }\n}\nclass TimedLogger extends Logger {\n    {{0}}\n    void log(String m) {\n        {{1}}.log(\"[t] \" + m);\n    }\n}",
+      "blanks": [
+        { "accepted": ["@Override"], "width": 12 },
+        { "accepted": ["super"], "width": 8 }
+      ],
+      "hint": { "tr": "İlk boşluk: derleyicinin imzayı doğrulaması için kullanılan anotasyon. İkinci boşluk: üst sınıf üyesine erişen anahtar kelime.", "en": "First blank: the annotation that lets the compiler verify the signature. Second blank: the keyword that accesses the superclass member." },
+      "explanation": { "tr": "`@Override` derleyiciye gerçekten geçersiz kıldığını doğrulatır; `super.log(...)` ise üst sınıfın orijinal sürümünü çağırarak davranışı tamamen değiştirmek yerine genişletir.", "en": "`@Override` lets the compiler verify you really are overriding; `super.log(...)` calls the superclass's original version, extending the behavior instead of fully replacing it." }
+    },
+    {
+      "id": "l46-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki geçersiz kılma kurallarından hangisi GEÇERSİZDİR (derlenmez)?", "en": "Which of the following overriding attempts is INVALID (won't compile)?" },
+      "optionsMono": true,
+      "code": "// Üst sınıf:\nclass Base {\n    public Number make() throws java.io.IOException { return 0; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public Integer make() { return 1; }", "en": "public Integer make() { return 1; }" } },
+        { "id": "b", "text": { "tr": "public Number make() { return 2; }", "en": "public Number make() { return 2; }" } },
+        { "id": "c", "text": { "tr": "protected Number make() throws java.io.IOException { return 3; }", "en": "protected Number make() throws java.io.IOException { return 3; }" } },
+        { "id": "d", "text": { "tr": "public Number make() throws java.io.IOException { return 4; }", "en": "public Number make() throws java.io.IOException { return 4; }" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Erişim belirteci daraltılamaz: üst metot `public` iken alt sınıfta `protected` yapmak geçersizdir. (a) kovaryant dönüş (Integer <: Number) ve daha az istisna ile geçerlidir; (b) ve (d) de geçerlidir.", "en": "Access cannot be narrowed: the superclass method is `public`, so making it `protected` in the subclass is invalid. Option (a) is valid via covariant return (Integer <: Number) and fewer exceptions; (b) and (d) are valid too." }
+    },
+    {
+      "id": "l46-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Account sınıfını genişleten SavingsAccount sınıfını tamamla: describe() metodunu geçersiz kıl, @Override kullan ve \"Savings: \" + bakiye döndür. (Account.describe() \"Account: \" + bakiye döndürür.)", "en": "Complete SavingsAccount, which extends Account: override describe() with @Override and return \"Savings: \" + balance. (Account.describe() returns \"Account: \" + balance.)" },
+      "entryClass": "Solution",
+      "starter": "class Account {\n    protected final int balance;\n    Account(int balance) { this.balance = balance; }\n    String describe() { return \"Account: \" + balance; }\n}\n\nclass SavingsAccount extends Account {\n    SavingsAccount(int balance) { super(balance); }\n\n    // TODO: describe()'i geçersiz kıl ve \"Savings: \" + balance döndür\n}\n\npublic class Solution {\n    static String report(Account a) {\n        return a.describe();\n    }\n}\n",
+      "solution": "class Account {\n    protected final int balance;\n    Account(int balance) { this.balance = balance; }\n    String describe() { return \"Account: \" + balance; }\n}\n\nclass SavingsAccount extends Account {\n    SavingsAccount(int balance) { super(balance); }\n\n    @Override\n    String describe() { return \"Savings: \" + balance; }\n}\n\npublic class Solution {\n    static String report(Account a) {\n        return a.describe();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void overrideIsUsedViaDynamicDispatch() {\n        Account a = new SavingsAccount(100);\n        assertEquals(\"Savings: 100\", Solution.report(a));\n    }\n\n    @Test\n    void baseStillWorks() {\n        Account a = new Account(50);\n        assertEquals(\"Account: 50\", Solution.report(a));\n    }\n}\n",
+      "hint": { "tr": "Üst sınıftaki imzanın aynısını yaz (String describe()), üstüne @Override ekle ve farklı bir String döndür.", "en": "Write the exact same signature as the superclass (String describe()), add @Override on top, and return a different String." },
+      "explanation": { "tr": "report(Account) parametresi Account tipindedir ama gerçek nesne SavingsAccount olduğundan dinamik gönderim SavingsAccount.describe()'ı çağırır. @Override, imzayı (String describe()) yanlış yazmadığını derleme anında garanti eder.", "en": "report(Account) takes an Account, but since the actual object is a SavingsAccount, dynamic dispatch calls SavingsAccount.describe(). @Override guarantees at compile time that you did not mistype the signature (String describe())." }
+    }
+  ]
+}

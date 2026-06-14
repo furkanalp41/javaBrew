@@ -1,0 +1,115 @@
+{
+  "id": 14,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Klasik switch deyimini case, break ve default ile yazabilmek", "en": "Write the classic switch statement with case, break and default" },
+    { "tr": "Fall-through davranışını ve ok (->) sözdiziminin onu nasıl önlediğini anlamak", "en": "Understand fall-through and how the arrow (->) syntax prevents it" },
+    { "tr": "Modern switch ifadelerini değer döndürmek için yield ile kullanmak", "en": "Use modern switch expressions to return a value with yield" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Klasik switch Deyimi", "en": "The Classic switch Statement" },
+      "body": {
+        "tr": "`switch`, tek bir değeri birçok olası sabitle karşılaştırırken uzun `if/else if` zincirlerine temiz bir alternatiftir. Değer; `int`, `char`, `String` ve `enum` tipleriyle (ve bunların sarmalayıcılarıyla) çalışır.\n\nKlasik biçimde her `case` etiketinden sonra **çalışma alttaki case'lere doğru akar** (fall-through). Bunu durdurmak için `break` yazman gerekir:\n\n```java\nint day = 3;\nString name;\nswitch (day) {\n    case 1:\n        name = \"Pazartesi\";\n        break;\n    case 2:\n        name = \"Salı\";\n        break;\n    case 3:\n        name = \"Çarşamba\";\n        break;\n    default:\n        name = \"Bilinmiyor\";\n}\nSystem.out.println(name); // Çarşamba\n```\n\n`default` etiketi, hiçbir `case` eşleşmediğinde devreye girer ve isteğe bağlıdır. Klasik switch'te kod bloğu olarak yer alır; gerçek bir değer döndürmez.\n\n> [!warn] `break` unutmak en sık yapılan switch hatasıdır: çalışma yanlışlıkla bir sonraki case'e \"düşer\" ve beklenmedik sonuç verir.",
+        "en": "`switch` is a clean alternative to long `if/else if` chains when comparing a single value against many possible constants. The value works with `int`, `char`, `String` and `enum` types (and their wrappers).\n\nIn the classic form, after a matching `case` label **execution falls through into the labels below it** (fall-through). To stop that, you must write `break`:\n\n```java\nint day = 3;\nString name;\nswitch (day) {\n    case 1:\n        name = \"Monday\";\n        break;\n    case 2:\n        name = \"Tuesday\";\n        break;\n    case 3:\n        name = \"Wednesday\";\n        break;\n    default:\n        name = \"Unknown\";\n}\nSystem.out.println(name); // Wednesday\n```\n\nThe `default` label runs when no `case` matches and is optional. In a classic switch it is just a code block; it does not return an actual value.\n\n> [!warn] Forgetting `break` is the most common switch mistake: execution accidentally \"falls\" into the next case and produces a surprising result."
+      }
+    },
+    {
+      "heading": { "tr": "Fall-through ve Çoklu Etiketler", "en": "Fall-through and Multiple Labels" },
+      "body": {
+        "tr": "Fall-through bazen kasıtlı kullanılır: birden fazla `case`'i aynı koda yönlendirmek için. `break` koymadan etiketleri art arda yazarsın:\n\n```java\nint month = 4;\nint days;\nswitch (month) {\n    case 1: case 3: case 5: case 7:\n    case 8: case 10: case 12:\n        days = 31;\n        break;\n    case 4: case 6: case 9: case 11:\n        days = 30;\n        break;\n    default:\n        days = 28;\n}\nSystem.out.println(days); // 30\n```\n\nBuradaki `case 4: case 6: ...` aynı bloğa düşer; bu yüzden Nisan (4) için 30 yazdırır.\n\nString ile switch de mümkündür ve büyük/küçük harfe duyarlıdır:\n\n```java\nString cmd = \"start\";\nswitch (cmd) {\n    case \"start\": System.out.println(\"Başlatıldı\"); break;\n    case \"stop\":  System.out.println(\"Durduruldu\"); break;\n    default:      System.out.println(\"Bilinmeyen komut\");\n}\n```\n\n> [!tip] `switch (someString)` içindeki değer `null` ise klasik switch `NullPointerException` fırlatır. Switch'e girmeden önce `null` kontrolü yap.",
+        "en": "Fall-through is sometimes intentional: to route several `case` labels to the same code. You stack the labels without a `break` between them:\n\n```java\nint month = 4;\nint days;\nswitch (month) {\n    case 1: case 3: case 5: case 7:\n    case 8: case 10: case 12:\n        days = 31;\n        break;\n    case 4: case 6: case 9: case 11:\n        days = 30;\n        break;\n    default:\n        days = 28;\n}\nSystem.out.println(days); // 30\n```\n\nHere `case 4: case 6: ...` all fall into the same block, so April (4) prints 30.\n\nSwitching on a String is also allowed and is case-sensitive:\n\n```java\nString cmd = \"start\";\nswitch (cmd) {\n    case \"start\": System.out.println(\"Started\"); break;\n    case \"stop\":  System.out.println(\"Stopped\"); break;\n    default:      System.out.println(\"Unknown command\");\n}\n```\n\n> [!tip] If the value in `switch (someString)` is `null`, the classic switch throws a `NullPointerException`. Check for `null` before entering the switch."
+      }
+    },
+    {
+      "heading": { "tr": "Modern switch: Ok Sözdizimi ve İfadeler", "en": "Modern switch: Arrow Syntax and Expressions" },
+      "body": {
+        "tr": "Java 14'ten itibaren **ok sözdizimi** (`case L -> ...`) standarttır. Bu biçimde **fall-through yoktur**: yalnızca eşleşen dal çalışır, `break` yazmana gerek kalmaz. Bu, tüm bir kategori hatayı ortadan kaldırır.\n\nDahası, switch artık bir **ifade** olarak bir değer üretebilir ve doğrudan bir değişkene atanabilir:\n\n```java\nint day = 3;\nString name = switch (day) {\n    case 1 -> \"Pazartesi\";\n    case 2 -> \"Salı\";\n    case 3 -> \"Çarşamba\";\n    default -> \"Bilinmiyor\";\n};\nSystem.out.println(name); // Çarşamba\n```\n\nBir dalda birden fazla satır gerekiyorsa süslü parantez aç ve değeri `yield` ile döndür:\n\n```java\nint score = 85;\nString grade = switch (score / 10) {\n    case 10, 9 -> \"A\";\n    case 8 -> {\n        System.out.println(\"İyi iş!\");\n        yield \"B\";\n    }\n    case 7 -> \"C\";\n    default -> \"F\";\n};\n```\n\nTek bir dalda birden çok etiketi virgülle ayır: `case 10, 9 -> \"A\"`.\n\n> [!note] Bir switch **ifadesi** bir değer ürettiği için **tüm olası girdileri kapsamalıdır** (exhaustive). `enum` üzerinde tüm sabitleri ele almazsan veya bir `default` koymazsan kod derlenmez. Bu, derleyicinin yeni bir enum sabiti eklendiğinde seni uyarmasını sağlar.\n\nDeyim (statement) ile ifade (expression) arasındaki temel farklar:\n\n| Özellik | Klasik switch | Modern switch ifadesi |\n|---|---|---|\n| Sözdizimi | `case L:` | `case L ->` |\n| Fall-through | Var (break gerek) | Yok |\n| Değer döndürme | Hayır | Evet (`yield`) |\n| Kapsayıcılık | Zorunlu değil | İfadede zorunlu |",
+        "en": "Since Java 14 the **arrow syntax** (`case L -> ...`) is standard. In this form there is **no fall-through**: only the matching branch runs, and you never write `break`. This eliminates an entire category of bugs.\n\nBeyond that, a switch can now produce a value as an **expression** and be assigned directly to a variable:\n\n```java\nint day = 3;\nString name = switch (day) {\n    case 1 -> \"Monday\";\n    case 2 -> \"Tuesday\";\n    case 3 -> \"Wednesday\";\n    default -> \"Unknown\";\n};\nSystem.out.println(name); // Wednesday\n```\n\nIf a branch needs more than one line, open braces and return the value with `yield`:\n\n```java\nint score = 85;\nString grade = switch (score / 10) {\n    case 10, 9 -> \"A\";\n    case 8 -> {\n        System.out.println(\"Good job!\");\n        yield \"B\";\n    }\n    case 7 -> \"C\";\n    default -> \"F\";\n};\n```\n\nSeparate multiple labels on one branch with commas: `case 10, 9 -> \"A\"`.\n\n> [!note] Because a switch **expression** produces a value, it **must cover all possible inputs** (be exhaustive). If you switch over an `enum` and do not handle every constant, or provide a `default`, the code will not compile. This lets the compiler warn you when a new enum constant is added.\n\nThe key differences between a statement and an expression:\n\n| Feature | Classic switch | Modern switch expression |\n|---|---|---|\n| Syntax | `case L:` | `case L ->` |\n| Fall-through | Yes (needs break) | No |\n| Returns a value | No | Yes (`yield`) |\n| Exhaustiveness | Not required | Required in expressions |"
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l14-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Ok sözdizimli (case L ->) modern switch hakkında doğru olan hangisidir?", "en": "Which statement about the modern arrow-syntax switch (case L ->) is true?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her case'in sonunda break gerektirir", "en": "It requires break at the end of every case" } },
+        { "id": "b", "text": { "tr": "Fall-through yoktur; yalnızca eşleşen dal çalışır", "en": "There is no fall-through; only the matching branch runs" } },
+        { "id": "c", "text": { "tr": "Yalnızca int değerlerle çalışır", "en": "It only works with int values" } },
+        { "id": "d", "text": { "tr": "Asla bir değer döndüremez", "en": "It can never return a value" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Ok sözdiziminde fall-through tamamen kaldırılmıştır: yalnızca eşleşen dal yürütülür ve break yazmaya gerek yoktur.", "en": "The arrow syntax removes fall-through entirely: only the matching branch executes and you never need to write break." }
+    },
+    {
+      "id": "l14-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Fall-through'a dikkat et.", "en": "What does this program print? Watch the fall-through." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int x = 2;\n        switch (x) {\n            case 1:\n                System.out.println(\"one\");\n            case 2:\n                System.out.println(\"two\");\n            case 3:\n                System.out.println(\"three\");\n                break;\n            case 4:\n                System.out.println(\"four\");\n        }\n    }\n}",
+      "expected": "two\nthree",
+      "hint": { "tr": "case 2'de break yok; bu yüzden çalışma case 3'e düşer.", "en": "There is no break in case 2, so execution falls through into case 3." },
+      "explanation": { "tr": "x=2 case 2 ile eşleşir ve \"two\" yazılır. case 2'de break olmadığı için çalışma case 3'e düşüp \"three\" yazar; case 3'teki break döngüyü durdurur. \"four\" hiç çalışmaz.", "en": "x=2 matches case 2 and prints \"two\". Since case 2 has no break, execution falls through into case 3 and prints \"three\"; the break in case 3 stops it. \"four\" never runs." }
+    },
+    {
+      "id": "l14-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu modern switch ifadesi derlenmiyor. Hangi düzeltme doğru?", "en": "This modern switch expression does not compile. Which fix is correct?" },
+      "code": "int n = 8;\nString size = switch (n) {\n    case 1, 2, 3 -> \"small\";\n    case 4, 5, 6 -> \"medium\";\n};\nSystem.out.println(size);",
+      "options": [
+        { "id": "a", "text": { "tr": "default -> \"large\"; dalını eklemek (kapsayıcılık için)", "en": "Add a default -> \"large\"; branch (for exhaustiveness)" } },
+        { "id": "b", "text": { "tr": "Her case'in sonuna break eklemek", "en": "Add break at the end of each case" } },
+        { "id": "c", "text": { "tr": "switch yerine if kullanmak zorunlu olduğu için switch'i silmek", "en": "Delete the switch because switch is not allowed here" } },
+        { "id": "d", "text": { "tr": "yield anahtar kelimesini her dala eklemek", "en": "Add the yield keyword to every branch" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bir switch ifadesi bir değer ürettiği için kapsayıcı (exhaustive) olmalıdır. n için 7, 8 gibi değerler ele alınmadığından derleyici hata verir; bir default dalı eklemek tüm durumları kapsar.", "en": "A switch expression must be exhaustive because it produces a value. Values like 7 and 8 are not handled, so the compiler errors; adding a default branch covers all cases." }
+    },
+    {
+      "id": "l14-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Çok satırlı bir switch ifadesi dalını tamamla: bloktan bir değer döndürmek için doğru anahtar kelimeyi kullan.", "en": "Complete a multi-line switch expression branch: use the correct keyword to return a value from the block." },
+      "code": "int code = 8;\nString grade = switch (code) {\n    case 9, 10 -> \"A\";\n    case 8 -> {\n        System.out.println(\"ok\");\n        {{0}} \"B\";\n    }\n    {{1}} -> \"F\";\n};",
+      "blanks": [
+        { "accepted": ["yield"], "width": 7 },
+        { "accepted": ["default"], "width": 9 }
+      ],
+      "hint": { "tr": "Bir { } bloğundan değer döndürmek için break değil ___ kullanılır; kapsayıcılık için son dal ___ olmalıdır.", "en": "To return a value from a { } block you use ___, not break; the final catch-all branch is ___." },
+      "explanation": { "tr": "Çok satırlı bir switch ifadesi dalında değer yield ile döndürülür. default dalı kalan tüm değerleri yakalar ve ifadeyi kapsayıcı yapar.", "en": "In a multi-line switch expression branch the value is returned with yield. The default branch catches all remaining values and makes the expression exhaustive." }
+    },
+    {
+      "id": "l14-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Klasik bir switch'te switch (s) içindeki String s değeri null ise ne olur?", "en": "In a classic switch, what happens if the String s in switch (s) is null?" },
+      "code": "String s = null;\nswitch (s) {\n    case \"a\" -> System.out.println(\"a\");\n    default -> System.out.println(\"other\");\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "default dalı çalışır ve \"other\" yazılır", "en": "The default branch runs and prints \"other\"" } },
+        { "id": "b", "text": { "tr": "NullPointerException fırlatılır", "en": "A NullPointerException is thrown" } },
+        { "id": "c", "text": { "tr": "Hiçbir şey olmaz, program sessizce devam eder", "en": "Nothing happens, the program continues silently" } },
+        { "id": "d", "text": { "tr": "Derleme hatası oluşur", "en": "A compile error occurs" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Geleneksel (case null içermeyen) switch, değeri eşleştirmek için onu kullanmadan önce dolaylı olarak çağırır ve null değer NullPointerException'a yol açar. Switch'e girmeden önce null kontrolü yapmalısın.", "en": "A traditional switch (without a case null) dereferences the value to match it, so a null value causes a NullPointerException. You should check for null before entering the switch." }
+    },
+    {
+      "id": "l14-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "describeDay(int day) metodunu bir switch İFADESİ kullanarak yaz: 1-5 için \"Weekday\", 6 ve 7 için \"Weekend\", diğer tüm değerler için \"Invalid\" döndürsün.", "en": "Write describeDay(int day) using a switch EXPRESSION: return \"Weekday\" for 1-5, \"Weekend\" for 6 and 7, and \"Invalid\" for any other value." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String describeDay(int day) {\n        // TODO: bir switch ifadesi kullan / use a switch expression\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String describeDay(int day) {\n        return switch (day) {\n            case 1, 2, 3, 4, 5 -> \"Weekday\";\n            case 6, 7 -> \"Weekend\";\n            default -> \"Invalid\";\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void weekdays() {\n        assertEquals(\"Weekday\", Solution.describeDay(1));\n        assertEquals(\"Weekday\", Solution.describeDay(5));\n    }\n\n    @Test\n    void weekend() {\n        assertEquals(\"Weekend\", Solution.describeDay(6));\n        assertEquals(\"Weekend\", Solution.describeDay(7));\n    }\n\n    @Test\n    void invalid() {\n        assertEquals(\"Invalid\", Solution.describeDay(0));\n        assertEquals(\"Invalid\", Solution.describeDay(8));\n        assertEquals(\"Invalid\", Solution.describeDay(-3));\n    }\n}\n",
+      "hint": { "tr": "Bir dalda birden çok etiketi virgülle ayır (case 1, 2, 3 -> ...) ve geri kalan her şey için default kullan.", "en": "Separate multiple labels on one branch with commas (case 1, 2, 3 -> ...) and use default for everything else." },
+      "explanation": { "tr": "Bir switch ifadesini doğrudan return edebilirsin. Virgülle ayrılmış etiketler birden çok değeri tek bir dalda toplar; default dalı ifadeyi kapsayıcı yaparak geçersiz girdileri yakalar.", "en": "You can return a switch expression directly. Comma-separated labels group several values into one branch; the default branch makes the expression exhaustive and catches invalid inputs." }
+    }
+  ]
+}

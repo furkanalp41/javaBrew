@@ -1,0 +1,116 @@
+{
+  "id": 121,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Stream'in ne olduğunu ve koleksiyondan farkını açıklayabilmek", "en": "Explain what a Stream is and how it differs from a collection" },
+    { "tr": "Kaynak, ara işlem ve sonlandırıcı işlem zincirini tanımak", "en": "Recognize the source, intermediate, and terminal operation pipeline" },
+    { "tr": "Tembel değerlendirmeyi ve stream'lerin ne zaman kullanılacağını kavramak", "en": "Understand lazy evaluation and when to use streams" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Stream Nedir?", "en": "What Is a Stream?" },
+      "body": {
+        "tr": "Bir **Stream**, bir veri kaynağından gelen öğelerin **bildirimsel** (declarative) olarak işlenmesini sağlayan bir soyutlamadır. Java 8 ile gelen Stream API, döngülerle *nasıl* yapılacağını anlatmak yerine *ne* yapmak istediğini ifade etmene izin verir.\n\nKlasik bir `for` döngüsü ile stream'i karşılaştıralım. Diyelim ki bir listedeki çift sayıların karelerinin toplamını istiyoruz:\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n\n// Komutsal (imperative) — nasıl?\nint sum = 0;\nfor (int n : nums) {\n    if (n % 2 == 0) {\n        sum += n * n;\n    }\n}\n\n// Bildirimsel (declarative) — ne?\nint sum2 = nums.stream()\n               .filter(n -> n % 2 == 0)\n               .mapToInt(n -> n * n)\n               .sum();\n```\n\nİki kod da `4 + 16 + 36 = 56` üretir, ama ikincisi *niyeti* okutur: \"çiftleri süz, karelerini al, topla\".\n\n> [!note] Stream **bir koleksiyon değildir**. Veriyi depolamaz; bir kaynağın üzerinden veriyi *akıtarak* işler. Aynı stream'i iki kez kullanamazsın.",
+        "en": "A **Stream** is an abstraction for processing elements from a data source in a **declarative** way. The Stream API, introduced in Java 8, lets you express *what* you want to do instead of spelling out *how* with explicit loops.\n\nLet's compare a classic `for` loop with a stream. Say we want the sum of the squares of the even numbers in a list:\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n\n// Imperative — how?\nint sum = 0;\nfor (int n : nums) {\n    if (n % 2 == 0) {\n        sum += n * n;\n    }\n}\n\n// Declarative — what?\nint sum2 = nums.stream()\n               .filter(n -> n % 2 == 0)\n               .mapToInt(n -> n * n)\n               .sum();\n```\n\nBoth produce `4 + 16 + 36 = 56`, but the second reads as *intent*: \"keep the evens, square them, sum them\".\n\n> [!note] A stream is **not a collection**. It stores no data; it processes data by *flowing* it through from a source. You cannot reuse the same stream twice."
+      }
+    },
+    {
+      "heading": { "tr": "Pipeline: Kaynak, Ara, Sonlandırıcı", "en": "The Pipeline: Source, Intermediate, Terminal" },
+      "body": {
+        "tr": "Her stream pipeline'ı üç parçadan oluşur:\n\n1. **Kaynak (source)** — verinin geldiği yer: bir koleksiyon, dizi, `Stream.of(...)`, `IntStream.range(...)` vb.\n2. **Ara işlemler (intermediate)** — `filter`, `map`, `sorted`, `distinct`, `limit`... Her biri **yeni bir stream döndürür** ve birbirine zincirlenebilir. Bunlar **tembeldir** (lazy): çağrıldıkları anda hiçbir iş yapmazlar.\n3. **Sonlandırıcı işlem (terminal)** — `forEach`, `collect`, `sum`, `count`, `reduce`, `findFirst`... Pipeline'ı **tetikler** ve bir sonuç (ya da yan etki) üretir. Sonlandırıcıdan sonra stream **tüketilmiş** olur.\n\n```java\nList<String> names = List.of(\"ali\", \"veli\", \"ayse\", \"can\");\n\nList<String> result = names.stream()   // kaynak\n    .filter(s -> s.length() > 3)        // ara (tembel)\n    .map(String::toUpperCase)           // ara (tembel)\n    .sorted()                           // ara (tembel)\n    .toList();                          // sonlandırıcı → çalışır!\n// result = [AYSE, VELI]\n```\n\n**Sonlandırıcı işlem olmadan hiçbir şey çalışmaz.** Sadece ara işlemlerden oluşan bir zincir, hiçbir öğeyi işlemez.\n\n> [!tip] Pipeline'ı bir fabrika bandı gibi düşün: ara işlemler istasyonlardır, ama bant ancak sonlandırıcı işlem \"başlat\" düğmesine bastığında döner.\n\n> [!warn] Bir stream'i bir kez tükettikten sonra tekrar kullanamazsın. Aynı `Stream` nesnesi üzerinde ikinci bir sonlandırıcı çağırmak `IllegalStateException` fırlatır.",
+        "en": "Every stream pipeline has three parts:\n\n1. **Source** — where the data comes from: a collection, an array, `Stream.of(...)`, `IntStream.range(...)`, etc.\n2. **Intermediate operations** — `filter`, `map`, `sorted`, `distinct`, `limit`... Each one **returns a new stream** and can be chained. They are **lazy**: they do no work at the moment they are called.\n3. **Terminal operation** — `forEach`, `collect`, `sum`, `count`, `reduce`, `findFirst`... It **triggers** the pipeline and produces a result (or a side effect). After a terminal operation the stream is **consumed**.\n\n```java\nList<String> names = List.of(\"ali\", \"veli\", \"ayse\", \"can\");\n\nList<String> result = names.stream()   // source\n    .filter(s -> s.length() > 3)        // intermediate (lazy)\n    .map(String::toUpperCase)           // intermediate (lazy)\n    .sorted()                           // intermediate (lazy)\n    .toList();                          // terminal → runs!\n// result = [AYSE, VELI]\n```\n\n**Nothing runs without a terminal operation.** A chain of only intermediate operations processes no elements at all.\n\n> [!tip] Think of the pipeline as a factory conveyor belt: the intermediate operations are stations, but the belt only moves once the terminal operation presses the \"start\" button.\n\n> [!warn] Once a stream has been consumed, you cannot reuse it. Calling a second terminal operation on the same `Stream` object throws `IllegalStateException`."
+      }
+    },
+    {
+      "heading": { "tr": "Tembellik & Stream'leri Akıllıca Kullan", "en": "Laziness & Using Streams Judiciously" },
+      "body": {
+        "tr": "Ara işlemlerin tembel olması güçlü bir optimizasyon sağlar. Pipeline çalıştığında her öğe **tek tek** tüm zincirden geçer; tüm liste önce filtrelenip sonra map'lenmez. Bu, `findFirst` gibi **kısa devre** (short-circuiting) işlemlerin gereksiz işten kaçınmasına olanak tanır.\n\n```java\nString first = Stream.of(\"apple\", \"banana\", \"avocado\", \"cherry\")\n    .filter(s -> s.startsWith(\"a\"))\n    .map(String::toUpperCase)\n    .findFirst()       // \"APPLE\" bulununca durur\n    .orElse(\"none\");   // \"avocado\" hiç map'lenmez\n```\n\nStream'ler güçlüdür ama her yere uymaz. Aşırı kullanıldığında kod *daha az* okunur hale gelir.\n\n> [!ej 45] Stream'leri akıllıca kullan. Stream'ler kodu daha kısa ve net yapabilir, ama her döngüyü stream'e çevirmek hata olur. Karmaşık lambda'lar, yerel değişken mutasyonu, `break`/`continue`/`return` ile akış kontrolü gerektiren ya da checked exception fırlatan işler için klasik döngüler genellikle daha okunabilirdir. Kuralı şudur: stream sadece okunabilirliği artırıyorsa kullan.\n\nStream'in iyi oturduğu işler: bir öğe dizisini dönüştürmek, filtrelemek, tek bir değere (toplam, min/maks) indirgemek, gruplamak veya bir koleksiyona toplamak. Komutsal kodun daha iyi olduğu işler: erken çıkış, birden çok değişkeni eşzamanlı güncelleme veya yan etki ağırlıklı döngüler.\n\n> [!tip] Bir lambda tek satıra sığmıyorsa veya bir bloğa dönüşüyorsa, o adımı ayrı bir metoda çıkarmak (metot referansı kullanmak) pipeline'ı çok daha okunur kılar.",
+        "en": "The laziness of intermediate operations enables a powerful optimization. When the pipeline runs, each element flows through the **entire chain one at a time**; the whole list is not filtered first and then mapped. This lets **short-circuiting** operations like `findFirst` avoid unnecessary work.\n\n```java\nString first = Stream.of(\"apple\", \"banana\", \"avocado\", \"cherry\")\n    .filter(s -> s.startsWith(\"a\"))\n    .map(String::toUpperCase)\n    .findFirst()       // stops once \"APPLE\" is found\n    .orElse(\"none\");   // \"avocado\" is never mapped\n```\n\nStreams are powerful but they don't fit everywhere. Overused, they can make code *less* readable.\n\n> [!ej 45] Use streams judiciously. Streams can make code shorter and clearer, but turning every loop into a stream is a mistake. For work that needs complex lambdas, mutation of local variables, flow control with `break`/`continue`/`return`, or that throws checked exceptions, ordinary loops are usually more readable. The rule: use a stream only when it improves readability.\n\nWork that fits streams well: transforming, filtering, reducing a sequence of elements to a single value (sum, min/max), grouping, or collecting into a collection. Work where imperative code is better: early exit, updating several variables at once, or side-effect-heavy loops.\n\n> [!tip] If a lambda doesn't fit on one line or grows into a block, extracting that step into a separate method (and using a method reference) makes the pipeline far more readable."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l121-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi bir **sonlandırıcı (terminal)** işlemdir?", "en": "Which of the following is a **terminal** operation?" },
+      "options": [
+        { "id": "a", "text": { "tr": "filter", "en": "filter" } },
+        { "id": "b", "text": { "tr": "map", "en": "map" } },
+        { "id": "c", "text": { "tr": "collect", "en": "collect" } },
+        { "id": "d", "text": { "tr": "sorted", "en": "sorted" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "filter, map ve sorted yeni bir stream döndüren ara işlemlerdir ve tembeldir. collect ise pipeline'ı tetikleyip bir sonuç üreten sonlandırıcı işlemdir.", "en": "filter, map and sorted are intermediate operations that return a new stream and are lazy. collect is a terminal operation that triggers the pipeline and produces a result." }
+    },
+    {
+      "id": "l121-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod ne yazdırır ve neden?", "en": "What does this code print, and why?" },
+      "code": "List<Integer> xs = List.of(1, 2, 3);\nxs.stream()\n  .filter(n -> n > 1)\n  .map(n -> n * 10);\nSystem.out.println(\"done\");",
+      "options": [
+        { "id": "a", "text": { "tr": "20 ve 30 yazdırır", "en": "Prints 20 and 30" } },
+        { "id": "b", "text": { "tr": "Sadece \"done\" yazdırır; pipeline hiç çalışmaz", "en": "Prints only \"done\"; the pipeline never runs" } },
+        { "id": "c", "text": { "tr": "Bir IllegalStateException fırlatır", "en": "Throws an IllegalStateException" } },
+        { "id": "d", "text": { "tr": "Derlenmez", "en": "Does not compile" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "filter ve map ara işlemlerdir ve tembeldir. Sonlandırıcı bir işlem (collect, forEach, sum...) çağrılmadığı için pipeline hiçbir öğeyi işlemez. Sadece println çalışır ve \"done\" yazılır.", "en": "filter and map are lazy intermediate operations. Since no terminal operation (collect, forEach, sum...) is called, the pipeline processes no elements. Only the println runs, printing \"done\"." }
+    },
+    {
+      "id": "l121-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n        int sum = nums.stream()\n                      .filter(n -> n % 2 == 0)\n                      .mapToInt(n -> n * n)\n                      .sum();\n        System.out.println(sum);\n    }\n}\n",
+      "expected": "56",
+      "hint": { "tr": "Çift sayılar: 2, 4, 6. Karelerini topla.", "en": "The even numbers are 2, 4, 6. Sum their squares." },
+      "explanation": { "tr": "Çiftler 2, 4, 6'dır; kareleri 4, 16, 36; toplamı 4 + 16 + 36 = 56.", "en": "The evens are 2, 4, 6; their squares are 4, 16, 36; the sum is 4 + 16 + 36 = 56." }
+    },
+    {
+      "id": "l121-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kodun amacı \"a\" ile başlayan isimleri büyük harfe çevirip bir listeye toplamak. Ama derlenmiyor: stream'in dönüş tipi List değil. Hangi düzeltme doğru?", "en": "This code should uppercase the names starting with \"a\" and collect them into a list. But it doesn't compile: a stream isn't a List. Which fix is correct?" },
+      "code": "List<String> result = names.stream()\n    .filter(s -> s.startsWith(\"a\"))\n    .map(String::toUpperCase);",
+      "options": [
+        { "id": "a", "text": { "tr": ".map(String::toUpperCase)\n    .toList();", "en": ".map(String::toUpperCase)\n    .toList();" } },
+        { "id": "b", "text": { "tr": ".map(String::toUpperCase)\n    .stream();", "en": ".map(String::toUpperCase)\n    .stream();" } },
+        { "id": "c", "text": { "tr": ".map(String::toUpperCase)\n    .filter();", "en": ".map(String::toUpperCase)\n    .filter();" } },
+        { "id": "d", "text": { "tr": ".map(String::toUpperCase)\n    .iterator();", "en": ".map(String::toUpperCase)\n    .iterator();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Pipeline'ı bir List'e dönüştürmek için sonlandırıcı bir toplama işlemi gerekir. toList() (Java 16+) tam olarak bunu yapar; collect(Collectors.toList()) de çalışır. .stream() ve .iterator() yanlış tip döndürür, .filter() ise bir argüman ister.", "en": "To turn the pipeline into a List you need a terminal collecting operation. toList() (Java 16+) does exactly this; collect(Collectors.toList()) also works. .stream() and .iterator() return the wrong type, and .filter() requires an argument." }
+    },
+    {
+      "id": "l121-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir listeden ilk uzunluğu 4'ten büyük ismi büyük harfle bulan pipeline'ı tamamla. Kaynak, süzme ve kısa devre sonlandırıcıyı doldur.", "en": "Complete the pipeline that finds the first name longer than 4 chars, uppercased. Fill in the source, the filter, and the short-circuiting terminal." },
+      "code": "Optional<String> r = names.{{0}}()\n    .{{1}}(s -> s.length() > 4)\n    .map(String::toUpperCase)\n    .{{2}}();",
+      "blanks": [
+        { "accepted": ["stream"], "width": 8 },
+        { "accepted": ["filter"], "width": 8 },
+        { "accepted": ["findFirst"], "width": 11 }
+      ],
+      "hint": { "tr": "Bir koleksiyondan stream başlatan metot, bir koşula göre eleyen ara işlem ve ilk öğeyi Optional olarak döndüren sonlandırıcı.", "en": "The method that starts a stream from a collection, the intermediate that keeps elements matching a condition, and the terminal returning the first element as an Optional." },
+      "explanation": { "tr": "stream() kaynağı açar, filter(...) koşulu uygular, findFirst() ise eşleşen ilk öğeyi Optional<String> olarak döndürür ve kısa devre yaparak gerisini işlemez.", "en": "stream() opens the source, filter(...) applies the condition, and findFirst() returns the first matching element as an Optional<String>, short-circuiting the rest." }
+    },
+    {
+      "id": "l121-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumOfEvenSquares(List<Integer>) metodunu bir stream pipeline'ı ile yaz: çift sayıları süz, karelerini al ve toplamlarını int olarak döndür. Boş veya çift olmayan girdide 0 döndür.", "en": "Write sumOfEvenSquares(List<Integer>) using a stream pipeline: keep the even numbers, square them, and return their sum as an int. Return 0 for empty input or no evens." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static int sumOfEvenSquares(List<Integer> nums) {\n        // TODO: çiftleri süz, karelerini al, topla\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static int sumOfEvenSquares(List<Integer> nums) {\n        return nums.stream()\n                   .filter(n -> n % 2 == 0)\n                   .mapToInt(n -> n * n)\n                   .sum();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void mixedList() {\n        assertEquals(56, Solution.sumOfEvenSquares(List.of(1, 2, 3, 4, 5, 6)));\n    }\n\n    @Test\n    void noEvens() {\n        assertEquals(0, Solution.sumOfEvenSquares(List.of(1, 3, 5)));\n    }\n\n    @Test\n    void emptyList() {\n        assertEquals(0, Solution.sumOfEvenSquares(List.of()));\n    }\n\n    @Test\n    void allEvens() {\n        assertEquals(20, Solution.sumOfEvenSquares(List.of(2, 4)));\n    }\n}\n",
+      "hint": { "tr": "nums.stream().filter(...).mapToInt(...).sum() zincirini kullan. mapToInt int döndürdüğü için sum() doğrudan int verir.", "en": "Use the chain nums.stream().filter(...).mapToInt(...).sum(). Because mapToInt yields an IntStream, sum() returns an int directly." },
+      "explanation": { "tr": "filter ile çiftleri tutarsın, mapToInt ile her birini karesine eşleyip bir IntStream elde edersin, sum() ise IntStream üzerinde int toplamı döndürür. Boş girdide sum() doğal olarak 0 verir.", "en": "filter keeps the evens, mapToInt maps each to its square producing an IntStream, and sum() returns the int total. For empty input sum() naturally returns 0." }
+    }
+  ]
+}

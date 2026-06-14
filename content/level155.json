@@ -1,0 +1,114 @@
+{
+  "id": 155,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Tek bir catch bloğunda birden çok istisna tipini multi-catch ile yakalayabilmek", "en": "Catch several exception types in one catch block using multi-catch" },
+    { "tr": "Bir istisnayı yakalayıp yeniden fırlatmanın (rethrow) ne zaman ve nasıl yapıldığını anlamak", "en": "Understand when and how to catch and rethrow an exception" },
+    { "tr": "Java 7+ kesin yeniden fırlatma (precise rethrow) sayesinde daha dar throws bildirimleri yazabilmek", "en": "Write narrower throws clauses thanks to Java 7+ precise rethrow" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Multi-catch: Tek Blok, Birden Çok Tip", "en": "Multi-catch: One Block, Many Types" },
+      "body": {
+        "tr": "Java 7'den önce, farklı istisna tiplerini aynı şekilde ele almak istesen bile her biri için ayrı bir `catch` bloğu yazmak zorundaydın. Bu, kodun aynı satırlarla tekrar tekrar dolmasına yol açardı:\n\n```java\ntry {\n    riskli();\n} catch (IOException e) {\n    log.error(\"başarısız\", e);\n    throw new RuntimeException(e);\n} catch (SQLException e) {\n    log.error(\"başarısız\", e);   // birebir aynı kod!\n    throw new RuntimeException(e);\n}\n```\n\n**Multi-catch** ile aynı davranışı tek blokta toplayabilirsin. Tipleri dikey çubuk (`|`) ile ayır:\n\n```java\ntry {\n    riskli();\n} catch (IOException | SQLException e) {\n    log.error(\"başarısız\", e);\n    throw new RuntimeException(e);\n}\n```\n\nMulti-catch'in iki önemli kuralı vardır:\n\n1. **Değişken örtük olarak `final`'dır.** `e`'ye yeniden atama yapamazsın; çünkü hangi tipte yakalandığı çalışma anında belli olur.\n2. **Tipler birbirinin alt tipi olamaz.** Örneğin `catch (IOException | FileNotFoundException e)` derlenmez, çünkü `FileNotFoundException` zaten bir `IOException`'dır; bu durumda gereksiz (artık) tip hatası alırsın.\n\n> [!tip] Multi-catch içinde `e` değişkeninin statik tipi, listelenen tiplerin en yakın ortak üst tipidir. Bu yüzden yalnızca o ortak tipte tanımlı metotları çağırabilirsin (örneğin `Exception`'daki `getMessage()`).",
+        "en": "Before Java 7, if you wanted to handle different exception types the same way, you still had to write a separate `catch` block for each one. This filled your code with the very same lines, over and over:\n\n```java\ntry {\n    risky();\n} catch (IOException e) {\n    log.error(\"failed\", e);\n    throw new RuntimeException(e);\n} catch (SQLException e) {\n    log.error(\"failed\", e);   // exactly the same code!\n    throw new RuntimeException(e);\n}\n```\n\nWith **multi-catch** you can collapse that into a single block. Separate the types with a vertical bar (`|`):\n\n```java\ntry {\n    risky();\n} catch (IOException | SQLException e) {\n    log.error(\"failed\", e);\n    throw new RuntimeException(e);\n}\n```\n\nMulti-catch has two important rules:\n\n1. **The variable is implicitly `final`.** You cannot reassign `e`, because which type was actually caught is only known at runtime.\n2. **The types may not be subtypes of one another.** For example `catch (IOException | FileNotFoundException e)` will not compile, since `FileNotFoundException` is already an `IOException`; you get a redundant (already-caught) type error.\n\n> [!tip] Inside a multi-catch, the static type of `e` is the nearest common supertype of the listed types. So you may only call methods defined on that common type (such as `getMessage()` from `Exception`)."
+      }
+    },
+    {
+      "heading": { "tr": "Rethrow: Yakala, Bir Şeyler Yap, Tekrar Fırlat", "en": "Rethrow: Catch, Do Something, Throw Again" },
+      "body": {
+        "tr": "Bazen bir istisnayı yakalamanın amacı onu **tüketmek** (yutmak) değildir. Loglamak, bir kaynağı kapatmak, bir sayaç artırmak veya bağlam eklemek isteyebilir, ardından istisnanın çağıran tarafa ulaşmasına izin verebilirsin. Buna **rethrow** (yeniden fırlatma) denir:\n\n```java\ntry {\n    transferYap();\n} catch (BankException e) {\n    metrics.kaydet(\"transfer_hatasi\");\n    throw e;                 // aynı istisnayı yeniden fırlat\n}\n```\n\nBurada `throw e;` orijinal istisnayı, **orijinal stack trace'iyle birlikte** yukarı taşır. Yeni bir nesne oluşturmadığın için izini kaybetmezsin.\n\nDavranışı değiştirmeden, sadece günlüğe yazıp yeniden fırlatmaya bazen \"log and rethrow\" denir. Dikkat: **ya logla ya da fırlat** — ikisini birden çağrı zincirinin her katmanında yaparsan aynı hata defalarca loglanır (gürültü). Genellikle en üst katmanda loglamak en temizidir.\n\n> [!warn] Bir istisnayı yakalayıp hiçbir şey yapmadan yutmak (boş `catch` bloğu) en sık yapılan ve en tehlikeli hatadır: hata sessizce kaybolur. Yutman gerçekten gerekliyse, nedenini bir yorumla açıkla ve değişkeni `ignored` olarak adlandır.\n\n> [!note] Yutmak ile rethrow arasındaki fark niyettir: yutmak \"bu hata önemsiz\" der; rethrow \"ben hallettim, ama çağıran da bilmeli\" der.",
+        "en": "Sometimes the point of catching an exception is not to **consume** (swallow) it. You may want to log it, close a resource, bump a counter, or add context, and then let the exception continue on to the caller. This is called **rethrow**:\n\n```java\ntry {\n    doTransfer();\n} catch (BankException e) {\n    metrics.record(\"transfer_failure\");\n    throw e;                 // rethrow the same exception\n}\n```\n\nHere `throw e;` propagates the original exception upward **together with its original stack trace**. Because you do not create a new object, you do not lose the trail.\n\nLogging and rethrowing without changing behavior is sometimes called \"log and rethrow\". Be careful: **either log or throw** — if you do both at every layer of the call chain, the same error gets logged many times (noise). It is usually cleanest to log at the top layer only.\n\n> [!warn] Catching an exception and swallowing it without doing anything (an empty `catch` block) is the most common and most dangerous mistake: the failure vanishes silently. If swallowing is truly justified, explain why in a comment and name the variable `ignored`.\n\n> [!note] The difference between swallowing and rethrow is intent: swallowing says \"this error doesn't matter\"; rethrow says \"I handled my part, but the caller should know too\"."
+      }
+    },
+    {
+      "heading": { "tr": "Kesin Yeniden Fırlatma (Precise Rethrow)", "en": "Precise Rethrow" },
+      "body": {
+        "tr": "Java 7 ile derleyici, rethrow konusunda çok daha akıllı hale geldi. Eskiden `Exception` gibi geniş bir tipi yakalayıp tekrar fırlatırsan, metot da `throws Exception` bildirmek zorundaydı. Artık derleyici, `try` bloğundan **gerçekte hangi** istisnaların gelebileceğini analiz eder ve sadece onları bildirmene izin verir. Buna **precise rethrow** denir.\n\n```java\nstatic void islem() throws IOException, SQLException {\n    try {\n        bagliIs();   // sadece IOException ve SQLException fırlatır\n    } catch (Exception e) {\n        log.error(\"hata\", e);\n        throw e;     // statik tip Exception olsa da...\n    }\n}\n```\n\nYukarıda `e` değişkeninin statik tipi `Exception` olmasına rağmen, derleyici `try` içinden yalnızca `IOException` ve `SQLException` çıkabileceğini bildiği için metodun yalnızca `throws IOException, SQLException` bildirmesi yeterlidir; `throws Exception` yazmaya gerek yoktur. Bu davranış için bir şey yapmana gerek yok — yeter ki yakaladığın `e`'yi **yeniden atamayasın**. Eğer `catch` içinde `e = new Exception();` yaparsan, derleyici artık kesin analiz yapamaz ve `throws Exception` gerekir.\n\n> [!tip] Precise rethrow sayesinde geniş bir tip yakalayıp (örneğin tek bir `catch (Exception e)`), yine de dar ve dürüst bir `throws` imzası koruyabilirsin. Bu, kodu sadeleştirir ve çağırana doğru bilgiyi verir.",
+        "en": "Java 7 made the compiler far smarter about rethrow. In the old days, if you caught a broad type like `Exception` and threw it again, the method also had to declare `throws Exception`. Now the compiler analyzes which exceptions can **actually** arise from the `try` block and lets you declare only those. This is called **precise rethrow**.\n\n```java\nstatic void process() throws IOException, SQLException {\n    try {\n        dependentWork();   // throws only IOException and SQLException\n    } catch (Exception e) {\n        log.error(\"error\", e);\n        throw e;           // even though e's static type is Exception...\n    }\n}\n```\n\nAbove, even though the static type of `e` is `Exception`, the compiler knows that only `IOException` and `SQLException` can come out of the `try`, so the method need only declare `throws IOException, SQLException`; there is no need to write `throws Exception`. You do not have to do anything to enable this — just make sure you do **not reassign** the caught `e`. If you write `e = new Exception();` inside the `catch`, the compiler can no longer perform precise analysis and `throws Exception` becomes required.\n\n> [!tip] Thanks to precise rethrow you can catch a broad type (for example a single `catch (Exception e)`) and still keep a narrow, honest `throws` signature. This simplifies code and gives the caller accurate information."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l155-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki multi-catch ifadelerinden hangisi DERLENMEZ?", "en": "Which of the following multi-catch clauses will NOT compile?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "catch (IOException | SQLException e)", "en": "catch (IOException | SQLException e)" } },
+        { "id": "b", "text": { "tr": "catch (IOException | FileNotFoundException e)", "en": "catch (IOException | FileNotFoundException e)" } },
+        { "id": "c", "text": { "tr": "catch (NumberFormatException | NullPointerException e)", "en": "catch (NumberFormatException | NullPointerException e)" } },
+        { "id": "d", "text": { "tr": "catch (IllegalStateException | IllegalArgumentException e)", "en": "catch (IllegalStateException | IllegalArgumentException e)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "FileNotFoundException zaten bir IOException'dır. Multi-catch içinde bir tip diğerinin alt tipi olamaz; derleyici 'alt sınıf zaten yakalandı / artık tip' hatası verir.", "en": "FileNotFoundException is already an IOException. In a multi-catch one type cannot be a subtype of another; the compiler reports an 'alternative is a subclass / redundant type' error." }
+    },
+    {
+      "id": "l155-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir multi-catch bloğunda yakalanan değişken hakkında hangisi DOĞRUDUR?", "en": "Which statement about the variable caught in a multi-catch block is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Örtük olarak final'dır ve yeniden atanamaz.", "en": "It is implicitly final and cannot be reassigned." } },
+        { "id": "b", "text": { "tr": "Statik tipi her zaman ilk listelenen tiptir.", "en": "Its static type is always the first listed type." } },
+        { "id": "c", "text": { "tr": "Üzerinde yalnızca getClass() çağrılabilir.", "en": "Only getClass() can be called on it." } },
+        { "id": "d", "text": { "tr": "Her catch için ayrı bir değişken adı gerekir.", "en": "It needs a separate variable name per type." } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Multi-catch değişkeni örtük olarak final'dır; ona yeniden atama yaparsan derleme hatası alırsın. Statik tipi ise listelenen tiplerin en yakın ortak üst tipidir, ilk tip değil.", "en": "A multi-catch variable is implicitly final; reassigning it is a compile error. Its static type is the nearest common supertype of the listed types, not the first one." }
+    },
+    {
+      "id": "l155-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static void parse(String s) {\n        try {\n            int n = Integer.parseInt(s);\n            int[] a = new int[2];\n            System.out.println(a[n]);\n        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {\n            System.out.println(\"caught: \" + e.getClass().getSimpleName());\n        }\n    }\n    public static void main(String[] args) {\n        parse(\"x\");\n        parse(\"5\");\n        parse(\"1\");\n    }\n}",
+      "expected": "caught: NumberFormatException\ncaught: ArrayIndexOutOfBoundsException\n0",
+      "explanation": { "tr": "\"x\" sayıya çevrilemez → NumberFormatException. \"5\" çevrilir ama a[5] dizi sınırını aşar → ArrayIndexOutOfBoundsException. \"1\" için a[1] varsayılan değeri 0'dır ve yazdırılır. Her iki istisna da aynı multi-catch bloğunda yakalanır.", "en": "\"x\" cannot be parsed → NumberFormatException. \"5\" parses but a[5] is out of bounds → ArrayIndexOutOfBoundsException. For \"1\", a[1] holds the default value 0, which is printed. Both exceptions are caught by the same multi-catch block." }
+    },
+    {
+      "id": "l155-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, yakalanan istisnayı loglayıp yeniden fırlatmak istiyor ama derlenmiyor. Doğru düzeltme hangisi?", "en": "This code wants to log the caught exception and rethrow it, but it does not compile. Which fix is correct?" },
+      "code": "} catch (IOException | SQLException e) {\n    e = new IOException(\"wrapped\");\n    log.error(\"failed\", e);\n    throw e;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "} catch (IOException | SQLException e) {\n    log.error(\"failed\", e);\n    throw e;\n}", "en": "} catch (IOException | SQLException e) {\n    log.error(\"failed\", e);\n    throw e;\n}" } },
+        { "id": "b", "text": { "tr": "} catch (final IOException | SQLException e) {\n    e = new IOException(\"wrapped\");\n    throw e;\n}", "en": "} catch (final IOException | SQLException e) {\n    e = new IOException(\"wrapped\");\n    throw e;\n}" } },
+        { "id": "c", "text": { "tr": "} catch (IOException | SQLException e) {\n    e = null;\n    throw e;\n}", "en": "} catch (IOException | SQLException e) {\n    e = null;\n    throw e;\n}" } },
+        { "id": "d", "text": { "tr": "} catch (IOException & SQLException e) {\n    e = new IOException(\"wrapped\");\n    throw e;\n}", "en": "} catch (IOException & SQLException e) {\n    e = new IOException(\"wrapped\");\n    throw e;\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Multi-catch değişkeni örtük olarak final'dır; ona (e = ...) atama yapmak derleme hatasıdır. Çözüm, yeniden atamayı kaldırıp orijinal istisnayı olduğu gibi yeniden fırlatmaktır. Ayrıca multi-catch tipleri '|' ile ayrılır, '&' ile değil.", "en": "A multi-catch variable is implicitly final; assigning to it (e = ...) is a compile error. The fix is to drop the reassignment and rethrow the original exception as-is. Also, multi-catch types are separated with '|', not '&'." }
+    },
+    {
+      "id": "l155-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: IOException ve SQLException'ı tek blokta yakala, logla ve aynı istisnayı yeniden fırlat.", "en": "Fill in the blanks: catch IOException and SQLException in one block, log, and rethrow the same exception." },
+      "code": "try {\n    work();\n} catch (IOException {{0}} SQLException e) {\n    log.error(\"failed\", e);\n    {{1}} e;\n}",
+      "blanks": [
+        { "accepted": ["|"], "width": 3 },
+        { "accepted": ["throw"], "width": 7 }
+      ],
+      "hint": { "tr": "Multi-catch'te tipler dikey çubukla ayrılır; bir istisnayı fırlatmak için throw anahtar kelimesi kullanılır.", "en": "Multi-catch separates types with a vertical bar; you use the throw keyword to rethrow an exception." },
+      "explanation": { "tr": "'|' tipleri tek bir multi-catch bloğunda birleştirir; 'throw e;' yakalanan istisnayı orijinal stack trace'iyle yeniden fırlatır.", "en": "'|' combines the types into one multi-catch block; 'throw e;' rethrows the caught exception with its original stack trace." }
+    },
+    {
+      "id": "l155-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "safeLength(String s) metodunu yaz: s'in uzunluğunu döndür. Eğer s null ise (NullPointerException) ya da boşsa (uzunluk 0 değil; bunu sen kontrol etme), yalnızca null durumunu ele al. Tek bir multi-catch ile NullPointerException ve NumberFormatException'ı yakala ve her iki durumda da -1 döndür. Gövdede önce Integer.parseInt(s) çağır (geçersizse NumberFormatException), sonra s.length() döndür.", "en": "Write safeLength(String s): return s's length. Use a single multi-catch to catch both NullPointerException and NumberFormatException, returning -1 in either case. In the body, first call Integer.parseInt(s) (throws NumberFormatException if s is not a number), then return s.length()." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int safeLength(String s) {\n        // TODO: Integer.parseInt(s) çağır, sonra s.length() döndür.\n        // NullPointerException | NumberFormatException yakala, -1 döndür.\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int safeLength(String s) {\n        try {\n            Integer.parseInt(s);\n            return s.length();\n        } catch (NullPointerException | NumberFormatException e) {\n            return -1;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void validNumber() {\n        assertEquals(3, Solution.safeLength(\"123\"));\n    }\n    @Test\n    void notANumber() {\n        assertEquals(-1, Solution.safeLength(\"abc\"));\n    }\n    @Test\n    void nullInput() {\n        assertEquals(-1, Solution.safeLength(null));\n    }\n    @Test\n    void longerNumber() {\n        assertEquals(6, Solution.safeLength(\"100200\"));\n    }\n}\n",
+      "hint": { "tr": "Integer.parseInt(null) NumberFormatException fırlatır; ama önce s.length()'i parse'tan SONRA çağırırsan null girişte parse zaten istisna atar. Multi-catch içinde her iki tipi de '|' ile listele.", "en": "Integer.parseInt(null) throws NumberFormatException; calling s.length() after parse means a null input is caught by parse first. List both types in the multi-catch with '|'." },
+      "explanation": { "tr": "Geçerli bir sayı için parseInt başarılı olur ve s.length() döner. Geçersiz metinde NumberFormatException, null girişte ise (parseInt(null) NumberFormatException atar) -1 dönülür. Tek bir multi-catch iki tipi de zarif şekilde ele alır.", "en": "For a valid number, parseInt succeeds and s.length() is returned. Invalid text triggers NumberFormatException, and null input is also handled (parseInt(null) throws NumberFormatException), returning -1. A single multi-catch handles both types cleanly." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 171,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "assert ifadesinin iki sözdizimini ve ne zaman çalıştığını öğrenmek", "en": "Learn the two forms of the assert statement and when it runs" },
+    { "tr": "Assertion'ların -ea olmadan varsayılan olarak kapalı olduğunu kavramak", "en": "Grasp that assertions are disabled by default unless you pass -ea" },
+    { "tr": "Assertion'ları parametre doğrulama istisnalarından ayırt etmek", "en": "Distinguish assertions from argument-validation exceptions" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "assert Nedir?", "en": "What Is assert?" },
+      "body": {
+        "tr": "Bir **assertion (iddia)**, kodunun belirli bir noktasında *senin doğru olduğuna inandığın* bir koşulu ifade eder. `assert` bir anahtar kelimedir (Java 1.4'ten beri) ve geliştirme/test sırasında **iç tutarlılık** kontrolü yapmak için vardır.\n\nİki sözdizimi vardır:\n\n```java\nassert condition;                 // basit biçim\nassert condition : detailMessage; // mesajlı biçim\n```\n\nKoşul `false` olursa JVM bir **`AssertionError`** fırlatır. İkinci biçimde `detailMessage` ifadesi değerlendirilir ve hatanın mesajı olur (bir String olmak zorunda değildir; `String.valueOf` ile dönüştürülür).\n\n```java\nint sum = a + b;\nassert sum >= a : \"taşma oldu: \" + sum;\n```\n\n> [!note] `AssertionError`, `Error`'un alt sınıfıdır; yakalanması beklenmez. Bir assertion patlarsa programın varsayımları bozulmuş demektir — bu bir programlama hatasıdır, normal bir çalışma durumu değil.",
+        "en": "An **assertion** states a condition that you *believe to be true* at a given point in your code. `assert` is a keyword (since Java 1.4) and exists to perform **internal consistency** checks during development and testing.\n\nThere are two forms:\n\n```java\nassert condition;                 // simple form\nassert condition : detailMessage; // form with a message\n```\n\nIf the condition is `false`, the JVM throws an **`AssertionError`**. In the second form the `detailMessage` expression is evaluated and becomes the error's message (it need not be a String; it is converted via `String.valueOf`).\n\n```java\nint sum = a + b;\nassert sum >= a : \"overflow happened: \" + sum;\n```\n\n> [!note] `AssertionError` is a subclass of `Error`; you are not expected to catch it. If an assertion fires, the program's assumptions are broken — that is a programming bug, not a normal runtime condition."
+      }
+    },
+    {
+      "heading": { "tr": "Varsayılan Olarak KAPALI — -ea Bayrağı", "en": "OFF by Default — the -ea Flag" },
+      "body": {
+        "tr": "En önemli ve en çok şaşırtan gerçek: **assertion'lar çalışma anında varsayılan olarak devre dışıdır.** `java MyApp` çalıştırdığında her `assert` ifadesi sessizce atlanır — koşul *hiç değerlendirilmez bile*.\n\nAçmak için `-ea` (veya `-enableassertions`) bayrağını verirsin:\n\n```bash\njava MyApp        # assertion'lar KAPALI — assert satırları no-op\njava -ea MyApp    # assertion'lar AÇIK\njava -da MyApp    # açıkça KAPALI (-disableassertions)\n```\n\nParça paket bazında da kontrol edebilirsin: `-ea:com.acme...` sadece o paketi açar.\n\nBu davranışın iki sonucu vardır:\n\n1. **Üretimde** assertion'lar genelde kapalıdır, dolayısıyla performans maliyeti sıfıra yakındır.\n2. Bir `assert`'in **yan etkisi olmamalıdır.** Çünkü `-ea` olmadan o yan etki hiç gerçekleşmez ve programın davranışı bayrağa göre değişir.\n\n```java\n// KÖTÜ: yan etkili assert — -ea ile/olmadan farklı davranır!\nassert list.remove(item);   // remove yapılmazsa program bozulur\n\n// İYİ: önce yap, sonra iddia et\nboolean removed = list.remove(item);\nassert removed;\n```\n\n> [!warn] JUnit testleri ve bu platformun çalıştırıcısı `-ea` vermez. Bu yüzden testlerde mantığı `assert` ile değil, `assertEquals`/`assertThrows` ile doğrula — `assert` sessizce atlanır.",
+        "en": "The most important — and most surprising — fact: **assertions are disabled at runtime by default.** When you run `java MyApp`, every `assert` statement is silently skipped — the condition is *not even evaluated*.\n\nTo turn them on you pass the `-ea` (or `-enableassertions`) flag:\n\n```bash\njava MyApp        # assertions OFF — assert lines are no-ops\njava -ea MyApp    # assertions ON\njava -da MyApp    # explicitly OFF (-disableassertions)\n```\n\nYou can also control them per package: `-ea:com.acme...` enables only that package.\n\nThis behavior has two consequences:\n\n1. **In production** assertions are usually off, so the performance cost is near zero.\n2. An `assert` **must have no side effects.** Because without `-ea` that side effect never happens, and the program's behavior would change based on the flag.\n\n```java\n// BAD: assert with a side effect — behaves differently with/without -ea!\nassert list.remove(item);   // if remove is skipped, the program breaks\n\n// GOOD: do the work first, then assert\nboolean removed = list.remove(item);\nassert removed;\n```\n\n> [!warn] JUnit tests and this platform's runner do not pass `-ea`. So in tests, validate logic with `assertEquals`/`assertThrows`, not with `assert` — the `assert` is silently skipped."
+      }
+    },
+    {
+      "heading": { "tr": "assert vs İstisnalar: Hangisi Ne Zaman?", "en": "assert vs Exceptions: Which, When?" },
+      "body": {
+        "tr": "Hem `assert` hem de `if (...) throw ...` bir koşulu kontrol eder. Ama amaçları farklıdır:\n\n| | **assert** | **İstisna (örn. IllegalArgumentException)** |\n|---|---|---|\n| Amaç | İç **invariant**/varsayım | Dış **sözleşme** ihlali |\n| Üretimde aktif mi? | Hayır (varsayılan) | Evet, her zaman |\n| Ne için? | *Asla olmamalı* durumlar | *Olabilecek* geçersiz girdiler |\n| Kim hatalı? | Senin kodun | Çağıran kod / kullanıcı |\n\n**Altın kural:** `public` metotların **parametrelerini** assertion ile doğrulama. Public metotlar, çağıranla bir sözleşmedir ve assertion kapalıyken o kontrol kaybolur. Bunun yerine açık bir istisna fırlat:\n\n```java\npublic void setAge(int age) {\n    if (age < 0)                                  // her zaman çalışır\n        throw new IllegalArgumentException(\"age < 0: \" + age);\n    this.age = age;\n}\n\nprivate void recompute(int index) {\n    assert index >= 0 && index < size : index;    // iç invariant\n    // ...\n}\n```\n\nAssertion'ların iyi kullanım yerleri: `private` metot ön koşulları, son koşullar, sınıf invariant'ları ve **ulaşılamaz olduğunu düşündüğün** kod yolları:\n\n```java\nswitch (suit) {\n    case HEARTS, DIAMONDS -> ...;\n    case CLUBS, SPADES   -> ...;\n    default -> throw new AssertionError(\"bilinmeyen suit: \" + suit);\n}\n```\n\n> [!tip] Ulaşılamaz `default` dallarında boş bırakmak yerine `throw new AssertionError(...)` yaz: bir gün gerçekten oraya gelirse sessiz hata yerine net bir patlama alırsın.",
+        "en": "Both `assert` and `if (...) throw ...` check a condition. But their purposes differ:\n\n| | **assert** | **Exception (e.g. IllegalArgumentException)** |\n|---|---|---|\n| Purpose | Internal **invariant**/assumption | External **contract** violation |\n| Active in production? | No (by default) | Yes, always |\n| For what? | *Should never happen* situations | *Possible* invalid inputs |\n| Whose fault? | Your own code | The caller / the user |\n\n**Golden rule:** do not validate the **parameters** of `public` methods with assertions. Public methods are a contract with callers, and that check vanishes when assertions are off. Throw an explicit exception instead:\n\n```java\npublic void setAge(int age) {\n    if (age < 0)                                  // always runs\n        throw new IllegalArgumentException(\"age < 0: \" + age);\n    this.age = age;\n}\n\nprivate void recompute(int index) {\n    assert index >= 0 && index < size : index;    // internal invariant\n    // ...\n}\n```\n\nGood places for assertions: `private` method preconditions, postconditions, class invariants, and code paths you **believe are unreachable**:\n\n```java\nswitch (suit) {\n    case HEARTS, DIAMONDS -> ...;\n    case CLUBS, SPADES   -> ...;\n    default -> throw new AssertionError(\"unknown suit: \" + suit);\n}\n```\n\n> [!tip] In an unreachable `default` branch, write `throw new AssertionError(...)` instead of leaving it empty: if one day execution really reaches it, you get a clear blow-up instead of a silent bug."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l171-mcq-default",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir program `java MyApp` (bayraksız) ile çalıştırıldığında, içindeki `assert x > 0;` ifadesine ne olur?", "en": "When a program is run with `java MyApp` (no flags), what happens to an `assert x > 0;` statement inside it?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Koşul değerlendirilir; false ise AssertionError fırlatır", "en": "The condition is evaluated; if false it throws AssertionError" } },
+        { "id": "b", "text": { "tr": "Sessizce atlanır; koşul hiç değerlendirilmez", "en": "It is silently skipped; the condition is never evaluated" } },
+        { "id": "c", "text": { "tr": "Derleme hatası verir", "en": "It causes a compile error" } },
+        { "id": "d", "text": { "tr": "Her zaman bir uyarı yazdırır ama devam eder", "en": "It always prints a warning but continues" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Assertion'lar varsayılan olarak kapalıdır. -ea (veya -enableassertions) verilmedikçe her assert ifadesi no-op'tur; koşul bile değerlendirilmez. Bu yüzden assert'lerin yan etkisi olmamalıdır.", "en": "Assertions are disabled by default. Unless -ea (or -enableassertions) is passed, every assert is a no-op; the condition is not even evaluated. That is exactly why asserts must have no side effects." }
+    },
+    {
+      "id": "l171-mcq-validation",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi assertion için DOĞRU bir kullanım YERİDİR (istisna yerine)?", "en": "Which of the following is an APPROPRIATE place for an assertion (rather than an exception)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "public bir metoda gelen kullanıcı girdisini doğrulamak", "en": "Validating user input arriving at a public method" } },
+        { "id": "b", "text": { "tr": "private bir yardımcı metottaki iç invariant'ı kontrol etmek", "en": "Checking an internal invariant in a private helper method" } },
+        { "id": "c", "text": { "tr": "Bir dosyanın açılıp açılamadığını kontrol etmek", "en": "Checking whether a file could be opened" } },
+        { "id": "d", "text": { "tr": "Ağ isteğinin başarılı olduğunu garanti etmek", "en": "Guaranteeing a network request succeeded" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Assertion'lar 'asla olmamalı' iç varsayımlar içindir; private metot ön/son koşulları ve invariant'lar idealdir. Public parametre doğrulama, dosya/ağ gibi dış koşullar üretimde de aktif olmalıdır, dolayısıyla açık istisna kullan.", "en": "Assertions are for 'should never happen' internal assumptions; private method pre/postconditions and invariants are ideal. Public parameter validation and external conditions like files/network must stay active in production, so use explicit exceptions." }
+    },
+    {
+      "id": "l171-predict-off",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program (bu platformun çalıştırıcısı -ea VERMEZ) ne yazdırır?", "en": "What does this program print (this platform's runner does NOT pass -ea)?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int x = -5;\n        assert x > 0 : \"x pozitif olmali\";\n        System.out.println(\"reached end\");\n        System.out.println(x);\n    }\n}\n",
+      "expected": "reached end\n-5",
+      "hint": { "tr": "Assertion'lar -ea olmadan kapalıdır. assert satırı çalışır mı?", "en": "Assertions are off without -ea. Does the assert line do anything?" },
+      "explanation": { "tr": "-ea verilmediği için `assert x > 0` tamamen atlanır; koşul false olsa bile AssertionError fırlamaz. Program normal akışına devam eder ve iki satırı yazdırır. -ea ile çalıştırılsaydı burada bir AssertionError fırlardı.", "en": "Because -ea is not passed, `assert x > 0` is skipped entirely; even though the condition is false, no AssertionError is thrown. The program continues normally and prints both lines. Had it been run with -ea, an AssertionError would have been thrown here." }
+    },
+    {
+      "id": "l171-fix-public",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu public metot parametre doğrulamasını assert ile yapıyor, ama üretimde assert kapalı olduğu için kontrol kaybolur. Nasıl düzeltilir?", "en": "This public method validates a parameter with assert, but since assertions are off in production the check vanishes. How should it be fixed?" },
+      "code": "public void deposit(int amount) {\n    assert amount > 0;\n    balance += amount;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "if (amount <= 0) throw new IllegalArgumentException(\"amount <= 0: \" + amount);", "en": "if (amount <= 0) throw new IllegalArgumentException(\"amount <= 0: \" + amount);" } },
+        { "id": "b", "text": { "tr": "assert amount > 0 : amount;", "en": "assert amount > 0 : amount;" } },
+        { "id": "c", "text": { "tr": "assert balance += amount > 0;", "en": "assert balance += amount > 0;" } },
+        { "id": "d", "text": { "tr": "// kontrolü tamamen kaldır", "en": "// remove the check entirely" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Public metot parametreleri çağıranla bir sözleşmedir ve üretimde de doğrulanmalıdır. assert -ea olmadan çalışmaz, bu yüzden açık bir IllegalArgumentException kullan. (Mesaja geçerli değeri eklemek de iyi bir uygulamadır.)", "en": "Public method parameters are a contract with callers and must be validated in production too. assert does not run without -ea, so use an explicit IllegalArgumentException. (Including the offending value in the message is good practice.)" }
+    },
+    {
+      "id": "l171-fill-syntax",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: bir invariant'ı bir detay mesajıyla iddia et ve assertion'ları açan komut satırı bayrağını yaz.", "en": "Fill the blanks: assert an invariant with a detail message, and write the command-line flag that turns assertions on." },
+      "code": "{{0}} index >= 0 {{1}} \"bad index: \" + index;\n// run with: java {{2}} Main",
+      "blanks": [
+        { "accepted": ["assert"], "width": 8 },
+        { "accepted": [":"], "width": 3 },
+        { "accepted": ["-ea", "-enableassertions"], "width": 8 }
+      ],
+      "hint": { "tr": "Anahtar kelime + koşul + iki nokta üst üste + mesaj. Bayrak 'enable assertions'ın kısaltmasıdır.", "en": "Keyword + condition + colon + message. The flag is short for 'enable assertions'." },
+      "explanation": { "tr": "Mesajlı biçim `assert koşul : mesaj;` şeklindedir; iki nokta üst üste koşulu detay mesajından ayırır. `-ea` (uzun hâli `-enableassertions`) assertion'ları açar.", "en": "The form with a message is `assert condition : message;`; the colon separates the condition from the detail message. `-ea` (long form `-enableassertions`) turns assertions on." }
+    },
+    {
+      "id": "l171-code-gcd",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki pozitif tam sayının en büyük ortak bölenini (gcd) döndüren `gcd(int, int)` metodunu yaz. public giriş için negatif/sıfır değerleri IllegalArgumentException ile reddet; döngü içinde sonucun her iki sayıyı da böldüğünü bir assertion ile doğrula (assertion kapalı olsa bile metot doğru çalışmalı).", "en": "Write `gcd(int, int)` returning the greatest common divisor of two positive integers. Reject negative/zero inputs at the public boundary with IllegalArgumentException; assert inside that the result divides both numbers (the method must still work correctly even when assertions are off)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int gcd(int a, int b) {\n        // TODO: a ve b pozitif degilse IllegalArgumentException firlat\n        // TODO: Euclid algoritmasi ile gcd hesapla\n        // TODO: sonucun her ikisini de boldugunu assert et\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int gcd(int a, int b) {\n        if (a <= 0 || b <= 0)\n            throw new IllegalArgumentException(\"inputs must be positive: \" + a + \", \" + b);\n        int origA = a, origB = b;\n        while (b != 0) {\n            int t = b;\n            b = a % b;\n            a = t;\n        }\n        assert origA % a == 0 && origB % a == 0 : \"gcd does not divide inputs: \" + a;\n        return a;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void computesGcd() {\n        assertEquals(6, Solution.gcd(54, 24));\n        assertEquals(1, Solution.gcd(17, 5));\n        assertEquals(12, Solution.gcd(12, 12));\n        assertEquals(7, Solution.gcd(7, 14));\n    }\n\n    @Test\n    void rejectsNonPositive() {\n        assertThrows(IllegalArgumentException.class, () -> Solution.gcd(0, 5));\n        assertThrows(IllegalArgumentException.class, () -> Solution.gcd(-3, 9));\n        assertThrows(IllegalArgumentException.class, () -> Solution.gcd(4, 0));\n    }\n}\n",
+      "hint": { "tr": "Public sınırda if + throw kullan (her zaman çalışır). İç invariant için assert kullan ama metodun dönüş değeri assert'e bağlı OLMASIN.", "en": "Use if + throw at the public boundary (always runs). Use assert for the internal invariant, but do NOT make the method's return value depend on the assert." },
+      "explanation": { "tr": "Parametre doğrulama public sözleşmenin parçasıdır, bu yüzden IllegalArgumentException ile yapılır ve her zaman aktiftir. Euclid algoritması gcd'yi hesaplar. assert yalnızca iç invariant'ı belgeleyip doğrular; -ea kapalıyken atlanır ama metot yine doğru sonucu döndürür çünkü hesaplama assert'ten bağımsızdır.", "en": "Parameter validation is part of the public contract, so it uses IllegalArgumentException and is always active. Euclid's algorithm computes the gcd. The assert only documents and checks the internal invariant; with -ea off it is skipped, yet the method still returns the right answer because the computation is independent of the assert." }
+    }
+  ]
+}

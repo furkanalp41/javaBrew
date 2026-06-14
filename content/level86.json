@@ -1,0 +1,115 @@
+{
+  "id": 86,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "TreeSet'in elemanları doğal sıraya veya bir Comparator'a göre sıralı tuttuğunu anlamak", "en": "Understand that a TreeSet keeps elements sorted by natural order or a Comparator" },
+    { "tr": "LinkedHashSet'in ekleme sırasını koruduğunu kavramak", "en": "Grasp that a LinkedHashSet preserves insertion order" },
+    { "tr": "HashSet, LinkedHashSet ve TreeSet arasında bilinçli seçim yapabilmek", "en": "Choose deliberately between HashSet, LinkedHashSet and TreeSet" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Üç Set, Üç Sıra Garantisi", "en": "Three Sets, Three Ordering Guarantees" },
+      "body": {
+        "tr": "Bir önceki seviyede `HashSet`'i gördün: hızlıdır ama **dolaşma sırası garantisi yoktur**. `Set` arayüzünün diğer iki ana uygulaması bu boşluğu doldurur:\n\n- **`LinkedHashSet`** — elemanları **ekleme sırasında** dolaşır.\n- **`TreeSet`** — elemanları **sıralı** (artan) dolaşır.\n\n```java\nimport java.util.*;\n\nSet<String> hash = new HashSet<>();\nSet<String> linked = new LinkedHashSet<>();\nSet<String> tree = new TreeSet<>();\n\nfor (String s : List.of(\"banana\", \"apple\", \"cherry\")) {\n    hash.add(s); linked.add(s); tree.add(s);\n}\n\nSystem.out.println(linked); // [banana, apple, cherry]  (ekleme sırası)\nSystem.out.println(tree);   // [apple, banana, cherry]  (alfabetik)\n```\n\nÜçü de `Set` sözleşmesini tutar: **yinelenen eleman kabul etmezler**. Fark yalnızca dolaşma sırası ve performanstadır.\n\n> [!note] `HashSet`'in çıktısı tahmin edilemez olduğu için yukarıda yazdırmadık; ona güvenip sıraya bel bağlamak yaygın bir hatadır.",
+        "en": "In the previous level you met `HashSet`: it is fast but gives **no ordering guarantee** for iteration. The other two main implementations of the `Set` interface fill that gap:\n\n- **`LinkedHashSet`** — iterates elements in **insertion order**.\n- **`TreeSet`** — iterates elements in **sorted** (ascending) order.\n\n```java\nimport java.util.*;\n\nSet<String> hash = new HashSet<>();\nSet<String> linked = new LinkedHashSet<>();\nSet<String> tree = new TreeSet<>();\n\nfor (String s : List.of(\"banana\", \"apple\", \"cherry\")) {\n    hash.add(s); linked.add(s); tree.add(s);\n}\n\nSystem.out.println(linked); // [banana, apple, cherry]  (insertion order)\nSystem.out.println(tree);   // [apple, banana, cherry]  (alphabetical)\n```\n\nAll three honor the `Set` contract: **they reject duplicate elements**. The only difference is iteration order and performance.\n\n> [!note] We did not print `HashSet` above because its output is unpredictable; relying on its iteration order is a common mistake."
+      }
+    },
+    {
+      "heading": { "tr": "TreeSet: Sıralı ve Gezinebilir", "en": "TreeSet: Sorted and Navigable" },
+      "body": {
+        "tr": "`TreeSet`, kırmızı-siyah ağaç (self-balancing tree) üzerine kuruludur. Bu yüzden `add`, `remove` ve `contains` işlemleri **O(log n)** sürer — `HashSet`'in O(1)'ine göre biraz yavaştır, ama karşılığında sıralılık verir.\n\nSıralama iki yoldan biriyle belirlenir:\n\n1. **Doğal sıra** — elemanlar `Comparable` olmalıdır (`String`, `Integer` gibi).\n2. **Comparator** — yapıcıya bir `Comparator` verirsin.\n\n```java\nTreeSet<String> byLength = new TreeSet<>(Comparator.comparingInt(String::length));\nbyLength.add(\"bb\");\nbyLength.add(\"a\");\nbyLength.add(\"ccc\");\nSystem.out.println(byLength); // [a, bb, ccc]\n```\n\n`TreeSet`, `NavigableSet` arayüzünü uygular ve sıralı yapıya özgü güçlü metotlar sunar:\n\n| Metot | Ne döndürür |\n|---|---|\n| `first()` / `last()` | En küçük / en büyük eleman |\n| `floor(e)` | `e`'den küçük veya eşit en büyük eleman |\n| `ceiling(e)` | `e`'den büyük veya eşit en küçük eleman |\n| `lower(e)` / `higher(e)` | Kesinlikle küçük / büyük en yakın eleman |\n| `headSet` / `tailSet` / `subSet` | Belirli bir aralığın alt kümesi |\n\n```java\nTreeSet<Integer> t = new TreeSet<>(Set.of(10, 20, 30, 40));\nSystem.out.println(t.first());      // 10\nSystem.out.println(t.ceiling(25));  // 30\nSystem.out.println(t.floor(25));    // 20\nSystem.out.println(t.headSet(30));  // [10, 20]\n```\n\n> [!warn] `Comparator` vermediysen ve elemanlar `Comparable` değilse, ilk `add`'de `ClassCastException` alırsın. Ayrıca `TreeSet` eşitliği `equals` ile değil, **karşılaştırma sonucunun 0 olmasıyla** belirler — tutarsız bir `Comparator` mantıksal yinelenenlere yol açabilir.",
+        "en": "`TreeSet` is built on a red-black (self-balancing) tree. Because of that, `add`, `remove` and `contains` run in **O(log n)** — slightly slower than `HashSet`'s O(1), but in return you get ordering.\n\nThe order is determined one of two ways:\n\n1. **Natural order** — elements must be `Comparable` (like `String`, `Integer`).\n2. **Comparator** — you pass a `Comparator` to the constructor.\n\n```java\nTreeSet<String> byLength = new TreeSet<>(Comparator.comparingInt(String::length));\nbyLength.add(\"bb\");\nbyLength.add(\"a\");\nbyLength.add(\"ccc\");\nSystem.out.println(byLength); // [a, bb, ccc]\n```\n\n`TreeSet` implements `NavigableSet` and offers powerful methods specific to sorted structures:\n\n| Method | What it returns |\n|---|---|\n| `first()` / `last()` | Smallest / largest element |\n| `floor(e)` | Greatest element less than or equal to `e` |\n| `ceiling(e)` | Smallest element greater than or equal to `e` |\n| `lower(e)` / `higher(e)` | Nearest element strictly less / greater |\n| `headSet` / `tailSet` / `subSet` | A sub-view over a given range |\n\n```java\nTreeSet<Integer> t = new TreeSet<>(Set.of(10, 20, 30, 40));\nSystem.out.println(t.first());      // 10\nSystem.out.println(t.ceiling(25));  // 30\nSystem.out.println(t.floor(25));    // 20\nSystem.out.println(t.headSet(30));  // [10, 20]\n```\n\n> [!warn] If you provide no `Comparator` and the elements are not `Comparable`, the first `add` throws `ClassCastException`. Also, `TreeSet` decides equality not with `equals` but by **whether the comparison returns 0** — an inconsistent `Comparator` can produce logical duplicates."
+      }
+    },
+    {
+      "heading": { "tr": "LinkedHashSet: Tahmin Edilebilir Sıra", "en": "LinkedHashSet: Predictable Order" },
+      "body": {
+        "tr": "`LinkedHashSet`, `HashSet`'in alt sınıfıdır: aynı hızlı **O(1)** hash tablosunu kullanır, ama ek olarak elemanları birbirine bağlayan bir **çift yönlü bağlı liste** tutar. Böylece dolaşma sırası **eklediğin sıra** olur.\n\nBu, hem hız hem de tekrarlanabilirlik istediğinde idealdir: örneğin yinelenenleri atarken **ilk görülen sırayı korumak**.\n\n```java\nList<String> input = List.of(\"c\", \"a\", \"b\", \"a\", \"c\");\nSet<String> seen = new LinkedHashSet<>(input);\nSystem.out.println(seen); // [c, a, b]  — yinelenenler atıldı, sıra korundu\n```\n\nHangisini seçmeli? Basit bir karar rehberi:\n\n| İhtiyacın | Seçim |\n|---|---|\n| En hızlı; sıra önemsiz | `HashSet` |\n| Ekleme sırasını koru | `LinkedHashSet` |\n| Her zaman sıralı; aralık sorguları | `TreeSet` |\n\n> [!tip] Bir koleksiyondan **sırayı bozmadan yinelenenleri kaldırmak** için en temiz yol `new LinkedHashSet<>(list)`'tir.",
+        "en": "`LinkedHashSet` is a subclass of `HashSet`: it uses the same fast **O(1)** hash table, but additionally maintains a **doubly linked list** chaining the elements together. As a result, iteration order is the **order you inserted** them.\n\nThis is ideal when you want both speed and reproducibility: for example, dropping duplicates while **keeping first-seen order**.\n\n```java\nList<String> input = List.of(\"c\", \"a\", \"b\", \"a\", \"c\");\nSet<String> seen = new LinkedHashSet<>(input);\nSystem.out.println(seen); // [c, a, b]  — duplicates dropped, order kept\n```\n\nWhich one to pick? A simple decision guide:\n\n| Your need | Choice |\n|---|---|\n| Fastest; order irrelevant | `HashSet` |\n| Preserve insertion order | `LinkedHashSet` |\n| Always sorted; range queries | `TreeSet` |\n\n> [!tip] The cleanest way to **remove duplicates without disturbing order** from a collection is `new LinkedHashSet<>(list)`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l86-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Yinelenenleri atarken ekleme sırasını korumak istiyorsun. Hangi Set'i seçmelisin?", "en": "You want to drop duplicates while preserving insertion order. Which Set should you choose?" },
+      "options": [
+        { "id": "a", "text": { "tr": "HashSet", "en": "HashSet" } },
+        { "id": "b", "text": { "tr": "LinkedHashSet", "en": "LinkedHashSet" } },
+        { "id": "c", "text": { "tr": "TreeSet", "en": "TreeSet" } },
+        { "id": "d", "text": { "tr": "Hiçbiri sırayı koruyamaz", "en": "None of them can preserve order" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "LinkedHashSet, HashSet'in hızını korurken ekleme sırasını da saklar; bu yüzden sırayı bozmadan yinelenenleri kaldırmak için idealdir.", "en": "LinkedHashSet keeps HashSet's speed while also remembering insertion order, making it ideal for removing duplicates without disturbing order." }
+    },
+    {
+      "id": "l86-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Set<String> tree = new TreeSet<>();\n        tree.add(\"delta\");\n        tree.add(\"alpha\");\n        tree.add(\"charlie\");\n        tree.add(\"alpha\");\n        System.out.println(tree);\n        System.out.println(tree.size());\n    }\n}\n",
+      "expected": "[alpha, charlie, delta]\n3",
+      "hint": { "tr": "TreeSet alfabetik sıralar ve yinelenenleri kabul etmez.", "en": "TreeSet sorts alphabetically and rejects duplicates." },
+      "explanation": { "tr": "TreeSet elemanları doğal (alfabetik) sıraya koyar ve ikinci \"alpha\" eklemesi yok sayılır; bu yüzden boyut 3'tür.", "en": "TreeSet orders elements naturally (alphabetically) and the second \"alpha\" add is ignored, so the size is 3." }
+    },
+    {
+      "id": "l86-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sıralı bir TreeSet<Integer> {10, 20, 30, 40} üzerinde ceiling(20) ne döndürür?", "en": "On a sorted TreeSet<Integer> {10, 20, 30, 40}, what does ceiling(20) return?" },
+      "code": "TreeSet<Integer> t = new TreeSet<>(Set.of(10, 20, 30, 40));\nt.ceiling(20);",
+      "options": [
+        { "id": "a", "text": { "tr": "10", "en": "10" } },
+        { "id": "b", "text": { "tr": "20", "en": "20" } },
+        { "id": "c", "text": { "tr": "30", "en": "30" } },
+        { "id": "d", "text": { "tr": "null", "en": "null" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "ceiling(e), e'den büyük VEYA eşit en küçük elemanı döndürür. 20 kümede olduğu için ceiling(20) 20'dir. (higher(20) ise 30 dönerdi.)", "en": "ceiling(e) returns the smallest element greater than OR equal to e. Since 20 is in the set, ceiling(20) is 20. (higher(20) would return 30.)" }
+    },
+    {
+      "id": "l86-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, dizeleri uzunluğa göre sıralı tutan bir TreeSet oluşturmalı ama derlenmiyor/yanlış davranıyor. Hangi düzeltme doğrudur?", "en": "This code should build a TreeSet that keeps strings sorted by length, but it does not behave correctly. Which fix is right?" },
+      "code": "TreeSet<String> set = new TreeSet<>();\nset.add(\"bb\");\nset.add(\"a\");\nset.add(\"ccc\");\n// İstenen sıra: [a, bb, ccc] (uzunluğa göre)",
+      "options": [
+        { "id": "a", "text": { "tr": "TreeSet<String> set = new TreeSet<>(Comparator.comparingInt(String::length));", "en": "TreeSet<String> set = new TreeSet<>(Comparator.comparingInt(String::length));" } },
+        { "id": "b", "text": { "tr": "HashSet<String> set = new HashSet<>();", "en": "HashSet<String> set = new HashSet<>();" } },
+        { "id": "c", "text": { "tr": "TreeSet<String> set = new TreeSet<>(String.length());", "en": "TreeSet<String> set = new TreeSet<>(String.length());" } },
+        { "id": "d", "text": { "tr": "TreeSet<String> set = new TreeSet<>(Comparator.naturalOrder());", "en": "TreeSet<String> set = new TreeSet<>(Comparator.naturalOrder());" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Varsayılan TreeSet doğal (alfabetik) sırayı kullanır. Uzunluğa göre sıralamak için yapıcıya bir Comparator vermelisin: Comparator.comparingInt(String::length). Seçenek d alfabetik sıralar, c ise geçerli bir Java ifadesi değildir.", "en": "A default TreeSet uses natural (alphabetical) order. To sort by length you must pass a Comparator to the constructor: Comparator.comparingInt(String::length). Option d sorts alphabetically and c is not valid Java." }
+    },
+    {
+      "id": "l86-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir listeden ekleme sırasını koruyarak yinelenenleri kaldıran Set'i oluştur.", "en": "Create the Set that removes duplicates from a list while preserving insertion order." },
+      "code": "List<String> input = List.of(\"c\", \"a\", \"b\", \"a\");\nSet<String> unique = new {{0}}<>(input);",
+      "blanks": [
+        { "accepted": ["LinkedHashSet"], "width": 16 }
+      ],
+      "hint": { "tr": "HashSet kadar hızlı ama ekleme sırasını da hatırlayan uygulama.", "en": "The implementation that is as fast as HashSet but also remembers insertion order." },
+      "explanation": { "tr": "new LinkedHashSet<>(input) yinelenenleri atar ve elemanları ilk görülen sırada tutar; sonuç [c, a, b] olur.", "en": "new LinkedHashSet<>(input) drops duplicates and keeps elements in first-seen order; the result is [c, a, b]." }
+    },
+    {
+      "id": "l86-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "sortedUnique(List<Integer>) metodunu yaz: girdideki sayıların yinelenenleri atılmış, artan sıralı bir TreeSet'ini döndürsün.", "en": "Write sortedUnique(List<Integer>): return a TreeSet of the input numbers with duplicates removed, in ascending order." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static TreeSet<Integer> sortedUnique(List<Integer> nums) {\n        // TODO: nums'tan sıralı, yinelenensiz bir TreeSet oluştur ve döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static TreeSet<Integer> sortedUnique(List<Integer> nums) {\n        return new TreeSet<>(nums);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sortsAndDedupes() {\n        TreeSet<Integer> r = Solution.sortedUnique(List.of(5, 1, 3, 1, 5, 2));\n        assertEquals(List.of(1, 2, 3, 5), new ArrayList<>(r));\n    }\n\n    @Test\n    void firstAndLast() {\n        TreeSet<Integer> r = Solution.sortedUnique(List.of(40, 10, 30, 20));\n        assertEquals(10, r.first());\n        assertEquals(40, r.last());\n    }\n\n    @Test\n    void emptyInput() {\n        assertTrue(Solution.sortedUnique(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "TreeSet yapıcısı doğrudan bir Collection alabilir; geri kalanını o halleder.", "en": "The TreeSet constructor can take a Collection directly; it handles the rest." },
+      "explanation": { "tr": "new TreeSet<>(nums) girdiyi doğal sıraya koyar ve yinelenenleri otomatik atar; tek satırlık çözüm yeterlidir.", "en": "new TreeSet<>(nums) sorts the input into natural order and drops duplicates automatically; a one-liner is enough." }
+    }
+  ]
+}

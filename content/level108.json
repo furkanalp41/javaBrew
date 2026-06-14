@@ -1,0 +1,116 @@
+{
+  "id": 108,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "NavigableSet ve NavigableMap'in TreeSet/TreeMap üzerinde sunduğu komşuluk metotlarını kullanabilmek", "en": "Use the neighbor-query methods that NavigableSet and NavigableMap expose on TreeSet/TreeMap" },
+    { "tr": "lower/floor/ceiling/higher arasındaki kapsayıcı ve dışlayıcı sınır farkını ayırt etmek", "en": "Distinguish the inclusive vs exclusive boundary semantics of lower/floor/ceiling/higher" },
+    { "tr": "headMap, tailMap, subMap ve descendingMap ile aralık ve ters görünümler oluşturmak", "en": "Build range and reversed views with headMap, tailMap, subMap and descendingMap" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sıralamadan Komşu Sorgusuna", "en": "From Ordering to Neighbor Queries" },
+      "body": {
+        "tr": "`TreeSet` ve `TreeMap` sadece sıralı tutmaz; elemanları kırmızı-siyah ağaçta sakladıkları için bir değerin **komşularını** logaritmik zamanda bulabilirler. Bu yetenekler `NavigableSet<E>` ve `NavigableMap<K,V>` arayüzlerinde tanımlıdır (`SortedSet`/`SortedMap`'i genişletirler).\n\nDört temel komşu metodu, verilen bir referans değere göre çalışır:\n\n| Metot | Anlamı | Sınır |\n|---|---|---|\n| `lower(e)` | e'den **kesin küçük** en büyük eleman | dışlayıcı (`< e`) |\n| `floor(e)` | e'den **küçük veya eşit** en büyük eleman | kapsayıcı (`<= e`) |\n| `ceiling(e)` | e'den **büyük veya eşit** en küçük eleman | kapsayıcı (`>= e`) |\n| `higher(e)` | e'den **kesin büyük** en küçük eleman | dışlayıcı (`> e`) |\n\nEşleşme yoksa hepsi `null` döner. `NavigableMap`'te bunların `*Key` ve `*Entry` sürümleri vardır: `floorKey`, `ceilingEntry`, ...\n\n```java\nNavigableSet<Integer> set = new TreeSet<>(List.of(10, 20, 30, 40));\nset.lower(30);    // 20  (kesin küçük)\nset.floor(30);    // 30  (eşit olabilir)\nset.ceiling(25);  // 30  (büyük veya eşit)\nset.higher(40);   // null (40'tan büyüğü yok)\n```\n\n> [!tip] Hatırlama hilesi: `floor`/`ceiling` matematikteki taban/tavan gibidir, eşitliği **içerir**; `lower`/`higher` ise eşitliği **dışlar**.",
+        "en": "`TreeSet` and `TreeMap` don't just keep things sorted; because they store elements in a red-black tree, they can find a value's **neighbors** in logarithmic time. These powers live on the `NavigableSet<E>` and `NavigableMap<K,V>` interfaces (which extend `SortedSet`/`SortedMap`).\n\nThe four core neighbor methods all work relative to a reference value:\n\n| Method | Meaning | Boundary |\n|---|---|---|\n| `lower(e)` | greatest element **strictly less** than e | exclusive (`< e`) |\n| `floor(e)` | greatest element **less than or equal** to e | inclusive (`<= e`) |\n| `ceiling(e)` | least element **greater than or equal** to e | inclusive (`>= e`) |\n| `higher(e)` | least element **strictly greater** than e | exclusive (`> e`) |\n\nWhen nothing matches they all return `null`. On `NavigableMap` each has `*Key` and `*Entry` variants: `floorKey`, `ceilingEntry`, ...\n\n```java\nNavigableSet<Integer> set = new TreeSet<>(List.of(10, 20, 30, 40));\nset.lower(30);    // 20  (strictly less)\nset.floor(30);    // 30  (may be equal)\nset.ceiling(25);  // 30  (greater or equal)\nset.higher(40);   // null (nothing greater than 40)\n```\n\n> [!tip] Memory hook: `floor`/`ceiling` behave like the math floor/ceiling, they **include** equality; `lower`/`higher` **exclude** equality."
+      }
+    },
+    {
+      "heading": { "tr": "Uçlar, Poll ve Ters Görünümler", "en": "Endpoints, Poll and Reversed Views" },
+      "body": {
+        "tr": "Komşu sorgularının yanında uçlara erişim ve uçtan tüketim de vardır:\n\n- `first()` / `last()` — en küçük / en büyük eleman (boşsa `NoSuchElementException` fırlatır).\n- `pollFirst()` / `pollLast()` — en küçük/en büyüğü **kaldırıp** döndürür; boşsa `null`. Bu yüzden bir `TreeSet` doğal sıralı bir öncelik kuyruğu gibi kullanılabilir.\n- `descendingSet()` / `descendingMap()` — tersten sıralı, **canlı (live)** bir görünüm. Görünümdeki değişiklikler asıl koleksiyona yansır.\n- `descendingIterator()` — büyükten küçüğe dolaşır.\n\n`NavigableMap`'te aynı şekilde `firstKey`, `lastEntry`, `pollFirstEntry`, `pollLastEntry` bulunur.\n\n```java\nNavigableMap<String, Integer> m = new TreeMap<>();\nm.put(\"apple\", 1);\nm.put(\"mango\", 2);\nm.put(\"pear\", 3);\n\nm.firstKey();          // \"apple\"\nm.lastEntry();         // pear=3\nm.pollFirstEntry();    // apple=1 (ve haritadan silinir)\nm.descendingMap();     // {pear=3, mango=2}\n```\n\n> [!warn] `first()`/`last()` boş koleksiyonda `NoSuchElementException` fırlatır; `pollFirst()`/`pollLast()` ise sessizce `null` döner. Karıştırma!",
+        "en": "Alongside neighbor queries you get endpoint access and endpoint consumption:\n\n- `first()` / `last()` — the smallest / largest element (throws `NoSuchElementException` if empty).\n- `pollFirst()` / `pollLast()` — **remove** and return the smallest/largest; `null` if empty. This lets a `TreeSet` act like a naturally-ordered priority queue.\n- `descendingSet()` / `descendingMap()` — a reverse-ordered **live** view. Changes in the view write through to the backing collection.\n- `descendingIterator()` — iterates from largest to smallest.\n\nA `NavigableMap` offers the matching `firstKey`, `lastEntry`, `pollFirstEntry`, `pollLastEntry`.\n\n```java\nNavigableMap<String, Integer> m = new TreeMap<>();\nm.put(\"apple\", 1);\nm.put(\"mango\", 2);\nm.put(\"pear\", 3);\n\nm.firstKey();          // \"apple\"\nm.lastEntry();         // pear=3\nm.pollFirstEntry();    // apple=1 (and removed from the map)\nm.descendingMap();     // {pear=3, mango=2}\n```\n\n> [!warn] `first()`/`last()` throw `NoSuchElementException` on an empty collection, while `pollFirst()`/`pollLast()` quietly return `null`. Don't mix them up!"
+      }
+    },
+    {
+      "heading": { "tr": "Aralık Görünümleri: head, tail, sub", "en": "Range Views: head, tail, sub" },
+      "body": {
+        "tr": "En güçlü kısım **aralık görünümleridir**. `NavigableMap`/`NavigableSet`, kapsayıcılığı seçmenize izin veren aşırı yüklenmiş sürümler sunar (eski `SortedMap` yalnızca tek sürümü sunardı):\n\n- `headMap(toKey, inclusive)` — başlangıçtan `toKey`'e kadar.\n- `tailMap(fromKey, inclusive)` — `fromKey`'ten sona kadar.\n- `subMap(from, fromInc, to, toInc)` — iki ucu da ayarlanabilen aralık.\n\n`boolean` almayan eski sürümler vardır ve **varsayılanları farklıdır**: `headMap(k)` üst ucu **dışlar**, `tailMap(k)` alt ucu **kapsar**, `subMap(from, to)` ise `[from, to)` yani alt kapsayıcı / üst dışlayıcıdır.\n\n```java\nNavigableMap<Integer, String> m = new TreeMap<>();\nfor (int k : new int[]{1, 3, 5, 7, 9}) m.put(k, \"v\" + k);\n\nm.headMap(5);            // {1=v1, 3=v3}        (5 dışlanır)\nm.headMap(5, true);      // {1=v1, 3=v3, 5=v5}  (5 dahil)\nm.tailMap(5);            // {5=v5, 7=v7, 9=v9}  (5 dahil)\nm.subMap(3, true, 7, false); // {3=v3, 5=v5}\n```\n\nBu görünümler **canlıdır ve aralıkla sınırlıdır**: görünüme aralık dışında bir anahtar koymaya çalışmak `IllegalArgumentException` fırlatır, ama aralık içine `put` etmek asıl haritayı günceller.\n\n> [!note] Sayısal aralık sorguları (\"100 ile 200 arası fiyatlar\") veya zaman serisi pencereleri için `subMap`, lineer taramadan çok daha hızlıdır: O(log n) ile konumlanır.",
+        "en": "The most powerful piece is **range views**. `NavigableMap`/`NavigableSet` add overloads that let you pick inclusivity (the old `SortedMap` only had one form):\n\n- `headMap(toKey, inclusive)` — from the start up to `toKey`.\n- `tailMap(fromKey, inclusive)` — from `fromKey` to the end.\n- `subMap(from, fromInc, to, toInc)` — a range with both ends configurable.\n\nThere are legacy forms without the `boolean`, and their **defaults differ**: `headMap(k)` **excludes** the high end, `tailMap(k)` **includes** the low end, and `subMap(from, to)` is `[from, to)`, i.e. low-inclusive / high-exclusive.\n\n```java\nNavigableMap<Integer, String> m = new TreeMap<>();\nfor (int k : new int[]{1, 3, 5, 7, 9}) m.put(k, \"v\" + k);\n\nm.headMap(5);            // {1=v1, 3=v3}        (5 excluded)\nm.headMap(5, true);      // {1=v1, 3=v3, 5=v5}  (5 included)\nm.tailMap(5);            // {5=v5, 7=v7, 9=v9}  (5 included)\nm.subMap(3, true, 7, false); // {3=v3, 5=v5}\n```\n\nThese views are **live and range-restricted**: putting a key outside the range throws `IllegalArgumentException`, but a `put` inside the range updates the backing map.\n\n> [!note] For numeric range queries (\"prices between 100 and 200\") or time-series windows, `subMap` is far faster than a linear scan: it positions in O(log n)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l108-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "TreeSet'te {10, 20, 30} varken set.ceiling(20) ne döner?", "en": "With a TreeSet of {10, 20, 30}, what does set.ceiling(20) return?" },
+      "code": "NavigableSet<Integer> set = new TreeSet<>(List.of(10, 20, 30));\nInteger r = set.ceiling(20);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "10", "en": "10" } },
+        { "id": "b", "text": { "tr": "20", "en": "20" } },
+        { "id": "c", "text": { "tr": "30", "en": "30" } },
+        { "id": "d", "text": { "tr": "null", "en": "null" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "ceiling kapsayıcıdır: 20'ye eşit veya ondan büyük en küçük elemanı arar. 20 kümede olduğu için kendisi döner. (higher(20) olsaydı 30 dönerdi.)", "en": "ceiling is inclusive: it finds the least element greater than or equal to 20. Since 20 is in the set, it returns 20 itself. (higher(20) would return 30.)" }
+    },
+    {
+      "id": "l108-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.NavigableSet;\nimport java.util.TreeSet;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        NavigableSet<Integer> s = new TreeSet<>(List.of(5, 10, 15, 20));\n        System.out.println(s.lower(10));\n        System.out.println(s.floor(10));\n        System.out.println(s.higher(20));\n        System.out.println(s.pollFirst());\n        System.out.println(s.first());\n    }\n}\n",
+      "expected": "5\n10\nnull\n5\n10",
+      "hint": { "tr": "lower dışlayıcı, floor kapsayıcıdır. pollFirst en küçüğü kaldırıp döndürür, sonra koleksiyon değişir.", "en": "lower is exclusive, floor is inclusive. pollFirst removes and returns the smallest, then the collection changes." },
+      "explanation": { "tr": "lower(10)=5 (kesin küçük), floor(10)=10 (eşit dahil), higher(20)=null (20'den büyük yok), pollFirst()=5 ve 5 silinir, böylece first() artık 10.", "en": "lower(10)=5 (strictly less), floor(10)=10 (equal allowed), higher(20)=null (nothing above 20), pollFirst()=5 and 5 is removed, so first() is now 10." }
+    },
+    {
+      "id": "l108-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Boş bir TreeSet üzerinde first() ile pollFirst() davranış farkı nedir?", "en": "On an empty TreeSet, how do first() and pollFirst() differ?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İkisi de null döner", "en": "Both return null" } },
+        { "id": "b", "text": { "tr": "İkisi de NoSuchElementException fırlatır", "en": "Both throw NoSuchElementException" } },
+        { "id": "c", "text": { "tr": "first() NoSuchElementException fırlatır, pollFirst() null döner", "en": "first() throws NoSuchElementException, pollFirst() returns null" } },
+        { "id": "d", "text": { "tr": "first() null döner, pollFirst() NoSuchElementException fırlatır", "en": "first() returns null, pollFirst() throws NoSuchElementException" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "first()/last() boş koleksiyonda NoSuchElementException fırlatır; poll metotları ise sessizce null döner. Bu yüzden kuyruk benzeri tüketimde poll daha güvenlidir.", "en": "first()/last() throw NoSuchElementException on an empty collection, while the poll methods quietly return null. That's why poll is safer for queue-like consumption." }
+    },
+    {
+      "id": "l108-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "[3, 7] kapalı aralığını (her iki uç dahil) veren subMap çağrısını tamamla.", "en": "Complete the subMap call that yields the closed range [3, 7] (both ends included)." },
+      "code": "NavigableMap<Integer, String> m = new TreeMap<>();\n// ... keys 1,3,5,7,9 ...\nvar r = m.subMap(3, {{0}}, 7, {{1}});",
+      "blanks": [
+        { "accepted": ["true"], "width": 6 },
+        { "accepted": ["true"], "width": 6 }
+      ],
+      "hint": { "tr": "subMap(from, fromInclusive, to, toInclusive) — her iki ucu da dahil etmek için ne geçirmelisin?", "en": "subMap(from, fromInclusive, to, toInclusive) — what do you pass to include both ends?" },
+      "explanation": { "tr": "Dört parametreli subMap, her uç için bir boolean alır. Her iki ucu dahil etmek için ikisi de true olmalı: subMap(3, true, 7, true).", "en": "The four-argument subMap takes a boolean per endpoint. To include both ends, both must be true: subMap(3, true, 7, true)." }
+    },
+    {
+      "id": "l108-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Amaç: 5'ten KESİN büyük en küçük anahtarı bulmak. Bu kod 5'i de döndürebiliyor. Doğru düzeltme hangisi?", "en": "Goal: find the least key STRICTLY greater than 5. This code can also return 5. Which fix is correct?" },
+      "code": "NavigableMap<Integer, String> m = new TreeMap<>();\nm.put(5, \"a\"); m.put(8, \"b\");\nInteger k = m.ceilingKey(5); // returns 5, but we want strictly greater",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Integer k = m.higherKey(5);", "en": "Integer k = m.higherKey(5);" } },
+        { "id": "b", "text": { "tr": "Integer k = m.floorKey(5);", "en": "Integer k = m.floorKey(5);" } },
+        { "id": "c", "text": { "tr": "Integer k = m.lowerKey(5);", "en": "Integer k = m.lowerKey(5);" } },
+        { "id": "d", "text": { "tr": "Integer k = m.firstKey();", "en": "Integer k = m.firstKey();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "ceilingKey kapsayıcıdır (>=), bu yüzden 5'i döndürür. Kesin büyük (>) istiyorsak dışlayıcı sürüm olan higherKey kullanılmalı; higherKey(5) burada 8 döndürür.", "en": "ceilingKey is inclusive (>=), so it returns 5. For strictly greater (>) you need the exclusive variant higherKey; higherKey(5) returns 8 here." }
+    },
+    {
+      "id": "l108-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Bir NavigableMap<Integer,String> ve bir target verildiğinde, target'a en yakın anahtarı döndüren nearestKey metodunu yaz. Eşit uzaklıkta iki aday varsa KÜÇÜK anahtarı seç. Harita boşsa null döndür.", "en": "Given a NavigableMap<Integer,String> and a target, write nearestKey returning the key closest to target. On a tie, prefer the SMALLER key. Return null if the map is empty." },
+      "entryClass": "Solution",
+      "starter": "import java.util.NavigableMap;\n\npublic class Solution {\n    // Return the key closest to target; on a tie prefer the smaller key; null if empty.\n    public static Integer nearestKey(NavigableMap<Integer, String> map, int target) {\n        // TODO: use floorKey and ceilingKey\n        return null;\n    }\n}\n",
+      "solution": "import java.util.NavigableMap;\n\npublic class Solution {\n    public static Integer nearestKey(NavigableMap<Integer, String> map, int target) {\n        Integer lo = map.floorKey(target);\n        Integer hi = map.ceilingKey(target);\n        if (lo == null) return hi;\n        if (hi == null) return lo;\n        long dLo = (long) target - lo;\n        long dHi = (long) hi - target;\n        return dLo <= dHi ? lo : hi;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.NavigableMap;\nimport java.util.TreeMap;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    private NavigableMap<Integer, String> sample() {\n        NavigableMap<Integer, String> m = new TreeMap<>();\n        m.put(10, \"a\");\n        m.put(20, \"b\");\n        m.put(40, \"c\");\n        return m;\n    }\n\n    @Test\n    void exactMatch() {\n        assertEquals(20, Solution.nearestKey(sample(), 20));\n    }\n\n    @Test\n    void closerToHigher() {\n        assertEquals(20, Solution.nearestKey(sample(), 18));\n    }\n\n    @Test\n    void closerToLower() {\n        assertEquals(10, Solution.nearestKey(sample(), 13));\n    }\n\n    @Test\n    void tiePrefersSmaller() {\n        assertEquals(10, Solution.nearestKey(sample(), 15));\n    }\n\n    @Test\n    void beyondLast() {\n        assertEquals(40, Solution.nearestKey(sample(), 100));\n    }\n\n    @Test\n    void emptyMap() {\n        assertNull(Solution.nearestKey(new TreeMap<>(), 5));\n    }\n}\n",
+      "hint": { "tr": "floorKey(target) ve ceilingKey(target) iki adayı verir. Biri null olabilir. Eşit uzaklıkta (dLo <= dHi) küçük olanı döndür.", "en": "floorKey(target) and ceilingKey(target) give the two candidates. One may be null. On a tie (dLo <= dHi) return the smaller one." },
+      "explanation": { "tr": "floorKey ve ceilingKey, target'ı çevreleyen iki komşu anahtarı O(log n) ile verir. Biri null ise diğerini döndürürüz. İkisi de varsa uzaklıkları karşılaştırırız; eşitlikte (<=) floor (küçük) anahtar kazanır. Taşmayı önlemek için long ile çıkarma yapılır.", "en": "floorKey and ceilingKey give the two neighbor keys bracketing target in O(log n). If one is null we return the other. If both exist we compare distances; on a tie (<=) the floor (smaller) key wins. We subtract using long to avoid overflow." }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": 289,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "GoF tasarım desenlerini üç kategoriye (yaratımsal, yapısal, davranışsal) ayırabilmek", "en": "Classify the GoF design patterns into the three categories (creational, structural, behavioral)" },
+    { "tr": "Strategy, Observer, Decorator, Adapter ve Factory Method desenlerinin amacını ve yapısını tanımak", "en": "Recognize the intent and structure of the Strategy, Observer, Decorator, Adapter and Factory Method patterns" },
+    { "tr": "Lambda'lar, record'lar ve sealed tiplerle desenlerin modern Java'da nasıl sadeleştiğini görmek", "en": "See how lambdas, records and sealed types simplify these patterns in modern Java" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Tasarım Deseni Nedir? Üç Kategori", "en": "What Is a Design Pattern? The Three Categories" },
+      "body": {
+        "tr": "**Tasarım deseni**, sık karşılaşılan bir tasarım problemine verilmiş, tekrar tekrar kullanılabilen, isimlendirilmiş bir çözümdür. Desen bir kütüphane değil, bir *fikirdir*: ekibinle ortak bir kelime dağarcığı kurmanı sağlar (\"burada bir Strategy kullanalım\" demek, bütün bir tasarımı tek kelimeyle anlatır).\n\n1994'te dört yazar (\"Gang of Four\", GoF) **23 deseni** üç kategoride topladı:\n\n| Kategori | Amaç | Örnekler |\n|---|---|---|\n| **Yaratımsal** (Creational) | Nesne *oluşturmayı* esnekleştirir | Builder, Factory Method, Abstract Factory, Singleton, Prototype |\n| **Yapısal** (Structural) | Nesneleri *birleştirip* daha büyük yapılar kurar | Adapter, Decorator, Facade, Proxy, Composite, Bridge, Flyweight |\n| **Davranışsal** (Behavioral) | Nesneler arasındaki *iletişimi* ve sorumluluğu düzenler | Strategy, Observer, Template Method, Command, Iterator, State, Visitor |\n\n> [!tip] Desenleri ezberleme; *problemi* tanı. Doğru desen, çözmeye çalıştığın problemden doğal olarak ortaya çıkar. Önce ihtiyaç, sonra desen.\n\n> [!warn] Aşırı mühendislik (over-engineering) gerçek bir tehlikedir. Her yere desen serpiştirmek kodu basitleştirmez, karmaşıklaştırır. Bir desen ancak gerçek bir esneklik ihtiyacını karşılıyorsa değerlidir.",
+        "en": "A **design pattern** is a named, reusable solution to a commonly recurring design problem. A pattern is not a library — it is an *idea*: it gives you a shared vocabulary with your team (saying \"let's use a Strategy here\" describes an entire design in one word).\n\nIn 1994 four authors (the \"Gang of Four\", GoF) catalogued **23 patterns** in three categories:\n\n| Category | Purpose | Examples |\n|---|---|---|\n| **Creational** | Make object *creation* flexible | Builder, Factory Method, Abstract Factory, Singleton, Prototype |\n| **Structural** | *Compose* objects into larger structures | Adapter, Decorator, Facade, Proxy, Composite, Bridge, Flyweight |\n| **Behavioral** | Organize *communication* and responsibility between objects | Strategy, Observer, Template Method, Command, Iterator, State, Visitor |\n\n> [!tip] Don't memorize patterns; recognize the *problem*. The right pattern emerges naturally from the problem you are solving. Need first, pattern second.\n\n> [!warn] Over-engineering is a real danger. Sprinkling patterns everywhere does not simplify code — it complicates it. A pattern is only worth its weight when it answers a genuine need for flexibility."
+      }
+    },
+    {
+      "heading": { "tr": "Davranışsal: Strategy & Observer", "en": "Behavioral: Strategy & Observer" },
+      "body": {
+        "tr": "**Strategy**, birbirinin yerine geçebilen algoritmaları kapsülleyip çalışma anında değiştirilebilir kılar. Klasik GoF'ta her strateji bir sınıftır; ama Java'da bir strateji genellikle yalnızca tek soyut metoda sahip bir fonksiyonel arayüzdür — yani bir **lambda**.\n\n```java\n// Strateji = fonksiyonel arayüz; somut stratejiler = lambda'lar\nList<String> names = new ArrayList<>(List.of(\"Zeynep\", \"Ali\", \"Bora\"));\nComparator<String> byLength = Comparator.comparingInt(String::length);\nnames.sort(byLength);                 // bir stratejiyi geç\nnames.sort(Comparator.reverseOrder()); // başka bir strateji\n```\n\n`Comparator`, `Runnable`, `Function`... Java standart kütüphanesi Strategy ile doludur. Lambda'lar, ayrı somut sınıf yazma zorunluluğunu ortadan kaldırır.\n\n**Observer**, bir öznenin (subject) durumu değiştiğinde kayıtlı dinleyicilerine (observer) haber vermesini sağlar — gevşek bağlı bir yayın/abone (publish/subscribe) modeli.\n\n```java\nclass Stock {\n    private final List<Consumer<Integer>> observers = new ArrayList<>();\n    private int price;\n    void subscribe(Consumer<Integer> o) { observers.add(o); }\n    void setPrice(int p) {\n        this.price = p;\n        observers.forEach(o -> o.accept(p)); // herkese haber ver\n    }\n}\n```\n\n> [!tip] Burada da observer'lar `Consumer<Integer>` lambda'larıdır. Modern Java'da pek çok davranışsal desen \"bir fonksiyonu sakla ve sonra çağır\"a indirgenir.\n\n> [!warn] Observer'larda hafıza sızıntısına dikkat: abonelikten çıkmayı (unsubscribe) unutursan, özne dinleyicilere referans tutmaya devam eder ve onlar çöp toplanamaz.",
+        "en": "**Strategy** encapsulates interchangeable algorithms so they can be swapped at runtime. In classic GoF each strategy is a class; but in Java a strategy is usually just a functional interface with a single abstract method — that is, a **lambda**.\n\n```java\n// Strategy = a functional interface; concrete strategies = lambdas\nList<String> names = new ArrayList<>(List.of(\"Zeynep\", \"Ali\", \"Bora\"));\nComparator<String> byLength = Comparator.comparingInt(String::length);\nnames.sort(byLength);                 // pass in one strategy\nnames.sort(Comparator.reverseOrder()); // a different strategy\n```\n\n`Comparator`, `Runnable`, `Function`... the Java standard library is full of Strategy. Lambdas remove the obligation to write a separate concrete class.\n\n**Observer** lets a subject notify its registered listeners (observers) whenever its state changes — a loosely coupled publish/subscribe model.\n\n```java\nclass Stock {\n    private final List<Consumer<Integer>> observers = new ArrayList<>();\n    private int price;\n    void subscribe(Consumer<Integer> o) { observers.add(o); }\n    void setPrice(int p) {\n        this.price = p;\n        observers.forEach(o -> o.accept(p)); // notify everyone\n    }\n}\n```\n\n> [!tip] Here too the observers are `Consumer<Integer>` lambdas. In modern Java many behavioral patterns reduce to \"store a function and call it later\".\n\n> [!warn] Beware memory leaks in Observer: if you forget to unsubscribe, the subject keeps a reference to the listeners and they can never be garbage-collected."
+      }
+    },
+    {
+      "heading": { "tr": "Yapısal & Yaratımsal: Decorator, Adapter, Factory Method", "en": "Structural & Creational: Decorator, Adapter, Factory Method" },
+      "body": {
+        "tr": "**Decorator**, bir nesneyi aynı arayüzü uygulayan başka bir nesneyle *sararak* davranış ekler — kalıtım yerine kompozisyon kullanır. Java I/O kütüphanesi klasik örnektir: `new BufferedReader(new InputStreamReader(System.in))`. Her sarmalayıcı yeni bir yetenek ekler.\n\n```java\ninterface Coffee { int cost(); }\nrecord Espresso() implements Coffee { public int cost() { return 30; } }\n// Dekoratör: aynı arayüzü uygular, sarmalanan nesneyi tutar\nrecord WithMilk(Coffee base) implements Coffee {\n    public int cost() { return base.cost() + 10; }\n}\nCoffee order = new WithMilk(new WithMilk(new Espresso())); // 50\n```\n\n**Adapter**, uyumsuz bir arayüzü, istemcinin beklediği arayüze *çevirir* — iki ucu birbirine bağlayan bir priz adaptörü gibi. Sarmaladığı nesnenin çağrılarını hedef arayüze yönlendirir.\n\n```java\ninterface Logger { void log(String msg); }\n// Eski/üçüncü taraf API'yi yeni arayüze uydur\nclass Slf4jAdapter implements Logger {\n    private final org.slf4j.Logger delegate;\n    Slf4jAdapter(org.slf4j.Logger d) { this.delegate = d; }\n    public void log(String msg) { delegate.info(msg); } // çeviri\n}\n```\n\n**Factory Method**, hangi somut sınıfın oluşturulacağı kararını bir metoda devreder; çağıran kod yalnızca arayüzü görür. `static` fabrikalar bunun en yalın halidir.\n\n```java\nsealed interface Shape permits Circle, Square {}\nrecord Circle(double r) implements Shape {}\nrecord Square(double s) implements Shape {}\nstatic Shape of(String kind, double n) {     // factory method\n    return switch (kind) {\n        case \"circle\" -> new Circle(n);\n        case \"square\" -> new Square(n);\n        default -> throw new IllegalArgumentException(kind);\n    };\n}\n```\n\n> [!note] **Decorator vs Adapter** sıkça karıştırılır. Decorator *aynı* arayüzü korur ve davranış *ekler*; Adapter *farklı* bir arayüzü *uyumlu* hale getirir. Niyet farklı: biri zenginleştirir, diğeri tercüme eder.\n\n> [!tip] `sealed` arayüzler + `record`'lar + `switch` deseni, eskiden Visitor ya da büyük if-else zincirleriyle çözülen problemleri çok daha kısa ve tip-güvenli biçimde ifade eder. Modern Java, bazı GoF desenlerini dil özelliğine dönüştürdü.",
+        "en": "**Decorator** adds behavior by *wrapping* an object in another object that implements the same interface — using composition instead of inheritance. The Java I/O library is the classic example: `new BufferedReader(new InputStreamReader(System.in))`. Each wrapper adds a new capability.\n\n```java\ninterface Coffee { int cost(); }\nrecord Espresso() implements Coffee { public int cost() { return 30; } }\n// Decorator: implements the same interface, holds the wrapped object\nrecord WithMilk(Coffee base) implements Coffee {\n    public int cost() { return base.cost() + 10; }\n}\nCoffee order = new WithMilk(new WithMilk(new Espresso())); // 50\n```\n\n**Adapter** *translates* an incompatible interface into the one the client expects — like a plug adapter that bridges two ends. It routes calls from the wrapped object to the target interface.\n\n```java\ninterface Logger { void log(String msg); }\n// Adapt a legacy / third-party API to the new interface\nclass Slf4jAdapter implements Logger {\n    private final org.slf4j.Logger delegate;\n    Slf4jAdapter(org.slf4j.Logger d) { this.delegate = d; }\n    public void log(String msg) { delegate.info(msg); } // translation\n}\n```\n\n**Factory Method** delegates the decision of which concrete class to create to a method; the caller only sees the interface. `static` factories are its leanest form.\n\n```java\nsealed interface Shape permits Circle, Square {}\nrecord Circle(double r) implements Shape {}\nrecord Square(double s) implements Shape {}\nstatic Shape of(String kind, double n) {     // factory method\n    return switch (kind) {\n        case \"circle\" -> new Circle(n);\n        case \"square\" -> new Square(n);\n        default -> throw new IllegalArgumentException(kind);\n    };\n}\n```\n\n> [!note] **Decorator vs Adapter** are often confused. Decorator keeps the *same* interface and *adds* behavior; Adapter makes a *different* interface *compatible*. The intent differs: one enriches, the other translates.\n\n> [!tip] `sealed` interfaces + `record`s + pattern `switch` express problems once solved with the Visitor pattern or large if-else chains far more concisely and type-safely. Modern Java has turned some GoF patterns into language features."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l289-mcq-category",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Decorator deseni hangi GoF kategorisine aittir?", "en": "Which GoF category does the Decorator pattern belong to?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yaratımsal (Creational)", "en": "Creational" } },
+        { "id": "b", "text": { "tr": "Yapısal (Structural)", "en": "Structural" } },
+        { "id": "c", "text": { "tr": "Davranışsal (Behavioral)", "en": "Behavioral" } },
+        { "id": "d", "text": { "tr": "Eşzamanlılık (Concurrency)", "en": "Concurrency" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Decorator, nesneleri sararak daha büyük yapılar oluşturduğu için yapısal bir desendir. Adapter, Facade ve Proxy de aynı kategoridedir. (Concurrency, GoF'un üç kategorisinden biri değildir.)", "en": "Decorator composes objects by wrapping them into larger structures, so it is a structural pattern. Adapter, Facade and Proxy are in the same category. (Concurrency is not one of the three GoF categories.)" }
+    },
+    {
+      "id": "l289-mcq-strategy",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki standart kütüphane tiplerinden hangisi, Strategy deseninin en doğrudan örneğidir?", "en": "Which of these standard-library types is the most direct example of the Strategy pattern?" },
+      "code": "names.sort( ??? );",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Comparator", "en": "Comparator" } },
+        { "id": "b", "text": { "tr": "ArrayList", "en": "ArrayList" } },
+        { "id": "c", "text": { "tr": "StringBuilder", "en": "StringBuilder" } },
+        { "id": "d", "text": { "tr": "Optional", "en": "Optional" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Comparator, değiştirilebilir bir karşılaştırma algoritmasını kapsülleyen bir fonksiyonel arayüzdür; sort'a farklı Comparator'lar geçerek sıralama stratejisini çalışma anında değiştirirsin. Bu tam olarak Strategy desenidir.", "en": "A Comparator is a functional interface that encapsulates an interchangeable comparison algorithm; by passing different Comparators to sort you swap the sorting strategy at runtime. That is exactly the Strategy pattern." }
+    },
+    {
+      "id": "l289-predict-decorator",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu Decorator zinciri ne yazdırır?", "en": "What does this Decorator chain print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    interface Coffee { int cost(); }\n    record Espresso() implements Coffee { public int cost() { return 30; } }\n    record WithMilk(Coffee base) implements Coffee {\n        public int cost() { return base.cost() + 10; }\n    }\n    record WithSugar(Coffee base) implements Coffee {\n        public int cost() { return base.cost() + 5; }\n    }\n    public static void main(String[] args) {\n        Coffee order = new WithSugar(new WithMilk(new Espresso()));\n        System.out.println(order.cost());\n    }\n}",
+      "expected": "45",
+      "explanation": { "tr": "Espresso 30 döndürür; WithMilk onu sarıp +10 ekler (40); WithSugar de onu sarıp +5 ekler (45). Her dekoratör, sarmaladığı nesnenin cost() değerine kendi katkısını ekler.", "en": "Espresso returns 30; WithMilk wraps it and adds +10 (40); WithSugar wraps that and adds +5 (45). Each decorator adds its own contribution on top of the wrapped object's cost()." }
+    },
+    {
+      "id": "l289-order-observer",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Observer deseninin tipik akışını doğru sıraya koy.", "en": "Put the typical flow of the Observer pattern in the correct order." },
+      "lines": [
+        { "id": "o1", "text": "Subject (özne) bir gözlemci listesi tutar" },
+        { "id": "o2", "text": "Gözlemciler subscribe() ile kaydolur" },
+        { "id": "o3", "text": "Subject'in durumu değişir (örn. setPrice)" },
+        { "id": "o4", "text": "Subject kayıtlı tüm gözlemcilere haber verir" },
+        { "id": "o5", "text": "Her gözlemci yeni duruma tepki verir" }
+      ],
+      "correctOrder": ["o1", "o2", "o3", "o4", "o5"],
+      "explanation": { "tr": "Önce özne dinleyici listesini tutar, gözlemciler kaydolur, sonra bir durum değişikliği tetiklenir, özne herkese haber verir ve her gözlemci kendi tepkisini verir. Bu gevşek bağlı yayın/abone akışıdır.", "en": "First the subject holds a listener list, observers register, then a state change is triggered, the subject notifies everyone, and each observer reacts. This is the loosely coupled publish/subscribe flow." }
+    },
+    {
+      "id": "l289-fix-adapter",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu Adapter, hedef Logger arayüzünü uygulamak istiyor ama derlenmiyor. Hangi düzeltme doğru?", "en": "This Adapter wants to implement the target Logger interface but won't compile. Which fix is correct?" },
+      "code": "interface Logger { void log(String msg); }\n\nclass FileApi { void writeLine(String s) { /* ... */ } }\n\nclass FileLoggerAdapter implements Logger {\n    private final FileApi api;\n    FileLoggerAdapter(FileApi api) { this.api = api; }\n    // BUG: hedef metot 'log' uygulanmadı, sadece eski metot çağrılıyor\n    void writeLine(String msg) { api.writeLine(msg); }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public void log(String msg) { api.writeLine(msg); }", "en": "public void log(String msg) { api.writeLine(msg); }" } },
+        { "id": "b", "text": { "tr": "public void writeLine(String msg) { api.log(msg); }", "en": "public void writeLine(String msg) { api.log(msg); }" } },
+        { "id": "c", "text": { "tr": "private void log(String msg) { api.writeLine(msg); }", "en": "private void log(String msg) { api.writeLine(msg); }" } },
+        { "id": "d", "text": { "tr": "public String log() { return api.toString(); }", "en": "public String log() { return api.toString(); }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Adapter, hedef arayüzün (Logger) log(String) metodunu uygulamalı ve çağrıyı sarmaladığı nesnenin (FileApi) writeLine metoduna yönlendirmelidir. Arayüz metotları public olmalıdır; private (c) onu uygulamış sayılmaz, imza uyuşmazlığı (b, d) da olmaz.", "en": "The adapter must implement the target interface's log(String) method and route the call to the wrapped object's (FileApi) writeLine. Interface methods must be public; private (c) does not implement it, and a mismatched signature (b, d) does not either." }
+    },
+    {
+      "id": "l289-code-strategy",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Strategy desenini uygula: apply, verilen IntBinaryOperator stratejisini iki sayıya uygulayıp sonucu döndürsün. Böylece toplama, çarpma gibi farklı stratejiler çalışma anında geçilebilir.", "en": "Implement the Strategy pattern: apply should run the given IntBinaryOperator strategy on two numbers and return the result, so different strategies (add, multiply, ...) can be passed at runtime." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.IntBinaryOperator;\n\npublic class Solution {\n    // strateji (IntBinaryOperator) bir parametre olarak gelir ve a,b'ye uygulanır\n    public static int apply(int a, int b, IntBinaryOperator strategy) {\n        // TODO: stratejiyi a ve b üzerine uygula ve sonucu döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.function.IntBinaryOperator;\n\npublic class Solution {\n    public static int apply(int a, int b, IntBinaryOperator strategy) {\n        return strategy.applyAsInt(a, b);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.function.IntBinaryOperator;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void addStrategy() {\n        assertEquals(7, Solution.apply(3, 4, (x, y) -> x + y));\n    }\n    @Test\n    void multiplyStrategy() {\n        assertEquals(12, Solution.apply(3, 4, (x, y) -> x * y));\n    }\n    @Test\n    void maxStrategy() {\n        assertEquals(9, Solution.apply(9, 2, Math::max));\n    }\n}\n",
+      "hint": { "tr": "IntBinaryOperator'ın tek soyut metodu applyAsInt(int, int)'tir. Stratejiyi bu metotla çağır.", "en": "IntBinaryOperator's single abstract method is applyAsInt(int, int). Invoke the strategy with it." },
+      "explanation": { "tr": "Strateji bir fonksiyonel arayüz (IntBinaryOperator) olarak parametreyle gelir; apply yalnızca strategy.applyAsInt(a, b) çağrısını döndürür. Algoritmayı seçmek çağırana kalır — lambda'larla Strategy deseni ayrı sınıf gerektirmez.", "en": "The strategy arrives as a functional-interface parameter (IntBinaryOperator); apply simply returns strategy.applyAsInt(a, b). Choosing the algorithm is left to the caller — with lambdas, the Strategy pattern needs no separate class." }
+    }
+  ]
+}

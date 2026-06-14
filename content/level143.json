@@ -1,0 +1,113 @@
+{
+  "id": 143,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "teeing collector'ının bir akışı tek geçişte iki downstream collector'a beslediğini açıklamak", "en": "Explain how the teeing collector feeds a stream through two downstream collectors in a single pass" },
+    { "tr": "İki kısmi sonucu birleştiren merger fonksiyonunu doğru yazmak", "en": "Write the merger function that combines the two partial results correctly" },
+    { "tr": "teeing kullanmanın akışı iki kez işlemekten ne zaman daha iyi olduğunu bilmek", "en": "Know when teeing beats processing the stream twice" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "teeing Nedir?", "en": "What Is teeing?" },
+      "body": {
+        "tr": "Bazen aynı akıştan **iki ayrı sonuç** üretmek istersin: örneğin hem toplam hem adet, ya da hem en küçük hem en büyük. Klasik yol akışı iki kez tüketmek ya da ham bir `reduce` yazmaktır. Java 12 ile gelen **`Collectors.teeing`** bunu tek geçişte yapar.\n\nİsmi İngilizce \"T\" boru bağlantısından (tee) gelir: gelen her eleman çatallanıp **iki downstream collector'a aynı anda** gönderilir; akış bittiğinde iki kısmi sonuç bir **merger** fonksiyonuyla birleştirilir.\n\n```java\nstatic <T, R1, R2, R> Collector<T, ?, R> teeing(\n    Collector<? super T, ?, R1> downstream1,\n    Collector<? super T, ?, R2> downstream2,\n    BiFunction<? super R1, ? super R2, R> merger)\n```\n\nÜç argüman vardır: birinci collector, ikinci collector ve ikisinin sonuçlarını tek bir değere birleştiren `BiFunction`.\n\n> [!note] `teeing` Java 12'de eklendi. İmza `java.util.stream.Collectors` içindedir ve genelde `collect(...)` içinde statik import ile kullanılır.",
+        "en": "Sometimes you want **two separate results** from the same stream: say both a sum and a count, or both the minimum and the maximum. The classic approach is to consume the stream twice or hand-write a raw `reduce`. **`Collectors.teeing`**, added in Java 12, does it in a single pass.\n\nThe name comes from a plumbing \"tee\" joint: every incoming element is forked and sent to **two downstream collectors at the same time**; when the stream ends, the two partial results are combined by a **merger** function.\n\n```java\nstatic <T, R1, R2, R> Collector<T, ?, R> teeing(\n    Collector<? super T, ?, R1> downstream1,\n    Collector<? super T, ?, R2> downstream2,\n    BiFunction<? super R1, ? super R2, R> merger)\n```\n\nThere are three arguments: the first collector, the second collector, and a `BiFunction` that merges their two results into a single value.\n\n> [!note] `teeing` was added in Java 12. The signature lives in `java.util.stream.Collectors` and is usually used inside `collect(...)` via a static import."
+      }
+    },
+    {
+      "heading": { "tr": "Klasik Örnek: Ortalama", "en": "The Classic Example: Average" },
+      "body": {
+        "tr": "Kanonik örnek bir ortalama hesaplamaktır. Ortalama = toplam / adet, yani **iki toplulaştırma** gerekir. Akışı iki kez gezmek yerine `teeing` ile her ikisini tek geçişte topla, sonra bölme yap:\n\n```java\nimport static java.util.stream.Collectors.*;\n\nList<Integer> nums = List.of(10, 20, 30, 40);\n\ndouble avg = nums.stream().collect(teeing(\n    summingDouble(n -> n),   // downstream1 -> 100.0\n    counting(),              // downstream2 -> 4\n    (sum, count) -> sum / count   // merger -> 25.0\n));\n// avg == 25.0\n```\n\nMerger her zaman **en sonda bir kez** çağrılır; sum ve count zaten tamamlanmış kısmi sonuçlardır. Sonucu bir record'a paketlemek de çok yaygındır:\n\n```java\nrecord MinMax(int min, int max) {}\n\nMinMax mm = Stream.of(3, 7, 1, 9, 4).collect(teeing(\n    minBy(Integer::compareTo),   // Optional<Integer>\n    maxBy(Integer::compareTo),   // Optional<Integer>\n    (lo, hi) -> new MinMax(lo.orElseThrow(), hi.orElseThrow())\n));\n// mm == MinMax[min=1, max=9]\n```\n\n> [!tip] İki downstream collector'ın tipi birbirinden bağımsız olabilir (`R1` ve `R2` farklı tipler). Merger imzayı bir araya getiren yerdir; orada kısmi tipleri uyumlu hale getirirsin.",
+        "en": "The canonical example is computing an average. Average = sum / count, so you need **two aggregations**. Instead of traversing the stream twice, use `teeing` to accumulate both in a single pass, then divide:\n\n```java\nimport static java.util.stream.Collectors.*;\n\nList<Integer> nums = List.of(10, 20, 30, 40);\n\ndouble avg = nums.stream().collect(teeing(\n    summingDouble(n -> n),   // downstream1 -> 100.0\n    counting(),              // downstream2 -> 4\n    (sum, count) -> sum / count   // merger -> 25.0\n));\n// avg == 25.0\n```\n\nThe merger is always called **exactly once at the very end**; sum and count are already-finished partial results. Packaging the result into a record is also very common:\n\n```java\nrecord MinMax(int min, int max) {}\n\nMinMax mm = Stream.of(3, 7, 1, 9, 4).collect(teeing(\n    minBy(Integer::compareTo),   // Optional<Integer>\n    maxBy(Integer::compareTo),   // Optional<Integer>\n    (lo, hi) -> new MinMax(lo.orElseThrow(), hi.orElseThrow())\n));\n// mm == MinMax[min=1, max=9]\n```\n\n> [!tip] The two downstream collectors can have unrelated types (`R1` and `R2` may differ). The merger is where the signatures meet; that is where you reconcile the partial types."
+      }
+    },
+    {
+      "heading": { "tr": "Ne Zaman (ve Ne Zaman Değil)", "en": "When To Use It (And When Not)" },
+      "body": {
+        "tr": "`teeing` her şeyin çekici değildir. Doğru kullanım senaryosu: **aynı elemanlardan iki bağımsız özet** çıkarıp sonra birleştirmek.\n\n- **İyi:** toplam + adet → ortalama; min + max → aralık; eşleşen + eşleşmeyen sayıları; bir liste + onun istatistikleri.\n- **Kaçın:** Tek bir özet yetiyorsa düz collector kullan. Üç veya daha fazla sonuç istiyorsan iç içe `teeing` okunaksız olur; ya record'a bir `Collector` zinciri kur ya da `summarizingInt`/`summaryStatistics` gibi hazır araçları seç.\n\nÖnemli bir incelik: downstream collector'lar **kısa devre yapan** (short-circuiting) tipte ise (örneğin `reducing` ile erken bitiş) `teeing` bunları desteklemez; tüm akış gezilir.\n\n```java\n// Tek geçişte hem ham veri hem özet:\nrecord Report(List<Integer> data, IntSummaryStatistics stats) {}\n\nReport r = IntStream.rangeClosed(1, 5).boxed().collect(teeing(\n    toList(),\n    summarizingInt(Integer::intValue),\n    Report::new\n));\n```\n\n> [!warn] Merger fonksiyonunda iki kısmi sonucu **karıştırma**: birinci argüman her zaman `downstream1`'in, ikinci argüman `downstream2`'nin sonucudur. Sırayı ters çevirirsen sessizce yanlış değer alırsın.\n\n> [!tip] `teeing`'i `groupingBy` veya `partitioningBy` içinde downstream olarak da kullanabilirsin; böylece her grup için aynı anda iki özet hesaplanır.",
+        "en": "`teeing` is not a hammer for every nail. The right use case is extracting **two independent summaries from the same elements** and then combining them.\n\n- **Good:** sum + count → average; min + max → range; matched + unmatched counts; a list plus its statistics.\n- **Avoid:** If one summary is enough, use a plain collector. If you want three or more results, nested `teeing` becomes unreadable; instead build a `Collector` chain into a record, or reach for ready-made tools like `summarizingInt`/`summaryStatistics`.\n\nOne important subtlety: if the downstream collectors are **short-circuiting** (e.g. early termination via `reducing`), `teeing` does not propagate that; the whole stream is traversed.\n\n```java\n// Both the raw data and a summary in a single pass:\nrecord Report(List<Integer> data, IntSummaryStatistics stats) {}\n\nReport r = IntStream.rangeClosed(1, 5).boxed().collect(teeing(\n    toList(),\n    summarizingInt(Integer::intValue),\n    Report::new\n));\n```\n\n> [!warn] Do not **swap** the two partial results in the merger: the first argument is always `downstream1`'s result and the second is `downstream2`'s. Reverse the order and you silently get the wrong value.\n\n> [!tip] You can also use `teeing` as a downstream inside `groupingBy` or `partitioningBy`, so each group computes two summaries at once."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l143-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Collectors.teeing kaç argüman alır ve son argüman nedir?", "en": "How many arguments does Collectors.teeing take, and what is the last one?" },
+      "options": [
+        { "id": "a", "text": { "tr": "2 argüman: iki downstream collector", "en": "2 arguments: two downstream collectors" } },
+        { "id": "b", "text": { "tr": "3 argüman: iki downstream collector ve sonuçları birleştiren bir BiFunction (merger)", "en": "3 arguments: two downstream collectors and a BiFunction (merger) that combines the results" } },
+        { "id": "c", "text": { "tr": "3 argüman: bir collector, bir Predicate ve bir Comparator", "en": "3 arguments: a collector, a Predicate and a Comparator" } },
+        { "id": "d", "text": { "tr": "4 argüman: supplier, accumulator, combiner, finisher", "en": "4 arguments: supplier, accumulator, combiner, finisher" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "teeing(downstream1, downstream2, merger) imzasını alır. Her eleman iki collector'a beslenir; akış bitince merger iki kısmi sonucu tek değere birleştirir.", "en": "teeing takes (downstream1, downstream2, merger). Each element is fed to both collectors; when the stream ends, the merger combines the two partial results into one value." }
+    },
+    {
+      "id": "l143-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport static java.util.stream.Collectors.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(10, 20, 30, 40);\n        double avg = nums.stream().collect(teeing(\n            summingDouble(n -> n),\n            counting(),\n            (sum, count) -> sum / count\n        ));\n        System.out.println(avg);\n    }\n}\n",
+      "expected": "25.0",
+      "hint": { "tr": "summingDouble toplamı, counting eleman sayısını verir; merger bunları böler.", "en": "summingDouble gives the total, counting gives the element count; the merger divides them." },
+      "explanation": { "tr": "Toplam 100.0, adet 4. Merger 100.0 / 4 = 25.0 hesaplar. count bir long olsa da double'a yükseltildiği için sonuç 25.0 yazılır.", "en": "The sum is 100.0 and the count is 4. The merger computes 100.0 / 4 = 25.0. Even though count is a long, it is promoted to double, so 25.0 is printed." }
+    },
+    {
+      "id": "l143-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir akıştan aynı anda min ve max bulan teeing çağrısını tamamla.", "en": "Complete the teeing call that finds both the min and the max from one stream." },
+      "code": "var result = Stream.of(3, 7, 1, 9).collect(teeing(\n    {{0}}(Integer::compareTo),\n    {{1}}(Integer::compareTo),\n    (lo, hi) -> new int[]{ lo.orElseThrow(), hi.orElseThrow() }\n));",
+      "blanks": [
+        { "accepted": ["minBy"], "width": 8 },
+        { "accepted": ["maxBy"], "width": 8 }
+      ],
+      "hint": { "tr": "Optional<Integer> döndüren iki collector: biri en küçüğü, diğeri en büyüğü bulur.", "en": "Two collectors that return Optional<Integer>: one finds the smallest, the other the largest." },
+      "explanation": { "tr": "minBy ve maxBy birer Comparator alıp Optional<Integer> döndürür. teeing ikisini tek geçişte çalıştırır; merger ikisini bir int dizisine paketler.", "en": "minBy and maxBy each take a Comparator and return Optional<Integer>. teeing runs both in a single pass; the merger packs them into an int array." }
+    },
+    {
+      "id": "l143-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod ortalamayı hesaplamak istiyor ama yanlış. Doğru düzeltmeyi seç.", "en": "This code wants to compute the average but is wrong. Pick the correct fix." },
+      "code": "double avg = nums.stream().collect(teeing(\n    counting(),\n    summingDouble(n -> n),\n    (sum, count) -> sum / count\n));",
+      "options": [
+        { "id": "a", "text": { "tr": "Merger'ı değiştir: (count, sum) -> sum / count", "en": "Change the merger to: (count, sum) -> sum / count" } },
+        { "id": "b", "text": { "tr": "summingDouble yerine summingInt kullan", "en": "Use summingInt instead of summingDouble" } },
+        { "id": "c", "text": { "tr": "Üçüncü argümanı tamamen kaldır", "en": "Remove the third argument entirely" } },
+        { "id": "d", "text": { "tr": "teeing yerine iki ayrı collect çağrısı yap", "en": "Replace teeing with two separate collect calls" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Merger'ın ilk argümanı her zaman downstream1'in sonucudur. Burada downstream1 counting(), yani ilk parametre count, ikincisi sum'dır. Doğrusu (count, sum) -> sum / count olmalı; aksi halde parametre adları değerlerle ters eşleşir.", "en": "The merger's first argument is always downstream1's result. Here downstream1 is counting(), so the first parameter is the count and the second is the sum. The correct form is (count, sum) -> sum / count; otherwise the parameter names map to the wrong values." }
+    },
+    {
+      "id": "l143-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir teeing collector'ının çalışma adımlarını mantıksal sıraya koy.", "en": "Put the execution steps of a teeing collector in logical order." },
+      "lines": [
+        { "id": "t1", "text": "Akıştan bir eleman gelir" },
+        { "id": "t2", "text": "Eleman çatallanır ve iki downstream collector'a aynı anda beslenir" },
+        { "id": "t3", "text": "Akıştaki tüm elemanlar tükenir, her collector kendi kısmi sonucunu üretir" },
+        { "id": "t4", "text": "Merger iki kısmi sonucu alıp tek bir değere birleştirir" }
+      ],
+      "correctOrder": ["t1", "t2", "t3", "t4"],
+      "explanation": { "tr": "Her eleman iki collector'a paralel beslenir; akış bitince iki kısmi sonuç oluşur; en sonda merger bir kez çağrılarak bunları birleştirir.", "en": "Each element is fed to both collectors in parallel; when the stream ends, two partial results exist; finally the merger is called once to combine them." }
+    },
+    {
+      "id": "l143-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "teeing kullanarak bir int dizisinin elemanlarının (adet, toplam) bilgisini saran bir record döndüren analyze metodunu tamamla.", "en": "Using teeing, complete the analyze method that returns a record holding the (count, sum) of an int array's elements." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Arrays;\nimport static java.util.stream.Collectors.*;\n\npublic class Solution {\n    public record Stats(long count, long sum) {}\n\n    public static Stats analyze(int[] values) {\n        // TODO: tek geçişte hem adedi hem toplamı topla ve bir Stats döndür\n        return Arrays.stream(values).boxed().collect(teeing(\n            null,\n            null,\n            null\n        ));\n    }\n}\n",
+      "solution": "import java.util.Arrays;\nimport static java.util.stream.Collectors.*;\n\npublic class Solution {\n    public record Stats(long count, long sum) {}\n\n    public static Stats analyze(int[] values) {\n        return Arrays.stream(values).boxed().collect(teeing(\n            counting(),\n            summingLong(Integer::longValue),\n            (count, sum) -> new Stats(count, sum)\n        ));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsAndSums() {\n        Solution.Stats s = Solution.analyze(new int[]{10, 20, 30, 40});\n        assertEquals(4L, s.count());\n        assertEquals(100L, s.sum());\n    }\n\n    @Test\n    void handlesEmpty() {\n        Solution.Stats s = Solution.analyze(new int[]{});\n        assertEquals(0L, s.count());\n        assertEquals(0L, s.sum());\n    }\n\n    @Test\n    void singleElement() {\n        Solution.Stats s = Solution.analyze(new int[]{7});\n        assertEquals(1L, s.count());\n        assertEquals(7L, s.sum());\n    }\n}\n",
+      "hint": { "tr": "downstream1 için counting(), downstream2 için summingLong(Integer::longValue) kullan; merger ikisini Stats'a sarsın.", "en": "Use counting() for downstream1 and summingLong(Integer::longValue) for downstream2; the merger wraps both in a Stats." },
+      "explanation": { "tr": "counting() long bir adet, summingLong long bir toplam üretir. teeing ikisini tek geçişte hesaplar ve merger bunları bir Stats record'una paketler. Boş dizide adet 0, toplam 0 olur.", "en": "counting() yields a long count and summingLong yields a long sum. teeing computes both in one pass and the merger packs them into a Stats record. For an empty array the count is 0 and the sum is 0." }
+    }
+  ]
+}

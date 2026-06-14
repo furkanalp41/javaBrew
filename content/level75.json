@@ -1,0 +1,116 @@
+{
+  "id": 75,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Joker karakterlerin (? extends, ? super) neden gerektiğini ve değişmezlik (invariance) sorununu açıklayabilmek", "en": "Explain why wildcards (? extends, ? super) exist and the invariance problem they solve" },
+    { "tr": "PECS kuralını (Producer Extends, Consumer Super) doğru biçimde uygulayabilmek", "en": "Correctly apply the PECS rule (Producer Extends, Consumer Super)" },
+    { "tr": "Sınırlı joker karakterli bir API imzasını tasarlayıp esnekliğini gerekçelendirmek", "en": "Design a bounded-wildcard API signature and justify its flexibility" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sorun: Generic'ler Değişmezdir", "en": "The Problem: Generics Are Invariant" },
+      "body": {
+        "tr": "Diziler **covariant**'tır: `Integer[]`, `Number[]` yerine geçebilir. Generic'ler ise **invariant** (değişmez) tasarlanmıştır: `List<Integer>`, `List<Number>`'ın alt tipi **değildir**, üst tip türleri birbirinden tamamen ayrıdır.\n\n```java\nList<Integer> ints = List.of(1, 2, 3);\nList<Number> nums = ints; // DERLENMEZ: tip uyuşmazlığı\n```\n\nBu kasıtlıdır. Eğer izin verilseydi tip güvenliği bozulurdu:\n\n```java\nList<Number> nums = ints;   // varsayalım izinli olsun\nnums.add(3.14);             // List<Integer>'a Double eklenirdi!\nInteger i = ints.get(1);    // patlardı (ClassCastException)\n```\n\nİnvariance güvenlidir ama **katıdır**. Sadece `Number` tüketen bir metot yazdığında, `List<Integer>` veya `List<Double>` geçirememek can sıkıcıdır. İşte joker karakterler tam da bu esnekliği güvenli biçimde geri kazandırır.\n\n> [!note] `?` tek başına \"sınırsız joker karakter\"dir: `List<?>` = \"bilinmeyen bir tipin listesi\". Buna `null` dışında hiçbir şey **ekleyemezsin**, ama her elemanı `Object` olarak okuyabilirsin.",
+        "en": "Arrays are **covariant**: an `Integer[]` can stand in for a `Number[]`. Generics, by contrast, are deliberately **invariant**: `List<Integer>` is **not** a subtype of `List<Number>` — the two are unrelated parameterized types.\n\n```java\nList<Integer> ints = List.of(1, 2, 3);\nList<Number> nums = ints; // DOES NOT COMPILE: incompatible types\n```\n\nThis is intentional. If it were allowed, type safety would break:\n\n```java\nList<Number> nums = ints;   // suppose this were legal\nnums.add(3.14);             // would store a Double into a List<Integer>!\nInteger i = ints.get(1);    // would blow up (ClassCastException)\n```\n\nInvariance is safe but **rigid**. When you write a method that only consumes `Number`s, being unable to pass a `List<Integer>` or `List<Double>` is frustrating. Wildcards restore exactly that flexibility — safely.\n\n> [!note] `?` alone is the *unbounded wildcard*: `List<?>` means \"a list of some unknown type\". You may **not** add anything to it except `null`, but you can read every element as `Object`."
+      }
+    },
+    {
+      "heading": { "tr": "? extends ve ? super", "en": "? extends and ? super" },
+      "body": {
+        "tr": "İki tür **sınırlı joker karakter** vardır:\n\n| Joker | Anlamı | Yapabildiğin | Yapamadığın |\n|---|---|---|---|\n| `? extends E` | E veya E'nin **alt tipi** (üst sınır) | Eleman **okumak** (E olarak) | Eleman **eklemek** (null hariç) |\n| `? super E` | E veya E'nin **üst tipi** (alt sınır) | E (ve alt tipini) **eklemek** | Sadece `Object` olarak okumak |\n\n**`? extends E` — Üreticiler (Producers):** `List<? extends Number>` bir `List<Integer>`, `List<Double>` ya da `List<Number>` olabilir. Derleyici tam tipi bilmediği için **ekleme yapamazsın** (hangi alt tip olduğu belirsiz), ama her eleman kesinlikle bir `Number` olduğundan güvenle okuyabilirsin.\n\n```java\nList<? extends Number> src = List.of(1, 2, 3); // List<Integer> uygun\nNumber n = src.get(0);   // OK: okuma güvenli\n// src.add(4);           // DERLENMEZ: yazma güvensiz\n```\n\n**`? super E` — Tüketiciler (Consumers):** `List<? super Integer>` bir `List<Integer>`, `List<Number>` ya da `List<Object>` olabilir. Hepsi en az `Integer` tutabildiği için **güvenle `Integer` ekleyebilirsin**, ama okuduğunda elinde sadece `Object` olur.\n\n```java\nList<? super Integer> dst = new ArrayList<Number>();\ndst.add(42);             // OK: yazma güvenli\nObject o = dst.get(0);   // okuma yalnızca Object olarak\n```\n\n> [!tip] Hatırlatıcı: **extends → çıkış (out), oku**; **super → giriş (in), yaz**. Joseph Bloch buna \"Get and Put Principle\" da der.",
+        "en": "There are two kinds of **bounded wildcard**:\n\n| Wildcard | Meaning | You can | You cannot |\n|---|---|---|---|\n| `? extends E` | E or a **subtype** of E (upper bound) | **read** elements (as E) | **add** elements (except null) |\n| `? super E` | E or a **supertype** of E (lower bound) | **add** E (and subtypes) | read as anything but `Object` |\n\n**`? extends E` — producers:** a `List<? extends Number>` might really be a `List<Integer>`, `List<Double>`, or `List<Number>`. Because the compiler doesn't know the exact type, **you can't add** to it (which subtype would be safe?), but since every element is guaranteed to be a `Number`, you can read safely.\n\n```java\nList<? extends Number> src = List.of(1, 2, 3); // a List<Integer> fits\nNumber n = src.get(0);   // OK: reading is safe\n// src.add(4);           // DOES NOT COMPILE: writing is unsafe\n```\n\n**`? super E` — consumers:** a `List<? super Integer>` might be a `List<Integer>`, `List<Number>`, or `List<Object>`. Since all of them can hold at least an `Integer`, **you can safely add an `Integer`**, but reading gives you only an `Object`.\n\n```java\nList<? super Integer> dst = new ArrayList<Number>();\ndst.add(42);             // OK: writing is safe\nObject o = dst.get(0);   // reading only as Object\n```\n\n> [!tip] Mnemonic: **extends → out, read**; **super → in, write**. Bloch also calls this the \"Get and Put Principle\"."
+      }
+    },
+    {
+      "heading": { "tr": "PECS: Producer-Extends, Consumer-Super", "en": "PECS: Producer-Extends, Consumer-Super" },
+      "body": {
+        "tr": "Bir parametre hangi joker karakteri almalı? **PECS** kuralını uygula:\n\n- Parametre senin metoduna **veri üretiyorsa** (sen okuyorsan) → `? extends E`.\n- Parametre senin metodundan **veri tüketiyorsa** (sen yazıyorsan) → `? super E`.\n- Hem üretip hem tüketiyorsa joker kullanma; tam tipi (`E`) kullan.\n\nKlasik örnek bir `copy` metodudur: kaynaktan **okur** (üretici), hedefe **yazar** (tüketici):\n\n```java\npublic static <E> void copy(\n        List<? super E> dst,      // tüketici → super\n        List<? extends E> src) {  // üretici → extends\n    for (int i = 0; i < src.size(); i++) {\n        dst.set(i, src.get(i));\n    }\n}\n```\n\nBu imza sayesinde `copy(new ArrayList<Number>(), List.of(1, 2, 3))` gibi karışık tipli çağrılar derlenir — hâlbuki düz `List<E>` ile her ikisi de tam aynı tip olmak zorunda kalırdı.\n\nStandart kütüphane bunu her yerde kullanır. `Collections.max` imzasına bak:\n\n```java\npublic static <T extends Comparable<? super T>> T max(Collection<? extends T> coll)\n```\n\nKoleksiyon eleman **üretir** → `extends`. `Comparable<? super T>`, T'yi **tüketir** (karşılaştırır) → `super`. Bu sayede `T`'nin atalarından miras alınan bir `compareTo` de kabul edilir.\n\n> [!ej 31] Esnekliği en üst düzeye çıkarmak için **sınırlı joker karakterler (bounded wildcards) kullan**. PECS'i hatırla: üretici parametreler `extends`, tüketici parametreler `super` almalı. Dönüş tipinde joker karakter **kullanma** — bu, istemciyi de joker kullanmaya zorlar.\n\n> [!warn] Eğer bir tip parametresi imzada **yalnızca bir kez** geçiyorsa, onu sınırlı bir joker karakterle değiştir. Örn. `void swap(List<E> list, int i, int j)` yerine `void swap(List<?> list, int i, int j)` daha temizdir (gerekirse içeride özel bir yardımcı metotla yakalama/capture yaparsın).",
+        "en": "Which wildcard should a parameter take? Apply the **PECS** rule:\n\n- If a parameter **produces** data for your method (you read from it) → `? extends E`.\n- If a parameter **consumes** data from your method (you write to it) → `? super E`.\n- If it both produces and consumes, don't use a wildcard; use the exact type (`E`).\n\nThe classic example is a `copy` method: it **reads** from the source (a producer) and **writes** to the destination (a consumer):\n\n```java\npublic static <E> void copy(\n        List<? super E> dst,      // consumer → super\n        List<? extends E> src) {  // producer → extends\n    for (int i = 0; i < src.size(); i++) {\n        dst.set(i, src.get(i));\n    }\n}\n```\n\nThanks to this signature, mixed-type calls like `copy(new ArrayList<Number>(), List.of(1, 2, 3))` compile — whereas plain `List<E>` would force both lists to be the exact same type.\n\nThe standard library uses this everywhere. Look at the signature of `Collections.max`:\n\n```java\npublic static <T extends Comparable<? super T>> T max(Collection<? extends T> coll)\n```\n\nThe collection **produces** elements → `extends`. `Comparable<? super T>` **consumes** a T (it compares it) → `super`. This lets a `compareTo` inherited from a supertype of `T` be accepted too.\n\n> [!ej 31] **Use bounded wildcards** to maximize API flexibility. Remember PECS: producer parameters take `extends`, consumer parameters take `super`. Do **not** use wildcards in return types — doing so forces clients to use wildcards too.\n\n> [!warn] If a type parameter appears **only once** in a signature, replace it with a bounded wildcard. For example, prefer `void swap(List<?> list, int i, int j)` over `void swap(List<E> list, int i, int j)` (use a private helper to do the capture inside if needed)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l75-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "PECS kuralına göre, bir metoda veri sağlayan (üreten) bir parametre hangi joker karakteri almalıdır?", "en": "By the PECS rule, which wildcard should a parameter that supplies (produces) data to a method take?" },
+      "options": [
+        { "id": "a", "text": { "tr": "? super E", "en": "? super E" } },
+        { "id": "b", "text": { "tr": "? extends E", "en": "? extends E" } },
+        { "id": "c", "text": { "tr": "Sınırsız ?", "en": "Unbounded ?" } },
+        { "id": "d", "text": { "tr": "Joker yok, tam tip E", "en": "No wildcard, exact type E" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Producer-Extends: üretici (okuduğun) parametreler `? extends E` alır. Tüketici (yazdığın) parametreler ise `? super E` alır.", "en": "Producer-Extends: a producer parameter (one you read from) takes `? extends E`. A consumer parameter (one you write to) takes `? super E`." }
+    },
+    {
+      "id": "l75-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki kodda hangi satır DERLENMEZ?", "en": "Which line in the following code DOES NOT COMPILE?" },
+      "code": "List<? extends Number> nums = new ArrayList<Integer>();\nNumber n = nums.get(0);   // A\nnums.add(1);              // B\nObject o = nums.get(0);   // C\nint size = nums.size();   // D",
+      "options": [
+        { "id": "a", "text": { "tr": "A satırı", "en": "Line A" } },
+        { "id": "b", "text": { "tr": "B satırı", "en": "Line B" } },
+        { "id": "c", "text": { "tr": "C satırı", "en": "Line C" } },
+        { "id": "d", "text": { "tr": "D satırı", "en": "Line D" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`? extends Number` bir üreticidir: okuma güvenli (A, C, D çalışır) ama yazma güvensizdir. Derleyici gerçek alt tipi bilmediğinden `nums.add(1)` (B) reddedilir — liste aslında List<Long> olabilirdi.", "en": "`? extends Number` is a producer: reading is safe (A, C, D work) but writing is not. Since the compiler doesn't know the real subtype, `nums.add(1)` (B) is rejected — the list could actually be a List<Long>." }
+    },
+    {
+      "id": "l75-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? `? super Integer` ile tüketici bir listeye yazıyoruz.", "en": "What does this program print? We write into a consumer list with `? super Integer`." },
+      "code": "import java.util.*;\n\npublic class Main {\n    static void addNumbers(List<? super Integer> dst) {\n        for (int i = 1; i <= 3; i++) {\n            dst.add(i);\n        }\n    }\n\n    public static void main(String[] args) {\n        List<Number> nums = new ArrayList<>();\n        nums.add(0.5);\n        addNumbers(nums);\n        int sum = 0;\n        for (Object o : nums) {\n            if (o instanceof Integer i) {\n                sum += i;\n            }\n        }\n        System.out.println(\"size=\" + nums.size());\n        System.out.println(\"intSum=\" + sum);\n    }\n}",
+      "expected": "size=4\nintSum=6",
+      "hint": { "tr": "Liste başta 0.5 içeriyor, sonra 1, 2, 3 ekleniyor. Sadece Integer'lar toplanıyor.", "en": "The list starts with 0.5, then 1, 2, 3 are added. Only the Integers are summed." },
+      "explanation": { "tr": "`List<Number>`, `List<? super Integer>` için geçerli bir argümandır, böylece Integer eklenebilir. Listede 0.5, 1, 2, 3 olur (boyut 4); yalnızca Integer'lar toplanır: 1+2+3 = 6.", "en": "A `List<Number>` is a valid argument for `List<? super Integer>`, so Integers can be added. The list holds 0.5, 1, 2, 3 (size 4); only the Integers are summed: 1+2+3 = 6." }
+    },
+    {
+      "id": "l75-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu `pushAll` metodu, çağıranın yalnızca tam `Iterable<E>` geçmesine izin veriyor — `Iterable<Integer>` bir `Stack<Number>`'a aktarılamıyor. İmzayı PECS'e göre düzelt.", "en": "This `pushAll` method only lets the caller pass an exact `Iterable<E>` — an `Iterable<Integer>` can't feed a `Stack<Number>`. Fix the signature using PECS." },
+      "code": "public void pushAll(Iterable<E> src) {\n    for (E e : src) {\n        push(e);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public void pushAll(Iterable<? super E> src)", "en": "public void pushAll(Iterable<? super E> src)" } },
+        { "id": "b", "text": { "tr": "public void pushAll(Iterable<? extends E> src)", "en": "public void pushAll(Iterable<? extends E> src)" } },
+        { "id": "c", "text": { "tr": "public void pushAll(Iterable<?> src)", "en": "public void pushAll(Iterable<?> src)" } },
+        { "id": "d", "text": { "tr": "public void pushAll(Iterable<E extends Object> src)", "en": "public void pushAll(Iterable<E extends Object> src)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "`src` E elemanları ÜRETİR (döngüde okunuyor), o yüzden Producer-Extends: `Iterable<? extends E>`. Böylece `Stack<Number>` için `Iterable<Integer>` geçilebilir. `? super E` yanlış olurdu (tüketiciler için); `Iterable<?>` ise E olarak okumayı engellerdi.", "en": "`src` PRODUCES E elements (it's read in the loop), so Producer-Extends: `Iterable<? extends E>`. Now a `Stack<Number>` accepts an `Iterable<Integer>`. `? super E` would be wrong (that's for consumers); `Iterable<?>` would prevent reading elements as E." }
+    },
+    {
+      "id": "l75-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir koleksiyondan tüm elemanları başka bir koleksiyona aktaran `drainTo` imzasını PECS'e göre tamamla. `src` üretici, `dst` tüketicidir.", "en": "Complete the `drainTo` signature using PECS. `src` is a producer, `dst` is a consumer." },
+      "code": "static <E> void drainTo(\n        Collection<? {{0}} E> src,\n        Collection<? {{1}} E> dst) {\n    for (E e : src) dst.add(e);\n}",
+      "blanks": [
+        { "accepted": ["extends"], "width": 8 },
+        { "accepted": ["super"], "width": 8 }
+      ],
+      "hint": { "tr": "Producer-Extends, Consumer-Super. `src`'den okuyorsun, `dst`'ye yazıyorsun.", "en": "Producer-Extends, Consumer-Super. You read from `src` and write to `dst`." },
+      "explanation": { "tr": "`src` E üretir → `? extends E`; `dst` E tüketir → `? super E`. Bu, en esnek imzadır: kaynak E'nin alt tipi, hedef E'nin üst tipi olabilir.", "en": "`src` produces E → `? extends E`; `dst` consumes E → `? super E`. This is the most flexible signature: the source may be a subtype of E, the destination a supertype of E." }
+    },
+    {
+      "id": "l75-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "PECS'i kullanarak, bir kaynak listedeki tüm sayıların toplamını hesaplayan `sumOf` metodunu yaz. İmza, `List<Integer>`, `List<Double>` ya da `List<Number>` kabul edecek kadar esnek olmalı.", "en": "Using PECS, write a `sumOf` method that returns the sum of all numbers in a source list. The signature must be flexible enough to accept a `List<Integer>`, `List<Double>`, or `List<Number>`." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    // TODO: imzayı joker karakterle esnek yap ve toplamı double olarak döndür.\n    public static double sumOf(List<Number> src) {\n        return 0.0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static double sumOf(List<? extends Number> src) {\n        double total = 0.0;\n        for (Number n : src) {\n            total += n.doubleValue();\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.List;\n\nclass SolutionTest {\n    @Test\n    void sumsIntegers() {\n        assertEquals(6.0, Solution.sumOf(List.of(1, 2, 3)), 1e-9);\n    }\n\n    @Test\n    void sumsDoubles() {\n        assertEquals(4.5, Solution.sumOf(List.of(1.5, 3.0)), 1e-9);\n    }\n\n    @Test\n    void acceptsNumberList() {\n        List<Number> mixed = List.of(1, 2.5, 3L);\n        assertEquals(6.5, Solution.sumOf(mixed), 1e-9);\n    }\n\n    @Test\n    void emptyIsZero() {\n        assertEquals(0.0, Solution.sumOf(List.<Integer>of()), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "`src` yalnızca veri ÜRETİR (sen okursun), bu yüzden `List<? extends Number>` kullan ve her elemanın `doubleValue()`'sini topla.", "en": "`src` only PRODUCES data (you read from it), so use `List<? extends Number>` and sum each element's `doubleValue()`." },
+      "explanation": { "tr": "Parametre üretici olduğundan `List<? extends Number>` en esnek imzadır; böylece `List<Integer>`, `List<Double>` ve `List<Number>` hepsi kabul edilir. Her `Number`'ın `doubleValue()` metoduyla güvenle toplam alınır.", "en": "Because the parameter is a producer, `List<? extends Number>` is the most flexible signature; it accepts `List<Integer>`, `List<Double>`, and `List<Number>` alike. Each `Number`'s `doubleValue()` is summed safely." }
+    }
+  ]
+}

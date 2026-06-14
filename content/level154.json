@@ -1,0 +1,117 @@
+{
+  "id": 154,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "throw deyimiyle bir istisna nesnesi fırlatmayı öğrenmek", "en": "Learn to raise an exception object with the throw statement" },
+    { "tr": "throws yan tümcesiyle kontrollü istisnaları imzada bildirmek", "en": "Declare checked exceptions in a method signature with the throws clause" },
+    { "tr": "throw ile throws arasındaki farkı net biçimde ayırt etmek", "en": "Clearly distinguish throw from throws" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "throw: Bir İstisna Fırlatmak", "en": "throw: Raising an Exception" },
+      "body": {
+        "tr": "`throw` bir **deyimdir** (statement) ve tek bir istisna **nesnesi** fırlatır. Bir şeyin yanlış gittiğini fark ettiğinde, normal akışı durdurup hatayı yukarıya bildirmek için `throw` kullanırsın.\n\nFırlatılan değer `Throwable` (veya alt sınıfı) olmalıdır; tipik olarak bir `Exception` veya `RuntimeException` örneği oluşturup fırlatırsın:\n\n```java\nint withdraw(int balance, int amount) {\n    if (amount <= 0) {\n        throw new IllegalArgumentException(\"amount must be positive: \" + amount);\n    }\n    if (amount > balance) {\n        throw new IllegalStateException(\"insufficient funds\");\n    }\n    return balance - amount;\n}\n```\n\n`throw` çalıştığı anda metot **anında** sona erer; `throw`'dan sonraki kod çalışmaz. Akış, bu istisnayı yakalayan ilk `catch` bloğuna (ya da hiç yakalanmazsa JVM'e) sıçrar.\n\nEn sık kullanılan hazır istisnalar:\n\n| İstisna | Ne zaman | Tür |\n|---|---|---|\n| `IllegalArgumentException` | Geçersiz bağımsız değişken | unchecked |\n| `IllegalStateException` | Nesne yanlış durumda | unchecked |\n| `NullPointerException` | Beklenmeyen null | unchecked |\n| `ArithmeticException` | Örn. sıfıra bölme | unchecked |\n\n> [!tip] Hata mesajına soruna yol açan değeri ekle (`\"...: \" + amount`). İyi bir mesaj, hata ayıklarken stack trace'i kendi kendini açıklar hale getirir.",
+        "en": "`throw` is a **statement** and it raises a single exception **object**. When you detect that something has gone wrong, you use `throw` to stop the normal flow and report the error upward.\n\nThe thrown value must be a `Throwable` (or a subclass); typically you construct and throw an `Exception` or `RuntimeException` instance:\n\n```java\nint withdraw(int balance, int amount) {\n    if (amount <= 0) {\n        throw new IllegalArgumentException(\"amount must be positive: \" + amount);\n    }\n    if (amount > balance) {\n        throw new IllegalStateException(\"insufficient funds\");\n    }\n    return balance - amount;\n}\n```\n\nThe moment `throw` runs, the method ends **immediately**; code after the `throw` does not run. Control jumps to the first `catch` block that handles the exception (or to the JVM if nothing catches it).\n\nThe most commonly used built-in exceptions:\n\n| Exception | When | Kind |\n|---|---|---|\n| `IllegalArgumentException` | Invalid argument | unchecked |\n| `IllegalStateException` | Object in wrong state | unchecked |\n| `NullPointerException` | Unexpected null | unchecked |\n| `ArithmeticException` | E.g. divide by zero | unchecked |\n\n> [!tip] Put the offending value in the message (`\"...: \" + amount`). A good message makes the stack trace self-explanatory while debugging."
+      }
+    },
+    {
+      "heading": { "tr": "throws: İstisnayı Bildirmek", "en": "throws: Declaring an Exception" },
+      "body": {
+        "tr": "`throws` ise metot **imzasının** bir parçasıdır. \"Bu metot şu kontrollü (checked) istisnaları fırlatabilir; çağıran taraf bunlarla ilgilenmek zorunda\" der.\n\nKontrollü istisnaları (örneğin `IOException`) yakalamadığında, derleyici onları imzada bildirmeni **zorunlu** tutar. Aksi halde kod derlenmez:\n\n```java\nimport java.io.IOException;\n\nString readConfig() throws IOException {   // bildirim\n    if (!exists()) {\n        throw new IOException(\"config missing\"); // fırlatma\n    }\n    return load();\n}\n```\n\nBir metot birden çok kontrollü istisna bildirebilir; virgülle ayrılır: `throws IOException, SQLException`.\n\nÇağıran taraf iki seçeneğe sahiptir: ya istisnayı `try/catch` ile **yakalar**, ya da kendi imzasına da `throws` ekleyerek **yukarıya iletir**.\n\n```java\nvoid start() throws IOException {  // yukarıya iletir\n    String c = readConfig();\n}\n```\n\n> [!note] Kontrolsüz (unchecked) istisnaları (`RuntimeException` ve alt sınıfları) `throws` ile bildirmek zorunlu değildir; istersen belgeleme amaçlı yine de yazabilirsin ama derleyici aramaz.",
+        "en": "`throws`, on the other hand, is part of a method's **signature**. It says: \"this method may throw these checked exceptions; the caller must deal with them.\"\n\nWhen you do not catch a checked exception (such as `IOException`), the compiler **forces** you to declare it in the signature. Otherwise the code will not compile:\n\n```java\nimport java.io.IOException;\n\nString readConfig() throws IOException {   // declaration\n    if (!exists()) {\n        throw new IOException(\"config missing\"); // throwing\n    }\n    return load();\n}\n```\n\nA method can declare several checked exceptions, separated by commas: `throws IOException, SQLException`.\n\nThe caller then has two choices: either **catch** the exception with `try/catch`, or **propagate** it upward by adding `throws` to its own signature too.\n\n```java\nvoid start() throws IOException {  // propagates upward\n    String c = readConfig();\n}\n```\n\n> [!note] You are not required to declare unchecked exceptions (`RuntimeException` and its subclasses) with `throws`; you may still write them for documentation, but the compiler does not check for them."
+      }
+    },
+    {
+      "heading": { "tr": "throw vs throws ve Yaygın Tuzaklar", "en": "throw vs throws and Common Pitfalls" },
+      "body": {
+        "tr": "İki anahtar sözcük tek harf farkıyla ama tamamen farklı işlerle gelir:\n\n| | `throw` | `throws` |\n|---|---|---|\n| Türü | Deyim (statement) | İmza yan tümcesi |\n| İş | Bir istisna **nesnesini** fırlatır | İstisna **tiplerini** bildirir |\n| Nerede | Metot gövdesinde | Metot başlığında, `()` ile `{` arasında |\n| Sayı | Tek bir nesne | Virgülle birden fazla tip |\n\nBir argümanın null olmadığını doğrulamanın deyimsel yolu `Objects.requireNonNull`'dur; null ise sana hazır bir `NullPointerException` fırlatır:\n\n```java\nimport java.util.Objects;\n\nvoid setName(String name) {\n    this.name = Objects.requireNonNull(name, \"name\");\n}\n```\n\nDikkat edilecek noktalar:\n\n- `throw` yazıp **nesne oluşturmamak** hatadır: `throw IllegalStateException;` derlenmez — `throw new IllegalStateException();` olmalı.\n- `throw null;` derlenir ama çalışınca `NullPointerException` atar; bunu kasıtlı yapma.\n- Bir kontrollü istisnayı fırlatıp imzada bildirmemek **derleme hatasıdır**.\n\n> [!warn] `throw` her zaman akışı keser. Bu yüzden `if (x) throw ...; else return ...;` içindeki `else` çoğunlukla gereksizdir: `throw`'dan sonra zaten dönülür."
+,
+        "en": "The two keywords differ by a single letter yet do completely different jobs:\n\n| | `throw` | `throws` |\n|---|---|---|\n| Kind | Statement | Signature clause |\n| Job | Raises an exception **object** | Declares exception **types** |\n| Where | In the method body | In the method header, between `()` and `{` |\n| Count | A single object | Several types, comma-separated |\n\nThe idiomatic way to validate that an argument is not null is `Objects.requireNonNull`; if it is null it throws a ready-made `NullPointerException` for you:\n\n```java\nimport java.util.Objects;\n\nvoid setName(String name) {\n    this.name = Objects.requireNonNull(name, \"name\");\n}\n```\n\nThings to watch out for:\n\n- Writing `throw` without **creating an object** is an error: `throw IllegalStateException;` does not compile — it must be `throw new IllegalStateException();`.\n- `throw null;` compiles but throws a `NullPointerException` at runtime; do not do this on purpose.\n- Throwing a checked exception without declaring it in the signature is a **compile error**.\n\n> [!warn] `throw` always cuts off the flow. So the `else` in `if (x) throw ...; else return ...;` is usually unnecessary: after `throw` you already leave the method."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l154-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "throw ile throws arasındaki temel fark nedir?", "en": "What is the core difference between throw and throws?" },
+      "options": [
+        { "id": "a", "text": { "tr": "throw bir istisna nesnesi fırlatır; throws imzada istisna tiplerini bildirir", "en": "throw raises an exception object; throws declares exception types in the signature" } },
+        { "id": "b", "text": { "tr": "İkisi de aynıdır, sadece yazım farkıdır", "en": "They are the same, only a spelling difference" } },
+        { "id": "c", "text": { "tr": "throw imzada kullanılır; throws gövdede kullanılır", "en": "throw is used in the signature; throws is used in the body" } },
+        { "id": "d", "text": { "tr": "throws bir istisnayı yakalar; throw onu görmezden gelir", "en": "throws catches an exception; throw ignores it" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "throw bir deyimdir ve tek bir istisna nesnesini gövde içinde fırlatır. throws ise metot imzasının parçasıdır ve hangi kontrollü istisnaların fırlatılabileceğini bildirir.", "en": "throw is a statement that raises a single exception object inside the body. throws is part of the method signature and declares which checked exceptions may be thrown." }
+    },
+    {
+      "id": "l154-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static int half(int n) {\n        if (n % 2 != 0) {\n            throw new IllegalArgumentException(\"odd: \" + n);\n        }\n        return n / 2;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(half(10));\n        try {\n            System.out.println(half(7));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"caught: \" + e.getMessage());\n        }\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "5\ncaught: odd: 7\ndone",
+      "hint": { "tr": "half(7) throw'a girer; bu yüzden o println'in içindeki değer yazılmaz, catch devreye girer.", "en": "half(7) hits the throw, so the value inside that println is never printed; the catch runs instead." },
+      "explanation": { "tr": "half(10) çift olduğu için 5 döner ve yazılır. half(7) tek olduğu için throw çalışır; metot orada biter, dıştaki println değeri alamaz ve catch bloğu mesajı yakalar. Sonra akış normal devam eder ve done yazılır.", "en": "half(10) is even, so it returns 5 which is printed. half(7) is odd, so throw runs; the method ends there, the outer println never receives a value, and the catch block prints the message. Then flow continues normally and done is printed." }
+    },
+    {
+      "id": "l154-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot derlenmiyor. throw deyimini düzelt.", "en": "This method does not compile. Fix the throw statement." },
+      "code": "void check(int age) {\n    if (age < 0) {\n        throw IllegalArgumentException;\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "throw new IllegalArgumentException(\"age < 0\");", "en": "throw new IllegalArgumentException(\"age < 0\");" } },
+        { "id": "b", "text": { "tr": "throws IllegalArgumentException;", "en": "throws IllegalArgumentException;" } },
+        { "id": "c", "text": { "tr": "throw IllegalArgumentException();", "en": "throw IllegalArgumentException();" } },
+        { "id": "d", "text": { "tr": "catch IllegalArgumentException;", "en": "catch IllegalArgumentException;" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "throw bir nesne ister, tip adı değil. Bu yüzden new ile bir örnek oluşturmalısın: throw new IllegalArgumentException(...). throws bir bildirim sözcüğüdür (gövdeye konmaz) ve catch yakalama içindir.", "en": "throw needs an object, not a type name, so you must construct an instance with new: throw new IllegalArgumentException(...). throws is a declaration keyword (not placed in the body) and catch is for catching." }
+    },
+    {
+      "id": "l154-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: metot kontrollü IOException'ı bildirsin ve dosya yoksa onu fırlatsın.", "en": "Fill in the blanks: the method declares the checked IOException and throws it when the file is missing." },
+      "code": "String read(boolean exists) {{0}} IOException {\n    if (!exists) {\n        {{1}} new IOException(\"missing\");\n    }\n    return \"ok\";\n}",
+      "blanks": [
+        { "accepted": ["throws"], "width": 8 },
+        { "accepted": ["throw"], "width": 8 }
+      ],
+      "hint": { "tr": "İmzada bildirim için sonu 's' ile biten sözcük; gövdede fırlatma için 's' olmayan sözcük.", "en": "The word ending in 's' declares in the signature; the word without 's' throws in the body." },
+      "explanation": { "tr": "İmzada throws ile kontrollü IOException bildirilir; gövdede ise throw deyimiyle yeni bir IOException örneği fırlatılır. Kontrollü istisnayı bildirmeden fırlatmak derleme hatası verirdi.", "en": "throws declares the checked IOException in the signature; throw raises a new IOException instance in the body. Throwing a checked exception without declaring it would be a compile error." }
+    },
+    {
+      "id": "l154-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "age negatifse IllegalArgumentException fırlatan, değilse değeri kaydeden bir metot oluştur. Satırları sıraya koy.", "en": "Build a method that throws IllegalArgumentException when age is negative, otherwise stores the value. Order the lines." },
+      "lines": [
+        { "id": "l1", "text": "void setAge(int age) {" },
+        { "id": "l2", "text": "    if (age < 0) {" },
+        { "id": "l3", "text": "        throw new IllegalArgumentException(\"age: \" + age);" },
+        { "id": "l4", "text": "    }" },
+        { "id": "l5", "text": "    this.age = age;" },
+        { "id": "l6", "text": "}" }
+      ],
+      "correctOrder": ["l1", "l2", "l3", "l4", "l5", "l6"],
+      "explanation": { "tr": "Önce geçerlilik kontrolü yapılır; geçersizse throw ile metot anında biter. Geçerliyse if bloğu atlanır ve değer atanır. Bu, fail-fast doğrulama deseninin tipik biçimidir.", "en": "Validation comes first; if invalid, throw ends the method immediately. If valid, the if block is skipped and the value is assigned. This is the typical fail-fast validation pattern." }
+    },
+    {
+      "id": "l154-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "divide(a, b) metodunu tamamla: b sıfırsa \"divide by zero\" mesajıyla IllegalArgumentException fırlat, aksi halde a / b döndür.", "en": "Complete divide(a, b): if b is zero, throw an IllegalArgumentException with the message \"divide by zero\"; otherwise return a / b." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int divide(int a, int b) {\n        // TODO: b == 0 ise IllegalArgumentException(\"divide by zero\") fırlat\n        // TODO: aksi halde a / b döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int divide(int a, int b) {\n        if (b == 0) {\n            throw new IllegalArgumentException(\"divide by zero\");\n        }\n        return a / b;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void dividesNormally() {\n        assertEquals(4, Solution.divide(8, 2));\n    }\n\n    @Test\n    void throwsOnZero() {\n        IllegalArgumentException ex = assertThrows(\n            IllegalArgumentException.class, () -> Solution.divide(1, 0));\n        assertEquals(\"divide by zero\", ex.getMessage());\n    }\n}\n",
+      "hint": { "tr": "Önce b == 0 kontrolü yap ve throw new IllegalArgumentException(\"divide by zero\"); yaz. Sonra return a / b;", "en": "First check b == 0 and write throw new IllegalArgumentException(\"divide by zero\");. Then return a / b;" },
+      "explanation": { "tr": "Bağımsız değişkeni doğrulayıp geçersizse IllegalArgumentException fırlatmak, fail-fast tasarımın temelidir. IllegalArgumentException kontrolsüz olduğundan imzada throws ile bildirmeye gerek yoktur.", "en": "Validating the argument and throwing IllegalArgumentException when it is invalid is the heart of fail-fast design. Because IllegalArgumentException is unchecked, there is no need to declare it with throws in the signature." }
+    }
+  ]
+}

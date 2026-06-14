@@ -1,0 +1,115 @@
+{
+  "id": 274,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Maven yaşam döngüsündeki compile, test ve package fazlarını ve sıralarını açıklayabilmek", "en": "Explain the compile, test and package phases of the Maven lifecycle and their order" },
+    { "tr": "pom.xml içinde bir bağımlılığı koordinatları (groupId, artifactId, version) ve scope ile tanımlayabilmek", "en": "Declare a dependency in pom.xml with its coordinates (groupId, artifactId, version) and scope" },
+    { "tr": "Doğru Maven komutunu (compile, test, package, install) seçebilmek", "en": "Choose the right Maven command (compile, test, package, install)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Maven Nedir? Koordinatlar & Bağımlılıklar", "en": "What Is Maven? Coordinates & Dependencies" },
+      "body": {
+        "tr": "**Maven**, Java projelerini derleyen, test eden ve paketleyen bir **derleme aracı**dır. Tek bir kurallı yapılandırma dosyası kullanır: `pom.xml` (Project Object Model). Maven'in en güçlü yanı **bağımlılık yönetimi**dir: ihtiyacın olan kütüphaneleri tek tek indirmek yerine, koordinatlarını yazarsın; Maven onları (ve onların bağımlılıklarını) merkezi depodan indirir.\n\nHer artifact üç **koordinat** ile benzersiz biçimde adlandırılır:\n\n- **groupId** — kuruluş/proje ad alanı, ör. `com.google.guava`\n- **artifactId** — kütüphanenin adı, ör. `guava`\n- **version** — sürüm, ör. `33.0.0-jre`\n\n```xml\n<dependencies>\n  <dependency>\n    <groupId>com.google.guava</groupId>\n    <artifactId>guava</artifactId>\n    <version>33.0.0-jre</version>\n  </dependency>\n</dependencies>\n```\n\nMaven indirdiği jar'ları yerel depoda (`~/.m2/repository`) saklar; aynı sürüm bir daha indirilmez.\n\n> [!tip] `mvn dependency:tree` komutu, projenin tüm bağımlılık ağacını (dolaylı, yani *transitive* bağımlılıklar dahil) gösterir. Sürüm çakışmalarını teşhis etmek için en kullanışlı komuttur.",
+        "en": "**Maven** is a **build tool** that compiles, tests and packages Java projects. It uses a single, convention-driven configuration file: `pom.xml` (Project Object Model). Maven's killer feature is **dependency management**: instead of downloading each library you need by hand, you declare its coordinates and Maven fetches it (and its dependencies) from a central repository.\n\nEvery artifact is uniquely named by three **coordinates**:\n\n- **groupId** — the organization/project namespace, e.g. `com.google.guava`\n- **artifactId** — the library's name, e.g. `guava`\n- **version** — the version, e.g. `33.0.0-jre`\n\n```xml\n<dependencies>\n  <dependency>\n    <groupId>com.google.guava</groupId>\n    <artifactId>guava</artifactId>\n    <version>33.0.0-jre</version>\n  </dependency>\n</dependencies>\n```\n\nMaven stores downloaded jars in the local repository (`~/.m2/repository`); the same version is never downloaded twice.\n\n> [!tip] `mvn dependency:tree` prints the project's full dependency tree (including indirect, i.e. *transitive* dependencies). It is the most useful command for diagnosing version conflicts."
+      }
+    },
+    {
+      "heading": { "tr": "Bağımlılık Scope'ları", "en": "Dependency Scopes" },
+      "body": {
+        "tr": "Her bağımlılığın bir **scope**'u vardır; bu, bağımlılığın hangi *classpath*'lerde ve hangi yaşam döngüsü fazlarında görünür olacağını belirler. Scope yazmazsan varsayılan `compile`'dır.\n\n| Scope | Derleme classpath'i | Test classpath'i | Çalışma anı | Paketlenir mi? | Tipik örnek |\n|---|---|---|---|---|---|\n| `compile` (varsayılan) | ✅ | ✅ | ✅ | ✅ | Guava, Jackson |\n| `provided` | ✅ | ✅ | ❌ | ❌ | Servlet API |\n| `runtime` | ❌ | ✅ | ✅ | ✅ | JDBC sürücüsü |\n| `test` | ❌ | ✅ | ❌ | ❌ | JUnit, Mockito |\n\n`test` scope'lu bir bağımlılık yalnızca testleri derlerken ve çalıştırırken classpath'tedir; üretim jar'ına dahil edilmez. Bu yüzden JUnit'i her zaman `test` scope ile eklersin:\n\n```xml\n<dependency>\n  <groupId>org.junit.jupiter</groupId>\n  <artifactId>junit-jupiter</artifactId>\n  <version>5.10.2</version>\n  <scope>test</scope>\n</dependency>\n```\n\n> [!warn] Bir kütüphaneyi yanlışlıkla `test` scope ile eklersen, `src/main/java` altındaki kod onu **göremez** ve `mvn compile` derleme hatası verir. Üretim kodunda kullanılan her şey `compile` (veya `runtime`) olmalıdır.\n\n> [!note] `provided`, çalışma ortamının (ör. uygulama sunucusu) kütüphaneyi zaten sağladığı durumlar içindir; derlerken gerekir ama nihai jar'a konmaz.",
+        "en": "Every dependency has a **scope** that controls which *classpaths* and which lifecycle phases it is visible in. If you omit the scope, the default is `compile`.\n\n| Scope | Compile classpath | Test classpath | Runtime | Packaged? | Typical example |\n|---|---|---|---|---|---|\n| `compile` (default) | ✅ | ✅ | ✅ | ✅ | Guava, Jackson |\n| `provided` | ✅ | ✅ | ❌ | ❌ | Servlet API |\n| `runtime` | ❌ | ✅ | ✅ | ✅ | JDBC driver |\n| `test` | ❌ | ✅ | ❌ | ❌ | JUnit, Mockito |\n\nA `test`-scoped dependency is on the classpath only while compiling and running tests; it is not included in the production jar. That is why you always add JUnit with `test` scope:\n\n```xml\n<dependency>\n  <groupId>org.junit.jupiter</groupId>\n  <artifactId>junit-jupiter</artifactId>\n  <version>5.10.2</version>\n  <scope>test</scope>\n</dependency>\n```\n\n> [!warn] If you accidentally add a library with `test` scope, code under `src/main/java` **cannot see it** and `mvn compile` fails to compile. Anything used in production code must be `compile` (or `runtime`).\n\n> [!note] `provided` is for cases where the runtime environment (e.g. an application server) already supplies the library; you need it to compile but it is not put in the final jar."
+      }
+    },
+    {
+      "heading": { "tr": "Yaşam Döngüsü: compile → test → package", "en": "The Lifecycle: compile → test → package" },
+      "body": {
+        "tr": "Maven, fazlardan oluşan bir **yaşam döngüsü** (lifecycle) etrafında çalışır. Varsayılan (default) yaşam döngüsünün ana fazları sırasıyla şöyledir:\n\n```text\nvalidate → compile → test → package → verify → install → deploy\n```\n\nKritik kural: bir fazı çalıştırdığında, **ondan önce gelen tüm fazlar da çalışır**. Yani `mvn package` çalıştırdığında Maven önce `compile` ve `test` fazlarını da yürütür.\n\n| Komut | Ne yapar |\n|---|---|\n| `mvn compile` | `src/main/java`'yı derler → `target/classes` |\n| `mvn test` | Önce derler, sonra `src/test/java`'daki testleri çalıştırır |\n| `mvn package` | Derler, test eder, sonra jar/war üretir → `target/*.jar` |\n| `mvn verify` | package + entegrasyon testleri ve kontroller |\n| `mvn install` | jar'ı yerel depoya (`~/.m2`) kopyalar |\n| `mvn clean` | `target/` klasörünü siler (ayrı bir yaşam döngüsü) |\n\nTipik bir tam derleme komutu şudur:\n\n```bash\nmvn clean package\n```\n\nBu, önce `target/`'ı temizler (`clean`), sonra derler, test eder ve paketler.\n\n```text\nsrc/main/java   →  javac  →  target/classes\nsrc/test/java   →  javac  →  target/test-classes\ntest faz         →  testleri çalıştırır\npackage faz      →  target/myapp-1.0.0.jar\n```\n\n> [!tip] Testler başarısız olursa, varsayılan olarak `package` fazı **durur** ve jar üretilmez. \"Hızlı\" bir derleme için testleri atlamak istersen `mvn package -DskipTests` kullanabilirsin — ancak CI'da bunu yapma.\n\n> [!note] `mvn compile` ile `mvn test` arasındaki en sık karıştırılan nokta: `test`, üretim kodunu da derler (çünkü `compile` fazı `test` fazından önce gelir). Yani sadece üretim kodunu derlemek için ayrıca `test` çalıştırmana gerek yoktur.",
+        "en": "Maven runs around a **lifecycle** made of phases. The main phases of the default lifecycle, in order, are:\n\n```text\nvalidate → compile → test → package → verify → install → deploy\n```\n\nThe critical rule: when you run a phase, **every phase before it runs too**. So running `mvn package` makes Maven first execute the `compile` and `test` phases as well.\n\n| Command | What it does |\n|---|---|\n| `mvn compile` | compiles `src/main/java` → `target/classes` |\n| `mvn test` | compiles first, then runs the tests in `src/test/java` |\n| `mvn package` | compiles, tests, then builds the jar/war → `target/*.jar` |\n| `mvn verify` | package + integration tests and checks |\n| `mvn install` | copies the jar to the local repo (`~/.m2`) |\n| `mvn clean` | deletes the `target/` folder (a separate lifecycle) |\n\nA typical full build command is:\n\n```bash\nmvn clean package\n```\n\nThis first wipes `target/` (`clean`), then compiles, tests and packages.\n\n```text\nsrc/main/java   →  javac  →  target/classes\nsrc/test/java   →  javac  →  target/test-classes\ntest phase       →  runs the tests\npackage phase    →  target/myapp-1.0.0.jar\n```\n\n> [!tip] If tests fail, the `package` phase **stops** by default and no jar is produced. For a \"quick\" build you can skip tests with `mvn package -DskipTests` — but don't do that in CI.\n\n> [!note] The most commonly confused point between `mvn compile` and `mvn test`: `test` also compiles the production code (because the `compile` phase comes before the `test` phase). So you don't need to run `test` separately just to compile production code."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l274-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`mvn package` komutunu çalıştırdığında aşağıdakilerden hangisi olur?", "en": "What happens when you run `mvn package`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yalnızca jar üretir; derleme ve testler atlanır", "en": "Only builds the jar; compile and tests are skipped" } },
+        { "id": "b", "text": { "tr": "Önce compile ve test fazlarını çalıştırır, sonra jar üretir", "en": "Runs the compile and test phases first, then builds the jar" } },
+        { "id": "c", "text": { "tr": "Sadece bağımlılıkları indirir", "en": "Only downloads dependencies" } },
+        { "id": "d", "text": { "tr": "jar'ı doğrudan ~/.m2 yerel deposuna kopyalar", "en": "Copies the jar straight into the ~/.m2 local repository" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bir fazı çalıştırmak, ondan önceki tüm fazları da çalıştırır. `package`, `compile` ve `test` fazlarından sonra geldiği için Maven önce derler, test eder, ardından paketler. Yerel depoya kopyalamak `install` fazının işidir.", "en": "Running a phase runs all phases before it. Since `package` comes after `compile` and `test`, Maven first compiles, then tests, then packages. Copying into the local repo is the job of the `install` phase." }
+    },
+    {
+      "id": "l274-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "JUnit'i bir bağımlılık olarak eklerken hangi scope'u kullanmalısın?", "en": "Which scope should you use when adding JUnit as a dependency?" },
+      "options": [
+        { "id": "a", "text": { "tr": "<scope>compile</scope>", "en": "<scope>compile</scope>" } },
+        { "id": "b", "text": { "tr": "<scope>provided</scope>", "en": "<scope>provided</scope>" } },
+        { "id": "c", "text": { "tr": "<scope>test</scope>", "en": "<scope>test</scope>" } },
+        { "id": "d", "text": { "tr": "<scope>runtime</scope>", "en": "<scope>runtime</scope>" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "JUnit yalnızca testleri derlemek ve çalıştırmak için gerekir; üretim koduna veya nihai jar'a girmemelidir. `test` scope tam olarak bunu sağlar: yalnızca test classpath'inde bulunur.", "en": "JUnit is only needed to compile and run tests; it must not leak into production code or the final jar. The `test` scope does exactly this: it is present only on the test classpath." }
+    },
+    {
+      "id": "l274-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Maven varsayılan yaşam döngüsünün ana fazlarını doğru sıraya koy.", "en": "Put the main phases of Maven's default lifecycle in the correct order." },
+      "lines": [
+        { "id": "p1", "text": "validate" },
+        { "id": "p2", "text": "compile" },
+        { "id": "p3", "text": "test" },
+        { "id": "p4", "text": "package" },
+        { "id": "p5", "text": "install" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4", "p5"],
+      "explanation": { "tr": "Sıra: validate → compile → test → package → verify → install → deploy. Bir fazı tetiklemek, ondan önceki tüm fazları da çalıştırır.", "en": "The order is: validate → compile → test → package → verify → install → deploy. Triggering a phase also runs every phase before it." }
+    },
+    {
+      "id": "l274-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bu bağımlılık tanımındaki üç koordinat etiketinin değerini doldur. Sırasıyla ad alanı, kütüphane adı ve sürüm.", "en": "Fill in the values of the three coordinate tags in this dependency declaration: namespace, library name and version, in order." },
+      "code": "<dependency>\n  <groupId>{{0}}</groupId>\n  <artifactId>{{1}}</artifactId>\n  <version>{{2}}</version>\n</dependency>",
+      "blanks": [
+        { "accepted": ["com.google.guava"], "width": 18 },
+        { "accepted": ["guava"], "width": 10 },
+        { "accepted": ["33.0.0-jre"], "width": 12 }
+      ],
+      "hint": { "tr": "Sırasıyla: ad alanı, kütüphane adı, sürüm.", "en": "In order: namespace, library name, version." },
+      "explanation": { "tr": "Bir Maven artifact'i üç koordinatla benzersiz tanımlanır: groupId (ad alanı), artifactId (ad) ve version (sürüm). Bu üçlü genellikle `groupId:artifactId:version` (GAV) biçiminde yazılır.", "en": "A Maven artifact is uniquely identified by three coordinates: groupId (namespace), artifactId (name) and version. This triple is often written as `groupId:artifactId:version` (GAV)." }
+    },
+    {
+      "id": "l274-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program, bir bağımlılığın `compile`, `test` ve `package` fazlarında classpath'te olup olmadığını yazdırır. Çıktısı ne olur?", "en": "This program prints whether a dependency is on the classpath during the `compile`, `test` and `package` phases. What does it output?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    record Scope(String name, boolean compileCp, boolean testCp, boolean atRuntime) {}\n\n    public static void main(String[] args) {\n        List<Scope> scopes = List.of(\n            new Scope(\"compile\",  true,  true, true),\n            new Scope(\"provided\", true,  true, false),\n            new Scope(\"runtime\",  false, true, true),\n            new Scope(\"test\",     false, true, false)\n        );\n        for (Scope s : scopes) {\n            String packaged = s.atRuntime() ? \"yes\" : \"no\";\n            System.out.println(s.name() + \" -> packaged=\" + packaged);\n        }\n    }\n}",
+      "expected": "compile -> packaged=yes\nprovided -> packaged=no\nruntime -> packaged=yes\ntest -> packaged=no",
+      "hint": { "tr": "Bir bağımlılık ancak çalışma anında gerekiyorsa (compile veya runtime) nihai jar'a paketlenir.", "en": "A dependency is packaged into the final jar only if it is needed at runtime (compile or runtime)." },
+      "explanation": { "tr": "Bir bağımlılık nihai artifact'e yalnızca çalışma anında gerekiyorsa konur. `compile` ve `runtime` scope'ları çalışma anında bulunur, bu yüzden paketlenir; `provided` (sunucu sağlar) ve `test` (yalnızca testler için) ise çalışma anında bulunmaz ve paketlenmez. Kod bu kuralı `atRuntime` bayrağıyla uygular.", "en": "A dependency is put in the final artifact only if it is needed at runtime. The `compile` and `runtime` scopes are present at runtime, so they are packaged; `provided` (supplied by the server) and `test` (only for tests) are not present at runtime and are not packaged. The code applies this rule via the `atRuntime` flag." }
+    },
+    {
+      "id": "l274-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Maven sürüm karşılaştırmasının basitleştirilmiş bir halini yaz. `compare(a, b)` metodu, `\"major.minor.patch\"` biçimindeki iki sürümü karşılaştırsın: `a < b` ise negatif, `a == b` ise 0, `a > b` ise pozitif döndürsün. Karşılaştırma sayısal olmalı (\"2\" > \"10\" DEĞİL).", "en": "Write a simplified version of Maven version comparison. The `compare(a, b)` method compares two `\"major.minor.patch\"` versions: return negative if `a < b`, 0 if equal, positive if `a > b`. The comparison must be numeric (so NOT \"2\" > \"10\")." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int compare(String a, String b) {\n        // TODO: \"major.minor.patch\" sürümlerini sayısal olarak karşılaştır\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int compare(String a, String b) {\n        String[] pa = a.split(\"\\\\.\");\n        String[] pb = b.split(\"\\\\.\");\n        int n = Math.max(pa.length, pb.length);\n        for (int i = 0; i < n; i++) {\n            int va = i < pa.length ? Integer.parseInt(pa[i]) : 0;\n            int vb = i < pb.length ? Integer.parseInt(pb[i]) : 0;\n            if (va != vb) {\n                return Integer.compare(va, vb);\n            }\n        }\n        return 0;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void equalVersions() {\n        assertEquals(0, Solution.compare(\"1.2.3\", \"1.2.3\"));\n    }\n\n    @Test\n    void numericNotLexicographic() {\n        assertTrue(Solution.compare(\"1.10.0\", \"1.2.0\") > 0);\n        assertTrue(Solution.compare(\"1.2.0\", \"1.10.0\") < 0);\n    }\n\n    @Test\n    void majorBeatsMinor() {\n        assertTrue(Solution.compare(\"2.0.0\", \"1.9.9\") > 0);\n    }\n\n    @Test\n    void patchMatters() {\n        assertTrue(Solution.compare(\"1.0.1\", \"1.0.0\") > 0);\n    }\n}\n",
+      "hint": { "tr": "Sürümü '.' karakterinden böl (regex olduğu için \"\\\\.\"), her parçayı Integer.parseInt ile sayıya çevir ve parça parça karşılaştır.", "en": "Split the version on '.' (use \"\\\\.\" because it is a regex), parse each part with Integer.parseInt, and compare part by part." },
+      "explanation": { "tr": "Her sürümü `.` ile parçalara ayırıp her parçayı tamsayıya çevirerek soldan sağa karşılaştırırsın. İlk farklı parça sonucu belirler. `Integer.compare` ile sayısal karşılaştırma yaparsın; bu sayede \"10\" doğru biçimde \"2\"'den büyük kabul edilir — String karşılaştırması bunu yanlış yapardı.", "en": "You split each version on `.`, parse each part to an int, and compare left to right. The first differing part decides the result. Using `Integer.compare` gives a numeric comparison, so \"10\" is correctly greater than \"2\" — a String comparison would get this wrong." }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": 181,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Bir yarış durumunun (race condition) ne olduğunu ve neden paylaşılan değiştirilebilir durumdan kaynaklandığını açıklamak", "en": "Explain what a race condition is and why it stems from shared mutable state" },
+    { "tr": "count++ gibi bir işlemin neden atomik olmadığını (oku-değiştir-yaz) ve nasıl güncelleme kaybına yol açtığını anlamak", "en": "Understand why an operation like count++ is not atomic (read-modify-write) and how it causes lost updates" },
+    { "tr": "check-then-act ve read-modify-write yarışlarını tanıyıp atomik/senkronize alternatiflerle düzeltmek", "en": "Recognize check-then-act and read-modify-write races and fix them with atomic/synchronized alternatives" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Yarış Durumu Nedir?", "en": "What Is a Race Condition?" },
+      "body": {
+        "tr": "Bir **yarış durumu (race condition)**, bir programın doğruluğunun, birden çok iş parçacığının (thread) işlemlerinin **göreli zamanlamasına** bağlı kalmasıdır. İki thread aynı **paylaşılan değiştirilebilir durumu** (shared mutable state) koordinasyonsuzca okuyup yazdığında, sonuç hangi thread'in ne zaman çalıştığına göre değişir — bazen doğru, bazen yanlış çıkar.\n\nYarış için üç koşul birlikte gerekir:\n\n1. **Paylaşım** — birden çok thread aynı veriye erişir.\n2. **Değiştirilebilirlik** — verinin en az biri tarafından *yazıldığı*.\n3. **Koordinasyon eksikliği** — erişimler senkronize edilmemiş.\n\nÜçünden birini kaldırırsan yarış da ortadan kalkar. Örneğin veri **değişmez (immutable)** ise, ya da her thread **kendi kopyasıyla** çalışıyorsa yarış olmaz.\n\n> [!warn] Yarış durumları sinsidir: tek thread'li testlerde, hatta çok thread'li testlerin çoğunda bile asla görünmeyebilir. Yük altında, üretimde, en kötü anda patlarlar.",
+        "en": "A **race condition** is when a program's correctness depends on the **relative timing** of operations across multiple threads. When two threads read and write the same **shared mutable state** without coordination, the result depends on which thread runs when — sometimes correct, sometimes wrong.\n\nThree conditions must hold together for a race:\n\n1. **Sharing** — multiple threads access the same data.\n2. **Mutability** — at least one of them *writes* the data.\n3. **No coordination** — the accesses aren't synchronized.\n\nRemove any one of the three and the race disappears. For example, if the data is **immutable**, or each thread works on **its own copy**, there is no race.\n\n> [!warn] Race conditions are sneaky: they may never show up in single-threaded tests, or even in most multi-threaded test runs. They blow up under load, in production, at the worst possible moment."
+      }
+    },
+    {
+      "heading": { "tr": "count++ Neden Atomik Değildir?", "en": "Why count++ Is Not Atomic" },
+      "body": {
+        "tr": "En klasik yarış, masum görünen `count++` ifadesidir. Tek bir komut gibi görünür ama aslında **üç ayrı adımdır** (read-modify-write):\n\n```text\n1. count değerini OKU      (örneğin 7)\n2. okunan değeri 1 ARTIR   (7 -> 8)\n3. sonucu count'a YAZ      (count = 8)\n```\n\nİki thread bu üç adımı iç içe geçirebilir. İkisi de `count`'u 7 olarak okur, ikisi de 8 hesaplar, ikisi de 8 yazar. İki artış yapıldı ama `count` yalnızca 1 arttı — bir güncelleme **kayboldu (lost update)**.\n\n```java\nclass Counter {\n    private int count = 0;\n    void increment() { count++; }   // YARIŞ: oku-değiştir-yaz atomik değil\n    int get() { return count; }\n}\n```\n\nİki thread'in her biri `increment()`'i 100_000 kez çağırırsa, beklenen toplam 200_000'dir. Senkronizasyon olmadan neredeyse her zaman bundan **daha az** bir değer elde edersin — kaybolan güncellemeler yüzünden.\n\n> [!note] `count = count + 1`, `count += 1` ve `count++` üçü de aynı oku-değiştir-yaz tuzağına düşer. Sözdiziminin kısalığı, işlemi atomik yapmaz.",
+        "en": "The most classic race is the innocent-looking `count++`. It looks like a single instruction, but it is really **three separate steps** (read-modify-write):\n\n```text\n1. READ the value of count   (say 7)\n2. ADD 1 to the read value   (7 -> 8)\n3. WRITE the result to count  (count = 8)\n```\n\nTwo threads can interleave these three steps. Both read `count` as 7, both compute 8, both write 8. Two increments happened, yet `count` only rose by 1 — one update was **lost (a lost update)**.\n\n```java\nclass Counter {\n    private int count = 0;\n    void increment() { count++; }   // RACE: read-modify-write is not atomic\n    int get() { return count; }\n}\n```\n\nIf two threads each call `increment()` 100_000 times, the expected total is 200_000. Without synchronization you almost always get a value **less** than that — because of lost updates.\n\n> [!note] `count = count + 1`, `count += 1` and `count++` all fall into the same read-modify-write trap. A terse syntax does not make the operation atomic."
+      }
+    },
+    {
+      "heading": { "tr": "İki Klasik Yarış Kalıbı ve Çözümleri", "en": "Two Classic Race Patterns and Their Fixes" },
+      "body": {
+        "tr": "**1) Read-modify-write (oku-değiştir-yaz).** `count++` örneğindeki gibi, mevcut değere bağlı yeni bir değer yazarsın. Çözüm, bütün adımı **bölünmez (atomik)** hale getirmektir:\n\n```java\n// Çözüm A: atomik tip\nimport java.util.concurrent.atomic.AtomicInteger;\nAtomicInteger count = new AtomicInteger();\ncount.incrementAndGet();   // atomik oku-artır-yaz\n\n// Çözüm B: senkronize blok / metot\nsynchronized void increment() { count++; }\n```\n\n**2) Check-then-act (kontrol et, sonra davran).** Bir koşulu kontrol edip, ardından o koşulun hâlâ doğru olduğunu varsayarak davranırsın. Araya başka bir thread girerse varsayım çöker:\n\n```java\n// YARIŞ: kontrol ile atama arasında başka thread instance'ı kurabilir\nif (instance == null) {        // kontrol\n    instance = new Service();  // davran\n}\n```\n\nLazy-init, \"yoksa ekle\", dosya \"yoksa oluştur\" hep bu kalıptır. Çözüm yine kontrol ve eylemi tek bir atomik adımda birleştirmektir — örneğin `ConcurrentHashMap.putIfAbsent`/`computeIfAbsent` ya da senkronizasyon.\n\n| Kalıp | Belirti | Tipik çözüm |\n|---|---|---|\n| read-modify-write | kaybolan güncelleme | `AtomicInteger`, `synchronized` |\n| check-then-act | iki kez oluşturma / bozuk değişmez | `computeIfAbsent`, `putIfAbsent`, kilit |\n\n> [!tip] Önce paylaşılan **değiştirilebilir** durumdan kaçınmaya çalış: yerel değişkenler, değişmez nesneler ve thread-başına veri (örn. `ThreadLocal`) yarışı kökünden yok eder. Senkronizasyon, paylaşımı gerçekten kaçınılmaz olduğunda gelir.",
+        "en": "**1) Read-modify-write.** As in the `count++` example, you write a new value that depends on the current one. The fix is to make the whole step **indivisible (atomic)**:\n\n```java\n// Fix A: an atomic type\nimport java.util.concurrent.atomic.AtomicInteger;\nAtomicInteger count = new AtomicInteger();\ncount.incrementAndGet();   // atomic read-increment-write\n\n// Fix B: a synchronized block / method\nsynchronized void increment() { count++; }\n```\n\n**2) Check-then-act.** You test a condition, then act assuming the condition is still true. If another thread slips in between, the assumption breaks:\n\n```java\n// RACE: another thread can build instance between the check and the assignment\nif (instance == null) {        // check\n    instance = new Service();  // act\n}\n```\n\nLazy init, \"add if absent,\" \"create file if it doesn't exist\" are all this pattern. The fix is again to fuse the check and the act into one atomic step — e.g. `ConcurrentHashMap.putIfAbsent`/`computeIfAbsent`, or synchronization.\n\n| Pattern | Symptom | Typical fix |\n|---|---|---|\n| read-modify-write | lost update | `AtomicInteger`, `synchronized` |\n| check-then-act | double creation / broken invariant | `computeIfAbsent`, `putIfAbsent`, a lock |\n\n> [!tip] First try to avoid shared **mutable** state altogether: local variables, immutable objects, and per-thread data (e.g. `ThreadLocal`) eliminate the race at its root. Synchronization comes only when sharing is genuinely unavoidable."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l181-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir yarış durumunun (race condition) oluşması için aşağıdaki koşullardan hangisi GEREKLİ DEĞİLDİR?", "en": "Which of the following is NOT required for a race condition to occur?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Veriye birden çok thread'in erişmesi (paylaşım)", "en": "Multiple threads accessing the data (sharing)" } },
+        { "id": "b", "text": { "tr": "Verinin en az bir thread tarafından değiştirilmesi (yazma)", "en": "The data being modified by at least one thread (a write)" } },
+        { "id": "c", "text": { "tr": "Erişimlerin koordine/senkronize edilmemiş olması", "en": "The accesses being uncoordinated / unsynchronized" } },
+        { "id": "d", "text": { "tr": "Programın birden çok CPU çekirdeğinde çalışması", "en": "The program running on more than one CPU core" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "Yarış için paylaşım + değiştirilebilirlik + koordinasyon eksikliği yeterlidir. Tek çekirdekte bile thread'ler zamanlayıcı tarafından oku-değiştir-yaz adımlarının ortasında kesilebilir; bu yüzden çoklu çekirdek bir gereklilik değildir.", "en": "Sharing + mutability + lack of coordination are enough for a race. Even on a single core the scheduler can preempt a thread in the middle of a read-modify-write, so multiple cores are not a requirement." }
+    },
+    {
+      "id": "l181-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İki thread'in senkronizasyonsuz olarak her biri count++'ı 100_000 kez çağırdığı bir Counter düşün. count'un son değeri için en doğru ifade hangisidir?", "en": "Consider a Counter where two threads each call count++ 100_000 times without synchronization. Which statement about the final value of count is most accurate?" },
+      "code": "void increment() { count++; }",
+      "options": [
+        { "id": "a", "text": { "tr": "Her zaman tam olarak 200000 olur", "en": "It is always exactly 200000" } },
+        { "id": "b", "text": { "tr": "200000 veya daha az olabilir; kaybolan güncellemeler yüzünden çoğu zaman daha azdır", "en": "It can be 200000 or less; often less due to lost updates" } },
+        { "id": "c", "text": { "tr": "Her zaman 100000 olur, çünkü ikinci thread birincinin üzerine yazar", "en": "It is always 100000, because the second thread overwrites the first" } },
+        { "id": "d", "text": { "tr": "Derleme hatası verir, çünkü count++ thread güvenli değildir", "en": "It is a compile error, because count++ is not thread-safe" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "count++ oku-değiştir-yaz olduğundan iki thread aynı eski değeri okuyup aynı yeni değeri yazabilir; her böyle iç içe geçişte bir artış kaybolur. Sonuç üst sınır olan 200000 ile sınırlıdır ama genelde altındadır. Derleyici thread güvenliğini denetlemez.", "en": "Because count++ is read-modify-write, two threads can read the same old value and write the same new one; each such interleaving loses one increment. The result is capped at the upper bound 200000 but is usually below it. The compiler does not check thread safety." }
+    },
+    {
+      "id": "l181-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (İki thread sırayla başlatılıp join ile beklendiği için sonuç belirlenimcidir.)", "en": "What does this program print? (The two threads are started and joined sequentially, so the result is deterministic.)" },
+      "code": "public class Main {\n    static int count = 0;\n    public static void main(String[] args) throws InterruptedException {\n        Runnable job = () -> {\n            for (int i = 0; i < 1000; i++) count++;\n        };\n        Thread t1 = new Thread(job);\n        t1.start();\n        t1.join();        // t1 tamamen bitti\n        Thread t2 = new Thread(job);\n        t2.start();\n        t2.join();        // t2 tamamen bitti\n        System.out.println(count);\n    }\n}",
+      "expected": "2000",
+      "hint": { "tr": "t1, t2 başlamadan önce join ile tamamen bitiriliyor; yani çakışma (overlap) yok, dolayısıyla yarış yok.", "en": "t1 is fully finished with join before t2 even starts; there is no overlap, hence no race." },
+      "explanation": { "tr": "join(), bir sonraki thread başlamadan önce öncekinin bitmesini garanti eder; iki çalıştırma hiçbir zaman çakışmaz, bu yüzden oku-değiştir-yaz yarışı oluşmaz. Her thread 1000 artış yapar, toplam 2000 olur. (Eğer ikisi join olmadan aynı anda çalışsaydı sonuç belirlenimsiz ve genelde 2000'in altında olurdu.)", "en": "join() guarantees the previous thread finishes before the next starts; the two runs never overlap, so no read-modify-write race occurs. Each thread does 1000 increments, totaling 2000. (Had they run concurrently without join, the result would be nondeterministic and usually below 2000.)" }
+    },
+    {
+      "id": "l181-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "İki thread'in count++ üzerinde bir güncellemeyi kaybettiği iç içe geçişi (interleaving) doğru sıraya koy. Başlangıçta count = 5.", "en": "Order the interleaving where two threads lose an update on count++. Initially count = 5." },
+      "lines": [
+        { "id": "a", "text": "Thread A reads count -> 5" },
+        { "id": "b", "text": "Thread B reads count -> 5" },
+        { "id": "c", "text": "Thread A computes 5 + 1 = 6 and writes count = 6" },
+        { "id": "d", "text": "Thread B computes 5 + 1 = 6 and writes count = 6" },
+        { "id": "e", "text": "Final count = 6 (one increment was lost; expected 7)" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e"],
+      "explanation": { "tr": "Her iki thread de yazma yapmadan ÖNCE eski değeri (5) okur. İkisi de 6 hesaplayıp 6 yazar; ikinci yazma birincinin üzerine biner. İki artış istendi ama count yalnızca 1 arttı (5 -> 6 yerine 5 -> 7 olmalıydı). İşte kaybolan güncelleme budur.", "en": "Both threads read the old value (5) BEFORE either writes. Both compute 6 and write 6; the second write clobbers the first. Two increments were intended but count rose by only 1 (5 -> 6 instead of 5 -> 7). That is the lost update." }
+    },
+    {
+      "id": "l181-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sayaç birden çok thread'den çağrıldığında güncelleme kaybediyor. Davranışı koruyup yarışı gideren, kilitsiz ve atomik düzeltmeyi seç.", "en": "This counter loses updates when called from multiple threads. Pick the lock-free, atomic fix that keeps the behavior but removes the race." },
+      "code": "class Counter {\n    private int count = 0;\n    void increment() { count++; }      // race: read-modify-write\n    int get() { return count; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "private volatile int count = 0; void increment() { count++; }", "en": "private volatile int count = 0; void increment() { count++; }" } },
+        { "id": "b", "text": { "tr": "private final AtomicInteger count = new AtomicInteger(); void increment() { count.incrementAndGet(); } int get() { return count.get(); }", "en": "private final AtomicInteger count = new AtomicInteger(); void increment() { count.incrementAndGet(); } int get() { return count.get(); }" } },
+        { "id": "c", "text": { "tr": "void increment() { int c = count; count = c + 1; }", "en": "void increment() { int c = count; count = c + 1; }" } },
+        { "id": "d", "text": { "tr": "void increment() { count = count + 1; }", "en": "void increment() { count = count + 1; }" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "AtomicInteger.incrementAndGet() oku-artır-yaz'ı tek bölünmez (atomik) işlem olarak yapar, böylece güncelleme kaybolmaz. volatile yalnızca görünürlüğü düzeltir, oku-değiştir-yaz'ı atomik yapmaz; c/d seçenekleri count++'ın aynı üç adımlı yarışını yeniden yazar.", "en": "AtomicInteger.incrementAndGet() performs read-increment-write as one indivisible (atomic) operation, so no update is lost. volatile only fixes visibility, not the atomicity of read-modify-write; options c/d just rewrite the same three-step race as count++." }
+    },
+    {
+      "id": "l181-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Thread güvenli bir sayaç tamamla. runConcurrently(threads, perThread): verilen sayıda thread başlatsın, her biri increment()'i perThread kez çağırsın, hepsini join ile beklesin ve son sayacı döndürsün. Hiçbir güncelleme kaybolmamalı, yani sonuç tam olarak threads * perThread olmalı.", "en": "Complete a thread-safe counter. runConcurrently(threads, perThread): start that many threads, each calling increment() perThread times, join them all, and return the final count. No update may be lost, so the result must be exactly threads * perThread." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class Solution {\n    private final AtomicInteger count = new AtomicInteger();\n\n    void increment() {\n        // TODO: artışı atomik yap\n    }\n\n    int get() {\n        return count.get();\n    }\n\n    public static int runConcurrently(int threads, int perThread) throws InterruptedException {\n        Solution counter = new Solution();\n        Thread[] pool = new Thread[threads];\n        for (int i = 0; i < threads; i++) {\n            pool[i] = new Thread(() -> {\n                for (int j = 0; j < perThread; j++) counter.increment();\n            });\n            pool[i].start();\n        }\n        // TODO: tüm thread'leri join ile bekle\n        return counter.get();\n    }\n}\n",
+      "solution": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class Solution {\n    private final AtomicInteger count = new AtomicInteger();\n\n    void increment() {\n        count.incrementAndGet();\n    }\n\n    int get() {\n        return count.get();\n    }\n\n    public static int runConcurrently(int threads, int perThread) throws InterruptedException {\n        Solution counter = new Solution();\n        Thread[] pool = new Thread[threads];\n        for (int i = 0; i < threads; i++) {\n            pool[i] = new Thread(() -> {\n                for (int j = 0; j < perThread; j++) counter.increment();\n            });\n            pool[i].start();\n        }\n        for (Thread t : pool) {\n            t.join();\n        }\n        return counter.get();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void noLostUpdates() throws InterruptedException {\n        assertEquals(8 * 50_000, Solution.runConcurrently(8, 50_000));\n    }\n\n    @Test\n    void smallCase() throws InterruptedException {\n        assertEquals(4 * 1_000, Solution.runConcurrently(4, 1_000));\n    }\n\n    @Test\n    void zeroThreads() throws InterruptedException {\n        assertEquals(0, Solution.runConcurrently(0, 1_000));\n    }\n}\n",
+      "hint": { "tr": "increment() içinde count.incrementAndGet() kullan; runConcurrently sonunda her thread için t.join() çağırarak hepsinin bitmesini garanti et.", "en": "Use count.incrementAndGet() inside increment(); at the end of runConcurrently call t.join() for each thread to guarantee they all finish." },
+      "explanation": { "tr": "AtomicInteger.incrementAndGet() artışı atomik yaptığı için iç içe geçişlerde güncelleme kaybolmaz; join() döngüsü ise get() çağrılmadan önce tüm thread'lerin tamamlandığını garanti eder. İkisi birlikte sonucu tam olarak threads * perThread yapar.", "en": "AtomicInteger.incrementAndGet() makes the increment atomic so no update is lost under interleaving; the join() loop guarantees all threads have finished before get() is called. Together they make the result exactly threads * perThread." }
+    }
+  ]
+}

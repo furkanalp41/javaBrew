@@ -1,0 +1,114 @@
+{
+  "id": 207,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Fork/Join'in böl-ve-fethet ve iş çalma (work-stealing) modelini açıklamak", "en": "Explain Fork/Join's divide-and-conquer and work-stealing model" },
+    { "tr": "RecursiveTask ve RecursiveAction ile bir görevi doğru biçimde yazmak", "en": "Write a task correctly with RecursiveTask and RecursiveAction" },
+    { "tr": "fork/join sıralamasını ve ortak havuz tuzaklarını fark etmek", "en": "Recognize the fork/join ordering and common-pool pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Böl ve Fethet, Paralel Olarak", "en": "Divide and Conquer, in Parallel" },
+      "body": {
+        "tr": "**Fork/Join çatısı** (Java 7+, `java.util.concurrent` içinde) büyük bir işi yinelemeli olarak daha küçük parçalara **böler** (fork), parçaları paralel çözer ve sonuçları geri **birleştirir** (join). Klasik böl-ve-fethet algoritmalarının (toplam, sıralama, arama) çok çekirdekli karşılığıdır.\n\nKalbinde **`ForkJoinPool`** vardır. Sıradan bir `ExecutorService`'ten ayıran şey **iş çalma (work-stealing)**: her çalışan iş parçacığının kendi çift uçlu kuyruğu (deque) vardır. Bir iş parçacığı kendi işini bitirince boş durmaz; meşgul başka bir iş parçacığının kuyruğunun **arka ucundan** iş **çalar**. Bu, yükü kendiliğinden dengeler.\n\nİki görev tipinden birini genişletirsin:\n\n| Tip | Sonuç döndürür mü? | Override edilen metot |\n|---|---|---|\n| `RecursiveTask<V>` | Evet (`V`) | `protected V compute()` |\n| `RecursiveAction` | Hayır (`void`) | `protected void compute()` |\n\n> [!note] Fork/Join, CPU-yoğun ve **bölünebilir** işler için tasarlandı. Bloklayan G/Ç veya bağımsız küçük görevler için sıradan bir `ExecutorService` daha uygundur.",
+        "en": "The **Fork/Join framework** (Java 7+, in `java.util.concurrent`) recursively **splits** a large job into smaller pieces (fork), solves them in parallel, and **merges** the results back (join). It is the multi-core counterpart of classic divide-and-conquer algorithms (sum, sort, search).\n\nAt its heart is **`ForkJoinPool`**. What sets it apart from a plain `ExecutorService` is **work-stealing**: each worker thread has its own double-ended queue (deque). When a thread finishes its own work it does not sit idle; it **steals** work from the **back end** of a busy thread's deque. This balances the load automatically.\n\nYou extend one of two task types:\n\n| Type | Returns a result? | Method to override |\n|---|---|---|\n| `RecursiveTask<V>` | Yes (`V`) | `protected V compute()` |\n| `RecursiveAction` | No (`void`) | `protected void compute()` |\n\n> [!note] Fork/Join is designed for CPU-bound, **splittable** work. For blocking I/O or independent small tasks a plain `ExecutorService` is a better fit."
+      }
+    },
+    {
+      "heading": { "tr": "compute(): Eşik, fork, join", "en": "compute(): Threshold, fork, join" },
+      "body": {
+        "tr": "Her `compute()` metodu aynı iskeleti izler: iş yeterince küçükse **doğrudan** hesapla (taban durum), değilse ikiye böl, parçaları **fork** et ve sonuçlarını **join** ile topla.\n\n```java\nimport java.util.concurrent.RecursiveTask;\n\nclass SumTask extends RecursiveTask<Long> {\n    private static final int THRESHOLD = 1_000;\n    private final long[] data;\n    private final int lo, hi;\n\n    SumTask(long[] data, int lo, int hi) {\n        this.data = data; this.lo = lo; this.hi = hi;\n    }\n\n    @Override protected Long compute() {\n        if (hi - lo <= THRESHOLD) {          // taban durum: seri topla\n            long sum = 0;\n            for (int i = lo; i < hi; i++) sum += data[i];\n            return sum;\n        }\n        int mid = (lo + hi) >>> 1;\n        SumTask left  = new SumTask(data, lo, mid);\n        SumTask right = new SumTask(data, mid, hi);\n        left.fork();                          // sol parçayı havuza ver (async)\n        long rightResult = right.compute();   // sağ parçayı bu thread'de çöz\n        long leftResult  = left.join();       // sol parçanın sonucunu bekle\n        return leftResult + rightResult;\n    }\n}\n```\n\nBu **fork-bir / compute-diğeri / join** deseni kritiktir. İki parçayı da fork edip sonra ikisini de join etmek de doğrudur ama mevcut thread'i boşta bırakır. Bir parçayı doğrudan `compute()` ile çözmek thread'i meşgul tutar ve gereksiz görev oluşturmayı azaltır.\n\nGörevi başlatmak için bir `ForkJoinPool` kullanırsın (ya da modern tek satırlık ortak havuz):\n\n```java\nlong total = new SumTask(data, 0, data.length).invoke(); // ortak havuzda çalıştırır\n```\n\n> [!warn] **`compute()` ile `join()`'in sırasına dikkat.** Her iki parçayı da `fork()` ediyorsan, **son fork edileni ilk join et** (LIFO). Yanlış sıra paralelliği bozar: `a.fork(); b.fork(); a.join(); b.join();` yerine `b`'yi önce join etmek genelde daha verimlidir; en güveli ise yukarıdaki fork-bir/compute-diğeri desenidir.",
+        "en": "Every `compute()` method follows the same skeleton: if the work is small enough, compute it **directly** (base case); otherwise split it in two, **fork** the pieces, and combine their results with **join**.\n\n```java\nimport java.util.concurrent.RecursiveTask;\n\nclass SumTask extends RecursiveTask<Long> {\n    private static final int THRESHOLD = 1_000;\n    private final long[] data;\n    private final int lo, hi;\n\n    SumTask(long[] data, int lo, int hi) {\n        this.data = data; this.lo = lo; this.hi = hi;\n    }\n\n    @Override protected Long compute() {\n        if (hi - lo <= THRESHOLD) {          // base case: sum serially\n            long sum = 0;\n            for (int i = lo; i < hi; i++) sum += data[i];\n            return sum;\n        }\n        int mid = (lo + hi) >>> 1;\n        SumTask left  = new SumTask(data, lo, mid);\n        SumTask right = new SumTask(data, mid, hi);\n        left.fork();                          // hand the left half to the pool (async)\n        long rightResult = right.compute();   // solve the right half on this thread\n        long leftResult  = left.join();       // wait for the left half's result\n        return leftResult + rightResult;\n    }\n}\n```\n\nThis **fork-one / compute-the-other / join** pattern is crucial. Forking both halves and then joining both is also correct, but it leaves the current thread idle. Solving one half directly with `compute()` keeps the thread busy and reduces needless task creation.\n\nTo start the task you use a `ForkJoinPool` (or the modern one-line common pool):\n\n```java\nlong total = new SumTask(data, 0, data.length).invoke(); // runs on the common pool\n```\n\n> [!warn] **Mind the order of `compute()` and `join()`.** If you `fork()` both halves, **join the last-forked one first** (LIFO). The wrong order kills parallelism: instead of `a.fork(); b.fork(); a.join(); b.join();`, joining `b` first is usually more efficient; safest of all is the fork-one/compute-the-other pattern above."
+      }
+    },
+    {
+      "heading": { "tr": "Ortak Havuz ve Tuzaklar", "en": "The Common Pool and Pitfalls" },
+      "body": {
+        "tr": "`ForkJoinPool.commonPool()` JVM genelinde paylaşılan tek bir havuzdur. `task.invoke()`, paralel akışlar (`parallelStream()`) ve `CompletableFuture`'ın async metotları hep **aynı** ortak havuzu kullanır. Varsayılan paralellik düzeyi genelde `Runtime.getRuntime().availableProcessors() - 1`'dir.\n\nDikkat edilmesi gerekenler:\n\n- **Bloklama yapma.** Ortak havuz iş parçacıklarında bloklayan G/Ç veya `Thread.sleep` çağırmak tüm havuzu aç bırakabilir; çünkü iş parçacığı sayısı sınırlıdır. Bloklamak zorundaysan `ManagedBlocker` kullan veya kendi `ForkJoinPool`'unu oluştur.\n- **`compute()`'u doğrudan çağırma** (kök görevi başlatırken). Onun yerine `invoke()`, `fork()`+`join()` veya `pool.submit(task).get()` kullan; aksi halde iş çalma devreye girmez.\n- **`join()` yerine `get()` kullanmak** kontrol edilen istisnalar fırlatır ve interrupt'a duyarlıdır; görev içinde sadeliği için genelde `join()` tercih edilir.\n- **Çok küçük eşik** görev oluşturma maliyetini hesaplamanın önüne geçirir; **çok büyük eşik** paralelliği yok eder. Eşiği ölçerek ayarla.\n\n```java\nimport java.util.concurrent.ForkJoinPool;\n\nForkJoinPool pool = new ForkJoinPool(4);   // izole, 4 paralellik\ntry {\n    long total = pool.invoke(new SumTask(data, 0, data.length));\n} finally {\n    pool.shutdown();\n}\n```\n\n> [!tip] Kendi izole havuzun, ortak havuzu zehirleyebilecek (bloklayan ya da uzun süren) işleri diğer kütüphanelerden ayırmanın güvenli yoludur.",
+        "en": "`ForkJoinPool.commonPool()` is a single pool shared across the whole JVM. `task.invoke()`, parallel streams (`parallelStream()`), and `CompletableFuture`'s async methods all use the **same** common pool. Its default parallelism is usually `Runtime.getRuntime().availableProcessors() - 1`.\n\nThings to watch out for:\n\n- **Do not block.** Calling blocking I/O or `Thread.sleep` on common-pool threads can starve the whole pool, because the thread count is limited. If you must block, use a `ManagedBlocker` or create your own `ForkJoinPool`.\n- **Do not call `compute()` directly** to start the root task. Use `invoke()`, `fork()`+`join()`, or `pool.submit(task).get()` instead; otherwise work-stealing never kicks in.\n- **Using `get()` instead of `join()`** throws checked exceptions and is interrupt-aware; inside a task `join()` is usually preferred for simplicity.\n- **A threshold that is too small** lets task-creation overhead swamp the computation; **too large** destroys parallelism. Tune the threshold by measuring.\n\n```java\nimport java.util.concurrent.ForkJoinPool;\n\nForkJoinPool pool = new ForkJoinPool(4);   // isolated, parallelism 4\ntry {\n    long total = pool.invoke(new SumTask(data, 0, data.length));\n} finally {\n    pool.shutdown();\n}\n```\n\n> [!tip] Your own isolated pool is the safe way to keep work that could poison the common pool (blocking or long-running) away from other libraries."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l207-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Fork/Join'i sıradan bir thread havuzundan ayıran temel özellik nedir?", "en": "What key feature distinguishes Fork/Join from an ordinary thread pool?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Görevleri tek bir global kuyrukta tutması", "en": "It keeps tasks in one single global queue" } },
+        { "id": "b", "text": { "tr": "İş çalma (work-stealing): boş thread'ler meşgul thread'lerin kuyruğundan iş alır", "en": "Work-stealing: idle threads take work from busy threads' deques" } },
+        { "id": "c", "text": { "tr": "Yalnızca tek bir iş parçacığı kullanması", "en": "It uses only a single thread" } },
+        { "id": "d", "text": { "tr": "G/Ç bloklamasını otomatik olarak hızlandırması", "en": "It automatically speeds up blocking I/O" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her çalışan thread'in kendi deque'i vardır; boşta kalan thread, meşgul bir thread'in kuyruğunun arka ucundan iş çalarak yükü dengeler.", "en": "Each worker thread has its own deque; an idle thread steals work from the back of a busy thread's deque, balancing the load." }
+    },
+    {
+      "id": "l207-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sonuç döndüren (örneğin bir toplam) bir Fork/Join görevi için hangi sınıfı genişletirsin?", "en": "For a Fork/Join task that returns a result (e.g. a sum), which class do you extend?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "RecursiveAction", "en": "RecursiveAction" } },
+        { "id": "b", "text": { "tr": "RecursiveTask<V>", "en": "RecursiveTask<V>" } },
+        { "id": "c", "text": { "tr": "Thread", "en": "Thread" } },
+        { "id": "d", "text": { "tr": "Callable<V>", "en": "Callable<V>" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "RecursiveTask<V> bir değer (V) döndürür ve compute() metodu V tipindedir. RecursiveAction void'dir ve sonuç döndürmez.", "en": "RecursiveTask<V> returns a value (V) and its compute() method is typed V. RecursiveAction is void and returns no result." }
+    },
+    {
+      "id": "l207-fix-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu compute() iki alt görevi de fork ediyor ama paralelliği boşa harcıyor; mevcut thread bekliyor. En verimli düzeltme hangisi?", "en": "This compute() forks both subtasks but wastes parallelism; the current thread just waits. Which is the most efficient fix?" },
+      "code": "@Override protected Long compute() {\n    if (hi - lo <= THRESHOLD) return seqSum();\n    int mid = (lo + hi) >>> 1;\n    SumTask left  = new SumTask(data, lo, mid);\n    SumTask right = new SumTask(data, mid, hi);\n    left.fork();\n    right.fork();        // her iki parça da havuza, bu thread boşta\n    return left.join() + right.join();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "left.fork(); return right.compute() + left.join();", "en": "left.fork(); return right.compute() + left.join();" } },
+        { "id": "b", "text": { "tr": "left.compute(); right.compute(); return 0L;", "en": "left.compute(); right.compute(); return 0L;" } },
+        { "id": "c", "text": { "tr": "left.join(); right.join(); return left.fork() + right.fork();", "en": "left.join(); right.join(); return left.fork() + right.fork();" } },
+        { "id": "d", "text": { "tr": "return new SumTask(data, lo, hi).compute();", "en": "return new SumTask(data, lo, hi).compute();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "İdeal desen: bir parçayı fork et (async havuza ver), diğerini mevcut thread'de compute() ile çöz, sonra fork edileni join et. Böylece mevcut thread boşta kalmaz ve daha az görev nesnesi oluşur.", "en": "The ideal pattern: fork one half (hand it to the pool async), solve the other on the current thread with compute(), then join the forked one. The current thread stays busy and fewer task objects are created." }
+    },
+    {
+      "id": "l207-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Bir RecursiveTask'i tanımlamak için override edilen metodu ve onu doğrudan çağırmadan başlatan metodu yaz.", "en": "Write the overridden method that defines a RecursiveTask and the method that starts it (without calling it directly)." },
+      "code": "class SumTask extends RecursiveTask<Long> {\n    @Override protected Long {{0}}() { /* ... */ }\n}\n// kökü ortak havuzda başlat / start the root on the common pool:\nlong total = new SumTask(a, 0, a.length).{{1}}();",
+      "blanks": [
+        { "accepted": ["compute"], "width": 9 },
+        { "accepted": ["invoke"], "width": 9 }
+      ],
+      "hint": { "tr": "İlki, alt sınıfın override ettiği iş metodudur. İkincisi, görevi başlatıp sonucu bekleyen tek satırlık metottur (get() değil).", "en": "The first is the work method the subclass overrides. The second is the one-liner that starts the task and waits for the result (not get())." },
+      "explanation": { "tr": "compute() işi yapan metottur; invoke() görevi (ortak havuzda) başlatır, tamamlanmasını bekler ve sonucu döndürür. compute()'u kökten doğrudan çağırmak iş çalmayı atlatır.", "en": "compute() is the method that does the work; invoke() starts the task (on the common pool), waits for completion, and returns the result. Calling compute() directly on the root bypasses work-stealing." }
+    },
+    {
+      "id": "l207-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu Fork/Join programı ne yazdırır? (Sonuç deterministiktir.)", "en": "What does this Fork/Join program print? (The result is deterministic.)" },
+      "code": "import java.util.concurrent.RecursiveTask;\n\npublic class Main {\n    static class SumTask extends RecursiveTask<Long> {\n        static final int THRESHOLD = 4;\n        final long[] a; final int lo, hi;\n        SumTask(long[] a, int lo, int hi) { this.a = a; this.lo = lo; this.hi = hi; }\n        @Override protected Long compute() {\n            if (hi - lo <= THRESHOLD) {\n                long s = 0;\n                for (int i = lo; i < hi; i++) s += a[i];\n                return s;\n            }\n            int mid = (lo + hi) >>> 1;\n            SumTask left = new SumTask(a, lo, mid);\n            SumTask right = new SumTask(a, mid, hi);\n            left.fork();\n            long r = right.compute();\n            long l = left.join();\n            return l + r;\n        }\n    }\n    public static void main(String[] args) {\n        long[] a = new long[10];\n        for (int i = 0; i < a.length; i++) a[i] = i + 1; // 1..10\n        long total = new SumTask(a, 0, a.length).invoke();\n        System.out.println(total);\n    }\n}",
+      "expected": "55",
+      "hint": { "tr": "Diziyi nasıl bölerse bölsün, Fork/Join toplamanın sonucunu değiştirmez. 1'den 10'a kadar olan sayıların toplamı.", "en": "However it splits the array, Fork/Join doesn't change the result of the sum. It's the sum of 1 through 10." },
+      "explanation": { "tr": "Fork/Join sadece toplamayı paralel parçalara böler; matematiksel sonuç aynıdır: 1+2+...+10 = 55.", "en": "Fork/Join merely splits the addition into parallel pieces; the mathematical result is unchanged: 1+2+...+10 = 55." }
+    },
+    {
+      "id": "l207-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "RecursiveTask<Long> kullanarak bir int dizisindeki tüm elemanların toplamını paralel hesaplayan parallelSum(int[] a) metodunu tamamla. Fork/Join'i (fork/compute/join) gerçekten kullan.", "en": "Using RecursiveTask<Long>, complete parallelSum(int[] a) that computes the sum of all elements of an int array in parallel. Actually use Fork/Join (fork/compute/join)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.RecursiveTask;\n\npublic class Solution {\n    public static long parallelSum(int[] a) {\n        // TODO: bir RecursiveTask<Long> ile diziyi böl, fork/compute/join ile topla\n        return 0L;\n    }\n}\n",
+      "solution": "import java.util.concurrent.RecursiveTask;\n\npublic class Solution {\n    static final int THRESHOLD = 1000;\n\n    static class SumTask extends RecursiveTask<Long> {\n        final int[] a; final int lo, hi;\n        SumTask(int[] a, int lo, int hi) { this.a = a; this.lo = lo; this.hi = hi; }\n        @Override protected Long compute() {\n            if (hi - lo <= THRESHOLD) {\n                long s = 0;\n                for (int i = lo; i < hi; i++) s += a[i];\n                return s;\n            }\n            int mid = (lo + hi) >>> 1;\n            SumTask left = new SumTask(a, lo, mid);\n            SumTask right = new SumTask(a, mid, hi);\n            left.fork();\n            long r = right.compute();\n            long l = left.join();\n            return l + r;\n        }\n    }\n\n    public static long parallelSum(int[] a) {\n        if (a.length == 0) return 0L;\n        return new SumTask(a, 0, a.length).invoke();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void emptyArray() {\n        assertEquals(0L, Solution.parallelSum(new int[]{}));\n    }\n\n    @Test\n    void smallArray() {\n        assertEquals(15L, Solution.parallelSum(new int[]{1, 2, 3, 4, 5}));\n    }\n\n    @Test\n    void largeArrayForcesSplitting() {\n        int[] a = new int[10_000];\n        for (int i = 0; i < a.length; i++) a[i] = 1;\n        assertEquals(10_000L, Solution.parallelSum(a));\n    }\n\n    @Test\n    void noLongOverflow() {\n        int[] a = new int[5000];\n        for (int i = 0; i < a.length; i++) a[i] = Integer.MAX_VALUE;\n        long expected = 5000L * Integer.MAX_VALUE;\n        assertEquals(expected, Solution.parallelSum(a));\n    }\n}\n",
+      "hint": { "tr": "Bir iç içe statik sınıf RecursiveTask<Long>'i genişletsin; compute() içinde eşik altında seri topla, üstünde ortadan böl, left.fork(); right.compute(); left.join() yap. Birikimde long kullan ki taşma olmasın.", "en": "Have a nested static class extend RecursiveTask<Long>; in compute() sum serially below the threshold, split at the midpoint above it, do left.fork(); right.compute(); left.join(). Accumulate in a long to avoid overflow." },
+      "explanation": { "tr": "Klasik Fork/Join toplamı: küçük aralıkları seri topla, büyük aralıkları ortadan böl, sol parçayı fork et, sağ parçayı mevcut thread'de compute() ile çöz, sonra sol parçayı join et. long birikim int taşmasını önler ve invoke() görevi ortak havuzda başlatır.", "en": "The classic Fork/Join sum: sum small ranges serially, split large ranges at the midpoint, fork the left half, solve the right half on the current thread with compute(), then join the left half. A long accumulator avoids int overflow and invoke() starts the task on the common pool." }
+    }
+  ]
+}

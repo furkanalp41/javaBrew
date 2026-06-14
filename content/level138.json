@@ -1,0 +1,121 @@
+{
+  "id": 138,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Kısa devre yapan terminal işlemlerini (anyMatch, allMatch, noneMatch, findFirst, findAny, limit) tanımak", "en": "Recognize short-circuiting terminal and intermediate operations (anyMatch, allMatch, noneMatch, findFirst, findAny, limit)" },
+    { "tr": "Bir akışın neden tüm elemanları işlemeden sonlanabildiğini açıklamak", "en": "Explain why a stream can finish without processing every element" },
+    { "tr": "findFirst ile findAny arasındaki sıralı ve paralel farkı kavramak", "en": "Grasp the ordered vs parallel difference between findFirst and findAny" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Kısa Devre Nedir?", "en": "What Is Short-Circuiting?" },
+      "body": {
+        "tr": "Stream pipeline'ları **tembeldir** (lazy): ara işlemler (`filter`, `map`...) hiçbir şey hesaplamaz, ta ki bir **terminal işlem** boru hattını tetikleyene kadar. Bazı terminal işlemler, sonucu belirlemek için **tüm** elemanları görmek zorunda değildir; ilk yeterli kanıtı bulunca dururlar. Buna **kısa devre** (short-circuiting) denir.\n\nBu, mantıksal `&&` ve `||` operatörlerinin davranışına benzer: `false && x` ifadesinde `x` hiç değerlendirilmez. Aynı şekilde, `anyMatch` ilk eşleşmeyi bulduğunda akışı dolaşmayı bırakır.\n\nKısa devre yapan işlemler iki gruba ayrılır:\n\n| Tür | İşlemler |\n|---|---|\n| **Terminal** | `anyMatch`, `allMatch`, `noneMatch`, `findFirst`, `findAny` |\n| **Ara (intermediate)** | `limit`, `takeWhile` |\n\n> [!tip] Sonsuz akışları (`Stream.iterate`, `Stream.generate`) güvenle sonlandırmanın yolu kısa devre yapan bir işlem kullanmaktır. `limit` olmadan sonsuz akışta `count()` çağırmak programı sonsuza dek çalıştırır.",
+        "en": "Stream pipelines are **lazy**: intermediate operations (`filter`, `map`...) compute nothing until a **terminal operation** triggers the pipeline. Some terminal operations do not need to see **every** element to determine the result; they stop as soon as they have enough evidence. This is called **short-circuiting**.\n\nIt mirrors the behavior of the logical `&&` and `||` operators: in `false && x`, `x` is never evaluated. Likewise, `anyMatch` stops traversing the stream the moment it finds the first match.\n\nShort-circuiting operations fall into two groups:\n\n| Kind | Operations |\n|---|---|\n| **Terminal** | `anyMatch`, `allMatch`, `noneMatch`, `findFirst`, `findAny` |\n| **Intermediate** | `limit`, `takeWhile` |\n\n> [!tip] The way to safely terminate an infinite stream (`Stream.iterate`, `Stream.generate`) is to use a short-circuiting operation. Calling `count()` on an infinite stream without a `limit` runs forever."
+      }
+    },
+    {
+      "heading": { "tr": "Eşleşme İşlemleri: anyMatch, allMatch, noneMatch", "en": "Matching Operations: anyMatch, allMatch, noneMatch" },
+      "body": {
+        "tr": "Bu üç metot bir `Predicate` alır ve bir `boolean` döndürür. Hepsi kısa devre yapabilir:\n\n- **`anyMatch(p)`** — en az bir eleman `p`'yi sağlıyor mu? İlk **eşleşmede** `true` döner ve durur.\n- **`allMatch(p)`** — tüm elemanlar `p`'yi sağlıyor mu? İlk **sağlamayan** elemanda `false` döner ve durur.\n- **`noneMatch(p)`** — hiçbir eleman `p`'yi sağlamıyor mu? İlk **sağlayan** elemanda `false` döner ve durur.\n\n```java\nList<Integer> nums = List.of(2, 4, 6, 7, 8);\n\nboolean hasOdd   = nums.stream().anyMatch(n -> n % 2 != 0);  // true (7'de durur)\nboolean allEven  = nums.stream().allMatch(n -> n % 2 == 0);  // false (7'de durur)\nboolean noneNeg  = nums.stream().noneMatch(n -> n < 0);      // true (hepsini görür)\n```\n\n**Boş akış kuralları** dikkat ister — matematikteki \"vacuous truth\" (boş doğruluk):\n\n```java\nStream.<Integer>of().anyMatch(n -> true);   // false\nStream.<Integer>of().allMatch(n -> false);  // true  (!)\nStream.<Integer>of().noneMatch(n -> true);  // true\n```\n\n> [!warn] Boş bir akışta `allMatch` her zaman `true`, `noneMatch` her zaman `true` döner; çünkü test edilecek karşı örnek yoktur. Bu, doğrulama (validation) kodunda sık yapılan bir hatadır.",
+        "en": "These three methods take a `Predicate` and return a `boolean`. All of them can short-circuit:\n\n- **`anyMatch(p)`** — does at least one element satisfy `p`? Returns `true` on the first **match** and stops.\n- **`allMatch(p)`** — do all elements satisfy `p`? Returns `false` on the first element that **fails** and stops.\n- **`noneMatch(p)`** — does no element satisfy `p`? Returns `false` on the first element that **passes** and stops.\n\n```java\nList<Integer> nums = List.of(2, 4, 6, 7, 8);\n\nboolean hasOdd   = nums.stream().anyMatch(n -> n % 2 != 0);  // true (stops at 7)\nboolean allEven  = nums.stream().allMatch(n -> n % 2 == 0);  // false (stops at 7)\nboolean noneNeg  = nums.stream().noneMatch(n -> n < 0);      // true (sees all)\n```\n\nThe **empty-stream rules** deserve attention — this is mathematical \"vacuous truth\":\n\n```java\nStream.<Integer>of().anyMatch(n -> true);   // false\nStream.<Integer>of().allMatch(n -> false);  // true  (!)\nStream.<Integer>of().noneMatch(n -> true);  // true\n```\n\n> [!warn] On an empty stream `allMatch` is always `true` and `noneMatch` is always `true`, because there is no counterexample to find. This is a common bug in validation code."
+      }
+    },
+    {
+      "heading": { "tr": "Bulma İşlemleri: findFirst vs findAny", "en": "Finding Operations: findFirst vs findAny" },
+      "body": {
+        "tr": "`findFirst` ve `findAny`, eşleşen bir eleman döndürür ve bulunca durur. İkisi de bir `Optional<T>` döndürür; çünkü akış boş olabilir veya hiçbir eleman kalmayabilir.\n\n- **`findFirst()`** — akışın **karşılaşma sırasına** (encounter order) göre **ilk** elemanı döndürür.\n- **`findAny()`** — **herhangi** bir elemanı döndürür; JVM'e hangisinin verileceği konusunda özgürlük tanır.\n\nSıralı (sequential) bir akışta ikisi de pratikte aynı elemanı verir. Fark **paralel** akışlarda ortaya çıkar: `findFirst` sıralamayı korumak için ek iş yapmak zorundadır, oysa `findAny` herhangi bir iş parçacığının bulduğu ilk sonucu döndürebildiği için genelde daha hızlıdır.\n\n```java\nList<String> names = List.of(\"Ada\", \"Bob\", \"Cem\", \"Deniz\");\n\nOptional<String> first = names.stream()\n        .filter(s -> s.length() == 3)\n        .findFirst();   // Optional[Ada] — her zaman ilk eşleşen\n\nString shout = names.stream()\n        .filter(s -> s.startsWith(\"C\"))\n        .findAny()\n        .map(String::toUpperCase)\n        .orElse(\"YOK\");  // \"CEM\"\n```\n\n> [!note] Sonuç bir `Optional` olduğu için, eleman bulunamazsa `NoSuchElementException` riski olmadan `orElse`, `map`, `ifPresent` gibi metotlarla zincirleyebilirsin.\n\n> [!tip] Sırası önemli değilse ve özellikle paralel akış kullanıyorsan, performans için `findFirst` yerine `findAny` tercih et.",
+        "en": "`findFirst` and `findAny` return a matching element and stop once found. Both return an `Optional<T>`, because the stream may be empty or no element may remain.\n\n- **`findFirst()`** — returns the **first** element in the stream's **encounter order**.\n- **`findAny()`** — returns **any** element, giving the JVM freedom over which one to hand back.\n\nIn a sequential stream both effectively return the same element. The difference shows up in **parallel** streams: `findFirst` must do extra work to preserve ordering, whereas `findAny` is usually faster because it can return the first result any thread happens to find.\n\n```java\nList<String> names = List.of(\"Ada\", \"Bob\", \"Cem\", \"Deniz\");\n\nOptional<String> first = names.stream()\n        .filter(s -> s.length() == 3)\n        .findFirst();   // Optional[Ada] — always the first match\n\nString shout = names.stream()\n        .filter(s -> s.startsWith(\"C\"))\n        .findAny()\n        .map(String::toUpperCase)\n        .orElse(\"NONE\");  // \"CEM\"\n```\n\n> [!note] Because the result is an `Optional`, you can chain `orElse`, `map`, `ifPresent` and friends with no risk of `NoSuchElementException` when nothing is found.\n\n> [!tip] When order does not matter, and especially with parallel streams, prefer `findAny` over `findFirst` for performance."
+      }
+    },
+    {
+      "heading": { "tr": "Tembellik ve limit / takeWhile", "en": "Laziness and limit / takeWhile" },
+      "body": {
+        "tr": "Kısa devre, sadece terminal işlemlere özgü değildir. `limit(n)` bir **ara** işlem olarak kısa devre yapar: yukarı yöndeki işlemler en fazla `n` eleman ürettikten sonra akışı keser. Bu, sonsuz akışları evcilleştirmenin temelidir.\n\n```java\nList<Integer> firstFiveSquares = Stream.iterate(1, x -> x + 1)  // sonsuz: 1,2,3,...\n        .map(x -> x * x)\n        .limit(5)                                              // kısa devre\n        .toList();   // [1, 4, 9, 16, 25]\n```\n\nBoru hattının **tembelliği** sayesinde `map` yalnızca 5 kez çalışır, sonsuz kez değil. Elemanlar tek tek \"çekilir\" (pull): terminal işlem bir eleman ister, o eleman tüm pipeline'dan geçer, sonra bir sonraki istenir.\n\n`takeWhile(p)` (Java 9+) ise koşul **ilk kez bozulana** kadar eleman alır, sonra durur — `filter`'dan farkı budur:\n\n```java\nList.of(2, 4, 6, 7, 8, 10).stream()\n        .takeWhile(n -> n % 2 == 0)\n        .toList();   // [2, 4, 6]  (7'de durur; 8 ve 10'u atlar)\n```\n\n> [!warn] `filter(n -> n % 2 == 0)` aynı listede `[2, 4, 6, 8, 10]` verirdi — çünkü `filter` durmaz, her elemanı tek tek test eder. `takeWhile` ilk başarısızlıkta kısa devre yapar.",
+        "en": "Short-circuiting is not exclusive to terminal operations. `limit(n)` short-circuits as an **intermediate** operation: it cuts off the stream after the upstream has produced at most `n` elements. This is the foundation for taming infinite streams.\n\n```java\nList<Integer> firstFiveSquares = Stream.iterate(1, x -> x + 1)  // infinite: 1,2,3,...\n        .map(x -> x * x)\n        .limit(5)                                              // short-circuits\n        .toList();   // [1, 4, 9, 16, 25]\n```\n\nThanks to the pipeline's **laziness**, `map` runs only 5 times, not infinitely. Elements are \"pulled\" one at a time: the terminal operation asks for an element, that element flows through the whole pipeline, then the next one is requested.\n\n`takeWhile(p)` (Java 9+) takes elements until the predicate **first fails**, then stops — that is how it differs from `filter`:\n\n```java\nList.of(2, 4, 6, 7, 8, 10).stream()\n        .takeWhile(n -> n % 2 == 0)\n        .toList();   // [2, 4, 6]  (stops at 7; skips 8 and 10)\n```\n\n> [!warn] `filter(n -> n % 2 == 0)` on the same list would give `[2, 4, 6, 8, 10]` — because `filter` never stops, it tests each element individually. `takeWhile` short-circuits on the first failure."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l138-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Boş bir akışta `allMatch` çağrıldığında ne döner?", "en": "What does `allMatch` return when called on an empty stream?" },
+      "code": "Stream.<Integer>of().allMatch(n -> n > 100)",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "true", "en": "true" } },
+        { "id": "b", "text": { "tr": "false", "en": "false" } },
+        { "id": "c", "text": { "tr": "NoSuchElementException fırlatır", "en": "throws NoSuchElementException" } },
+        { "id": "d", "text": { "tr": "null", "en": "null" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Boş akışta test edilecek hiçbir eleman yoktur, dolayısıyla predicate'i sağlamayan bir karşı örnek de yoktur. Bu \"boş doğruluk\" (vacuous truth) gereği allMatch true döner. (noneMatch de true döner; sadece anyMatch false döner.)", "en": "An empty stream has no element to test, so there is no counterexample that fails the predicate. By \"vacuous truth\", allMatch returns true. (noneMatch also returns true; only anyMatch returns false.)" }
+    },
+    {
+      "id": "l138-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(2, 4, 6, 7, 8);\n        boolean hasOdd = nums.stream().anyMatch(n -> {\n            System.out.println(\"test \" + n);\n            return n % 2 != 0;\n        });\n        System.out.println(\"result=\" + hasOdd);\n    }\n}\n",
+      "expected": "test 2\ntest 4\ntest 6\ntest 7\nresult=true",
+      "hint": { "tr": "anyMatch ilk eşleşmede durur. İlk tek sayı hangisi?", "en": "anyMatch stops at the first match. Which is the first odd number?" },
+      "explanation": { "tr": "anyMatch kısa devre yapar: 2, 4, 6 tek olmadığı için testten geçer (predicate false döner), 7 tek olduğunda predicate true döner ve akış hemen durur. 8 hiç test edilmez. Bu yüzden çıktı dört 'test' satırı ve result=true içerir.", "en": "anyMatch short-circuits: 2, 4, 6 are not odd so the predicate returns false, then 7 is odd so the predicate returns true and the stream stops immediately. 8 is never tested. Hence the output has four 'test' lines and result=true." }
+    },
+    {
+      "id": "l138-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sıralı bir akışta sonucun her zaman karşılaşma sırasındaki ilk eşleşen eleman olmasını garanti eden metot hangisidir?", "en": "Which method guarantees that, in a sequential stream, the result is always the first matching element in encounter order?" },
+      "options": [
+        { "id": "a", "text": { "tr": "findAny()", "en": "findAny()" } },
+        { "id": "b", "text": { "tr": "findFirst()", "en": "findFirst()" } },
+        { "id": "c", "text": { "tr": "anyMatch()", "en": "anyMatch()" } },
+        { "id": "d", "text": { "tr": "limit(1)", "en": "limit(1)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "findFirst() karşılaşma sırasındaki ilk elemanı döndürmeyi garanti eder. findAny() herhangi birini döndürebilir (özellikle paralel akışta). anyMatch() ise eleman değil boolean döndürür. limit(1) bir ara işlemdir, tek başına terminal değildir.", "en": "findFirst() guarantees returning the first element in encounter order. findAny() may return any element (especially in a parallel stream). anyMatch() returns a boolean, not an element. limit(1) is an intermediate operation, not a terminal one on its own." }
+    },
+    {
+      "id": "l138-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sonsuz akıştan ilk 3 çift sayıyı alacak boru hattını tamamla.", "en": "Complete the pipeline that takes the first 3 even numbers from an infinite stream." },
+      "code": "List<Integer> firstThreeEvens = Stream.iterate(1, x -> x + 1)\n        .filter(n -> n % 2 == 0)\n        .{{0}}(3)\n        .toList();   // [2, 4, 6]",
+      "blanks": [
+        { "accepted": ["limit"], "width": 8 }
+      ],
+      "hint": { "tr": "Sonsuz akışı kesen, kısa devre yapan ara işlem.", "en": "The short-circuiting intermediate operation that cuts off an infinite stream." },
+      "explanation": { "tr": "limit(3) bir ara işlem olarak kısa devre yapar ve yukarı yöndeki üretimi en fazla 3 elemandan sonra durdurur. Tembellik sayesinde filter sonsuz kez değil, yalnızca 3 çift sayı bulana kadar çalışır.", "en": "limit(3) short-circuits as an intermediate operation and stops the upstream production after at most 3 elements. Thanks to laziness, filter runs only until it has found 3 even numbers, not infinitely." }
+    },
+    {
+      "id": "l138-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod, listede en az bir negatif sayı olup olmadığını kontrol etmeli ama mantığı yanlış. Doğru düzeltmeyi seç.", "en": "The code below should check whether the list contains at least one negative number, but the logic is wrong. Pick the correct fix." },
+      "code": "boolean hasNegative = nums.stream()\n        .allMatch(n -> n < 0);",
+      "options": [
+        { "id": "a", "text": { "tr": "nums.stream().anyMatch(n -> n < 0);", "en": "nums.stream().anyMatch(n -> n < 0);" } },
+        { "id": "b", "text": { "tr": "nums.stream().noneMatch(n -> n < 0);", "en": "nums.stream().noneMatch(n -> n < 0);" } },
+        { "id": "c", "text": { "tr": "nums.stream().allMatch(n -> n >= 0);", "en": "nums.stream().allMatch(n -> n >= 0);" } },
+        { "id": "d", "text": { "tr": "nums.stream().findFirst().isPresent();", "en": "nums.stream().findFirst().isPresent();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "\"En az bir negatif var mı?\" sorusunun karşılığı anyMatch'tir. allMatch(n < 0) ise \"hepsi negatif mi?\" demektir ve farklı bir sorudur. noneMatch tam tersini, findFirst().isPresent() ise sadece listenin boş olmadığını kontrol eder.", "en": "\"Is there at least one negative?\" maps to anyMatch. allMatch(n < 0) asks \"are all negative?\", a different question. noneMatch checks the opposite, and findFirst().isPresent() only checks that the list is non-empty." }
+    },
+    {
+      "id": "l138-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "firstLongerThan(words, len) metodunu tamamla: stream kullanarak uzunluğu len'den büyük olan ilk kelimeyi (karşılaşma sırasında) döndür; yoksa \"none\" döndür. Kısa devre yapan bir işlem kullan.", "en": "Complete firstLongerThan(words, len): using a stream, return the first word (in encounter order) longer than len; if none exists, return \"none\". Use a short-circuiting operation." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static String firstLongerThan(List<String> words, int len) {\n        // TODO: stream + filter + findFirst + orElse kullan\n        return \"\";\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static String firstLongerThan(List<String> words, int len) {\n        return words.stream()\n                .filter(w -> w.length() > len)\n                .findFirst()\n                .orElse(\"none\");\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import java.util.List;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsFirstMatchInOrder() {\n        assertEquals(\"banana\", Solution.firstLongerThan(List.of(\"fig\", \"kiwi\", \"banana\", \"apple\"), 4));\n    }\n\n    @Test\n    void returnsNoneWhenNoMatch() {\n        assertEquals(\"none\", Solution.firstLongerThan(List.of(\"a\", \"bb\", \"cc\"), 5));\n    }\n\n    @Test\n    void returnsNoneOnEmptyList() {\n        assertEquals(\"none\", Solution.firstLongerThan(List.of(), 0));\n    }\n}\n",
+      "hint": { "tr": "filter ile uzunluğa göre ele, findFirst ile ilkini al (Optional döner), orElse(\"none\") ile varsayılan ver.", "en": "Filter by length, take the first with findFirst (returns an Optional), and supply a default with orElse(\"none\")." },
+      "explanation": { "tr": "filter(w -> w.length() > len) eşleşenleri seçer, findFirst() karşılaşma sırasındaki ilkini Optional olarak döndürür ve kısa devre yaparak ilk eşleşmede durur, orElse(\"none\") ise hiçbir eşleşme yoksa varsayılanı verir.", "en": "filter(w -> w.length() > len) selects matches, findFirst() returns the first in encounter order as an Optional and short-circuits on the first match, and orElse(\"none\") supplies the default when there is no match." }
+    }
+  ]
+}

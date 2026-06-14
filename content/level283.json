@@ -1,0 +1,118 @@
+{
+  "id": 283,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "instanceof desen eşleştirme ile cast + null kontrolünü tek satıra indirmek", "en": "Collapse cast + null check into one line with instanceof pattern matching" },
+    { "tr": "switch içinde tip, record ve guarded (when) desenlerini kullanmak", "en": "Use type, record and guarded (when) patterns inside switch" },
+    { "tr": "switch desenlerinde tükenmişlik (exhaustiveness) ve null davranışını anlamak", "en": "Understand exhaustiveness and null behavior in switch patterns" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "instanceof Desen Eşleştirme", "en": "Pattern Matching for instanceof" },
+      "body": {
+        "tr": "Klasik Java'da bir tipi kontrol edip sonra cast etmek üç adımlı sıkıcı bir danstır: kontrol et, cast et, kullan. Üstelik tipi ve değişkeni iki kez yazarsın.\n\n```java\n// Eski yöntem\nif (obj instanceof String) {\n    String s = (String) obj;       // gereksiz, tekrar eden cast\n    System.out.println(s.length());\n}\n```\n\n**Java 16**'dan beri (kalıcı) `instanceof` bir **tip deseni** (type pattern) alabilir. Kontrol başarılı olursa, değer otomatik olarak bir **desen değişkenine** (binding variable) bağlanır:\n\n```java\n// Modern yöntem\nif (obj instanceof String s) {\n    System.out.println(s.length());   // s zaten String\n}\n```\n\nDeğişken `s` yalnızca testin `true` olduğu kapsamda görünür ve **akış kapsamı** (flow scoping) kurallarına uyar. Bu yüzden mantıksal operatörlerle birleştirebilirsin:\n\n```java\nif (obj instanceof String s && s.length() > 3) { ... }   // çalışır: && kısa devre\nif (obj instanceof String s || s.isEmpty()) { ... }      // DERLENMEZ: || dalında s tanımsız\n```\n\nNegatif kontrolde bile akış analizi senin için çalışır:\n\n```java\nif (!(obj instanceof String s)) {\n    return;                 // s burada YOK\n}\nSystem.out.println(s.length());   // s burada VAR (erken dönüş sayesinde)\n```\n\n> [!tip] `instanceof` her zaman `null` için `false` döndürür. Yani `null instanceof String s` ifadesi `false`'tur ve `s` bağlanmaz; ayrı bir null kontrolüne gerek kalmaz."
+      ,
+        "en": "In classic Java, checking a type and then casting is a tedious three-step dance: test, cast, use. Worse, you write the type and the variable twice.\n\n```java\n// Old way\nif (obj instanceof String) {\n    String s = (String) obj;       // redundant, repeated cast\n    System.out.println(s.length());\n}\n```\n\nSince **Java 16** (finalized), `instanceof` can take a **type pattern**. If the check succeeds, the value is automatically bound to a **binding variable**:\n\n```java\n// Modern way\nif (obj instanceof String s) {\n    System.out.println(s.length());   // s is already a String\n}\n```\n\nThe variable `s` is only in scope where the test is `true`, following **flow scoping** rules. That's why you can combine it with logical operators:\n\n```java\nif (obj instanceof String s && s.length() > 3) { ... }   // works: && short-circuits\nif (obj instanceof String s || s.isEmpty()) { ... }      // DOES NOT COMPILE: s unbound in the || branch\n```\n\nEven a negative check lets flow analysis work for you:\n\n```java\nif (!(obj instanceof String s)) {\n    return;                 // s is NOT in scope here\n}\nSystem.out.println(s.length());   // s IS in scope here (thanks to the early return)\n```\n\n> [!tip] `instanceof` is always `false` for `null`. So `null instanceof String s` is `false` and `s` is not bound — no separate null check needed."
+      }
+    },
+    {
+      "heading": { "tr": "switch İçinde Desen Eşleştirme", "en": "Pattern Matching for switch" },
+      "body": {
+        "tr": "**Java 21**'de kalıcı hale gelen desen eşleştirmeli `switch`, bir if-else-if zincirini tek, okunabilir bir ifadeye dönüştürür. Artık `case` etiketleri yalnızca sabitler değil, **tip desenleri** olabilir:\n\n```java\nstatic String describe(Object obj) {\n    return switch (obj) {\n        case Integer i -> \"int: \" + i;\n        case String s  -> \"str(\" + s.length() + \")\";\n        case int[] arr -> \"array of \" + arr.length;\n        case null      -> \"null!\";\n        default        -> \"other\";\n    };\n}\n```\n\nÖnemli kurallar:\n\n- **Sıra önemlidir.** Desenler yukarıdan aşağıya denenir; daha spesifik tip, daha genel tipin (örn. `Object`) önünde gelmelidir. Erişilemez bir `case` derleme hatasıdır.\n- **null davranışı değişti.** Klasik `switch`, `null` için `NullPointerException` fırlatır. Desenli `switch`'te ise `null` ancak açık bir `case null` varsa eşleşir; yoksa yine NPE alırsın.\n- **Tükenmişlik (exhaustiveness).** Desenli bir `switch` *ifadesi* tüm olası girdileri kapsamak zorundadır. Genelde bunu bir `default` (veya sealed tiplerde tüm alt tipleri saymak) ile sağlarsın.\n\n```java\n// case null, default -> birleştirilebilir\ncase null, default -> \"nothing useful\";\n```\n\n> [!warn] Klasik `switch (s)` üzerinde `s` `null` ise hemen `NullPointerException` fırlar. Desen eşleştirmede `null`'ı bilinçli olarak `case null` ile ele al — sessizce yutulmaz."
+      ,
+        "en": "Pattern matching for `switch`, finalized in **Java 21**, turns an if-else-if chain into a single, readable expression. `case` labels are no longer just constants — they can be **type patterns**:\n\n```java\nstatic String describe(Object obj) {\n    return switch (obj) {\n        case Integer i -> \"int: \" + i;\n        case String s  -> \"str(\" + s.length() + \")\";\n        case int[] arr -> \"array of \" + arr.length;\n        case null      -> \"null!\";\n        default        -> \"other\";\n    };\n}\n```\n\nKey rules:\n\n- **Order matters.** Patterns are tried top to bottom; a more specific type must come before a more general one (e.g. `Object`). An unreachable `case` is a compile error.\n- **null behavior changed.** A classic `switch` throws `NullPointerException` on `null`. In a pattern `switch`, `null` only matches when there is an explicit `case null`; otherwise you still get an NPE.\n- **Exhaustiveness.** A pattern `switch` *expression* must cover every possible input. Usually you satisfy this with a `default` (or, for sealed types, by listing all subtypes).\n\n```java\n// case null and default can be combined\ncase null, default -> \"nothing useful\";\n```\n\n> [!warn] A classic `switch (s)` throws `NullPointerException` immediately if `s` is `null`. With pattern matching, handle `null` deliberately via `case null` — it is not silently swallowed."
+      }
+    },
+    {
+      "heading": { "tr": "Guarded Desenler & Record Desenleri", "en": "Guarded Patterns & Record Patterns" },
+      "body": {
+        "tr": "Bir tip deseni eşleştikten sonra ek bir koşul eklemek istersen **guarded pattern** kullanırsın: `when` anahtar kelimesi (bir bağlamsal anahtar kelimedir, normal tanımlayıcı olarak da kullanılabilir).\n\n```java\nstatic String size(Object obj) {\n    return switch (obj) {\n        case String s when s.length() > 10 -> \"long string\";\n        case String s                      -> \"short string\";   // guard tutmazsa buraya düşer\n        default                            -> \"not a string\";\n    };\n}\n```\n\nJava 21 ayrıca **record desenlerini** (record patterns) kalıcı hale getirdi. Bir record'u eşleştirirken bileşenlerini doğrudan açabilirsin (destructuring):\n\n```java\nrecord Point(int x, int y) {}\n\nstatic String classify(Object obj) {\n    return switch (obj) {\n        case Point(int x, int y) when x == y -> \"on diagonal\";\n        case Point(int x, int y)             -> \"at (\" + x + \",\" + y + \")\";\n        default                              -> \"not a point\";\n    };\n}\n```\n\nRecord desenleri **iç içe** de olabilir, böylece derin yapıları tek hamlede parçalarsın:\n\n```java\nrecord Line(Point from, Point to) {}\n\nif (obj instanceof Line(Point(var x1, var y1), Point(var x2, var y2))) {\n    // dört bileşene de doğrudan eriştin\n}\n```\n\n`var` kullanmak, derleyicinin bileşen tiplerini çıkarmasına izin verir. Record deseni eşleşmesi için nesne tam olarak o record tipinde olmalı ve (iç içe desenlerde) bileşenler de kendi desenlerine uymalıdır.\n\n> [!note] Bir record deseninin bileşen sayısı record'un bileşen sayısıyla birebir aynı olmalıdır; eksik veya fazla bileşen derleme hatasıdır."
+      ,
+        "en": "To add an extra condition after a type pattern matches, use a **guarded pattern** with the `when` keyword (a contextual keyword, so it can still be used as an ordinary identifier).\n\n```java\nstatic String size(Object obj) {\n    return switch (obj) {\n        case String s when s.length() > 10 -> \"long string\";\n        case String s                      -> \"short string\";   // falls here if the guard fails\n        default                            -> \"not a string\";\n    };\n}\n```\n\nJava 21 also finalized **record patterns**. When matching a record you can destructure its components directly:\n\n```java\nrecord Point(int x, int y) {}\n\nstatic String classify(Object obj) {\n    return switch (obj) {\n        case Point(int x, int y) when x == y -> \"on diagonal\";\n        case Point(int x, int y)             -> \"at (\" + x + \",\" + y + \")\";\n        default                              -> \"not a point\";\n    };\n}\n```\n\nRecord patterns can also be **nested**, so you can take apart deep structures in one move:\n\n```java\nrecord Line(Point from, Point to) {}\n\nif (obj instanceof Line(Point(var x1, var y1), Point(var x2, var y2))) {\n    // you accessed all four components directly\n}\n```\n\nUsing `var` lets the compiler infer the component types. For a record pattern to match, the object must be exactly that record type, and (in nested patterns) the components must match their own patterns too.\n\n> [!note] A record pattern's component count must match the record's component count exactly; a missing or extra component is a compile error."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l283-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod neden DERLENMEZ?", "en": "Why does the following code NOT compile?" },
+      "code": "Object obj = \"hi\";\nif (obj instanceof String s || s.isEmpty()) {\n    System.out.println(\"ok\");\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "instanceof bir desen değişkeni alamaz", "en": "instanceof cannot take a binding variable" } },
+        { "id": "b", "text": { "tr": "|| dalında s desen değişkeni kapsamda olmadığı için bağlı değildir", "en": "In the || branch, the binding variable s is not in scope, so it is unbound" } },
+        { "id": "c", "text": { "tr": "obj final olmadığı için", "en": "Because obj is not final" } },
+        { "id": "d", "text": { "tr": "String'in isEmpty() metodu yoktur", "en": "String has no isEmpty() method" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Akış kapsamı (flow scoping) gereği s yalnızca instanceof'un true olduğu yolda bağlıdır. && ile devam edersek bu garantilenir; || ile ise sağ taraf instanceof false iken de çalışabileceğinden s tanımsız olur ve derleyici reddeder.", "en": "By flow scoping, s is only bound on the path where instanceof is true. With && that is guaranteed; with || the right side can run even when instanceof is false, so s would be unbound and the compiler rejects it." }
+    },
+    {
+      "id": "l283-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static String describe(Object obj) {\n        return switch (obj) {\n            case Integer i when i > 100 -> \"big int\";\n            case Integer i             -> \"int \" + i;\n            case String s              -> \"str \" + s.length();\n            case null                  -> \"null!\";\n            default                    -> \"other\";\n        };\n    }\n\n    public static void main(String[] args) {\n        System.out.println(describe(42));\n        System.out.println(describe(200));\n        System.out.println(describe(\"hello\"));\n        System.out.println(describe(null));\n        System.out.println(describe(3.14));\n    }\n}",
+      "expected": "int 42\nbig int\nstr 5\nnull!\nother",
+      "hint": { "tr": "Desenler yukarıdan aşağıya denenir; guard tutmazsa bir sonraki case'e düşer. case null açık olduğu için NPE oluşmaz.", "en": "Patterns are tried top to bottom; if a guard fails it falls to the next case. Because case null is explicit, no NPE occurs." },
+      "explanation": { "tr": "42 guard'ı (>100) geçemez, ikinci Integer case'ine düşer. 200 guard'ı geçer. \"hello\" String case'inde uzunluk 5 verir. null açık case null ile yakalanır. 3.14 (Double) hiçbirine uymaz, default'a düşer.", "en": "42 fails the guard (>100) and falls to the second Integer case. 200 passes the guard. \"hello\" hits the String case with length 5. null is caught by the explicit case null. 3.14 (a Double) matches none, so it falls to default." }
+    },
+    {
+      "id": "l283-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu switch derlenmiyor: ikinci case erişilemez (more specific Object önce geliyor). Doğru sıralamayı seç.", "en": "This switch fails to compile: the second case is unreachable (the broad Object comes first). Pick the correct ordering." },
+      "code": "static String f(Object o) {\n    return switch (o) {\n        case Object x -> \"object\";\n        case String s -> \"string \" + s;   // unreachable!\n        default       -> \"?\";\n    };\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "case String s -> \"string \" + s;\ncase Object x -> \"object\";", "en": "case String s -> \"string \" + s;\ncase Object x -> \"object\";" } },
+        { "id": "b", "text": { "tr": "case Object x -> \"object\";\ncase String s -> \"string \" + s;\ncase default -> \"?\";", "en": "case Object x -> \"object\";\ncase String s -> \"string \" + s;\ncase default -> \"?\";" } },
+        { "id": "c", "text": { "tr": "case String s, Object x -> \"both\";", "en": "case String s, Object x -> \"both\";" } },
+        { "id": "d", "text": { "tr": "default -> \"?\";\ncase String s -> \"string \" + s;", "en": "default -> \"?\";\ncase String s -> \"string \" + s;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Daha spesifik tip deseni (String) daha genel olandan (Object) önce gelmelidir; aksi halde sonraki case erişilemez ve derleme hatası olur. Bir Object case'i zaten her şeyi yakaladığı için default'a da gerek kalmaz.", "en": "The more specific type pattern (String) must come before the broader one (Object); otherwise the later case is unreachable and compilation fails. A case for Object already catches everything, so no default is needed." }
+    },
+    {
+      "id": "l283-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: Point record'unu bir guarded record deseni ile eşleştir.", "en": "Fill in the blanks: match the Point record with a guarded record pattern." },
+      "code": "record Point(int x, int y) {}\n\nstatic String f(Object o) {\n    return switch (o) {\n        case Point(int x, int y) {{0}} x == y -> \"diagonal\";\n        case {{1}}(int x, int y)              -> \"point\";\n        default                               -> \"other\";\n    };\n}",
+      "blanks": [
+        { "accepted": ["when"], "width": 6 },
+        { "accepted": ["Point"], "width": 8 }
+      ],
+      "hint": { "tr": "Guard için bağlamsal anahtar kelime 'when'dir; record desenleri record adıyla başlar.", "en": "The guard uses the contextual keyword 'when'; record patterns start with the record's name." },
+      "explanation": { "tr": "Guarded pattern, tip/record deseninden sonra 'when <koşul>' ekler. Record deseni de Point(...) biçiminde bileşenleri açar; ikinci case guard tutmadığında çalışır.", "en": "A guarded pattern adds 'when <condition>' after a type/record pattern. A record pattern destructures with Point(...); the second case runs when the guard fails." }
+    },
+    {
+      "id": "l283-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Eski cast + null kontrolünü tek satırlık instanceof desenine dönüştüren adımları sıraya koy (mantıksal akış).", "en": "Order the steps that collapse an old cast + null check into a single instanceof pattern (logical flow)." },
+      "lines": [
+        { "id": "s1", "text": "Method receives Object obj" },
+        { "id": "s2", "text": "Test: obj instanceof String s" },
+        { "id": "s3", "text": "If true, s is bound to obj as a String (null already excluded)" },
+        { "id": "s4", "text": "Use s directly: s.length()" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "instanceof deseni önce tipi test eder; null otomatik elenir; başarılıysa değişken bağlanır ve cast'a gerek kalmadan kullanılır.", "en": "The instanceof pattern tests the type first; null is excluded automatically; on success the variable is bound and used with no cast needed." }
+    },
+    {
+      "id": "l283-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "describe(Object o) metodunu desen eşleştirmeli switch ile yaz: Integer için \"int:<değer>\", String için \"len:<uzunluk>\", null için \"null\", diğer her şey için \"other\" döndür.", "en": "Write describe(Object o) using a pattern-matching switch: return \"int:<value>\" for an Integer, \"len:<length>\" for a String, \"null\" for null, and \"other\" for anything else." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String describe(Object o) {\n        // TODO: use a pattern-matching switch\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String describe(Object o) {\n        return switch (o) {\n            case Integer i -> \"int:\" + i;\n            case String s  -> \"len:\" + s.length();\n            case null      -> \"null\";\n            default        -> \"other\";\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void integerCase() {\n        assertEquals(\"int:7\", Solution.describe(7));\n    }\n\n    @Test\n    void stringCase() {\n        assertEquals(\"len:5\", Solution.describe(\"hello\"));\n    }\n\n    @Test\n    void nullCase() {\n        assertEquals(\"null\", Solution.describe(null));\n    }\n\n    @Test\n    void otherCase() {\n        assertEquals(\"other\", Solution.describe(3.14));\n    }\n}\n",
+      "hint": { "tr": "case Integer i, case String s, case null ve default kullan; switch bir ifade olduğu için doğrudan return edebilirsin.", "en": "Use case Integer i, case String s, case null and default; since switch is an expression you can return it directly." },
+      "explanation": { "tr": "Desen eşleştirmeli switch her tip için ayrı bir case ile değeri bağlar. case null'ı açıkça eklemezsen null girdide NPE alırsın; default ise tükenmişliği sağlar.", "en": "A pattern-matching switch binds the value with a separate case per type. Without an explicit case null you'd get an NPE on null input; default guarantees exhaustiveness." }
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "id": 284,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Metin bloklarını (text blocks) bildirip çok satırlı string oluşturabilmek", "en": "Declare text blocks and build multi-line strings with them" },
+    { "tr": "İlişkisel (incidental) boşluğun nasıl silindiğini ve son satır sonu kuralını anlamak", "en": "Understand how incidental whitespace is stripped and the trailing-newline rule" },
+    { "tr": "\\ ve \\s kaçış dizileriyle satır sonlarını ve boşlukları kontrol etmek", "en": "Control line breaks and spaces with the \\ and \\s escape sequences" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Metin Bloğu Nedir?", "en": "What Is a Text Block?" },
+      "body": {
+        "tr": "Java 15 ile kalıcı hale gelen **metin blokları (text blocks)**, çok satırlı `String` değerlerini kaçış cehennemi (`\\n`, `\\\"`, `+`) olmadan yazmanı sağlar. Üç çift tırnakla (`\"\"\"`) başlar, ardından **zorunlu bir satır sonu** gelir ve yine `\"\"\"` ile biter.\n\n```java\nString json = \"\"\"\n        {\n            \"name\": \"Ada\",\n            \"age\": 36\n        }\"\"\";\n```\n\nKlasik string ile karşılaştır — her satır sonu için `\\n`, her tırnak için `\\\"` ve `+` ile birleştirme gerekir:\n\n```java\nString json = \"{\\n\" +\n              \"    \\\"name\\\": \\\"Ada\\\",\\n\" +\n              \"    \\\"age\\\": 36\\n\" +\n              \"}\";\n```\n\nİki kod **aynı `String` tipini** üretir; metin bloğu çalışma anında özel bir tür değildir, sadece derleme aşamasında işlenen bir yazım kolaylığıdır.\n\n> [!note] Açılış `\"\"\"` ile aynı satıra içerik yazamazsın; `\"\"\"`'den hemen sonra satır başı gelmek **zorundadır**. `String s = \"\"\"hi\"\"\";` derlenmez.",
+        "en": "Made permanent in Java 15, **text blocks** let you write multi-line `String` values without escape hell (`\\n`, `\\\"`, `+`). A text block opens with three double quotes (`\"\"\"`), is followed by a **mandatory line terminator**, and closes with `\"\"\"` again.\n\n```java\nString json = \"\"\"\n        {\n            \"name\": \"Ada\",\n            \"age\": 36\n        }\"\"\";\n```\n\nCompare it with a classic string — every line break needs `\\n`, every quote needs `\\\"`, and you concatenate with `+`:\n\n```java\nString json = \"{\\n\" +\n              \"    \\\"name\\\": \\\"Ada\\\",\\n\" +\n              \"    \\\"age\\\": 36\\n\" +\n              \"}\";\n```\n\nBoth produce **the same `String` type**; a text block is not a special runtime type, just a compile-time convenience that is processed during compilation.\n\n> [!note] You cannot put content on the same line as the opening `\"\"\"`; a line break **must** follow the opening `\"\"\"`. `String s = \"\"\"hi\"\"\";` does not compile."
+      }
+    },
+    {
+      "heading": { "tr": "İlişkisel Boşluk & Satır Sonu Kuralları", "en": "Incidental Whitespace & Newline Rules" },
+      "body": {
+        "tr": "Metin bloğunu girintilemek istersin ama bu girinti string'in parçası olmamalı. Derleyici, her satırın solundaki **ortak en az girintiyi** bulur ve onu siler — buna **ilişkisel (incidental) boşluk** denir. Geriye kalan girinti ise **kasıtlı (essential)** boşluktur ve korunur.\n\nÖnemli: **kapanış `\"\"\"`'nin konumu da** bu ortak minimumu belirlemeye katılır. Kapanış sınırlayıcıyı sola kaydırarak satırların ne kadar girintili kalacağını ayarlayabilirsin.\n\n```java\nString s = \"\"\"\n        line1\n          line2\n        \"\"\";\n// Ortak minimum 8 boşluktur → \"line1\\n  line2\\n\"\n```\n\n**Son satır sonu kuralı:** kapanış `\"\"\"` kendi satırındaysa, içerik bir `\\n` ile biter. İçerikle aynı satırdaysa, sonda `\\n` **olmaz**.\n\n**Satır sonu boşlukları** (trailing spaces) her satırdan otomatik silinir; görünmez hata kaynağı olmasınlar diye.\n\n> [!tip] Kapanış `\"\"\"`'yi içerikten daha sola koyarsan, ortak minimum sıfır olur ve metin bloğundaki tüm girinti string'in parçası olur. Çoğu zaman kapanışı en soldaki içerik satırıyla hizalamak istersin.",
+        "en": "You want to indent a text block, but that indentation should not become part of the string. The compiler finds the **common minimum indentation** on the left of every line and strips it — this is the **incidental whitespace**. The indentation that remains is **essential** whitespace and is preserved.\n\nImportant: **the position of the closing `\"\"\"` also** participates in determining that common minimum. By sliding the closing delimiter left you control how much indentation the lines keep.\n\n```java\nString s = \"\"\"\n        line1\n          line2\n        \"\"\";\n// Common minimum is 8 spaces → \"line1\\n  line2\\n\"\n```\n\n**Trailing-newline rule:** if the closing `\"\"\"` is on its own line, the content ends with a `\\n`. If it sits on the same line as the content, there is **no** trailing `\\n`.\n\n**Trailing spaces** are automatically stripped from every line so they cannot become an invisible source of bugs.\n\n> [!tip] If you place the closing `\"\"\"` further left than the content, the common minimum becomes zero and all of the indentation in the block becomes part of the string. Usually you want to align the closing delimiter with the leftmost content line."
+      }
+    },
+    {
+      "heading": { "tr": "Kaçış Dizileri: \\ ve \\s", "en": "Escape Sequences: \\ and \\s" },
+      "body": {
+        "tr": "Metin blokları iki yeni kaçış dizisi getirir:\n\n- **`\\` (satır sonunda):** o satırın sonundaki yeni satır karakterini **bastırır**. Çok uzun bir satırı kaynak kodda bölmek ama tek satır olarak üretmek için idealdir.\n- **`\\s`:** tek bir boşluk (`\\u0020`) üretir ve satır sonu boşluk silmeyi **engeller**. Sondaki anlamlı boşlukları korumak için kullanılır.\n\n```java\nString oneLine = \"\"\"\n        Java \\\n        rocks\"\"\";\n// \"Java rocks\"  (aradaki \\n bastırıldı)\n\nString padded = \"\"\"\n        a\\s\\s\\s\n        b\"\"\";\n// \"a   \\nb\"  (sondaki 3 boşluk korundu)\n```\n\nNormal string kaçışları (`\\n`, `\\t`, `\\\"`, `\\\\`) metin bloklarında da geçerlidir. Tek bir `\"` veya `\"\"` doğrudan yazılabilir; sadece üç ardışık `\"\"\"` sınırlayıcıyı erken kapatmamak için kaçışlanmalıdır (`\\\"\"\"`).\n\n> [!warn] Bir metin bloğunun içine düz `\\` koymak istersen onu yine `\\\\` olarak kaçışlamalısın; metin blokları ham (raw) string değildir.",
+        "en": "Text blocks introduce two new escape sequences:\n\n- **`\\` (at end of line):** **suppresses** the newline at the end of that line. Perfect for splitting a very long line in source but producing a single line.\n- **`\\s`:** produces a single space (`\\u0020`) and **prevents** trailing-space stripping. Use it to keep meaningful trailing spaces.\n\n```java\nString oneLine = \"\"\"\n        Java \\\n        rocks\"\"\";\n// \"Java rocks\"  (the \\n between was suppressed)\n\nString padded = \"\"\"\n        a\\s\\s\\s\n        b\"\"\";\n// \"a   \\nb\"  (the 3 trailing spaces are kept)\n```\n\nNormal string escapes (`\\n`, `\\t`, `\\\"`, `\\\\`) work in text blocks too. A single `\"` or `\"\"` can be written directly; only three consecutive `\"\"\"` must be escaped (`\\\"\"\"`) so they do not close the delimiter early.\n\n> [!warn] If you want a literal `\\` inside a text block you still have to escape it as `\\\\`; text blocks are not raw strings."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l284-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir metin bloğunda kapanış `\"\"\"` içeriğin son satırıyla AYNI satırdaysa ne olur?", "en": "If the closing `\"\"\"` of a text block is on the SAME line as the last line of content, what happens?" },
+      "options": [
+        { "id": "a", "text": { "tr": "String'in sonuna bir `\\n` eklenir", "en": "A trailing `\\n` is added to the string" } },
+        { "id": "b", "text": { "tr": "String'in sonunda `\\n` olmaz", "en": "The string has no trailing `\\n`" } },
+        { "id": "c", "text": { "tr": "Kod derlenmez", "en": "The code does not compile" } },
+        { "id": "d", "text": { "tr": "Tüm boşluklar string'e dahil edilir", "en": "All whitespace is included in the string" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Son satır sonu kuralı: kapanış `\"\"\"` kendi satırındaysa sonda bir `\\n` bulunur; içerikle aynı satırdaysa sondaki `\\n` üretilmez.", "en": "The trailing-newline rule: if the closing `\"\"\"` is on its own line you get a trailing `\\n`; if it shares the content's last line, no trailing `\\n` is produced." }
+    },
+    {
+      "id": "l284-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String s = \"\"\"\n            line1\n              line2\n            \"\"\";\n        System.out.print(s.length());\n        System.out.print(\"|\");\n        System.out.print(s);\n    }\n}\n",
+      "expected": "14|line1\n  line2\n",
+      "explanation": { "tr": "Ortak en az girinti 12 boşluktur (kapanış `\"\"\"` de bu satırda hizalı). Silindikten sonra içerik `line1\\n  line2\\n` olur: \"line1\"(5) + \"\\n\"(1) + \"  line2\"(7) + \"\\n\"(1) = 14 karakter. Kapanış kendi satırında olduğu için sonda `\\n` vardır.", "en": "The common minimum indentation is 12 spaces (the closing `\"\"\"` is aligned on its own line too). After stripping, the content is `line1\\n  line2\\n`: \"line1\"(5) + \"\\n\"(1) + \"  line2\"(7) + \"\\n\"(1) = 14 chars. Because the closing delimiter is on its own line, there is a trailing `\\n`." }
+    },
+    {
+      "id": "l284-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "`\\` ve `\\s` kaçışlarıyla bu program ne yazdırır?", "en": "With the `\\` and `\\s` escapes, what does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String joined = \"\"\"\n            Java \\\n            rocks\"\"\";\n        String padded = \"\"\"\n            a\\s\\s\n            b\"\"\";\n        System.out.println(joined);\n        System.out.println(\"[\" + padded + \"]\");\n    }\n}\n",
+      "expected": "Java rocks\n[a  \nb]",
+      "explanation": { "tr": "İlk blokta satır sonundaki `\\` yeni satırı bastırır, böylece \"Java rocks\" tek satır olur (kapanış aynı satırda, sonda `\\n` yok). İkinci blokta `\\s\\s` iki boşluğu korur; sonuç `a  \\nb` olur ve köşeli parantezler arasında yazdırılır.", "en": "In the first block the line-ending `\\` suppresses the newline, so \"Java rocks\" becomes one line (closing on the same line, no trailing `\\n`). In the second block `\\s\\s` preserves two spaces; the result is `a  \\nb`, printed between the brackets." }
+    },
+    {
+      "id": "l284-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu metin bloğu derlenmiyor. Hangi düzeltme onu derlenebilir yapar?", "en": "This text block does not compile. Which fix makes it compile?" },
+      "code": "String s = \"\"\"hello\n    world\"\"\";",
+      "options": [
+        { "id": "a", "text": { "tr": "String s = \"\"\"\n    hello\n    world\"\"\";", "en": "String s = \"\"\"\n    hello\n    world\"\"\";" } },
+        { "id": "b", "text": { "tr": "String s = \"\"hello\n    world\"\";", "en": "String s = \"\"hello\n    world\"\";" } },
+        { "id": "c", "text": { "tr": "String s = \"\"\" hello\n    world \"\"\";", "en": "String s = \"\"\" hello\n    world \"\"\";" } },
+        { "id": "d", "text": { "tr": "String s = '''\n    hello\n    world''';", "en": "String s = '''\n    hello\n    world''';" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Açılış `\"\"\"`'den hemen sonra içerik gelemez; bir satır sonu zorunludur. Doğru düzeltme `hello`'yu yeni satıra taşır. `'''` Java'da metin bloğu sınırlayıcısı değildir ve `\"\" ...` iki tırnaktır.", "en": "Content cannot follow the opening `\"\"\"` directly; a line terminator is required. The correct fix moves `hello` to the next line. `'''` is not a text-block delimiter in Java, and `\"\" ...` is two quotes." }
+    },
+    {
+      "id": "l284-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sondaki anlamlı boşluğu korumak ve satır sonunu bastırmak için doğru kaçışları yaz.", "en": "Write the correct escapes to preserve a meaningful trailing space and to suppress a newline." },
+      "code": "// keep one trailing space after \"a\":\nString p = \"\"\"\n    a{{0}}\n    b\"\"\";\n// join the two lines into one (suppress the newline):\nString j = \"\"\"\n    foo {{1}}\n    bar\"\"\";",
+      "blanks": [
+        { "accepted": ["\\s"], "width": 5 },
+        { "accepted": ["\\"], "width": 5 }
+      ],
+      "hint": { "tr": "Biri tek boşluk üretip silinmeyi engeller; diğeri satır sonundayken yeni satırı bastırır.", "en": "One produces a single space and prevents stripping; the other suppresses the newline when placed at line end." },
+      "explanation": { "tr": "`\\s` tek bir boşluk üretir ve satır sonu boşluk silmeyi engeller; satır sonundaki `\\` ise o satırın yeni satır karakterini bastırır.", "en": "`\\s` produces a single space and prevents trailing-space stripping; a `\\` at the end of a line suppresses that line's newline." }
+    },
+    {
+      "id": "l284-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "Bir metin bloğu kullanarak tam olarak `{\\n  \"id\": 1\\n}` (sonda `\\n` YOK) üreten `json()` metodunu yaz.", "en": "Using a text block, write json() that returns exactly `{\\n  \"id\": 1\\n}` (NO trailing `\\n`)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String json() {\n        // TODO: return a text block that equals \"{\\n  \\\"id\\\": 1\\n}\"\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String json() {\n        return \"\"\"\n                {\n                  \"id\": 1\n                }\"\"\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void buildsExpectedJson() {\n        assertEquals(\"{\\n  \\\"id\\\": 1\\n}\", Solution.json());\n    }\n\n    @Test\n    void hasNoTrailingNewline() {\n        assertFalse(Solution.json().endsWith(\"\\n\"));\n    }\n}\n",
+      "hint": { "tr": "Kapanış `\"\"\"`'yi son içerik satırıyla (`}`) aynı satıra koyarsan sonda `\\n` olmaz; iç girintiyi (`\"id\"` öncesi 2 boşluk) kasıtlı tut.", "en": "Put the closing `\"\"\"` on the same line as the last content (`}`) so there is no trailing `\\n`; keep the inner indentation (2 spaces before `\"id\"`) essential." },
+      "explanation": { "tr": "Ortak en az girinti 16 boşluktur, bu yüzden `{` ve `}` sola dayanır, `\"id\"` satırında 2 boşluk kasıtlı kalır. Kapanış `\"\"\"` `}` ile aynı satırda olduğundan sonda `\\n` üretilmez.", "en": "The common minimum indentation is 16 spaces, so `{` and `}` end up flush left while the `\"id\"` line keeps 2 essential spaces. Since the closing `\"\"\"` shares the `}` line, no trailing `\\n` is produced." }
+    }
+  ]
+}

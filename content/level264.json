@@ -1,0 +1,115 @@
+{
+  "id": 264,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Java serileştirme yerine neden JSON gibi platformlar arası formatların tercih edildiğini açıklamak", "en": "Explain why cross-platform formats like JSON are preferred over Java serialization" },
+    { "tr": "Record'ları değişmez veri taşıyıcıları olarak DTO biçiminde kullanmak", "en": "Use records as immutable data carriers (DTOs)" },
+    { "tr": "Bir record ile JSON metni arasında güvenli, açık dönüşüm tasarlamak", "en": "Design a safe, explicit conversion between a record and JSON text" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Java Serileştirmesinden Kaçınmalı?", "en": "Why Avoid Java Serialization?" },
+      "body": {
+        "tr": "Önceki seviyelerde `Serializable`, `writeObject`/`readObject` ve özel serileştirilmiş biçimi gördük. Hepsinin ortak bir sonucu var: **yeni bir sistemde Java serileştirmesi kullanmak için hiçbir neden yok.**\n\nJava'nın yerleşik serileştirmesi üç açıdan tehlikelidir:\n\n- **Güvenlik:** `ObjectInputStream.readObject()`, akıştaki bayt dizisinde adı geçen *herhangi* bir tipi kurabilen sihirli bir yapıcı gibidir. Saldırgan, hazır kütüphanelerdeki sınıfları (\"gadget zincirleri\") kullanarak uzaktan kod çalıştırabilir. Saldırı yüzeyi, sınıf yolundaki her sınıftır.\n- **Kırılganlık:** Serileştirilmiş biçim, sınıfın özel uygulamasına bağlanır. Bir alanı yeniden adlandırmak veya kaldırmak eski verileri okunamaz hale getirebilir.\n- **Taşınabilirlik yok:** Üretilen baytlar yalnızca başka bir JVM tarafından okunabilir; Python, Go veya bir tarayıcı bu veriyi anlayamaz.\n\nModern çözüm, **platformlar arası yapılandırılmış veri gösterimleri** kullanmaktır: en yaygın olanı **JSON**, daha sıkı/şema tabanlı durumlarda **Protocol Buffers**. Bunlar metin (veya kompakt ikili) tabanlıdır, dile bağımsızdır ve `readObject` saldırı yüzeyini tamamen ortadan kaldırır.\n\n> [!ej 85] *Java serileştirmesine alternatifleri tercih edin.* Güvenilmeyen baytların serileştirilmesini çözmek (deserialize) son derece tehlikelidir. Yeni sistemlerde Java serileştirmesi yerine JSON veya Protocol Buffers gibi platformlar arası yapılandırılmış veri gösterimlerini kullanın.\n\n> [!warn] Güvenilmeyen kaynaklardan gelen baytlar üzerinde asla `ObjectInputStream.readObject()` çağırmayın. JSON'da ise siz ne ayrıştıracağınızı (parse) açıkça siz belirlersiniz; rastgele tipler örneklenmez.",
+        "en": "In earlier levels we saw `Serializable`, `writeObject`/`readObject`, and a custom serialized form. They all lead to the same conclusion: **there is no reason to use Java serialization in any new system.**\n\nJava's built-in serialization is dangerous in three ways:\n\n- **Security:** `ObjectInputStream.readObject()` acts like a magic constructor that can instantiate *any* type named in the byte stream. An attacker can chain classes from libraries on your classpath (\"gadget chains\") to achieve remote code execution. The attack surface is every class on the classpath.\n- **Fragility:** The serialized form ties you to the class's private implementation. Renaming or removing a field can make old data unreadable.\n- **No portability:** The produced bytes can only be read by another JVM; Python, Go, or a browser cannot understand them.\n\nThe modern solution is to use **cross-platform structured-data representations**: most commonly **JSON**, and for stricter/schema-driven cases **Protocol Buffers**. These are text- (or compact binary-) based, language-agnostic, and they eliminate the `readObject` attack surface entirely.\n\n> [!ej 85] *Prefer alternatives to Java serialization.* Deserializing untrusted bytes is extremely dangerous. In new systems, use cross-platform structured-data representations such as JSON or Protocol Buffers instead of Java serialization.\n\n> [!warn] Never call `ObjectInputStream.readObject()` on bytes from an untrusted source. With JSON, *you* explicitly decide what to parse; arbitrary types are never instantiated."
+      }
+    },
+    {
+      "heading": { "tr": "Veri Taşıyıcısı Olarak Record'lar", "en": "Records as Data Carriers" },
+      "body": {
+        "tr": "JSON'a/JSON'dan eşlemek için **record'lar** mükemmel bir uyum sağlar. Bir record, değişmez, sığ ve şeffaf bir veri taşıyıcısıdır: alanlar `final`'dir, `equals`/`hashCode`/`toString` otomatik üretilir ve bileşenler (components) tam olarak serileştirmek istediğiniz alanlardır.\n\n```java\npublic record User(long id, String name, boolean active) {}\n```\n\nBu üç satır, üç `private final` alan, bir kanonik (canonical) yapıcı, üç erişimci (`id()`, `name()`, `active()`) ve doğru `equals`/`hashCode`/`toString` sağlar. Jackson veya Gson gibi kütüphaneler bu record'ları doğrudan tanır:\n\n```java\n// Jackson örneği (kavramsal):\nObjectMapper mapper = new ObjectMapper();\nString json = mapper.writeValueAsString(new User(1, \"Ada\", true));\n// {\"id\":1,\"name\":\"Ada\",\"active\":true}\nUser back = mapper.readValue(json, User.class);\n```\n\n`readValue`'nun `readObject`'ten kritik farkı: hedef tipi **siz** verirsiniz (`User.class`). Kütüphane yalnızca o tipi kurar — gelen metin başka bir sınıf adı içeremez ve onu örnekleyemez.\n\n> [!tip] Record'ların kanonik yapıcısına doğrulama (validation) ekleyebilirsiniz; böylece ağdan gelen JSON ayrıştırıldığında geçersiz bir nesne asla oluşmaz:\n\n```java\npublic record User(long id, String name, boolean active) {\n    public User {\n        if (name == null || name.isBlank())\n            throw new IllegalArgumentException(\"name required\");\n    }\n}\n```\n\n> [!note] Record'lar `Serializable` arayüzünü de uygulayabilir, ancak amaç tam tersidir: record'ları JSON gibi açık bir biçimle kullanarak Java serileştirmesine *hiç ihtiyaç duymamak*.",
+        "en": "**Records** are a perfect match for mapping to/from JSON. A record is an immutable, shallow, transparent data carrier: its fields are `final`, `equals`/`hashCode`/`toString` are generated, and the components are exactly the fields you want to serialize.\n\n```java\npublic record User(long id, String name, boolean active) {}\n```\n\nThese three lines give you three `private final` fields, a canonical constructor, three accessors (`id()`, `name()`, `active()`), and correct `equals`/`hashCode`/`toString`. Libraries like Jackson or Gson recognize such records directly:\n\n```java\n// Jackson example (conceptual):\nObjectMapper mapper = new ObjectMapper();\nString json = mapper.writeValueAsString(new User(1, \"Ada\", true));\n// {\"id\":1,\"name\":\"Ada\",\"active\":true}\nUser back = mapper.readValue(json, User.class);\n```\n\nThe critical difference between `readValue` and `readObject`: **you** supply the target type (`User.class`). The library only constructs that type — the incoming text cannot name a different class and have it instantiated.\n\n> [!tip] You can add validation to a record's canonical constructor, so a parsed JSON payload from the network can never produce an invalid object:\n\n```java\npublic record User(long id, String name, boolean active) {\n    public User {\n        if (name == null || name.isBlank())\n            throw new IllegalArgumentException(\"name required\");\n    }\n}\n```\n\n> [!note] Records *can* implement `Serializable`, but the whole point is the opposite: by using records with an explicit format like JSON, you *never need* Java serialization at all."
+      }
+    },
+    {
+      "heading": { "tr": "Açık Dönüşüm: Record ↔ JSON", "en": "Explicit Conversion: Record ↔ JSON" },
+      "body": {
+        "tr": "Gerçek projelerde Jackson/Gson kullanırsınız, ama prensibi görmek için minik bir el yazımı dönüştürücü çok öğreticidir. Buradaki anahtar fikir: dönüşüm **açıktır** ve yalnızca bizim seçtiğimiz alanları kapsar.\n\n```java\nrecord Point(int x, int y) {\n    String toJson() {\n        return \"{\\\"x\\\":\" + x + \",\\\"y\\\":\" + y + \"}\";\n    }\n}\n```\n\nBu yaklaşım, Java serileştirmesinin tüm sakıncalarından kaçınır:\n\n| Özellik | Java serileştirme | JSON + record |\n|---|---|---|\n| Saldırı yüzeyi | Tüm sınıf yolu | Yalnızca seçtiğiniz tip |\n| Diller arası | Sadece JVM | Her dil |\n| İnsan okunur | Hayır (ikili) | Evet |\n| Şema kontrolü | Örtük, kırılgan | Açık, sizin elinizde |\n\n> [!tip] Gerçek dünyada string birleştirmeyle JSON üretmeyin (özel karakterler, kaçış (escape) hataları). Bunun yerine kanıtlanmış bir kütüphane (Jackson, Gson) veya bir `JsonWriter` kullanın. El yazımı örnekler yalnızca öğrenme amaçlıdır.\n\n> [!note] Ayrıştırma (parsing) tarafında da güvenli olun: yalnızca beklediğiniz alanları okuyun, boyut/derinlik sınırları koyun ve geçersiz girdide net bir hata fırlatın. Açıklık (explicitness), `readObject`'in gizli sihrinin tam karşıtıdır.",
+        "en": "In real projects you'd use Jackson/Gson, but writing a tiny converter by hand is instructive. The key idea: the conversion is **explicit** and covers only the fields we choose.\n\n```java\nrecord Point(int x, int y) {\n    String toJson() {\n        return \"{\\\"x\\\":\" + x + \",\\\"y\\\":\" + y + \"}\";\n    }\n}\n```\n\nThis approach avoids every drawback of Java serialization:\n\n| Property | Java serialization | JSON + record |\n|---|---|---|\n| Attack surface | Entire classpath | Only the type you choose |\n| Cross-language | JVM only | Any language |\n| Human-readable | No (binary) | Yes |\n| Schema control | Implicit, fragile | Explicit, in your hands |\n\n> [!tip] In the real world, do not build JSON with string concatenation (special characters, escaping bugs). Use a proven library (Jackson, Gson) or a `JsonWriter` instead. The hand-written examples are for learning only.\n\n> [!note] Be safe on the parsing side too: read only the fields you expect, set size/depth limits, and throw a clear error on invalid input. This explicitness is the exact opposite of `readObject`'s hidden magic."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l264-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 85'e göre, güvenilmeyen baytları çözmek (deserialize) neden bu kadar tehlikelidir?", "en": "Per Effective Java Item 85, why is deserializing untrusted bytes so dangerous?" },
+      "options": [
+        { "id": "a", "text": { "tr": "JSON'dan daha yavaştır", "en": "It is slower than JSON" } },
+        { "id": "b", "text": { "tr": "ObjectInputStream.readObject() akışta adı geçen neredeyse her tipi kurabilir ve gadget zincirleriyle kod çalıştırabilir", "en": "ObjectInputStream.readObject() can instantiate almost any type named in the stream, enabling code execution via gadget chains" } },
+        { "id": "c", "text": { "tr": "Üretilen dosyalar çok büyüktür", "en": "The produced files are too large" } },
+        { "id": "d", "text": { "tr": "Sadece Windows'ta çalışır", "en": "It only works on Windows" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "readObject bir tür sihirli yapıcıdır: sınıf yolundaki sınıfları kurabilir. Saldırgan bunları zincirleyerek (gadget chains) uzaktan kod çalıştırabilir. JSON'da hedef tipi siz belirlediğiniz için bu saldırı yüzeyi yoktur.", "en": "readObject is a magic constructor that can instantiate classes on the classpath. An attacker can chain these (gadget chains) for remote code execution. JSON has no such surface because you decide the target type." }
+    },
+    {
+      "id": "l264-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki record bildirimi otomatik olarak NE sağlamaz?", "en": "What does the following record declaration NOT automatically provide?" },
+      "code": "public record User(long id, String name, boolean active) {}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "id(), name(), active() erişimcileri", "en": "id(), name(), active() accessors" } },
+        { "id": "b", "text": { "tr": "Bileşenlere dayalı equals ve hashCode", "en": "equals and hashCode based on the components" } },
+        { "id": "c", "text": { "tr": "Bir setName() değiştirici (mutator) metodu", "en": "A setName() mutator method" } },
+        { "id": "d", "text": { "tr": "Bir kanonik yapıcı", "en": "A canonical constructor" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Record'lar değişmezdir (immutable): alanlar final'dir ve setter üretilmez. Record yalnızca erişimcileri, kanonik yapıcıyı ve equals/hashCode/toString'i otomatik sağlar.", "en": "Records are immutable: fields are final and no setters are generated. A record auto-provides accessors, the canonical constructor, and equals/hashCode/toString only." }
+    },
+    {
+      "id": "l264-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    record Point(int x, int y) {\n        String toJson() {\n            return \"{\\\"x\\\":\" + x + \",\\\"y\\\":\" + y + \"}\";\n        }\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(3, -4);\n        System.out.println(p.toJson());\n        System.out.println(p);\n    }\n}\n",
+      "expected": "{\"x\":3,\"y\":-4}\nPoint[x=3, y=-4]",
+      "hint": { "tr": "İlk satır el yazımı toJson; ikincisi record'ın otomatik toString'idir.", "en": "The first line is the hand-written toJson; the second is the record's auto-generated toString." },
+      "explanation": { "tr": "toJson, JSON metnini üretir. Record'ın otomatik toString'i ise TipAdı[bileşen=değer, ...] biçimindedir: Point[x=3, y=-4].", "en": "toJson produces the JSON text. The record's auto-generated toString uses the form TypeName[component=value, ...]: Point[x=3, y=-4]." }
+    },
+    {
+      "id": "l264-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, güvenilmeyen ağ baytlarını okuyor ve EJ 85'i ihlal ediyor. En güvenli düzeltme hangisidir?", "en": "This code reads untrusted network bytes and violates EJ 85. Which is the safest fix?" },
+      "code": "// in: untrusted bytes from the network\nObjectInputStream ois = new ObjectInputStream(in);\nUser user = (User) ois.readObject();",
+      "options": [
+        { "id": "a", "text": { "tr": "ois.readObject() çağrısını try-catch içine almak", "en": "Wrap ois.readObject() in a try-catch" } },
+        { "id": "b", "text": { "tr": "User user = mapper.readValue(in, User.class); // JSON ayrıştır", "en": "User user = mapper.readValue(in, User.class); // parse JSON" } },
+        { "id": "c", "text": { "tr": "User'a transient alanlar eklemek", "en": "Add transient fields to User" } },
+        { "id": "d", "text": { "tr": "ObjectInputStream'i BufferedInputStream ile sarmalamak", "en": "Wrap ObjectInputStream in a BufferedInputStream" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Tehlike readObject'in kendisindedir: rastgele tipleri kurar. try-catch, buffer veya transient bunu çözmez. Çözüm, Java serileştirmesini tamamen bırakıp girdiyi açık bir hedef tiple (User.class) JSON olarak ayrıştırmaktır.", "en": "The danger is readObject itself: it instantiates arbitrary types. A try-catch, buffer, or transient does not fix that. The fix is to drop Java serialization entirely and parse the input as JSON into an explicit target type (User.class)." }
+    },
+    {
+      "id": "l264-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir record bileşenini doğrulayan kanonik yapıcıyı tamamla.", "en": "Complete the canonical constructor that validates a record component." },
+      "code": "public record User(long id, String name, boolean active) {\n    public {{0}} {\n        if (name == null || name.isBlank())\n            throw new {{1}}(\"name required\");\n    }\n}",
+      "blanks": [
+        { "accepted": ["User"], "width": 8 },
+        { "accepted": ["IllegalArgumentException"], "width": 26 }
+      ],
+      "hint": { "tr": "Kompakt kanonik yapıcı, parametre listesi olmadan record adını kullanır. Geçersiz argüman için standart exception sınıfını düşün.", "en": "The compact canonical constructor uses the record name with no parameter list. Think of the standard exception for an invalid argument." },
+      "explanation": { "tr": "Kompakt kanonik yapıcı `public User { ... }` biçimindedir (parametre yok). Geçersiz argüman için doğru istisna IllegalArgumentException'dır. Böylece ayrıştırılan JSON'dan asla geçersiz bir nesne oluşmaz.", "en": "The compact canonical constructor is written `public User { ... }` (no parameters). The right exception for a bad argument is IllegalArgumentException. This way a parsed JSON payload can never create an invalid object." }
+    },
+    {
+      "id": "l264-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir record'u açıkça JSON'a dönüştüren toJson(User) metodunu yaz. Çıktı tam olarak {\"id\":<id>,\"name\":\"<name>\",\"active\":<true|false>} olmalı. name'i kaçış (escape) yapman gerekmiyor; testlerde özel karakter yok.", "en": "Write toJson(User) that explicitly converts a record to JSON. The output must be exactly {\"id\":<id>,\"name\":\"<name>\",\"active\":<true|false>}. You need not escape name; tests contain no special characters." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public record User(long id, String name, boolean active) {}\n\n    public static String toJson(User u) {\n        // TODO: build the JSON string explicitly from the record's components\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public record User(long id, String name, boolean active) {}\n\n    public static String toJson(User u) {\n        return \"{\\\"id\\\":\" + u.id()\n             + \",\\\"name\\\":\\\"\" + u.name() + \"\\\"\"\n             + \",\\\"active\\\":\" + u.active() + \"}\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void serializesActiveUser() {\n        var u = new Solution.User(1, \"Ada\", true);\n        assertEquals(\"{\\\"id\\\":1,\\\"name\\\":\\\"Ada\\\",\\\"active\\\":true}\", Solution.toJson(u));\n    }\n\n    @Test\n    void serializesInactiveUser() {\n        var u = new Solution.User(42, \"Bob\", false);\n        assertEquals(\"{\\\"id\\\":42,\\\"name\\\":\\\"Bob\\\",\\\"active\\\":false}\", Solution.toJson(u));\n    }\n}\n",
+      "hint": { "tr": "Record bileşenlerine erişimcilerle ulaş: u.id(), u.name(), u.active(). JSON anahtarlarının ve string değerlerin etrafına çift tırnak (\\\") koy.", "en": "Access record components via accessors: u.id(), u.name(), u.active(). Put double quotes (\\\") around JSON keys and string values." },
+      "explanation": { "tr": "Erişimcilerle bileşenleri okuyup string olarak birleştirirsin. id ve active doğrudan, name ise çift tırnak içinde yazılır. Dönüşüm açıktır: yalnızca seçtiğin üç alan yer alır, bu da JSON+record yaklaşımının güvenliğinin özüdür.", "en": "You read the components via accessors and concatenate them. id and active go in directly, while name is wrapped in double quotes. The conversion is explicit: only the three fields you chose appear, which is the essence of the JSON+record approach's safety." }
+    }
+  ]
+}

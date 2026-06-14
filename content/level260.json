@@ -1,0 +1,111 @@
+{
+  "id": 260,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Karakter (char) ile bayt (byte) arasındaki farkı ve bir Charset'in ikisini nasıl köprülediğini açıklamak", "en": "Explain the difference between a character and a byte, and how a Charset bridges the two" },
+    { "tr": "String ile byte[] arasında dönüşümde her zaman açık bir Charset (özellikle UTF-8) belirtmek", "en": "Always specify an explicit Charset (especially UTF-8) when converting between String and byte[]" },
+    { "tr": "Varsayılan platform kodlamasına güvenmenin yarattığı taşınabilirlik hatalarını fark etmek", "en": "Recognize the portability bugs caused by relying on the default platform charset" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Karakter, Bayt ve Kodlama", "en": "Characters, Bytes & Encoding" },
+      "body": {
+        "tr": "Bir bilgisayar diskte ve ağda yalnızca **bayt** (byte, 0–255) saklar; insanlar ise **karakter** (`'A'`, `'ş'`, `'好'`, `'😀'`) düşünür. Bu iki dünya arasındaki sözlüğe **karakter kümesi / kodlama (charset / encoding)** denir.\n\n- **Unicode**, her karaktere bir **kod noktası (code point)** atayan dev bir kataloğdur (`'A'` → U+0041, `'😀'` → U+1F600).\n- Bir **encoding** (UTF-8, UTF-16, ISO-8859-1 …) bu kod noktalarını **baytlara** nasıl çevireceğini söyleyen kurallardır.\n\nJava içinde bir `String` her zaman Unicode'tur; `String` üzerinde çalışırken kodlamayı düşünmezsin. Kodlama **yalnızca** bir `String` ile bir `byte[]` arasında geçiş yaparken (dosya yazma, ağ, `System.out`) devreye girer.\n\n```java\nString s = \"café\";\nbyte[] utf8  = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);\nbyte[] latin = s.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);\nSystem.out.println(utf8.length);   // 5  (é → 2 bayt)\nSystem.out.println(latin.length);  // 4  (é → 1 bayt)\n```\n\nGörüldüğü gibi **aynı 4 karakter**, seçtiğin kodlamaya göre farklı sayıda bayt üretir.\n\n> [!note] `char` 16 bitlik bir UTF-16 kod birimidir (code unit), tam bir karakter değil. `'😀'` gibi U+FFFF üstündeki karakterler iki `char`'lık bir vekil çift (surrogate pair) ile temsil edilir; bu yüzden `String.length()` karakter değil, kod birimi sayar.",
+        "en": "A computer only stores **bytes** (0–255) on disk and on the network; humans think in **characters** (`'A'`, `'ş'`, `'好'`, `'😀'`). The dictionary between these two worlds is called a **charset / encoding**.\n\n- **Unicode** is a giant catalogue that assigns every character a **code point** (`'A'` → U+0041, `'😀'` → U+1F600).\n- An **encoding** (UTF-8, UTF-16, ISO-8859-1, …) is the set of rules that says how to turn those code points into **bytes**.\n\nInside Java a `String` is always Unicode; while working on a `String` you never think about encoding. Encoding matters **only** when you cross between a `String` and a `byte[]` (writing a file, the network, `System.out`).\n\n```java\nString s = \"café\";\nbyte[] utf8  = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);\nbyte[] latin = s.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);\nSystem.out.println(utf8.length);   // 5  (é → 2 bytes)\nSystem.out.println(latin.length);  // 4  (é → 1 byte)\n```\n\nThe **same 4 characters** produce a different number of bytes depending on the encoding you chose.\n\n> [!note] A `char` is a 16-bit UTF-16 code unit, not a full character. Characters above U+FFFF such as `'😀'` are represented by a two-`char` surrogate pair; that is why `String.length()` counts code units, not characters."
+      }
+    },
+    {
+      "heading": { "tr": "Her Zaman UTF-8 ve Açık Charset", "en": "Always UTF-8 & an Explicit Charset" },
+      "body": {
+        "tr": "İşin sırrı şudur: bir `byte[]`'i geri `String`'e çevirirken, onu **kodlarken kullandığın aynı charset** ile çözmen gerekir. Aksi halde **mojibake** denilen bozuk metin elde edersin (`café` → `cafÃ©`).\n\nEn büyük tuzak, charset'i **hiç belirtmemektir**. Şu metotlar argümansız çağrıldığında **varsayılan platform kodlamasını** kullanır:\n\n```java\nnew String(bytes);              // platforma bağlı! (kaçın)\n\"text\".getBytes();              // platforma bağlı! (kaçın)\nnew FileReader(\"a.txt\");         // platforma bağlı! (kaçın)\nnew InputStreamReader(in);       // platforma bağlı! (kaçın)\n```\n\nBu kod senin makinende (UTF-8) çalışıp sunucuda (örn. Windows-1254 / latin) **bozulabilir**. Doğrusu charset'i her zaman açıkça vermektir:\n\n```java\nimport java.nio.charset.StandardCharsets;\n\nbyte[] data = \"café\".getBytes(StandardCharsets.UTF_8);\nString back  = new String(data, StandardCharsets.UTF_8);  // \"café\"\n```\n\n`StandardCharsets` sabitlerini (`UTF_8`, `UTF_16`, `ISO_8859_1`, `US_ASCII`) kullan; bunlar derleme zamanında bilinir ve hiçbir zaman `UnsupportedCharsetException` fırlatmaz. `Charset.forName(\"utf-8\")` ise bir String'i çalışma zamanında çözer ve geçersizse istisna fırlatır.\n\n> [!tip] Modern kuralın tamamı: **her metin G/Ç işleminde UTF-8 kullan ve charset'i argüman olarak ver.** Java 18+ ile dosya G/Ç metotlarının (`Files.readString`, `new FileReader(...)` gibi yeni aşırı yüklemeler) varsayılanı zaten UTF-8'dir (JEP 400), ama yine de açık olmak en güvenlisidir.\n\n> [!warn] `System.out.println` da konsol kodlamasını kullanır. Türkçe/emoji çıktıda bozulma görürsen sorun çoğunlukla terminal kodlamasındadır; bayt-doğru çıktı için `new PrintStream(System.out, true, StandardCharsets.UTF_8)` kullanabilirsin.",
+        "en": "Here is the secret: when you turn a `byte[]` back into a `String`, you must decode it with the **same charset you encoded it with**. Otherwise you get garbled text called **mojibake** (`café` → `cafÃ©`).\n\nThe biggest trap is **not specifying a charset at all**. These methods, called without an argument, use the **default platform charset**:\n\n```java\nnew String(bytes);              // platform-dependent! (avoid)\n\"text\".getBytes();              // platform-dependent! (avoid)\nnew FileReader(\"a.txt\");         // platform-dependent! (avoid)\nnew InputStreamReader(in);       // platform-dependent! (avoid)\n```\n\nThis code may work on your machine (UTF-8) and **break** on the server (e.g. Windows-1254 / latin). The right thing is to always pass the charset explicitly:\n\n```java\nimport java.nio.charset.StandardCharsets;\n\nbyte[] data = \"café\".getBytes(StandardCharsets.UTF_8);\nString back  = new String(data, StandardCharsets.UTF_8);  // \"café\"\n```\n\nUse the `StandardCharsets` constants (`UTF_8`, `UTF_16`, `ISO_8859_1`, `US_ASCII`); they are known at compile time and never throw `UnsupportedCharsetException`. By contrast `Charset.forName(\"utf-8\")` resolves a String at run time and throws if it is invalid.\n\n> [!tip] The whole modern rule: **use UTF-8 for every text I/O operation and pass the charset as an argument.** Since Java 18 the default for file I/O methods (`Files.readString`, new `FileReader(...)` overloads) is already UTF-8 (JEP 400), but being explicit is still the safest.\n\n> [!warn] `System.out.println` also uses the console charset. If you see corruption in Turkish/emoji output, the problem is usually the terminal encoding; for byte-correct output you can use `new PrintStream(System.out, true, StandardCharsets.UTF_8)`."
+      }
+    },
+    {
+      "heading": { "tr": "Baytlar Metin Değildir", "en": "Bytes Are Not Text" },
+      "body": {
+        "tr": "Charset'lerle çalışırken sık yapılan bir hata, ham ikili (binary) veriyi bir `String` içine tıkıştırmaktır. Bir resmin, şifreleme çıktısının ya da rastgele baytların **karakter** olmasının bir garantisi yoktur; bir `byte[]`'i `new String(bytes, UTF_8)` ile metne çevirip sonra geri `getBytes(UTF_8)` ile bayta çevirmek genelde **orijinal baytları döndürmez** — geçersiz dizilimler kayıp karakteri (`U+FFFD`, `�`) ile değiştirilir.\n\n```java\nbyte[] raw = { (byte) 0xFF, (byte) 0xFE };   // gecerli bir UTF-8 metni degil\nString s = new String(raw, StandardCharsets.UTF_8);\nbyte[] back = s.getBytes(StandardCharsets.UTF_8);\n// back, raw ile AYNI DEGILDIR — baytlar bozuldu\n```\n\nİkili veri ile uğraşıyorsan onu `byte[]` olarak tut; metne çevirmen gerekiyorsa charset'ten bağımsız **Base64** kullan (`Base64.getEncoder().encodeToString(raw)`), bu kayıpsızdır.\n\n> [!ej 62] *Effective Java* Item 62: \"Diğer tipler daha uygunsa String kullanmaktan kaçın.\" Baytlar, sayılar, numaralandırmalar (enum) ya da kümeler String'e tıkıştırılmamalıdır. İkili veri `byte[]` olarak, charset'ten bağımsız taşınmalı (gerekirse Base64); bir `String` ancak gerçekten **metin** içerdiğinde uygundur. String'i \"her şeyi taşıyan tip\" gibi kullanmak hem hata kaynağıdır hem de verimsizdir.\n\n> [!warn] `String.length()` ile bayt sayısını karıştırma. Bir karakterin kaç bayt tuttuğu **kodlamaya bağlıdır**; bayt boyutunu öğrenmek için her zaman `s.getBytes(charset).length` kullan.",
+        "en": "A common mistake when working with charsets is stuffing raw binary data into a `String`. There is no guarantee that an image, an encryption output, or random bytes are **characters**; turning a `byte[]` into text with `new String(bytes, UTF_8)` and back with `getBytes(UTF_8)` generally does **not return the original bytes** — invalid sequences are replaced with the replacement character (`U+FFFD`, `�`).\n\n```java\nbyte[] raw = { (byte) 0xFF, (byte) 0xFE };   // not valid UTF-8 text\nString s = new String(raw, StandardCharsets.UTF_8);\nbyte[] back = s.getBytes(StandardCharsets.UTF_8);\n// back is NOT the same as raw — the bytes were corrupted\n```\n\nIf you deal with binary data, keep it as a `byte[]`; if you must turn it into text use charset-independent **Base64** (`Base64.getEncoder().encodeToString(raw)`), which is lossless.\n\n> [!ej 62] *Effective Java* Item 62: \"Avoid strings where other types are more appropriate.\" Bytes, numbers, enums, or sets should not be crammed into a String. Binary data should travel as a `byte[]`, independent of any charset (Base64 if needed); a `String` is appropriate only when it truly holds **text**. Using String as a \"carry-everything type\" is both error-prone and inefficient.\n\n> [!warn] Do not confuse `String.length()` with a byte count. How many bytes a character takes **depends on the encoding**; to learn the byte size always use `s.getBytes(charset).length`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l260-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir String'i byte[]'e çevirirken charset belirtmemenin (örn. \"x\".getBytes()) temel tehlikesi nedir?", "en": "What is the core danger of not specifying a charset when converting a String to byte[] (e.g. \"x\".getBytes())?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kod hiç derlenmez", "en": "The code does not compile at all" } },
+        { "id": "b", "text": { "tr": "Sonuç varsayılan platform kodlamasına bağlı olur ve farklı makinelerde değişir", "en": "The result depends on the default platform charset and varies across machines" } },
+        { "id": "c", "text": { "tr": "Her zaman ISO-8859-1 kullanılır, bu yüzden güvenlidir", "en": "It always uses ISO-8859-1, so it is safe" } },
+        { "id": "d", "text": { "tr": "String otomatik olarak Base64'e çevrilir", "en": "The String is automatically converted to Base64" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Argümansız getBytes()/new String(...) varsayılan platform kodlamasını kullanır. Bu kodlama işletim sistemine ve dil ayarlarına göre değiştiğinden, kod bir makinede çalışıp diğerinde bozuk metin (mojibake) üretebilir. Çözüm: her zaman açık bir charset, tercihen StandardCharsets.UTF_8, vermek.", "en": "Argument-less getBytes()/new String(...) uses the default platform charset. Because that charset varies with the OS and locale, the code can work on one machine and produce garbled text (mojibake) on another. The fix: always pass an explicit charset, preferably StandardCharsets.UTF_8." }
+    },
+    {
+      "id": "l260-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.nio.charset.StandardCharsets;\n\npublic class Main {\n    public static void main(String[] args) {\n        String s = \"café\";\n        System.out.println(s.length());\n        System.out.println(s.getBytes(StandardCharsets.UTF_8).length);\n        System.out.println(s.getBytes(StandardCharsets.ISO_8859_1).length);\n    }\n}\n",
+      "expected": "4\n5\n4",
+      "hint": { "tr": "length() karakter (kod birimi) sayar. UTF-8'de é 2 bayt, ISO-8859-1'de 1 bayttır.", "en": "length() counts characters (code units). In UTF-8 é is 2 bytes, in ISO-8859-1 it is 1 byte." },
+      "explanation": { "tr": "\"café\" 4 karakterdir, bu yüzden length() 4 döner. UTF-8'de a, c, f birer bayt ama é iki bayt olduğundan toplam 5 bayt eder. ISO-8859-1 her karakteri tek bayt kodladığı için 4 bayttır. Bayt sayısının kodlamaya bağlı olduğunu net gösterir.", "en": "\"café\" is 4 characters, so length() returns 4. In UTF-8 a, c, f are one byte each but é is two bytes, giving 5 bytes total. ISO-8859-1 encodes every character in a single byte, so it is 4 bytes. This clearly shows the byte count depends on the encoding." }
+    },
+    {
+      "id": "l260-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Yanlış charset ile çözmek (decode) ne üretir? Tahmin et.", "en": "What does decoding with the wrong charset produce? Predict it." },
+      "code": "import java.nio.charset.StandardCharsets;\n\npublic class Main {\n    public static void main(String[] args) {\n        String original = \"é\";\n        byte[] utf8 = original.getBytes(StandardCharsets.UTF_8);\n        String roundTrip = new String(utf8, StandardCharsets.UTF_8);\n        String wrong     = new String(utf8, StandardCharsets.ISO_8859_1);\n        System.out.println(roundTrip.equals(original));\n        System.out.println(wrong.length());\n    }\n}\n",
+      "expected": "true\n2",
+      "hint": { "tr": "Aynı charset ile kodlayıp çözmek orijinali geri verir. é, UTF-8'de 2 bayttır; bu 2 baytı ISO-8859-1 ile çözünce 2 ayrı karakter çıkar.", "en": "Encoding and decoding with the same charset returns the original. é is 2 bytes in UTF-8; decoding those 2 bytes as ISO-8859-1 yields 2 separate characters." },
+      "explanation": { "tr": "UTF-8 ile kodlayıp yine UTF-8 ile çözmek orijinali geri verir, bu yüzden ilk satır true'dur. Ama é'nin iki UTF-8 baytını ISO-8859-1 ile çözmek her baytı ayrı bir karaktere çevirir (mojibake), bu yüzden uzunluk 2 olur. Kodla/çöz mutlaka aynı charset olmalıdır.", "en": "Encoding with UTF-8 and decoding with UTF-8 returns the original, so the first line is true. But decoding é's two UTF-8 bytes as ISO-8859-1 turns each byte into a separate character (mojibake), so the length is 2. Encode/decode must use the same charset." }
+    },
+    {
+      "id": "l260-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot bir String'i UTF-8 baytlarına çevirmeli ama yazar charset'i unutmuş, bu yüzden çıktı platforma göre değişiyor. Hatayı düzelt.", "en": "This method should convert a String to UTF-8 bytes but the author forgot the charset, so the output varies by platform. Fix the bug." },
+      "code": "static byte[] toUtf8(String s) {\n    return s.getBytes();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return s.getBytes(StandardCharsets.UTF_8);", "en": "return s.getBytes(StandardCharsets.UTF_8);" } },
+        { "id": "b", "text": { "tr": "return s.getBytes(\"utf8\");", "en": "return s.getBytes(\"utf8\");" } },
+        { "id": "c", "text": { "tr": "return s.toCharArray();", "en": "return s.toCharArray();" } },
+        { "id": "d", "text": { "tr": "return s.chars().toArray();", "en": "return s.chars().toArray();" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Derleme zamanında bilinen, istisna fırlatmayan bir charset sabiti istiyoruz; ayrıca dönüş tipi byte[] olmalı.", "en": "We want a compile-time charset constant that throws no exception; also the return type must be byte[]." },
+      "explanation": { "tr": "Doğru düzeltme s.getBytes(StandardCharsets.UTF_8)'dir: açık ve platformdan bağımsızdır, kontrol edilen istisna fırlatmaz. (b) String adıyla çalışır ve UnsupportedEncodingException fırlatabilir (ayrıca tam ad UTF-8'dir). (c) char[], (d) int[] döndürür; ikisi de byte[] değildir ve derlenmez.", "en": "The correct fix is s.getBytes(StandardCharsets.UTF_8): explicit, platform-independent, and throws no checked exception. (b) works by charset name and can throw UnsupportedEncodingException (and the canonical name is UTF-8). (c) returns char[] and (d) returns int[]; neither is byte[] and they will not compile." }
+    },
+    {
+      "id": "l260-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: bir String'i UTF-8 baytlarına çevir, sonra aynı charset ile geri çöz.", "en": "Fill in the blanks: convert a String to UTF-8 bytes, then decode it back with the same charset." },
+      "code": "import java.nio.charset.StandardCharsets;\n\nbyte[] data = text.getBytes(StandardCharsets.{{0}});\nString back = new {{1}}(data, StandardCharsets.{{2}});",
+      "blanks": [
+        { "accepted": ["UTF_8"], "width": 7 },
+        { "accepted": ["String"], "width": 8 },
+        { "accepted": ["UTF_8"], "width": 7 }
+      ],
+      "hint": { "tr": "StandardCharsets sabiti alt çizgi kullanır (UTF_8). byte[]'i metne çeviren yapıcı new String(...)'tir.", "en": "The StandardCharsets constant uses an underscore (UTF_8). The constructor that turns byte[] into text is new String(...)." },
+      "explanation": { "tr": "StandardCharsets.UTF_8 derleme zamanında bilinen güvenli sabittir (alt çizgili ad). new String(byte[], Charset) yapıcısı baytları metne çözer. Gidiş-dönüşün doğru olması için iki tarafta da aynı charset (UTF_8) kullanılır.", "en": "StandardCharsets.UTF_8 is the safe compile-time constant (underscore name). The new String(byte[], Charset) constructor decodes bytes into text. For a correct round-trip the same charset (UTF_8) is used on both sides." }
+    },
+    {
+      "id": "l260-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "utf8ByteLength(String s) metodunu, s'in UTF-8 ile kodlandığındaki bayt sayısını döndürecek şekilde tamamla. (Açık charset kullan; varsayılana güvenme.)", "en": "Complete utf8ByteLength(String s) so it returns the number of bytes when s is encoded as UTF-8. (Use an explicit charset; do not rely on the default.)" },
+      "entryClass": "Solution",
+      "starter": "import java.nio.charset.StandardCharsets;\n\npublic class Solution {\n    // s'in UTF-8 bayt uzunlugunu dondur.\n    public static int utf8ByteLength(String s) {\n        // TODO: getBytes ve StandardCharsets.UTF_8 kullan\n        return 0;\n    }\n}\n",
+      "solution": "import java.nio.charset.StandardCharsets;\n\npublic class Solution {\n    public static int utf8ByteLength(String s) {\n        return s.getBytes(StandardCharsets.UTF_8).length;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void asciiIsOneByteEach() {\n        assertEquals(3, Solution.utf8ByteLength(\"abc\"));\n    }\n\n    @Test\n    void accentedCharIsTwoBytes() {\n        assertEquals(5, Solution.utf8ByteLength(\"café\"));\n    }\n\n    @Test\n    void emptyStringIsZero() {\n        assertEquals(0, Solution.utf8ByteLength(\"\"));\n    }\n}\n",
+      "hint": { "tr": "String'i UTF-8 baytlarına çevir, sonra dizinin length alanını döndür: s.getBytes(StandardCharsets.UTF_8).length", "en": "Convert the String to UTF-8 bytes, then return the array's length field: s.getBytes(StandardCharsets.UTF_8).length" },
+      "explanation": { "tr": "getBytes(StandardCharsets.UTF_8) String'i açık ve platformdan bağımsız biçimde bir byte[]'e kodlar; bu dizinin length alanı UTF-8'deki bayt sayısını verir. ASCII karakterler 1 bayt, é gibi karakterler 2 bayt tuttuğu için \"café\" 5 bayttır.", "en": "getBytes(StandardCharsets.UTF_8) encodes the String into a byte[] explicitly and portably; that array's length is the number of bytes in UTF-8. Since ASCII characters take 1 byte and characters like é take 2 bytes, \"café\" is 5 bytes." }
+    }
+  ]
+}

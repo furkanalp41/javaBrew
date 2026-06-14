@@ -1,0 +1,101 @@
+{
+  "id": 93,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Comparable (doğal sıra) ile Comparator (harici sıra) arasındaki farkı kavramak", "en": "Grasp the difference between Comparable (natural order) and Comparator (external order)" },
+    { "tr": "Comparator.comparing ve thenComparing ile çok anahtarlı sıralama kurmak", "en": "Build multi-key sorting with Comparator.comparing and thenComparing" },
+    { "tr": "reversed, nullsFirst ve karşılaştırma sözleşmesi tuzaklarından kaçınmak", "en": "Use reversed, nullsFirst and avoid comparison-contract pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Comparable mı, Comparator mı?", "en": "Comparable or Comparator?" },
+      "body": {
+        "tr": "İki nesneyi sıralayabilmek için Java'nın \"hangisi önce gelir?\" sorusunu yanıtlayacak bir kurala ihtiyacı vardır. İki yol vardır:\n\n- **`Comparable<T>`** — sınıfın *kendi içinde* tanımlanan **doğal sıralama** (natural ordering). Tek metodu `int compareTo(T other)`'dur. Bir sınıfın tek bir doğal sırası olur (ör. `String` alfabetik, `Integer` sayısal).\n- **`Comparator<T>`** — sınıfın *dışında* tanımlanan, **harici bir sıralama** stratejisi. Metodu `int compare(T a, T b)`'dir. İstediğin kadar farklı Comparator yazabilirsin (yaşa göre, isme göre, ...).\n\nHer ikisi de aynı **işaret sözleşmesini** döndürür:\n\n| Dönüş | Anlamı |\n|---|---|\n| negatif | `a`, `b`'den önce gelir |\n| `0` | eşit sıralanır |\n| pozitif | `a`, `b`'den sonra gelir |\n\n```java\nrecord Person(String name, int age) {}\n\nList<Person> people = new ArrayList<>(List.of(\n    new Person(\"Ada\", 36), new Person(\"Bora\", 28)));\n\n// Comparator ile harici sıra: yaşa göre artan\npeople.sort(Comparator.comparingInt(Person::age));\n```\n\n> [!ej 14] Effective Java Madde 14: değer sınıfların mantıksal bir doğal sıraya sahipse `Comparable` uygula; böylece nesnelerin `Arrays.sort`, `TreeSet`, `Collections.sort` gibi sayısız jenerik algoritmayla çalışır. Doğal sıranın olmadığı veya birden çok sıraya ihtiyaç duyulan durumlarda `Comparator` kullan.",
+        "en": "To sort two objects, Java needs a rule that answers \"which one comes first?\". There are two routes:\n\n- **`Comparable<T>`** — the **natural ordering** defined *inside* the class itself. Its single method is `int compareTo(T other)`. A class has exactly one natural order (e.g. `String` is alphabetical, `Integer` is numeric).\n- **`Comparator<T>`** — an **external ordering** strategy defined *outside* the class. Its method is `int compare(T a, T b)`. You can write as many different Comparators as you like (by age, by name, ...).\n\nBoth return the same **sign contract**:\n\n| Return | Meaning |\n|---|---|\n| negative | `a` comes before `b` |\n| `0` | they sort as equal |\n| positive | `a` comes after `b` |\n\n```java\nrecord Person(String name, int age) {}\n\nList<Person> people = new ArrayList<>(List.of(\n    new Person(\"Ada\", 36), new Person(\"Bora\", 28)));\n\n// External order via Comparator: ascending by age\npeople.sort(Comparator.comparingInt(Person::age));\n```\n\n> [!ej 14] Effective Java Item 14: if your value class has a sensible natural ordering, implement `Comparable` so instances work with the countless generic algorithms like `Arrays.sort`, `TreeSet`, and `Collections.sort`. When there is no natural order, or you need several orders, reach for a `Comparator` instead."
+      }
+    },
+    {
+      "heading": { "tr": "Comparator'ları Akıcı Kurmak", "en": "Building Comparators Fluently" },
+      "body": {
+        "tr": "Java 8'den beri Comparator'ları elle `compare` yazmadan, **fabrika ve birleştirici metotlarla** kurarız. Bu hem kısa hem de hatasızdır.\n\n```java\nComparator<Person> byName = Comparator.comparing(Person::name);\nComparator<Person> byAgeDesc = Comparator.comparingInt(Person::age).reversed();\n\n// Çok anahtarlı: önce yaşa göre, eşitse isme göre\nComparator<Person> byAgeThenName =\n    Comparator.comparingInt(Person::age)\n              .thenComparing(Person::name);\n```\n\nFaydalı yapı taşları:\n\n- `comparing(keyExtractor)` — bir anahtar çıkarıp onun doğal sırasına göre karşılaştırır.\n- `comparingInt` / `comparingLong` / `comparingDouble` — ilkel anahtarlar için **autoboxing'i** önler.\n- `thenComparing(...)` — birincil anahtar eşit (`0`) olduğunda devreye giren ikincil anahtar.\n- `reversed()` — sırayı tersine çevirir.\n- `naturalOrder()` / `reverseOrder()` — `Comparable` tipler için hazır comparator'lar.\n\n> [!tip] `comparingInt(Person::age)` yerine `comparing(Person::age)` da çalışır ama her karşılaştırmada `int`'i `Integer`'a kutular. İlkel anahtarlarda `comparingInt` ailesini tercih et.\n\n> [!warn] Klasik tuzak: iki `int`'i `a - b` ile karşılaştırmak **taşabilir** (overflow). Örn. büyük pozitif ile büyük negatif çıkarıldığında işaret yanlış çıkar. `Integer.compare(a, b)` veya `comparingInt` her zaman güvenlidir.",
+        "en": "Since Java 8 we build Comparators with **factory and combinator methods** instead of hand-writing `compare`. It is both shorter and less error-prone.\n\n```java\nComparator<Person> byName = Comparator.comparing(Person::name);\nComparator<Person> byAgeDesc = Comparator.comparingInt(Person::age).reversed();\n\n// Multi-key: first by age, then by name when ages tie\nComparator<Person> byAgeThenName =\n    Comparator.comparingInt(Person::age)\n              .thenComparing(Person::name);\n```\n\nHandy building blocks:\n\n- `comparing(keyExtractor)` — extracts a key and compares by its natural order.\n- `comparingInt` / `comparingLong` / `comparingDouble` — avoid **autoboxing** for primitive keys.\n- `thenComparing(...)` — a secondary key that kicks in when the primary key ties (`0`).\n- `reversed()` — flips the order.\n- `naturalOrder()` / `reverseOrder()` — ready-made comparators for `Comparable` types.\n\n> [!tip] `comparing(Person::age)` also works instead of `comparingInt(Person::age)`, but it boxes each `int` into an `Integer` on every comparison. Prefer the `comparingInt` family for primitive keys.\n\n> [!warn] A classic trap: comparing two `int`s with `a - b` can **overflow**. Subtracting a large positive from a large negative flips the sign. `Integer.compare(a, b)` or `comparingInt` is always safe."
+      }
+    },
+    {
+      "heading": { "tr": "null'lar, Sözleşme ve TreeSet", "en": "nulls, the Contract, and TreeSet" },
+      "body": {
+        "tr": "Gerçek verilerde anahtarlar `null` olabilir. Çıplak `comparing` bir `null` anahtarda `NullPointerException` fırlatır. `nullsFirst` / `nullsLast` ile bunu sarmalarız:\n\n```java\nComparator<Person> safe = Comparator.comparing(\n    Person::name, Comparator.nullsFirst(Comparator.naturalOrder()));\n```\n\nBir Comparator (ve `compareTo`) üç sözleşmeye uymalıdır:\n\n1. **Anti-simetri**: `compare(a,b)` ile `compare(b,a)` zıt işaretli olmalı.\n2. **Geçişlilik**: `a > b` ve `b > c` ise `a > c`.\n3. **Tutarlılık**: eşit sıralanan öğeler için sonuç kararlı olmalı.\n\nBu kurallar `TreeSet`/`TreeMap` için kritiktir: bu yapılar **eşitliği `equals` ile değil, comparator/compareTo `0` döndürmesiyle** belirler. Yani comparator'ın `0` dediği iki farklı nesne, `TreeSet`'te **tek eleman** sayılır.\n\n```java\nTreeSet<Person> byAge = new TreeSet<>(Comparator.comparingInt(Person::age));\nbyAge.add(new Person(\"Ada\", 30));\nbyAge.add(new Person(\"Zoe\", 30)); // yaş aynı → eklenmez!\nSystem.out.println(byAge.size()); // 1\n```\n\n> [!note] `TreeSet`/`TreeMap` için, mümkünse comparator'ı `equals` ile **tutarlı** tut (yani comparator `0` derse nesneler de `equals` olsun). Aksi halde küme, `Set` sözleşmesini teknik olarak ihlal eden \"beklenmedik\" davranış gösterir.\n\n> [!tip] `List.sort` ve `Stream.sorted` **kararlı** (stable) sıralamadır: comparator `0` döndüren öğelerin göreli sırası korunur.",
+        "en": "In real data, keys can be `null`. A bare `comparing` throws `NullPointerException` on a `null` key. We wrap it with `nullsFirst` / `nullsLast`:\n\n```java\nComparator<Person> safe = Comparator.comparing(\n    Person::name, Comparator.nullsFirst(Comparator.naturalOrder()));\n```\n\nA Comparator (and `compareTo`) must obey three contracts:\n\n1. **Anti-symmetry**: `compare(a,b)` and `compare(b,a)` must have opposite signs.\n2. **Transitivity**: if `a > b` and `b > c` then `a > c`.\n3. **Consistency**: the result must be stable for elements that sort as equal.\n\nThese rules are critical for `TreeSet`/`TreeMap`: those structures decide equality **not via `equals`, but by the comparator/compareTo returning `0`**. So two distinct objects the comparator calls `0` count as a **single element** in a `TreeSet`.\n\n```java\nTreeSet<Person> byAge = new TreeSet<>(Comparator.comparingInt(Person::age));\nbyAge.add(new Person(\"Ada\", 30));\nbyAge.add(new Person(\"Zoe\", 30)); // same age -> not added!\nSystem.out.println(byAge.size()); // 1\n```\n\n> [!note] For `TreeSet`/`TreeMap`, keep the comparator **consistent with `equals`** where possible (if the comparator says `0`, the objects should also be `equals`). Otherwise the set shows \"surprising\" behavior that technically violates the `Set` contract.\n\n> [!tip] `List.sort` and `Stream.sorted` are **stable** sorts: elements the comparator returns `0` for keep their relative order."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l93-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Tek bir sınıfa, aynı anda hem yaşa hem isme göre iki *farklı* sıralama uygulamak istiyorsun. En uygun yol hangisidir?", "en": "You want two *different* orderings on one class at the same time, by age and by name. Which approach fits best?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıfta iki kez Comparable uygulamak", "en": "Implement Comparable twice in the class" } },
+        { "id": "b", "text": { "tr": "İki ayrı Comparator yazmak", "en": "Write two separate Comparators" } },
+        { "id": "c", "text": { "tr": "compareTo içine if/else koymak", "en": "Put if/else inside compareTo" } },
+        { "id": "d", "text": { "tr": "Sıralama yerine her seferinde shuffle etmek", "en": "Shuffle each time instead of sorting" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Comparable tek bir doğal sıra tanımlar; bir sınıfta yalnızca bir kez uygulanır. Birden çok harici sıra için ayrı Comparator nesneleri yazılır.", "en": "Comparable defines a single natural order and can be implemented only once. For multiple external orders you write separate Comparator objects." }
+    },
+    {
+      "id": "l93-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    record Person(String name, int age) {}\n    public static void main(String[] args) {\n        List<Person> people = new ArrayList<>(List.of(\n            new Person(\"Ada\", 30),\n            new Person(\"Bora\", 25),\n            new Person(\"Cem\", 30)));\n        people.sort(\n            Comparator.comparingInt(Person::age)\n                      .thenComparing(Person::name));\n        for (Person p : people) {\n            System.out.println(p.name() + \" \" + p.age());\n        }\n    }\n}",
+      "expected": "Bora 25\nAda 30\nCem 30",
+      "explanation": { "tr": "Önce yaşa göre artan sıralanır (25 < 30). Yaşı eşit olan Ada ve Cem, thenComparing(name) ile isme göre alfabetik sıralanır: Ada, Cem.", "en": "First sorted ascending by age (25 < 30). The tie at age 30 (Ada and Cem) is broken by thenComparing(name) alphabetically: Ada, Cem." }
+    },
+    {
+      "id": "l93-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu comparator büyük değerlerde taşma (overflow) nedeniyle yanlış sonuç verebilir. Doğru düzeltme hangisidir?", "en": "This comparator can give wrong results due to integer overflow on large values. Which is the correct fix?" },
+      "code": "Comparator<Integer> c = (a, b) -> a - b;",
+      "options": [
+        { "id": "a", "text": { "tr": "Comparator<Integer> c = (a, b) -> Integer.compare(a, b);", "en": "Comparator<Integer> c = (a, b) -> Integer.compare(a, b);" } },
+        { "id": "b", "text": { "tr": "Comparator<Integer> c = (a, b) -> (int)(a - b);", "en": "Comparator<Integer> c = (a, b) -> (int)(a - b);" } },
+        { "id": "c", "text": { "tr": "Comparator<Integer> c = (a, b) -> b - a;", "en": "Comparator<Integer> c = (a, b) -> b - a;" } },
+        { "id": "d", "text": { "tr": "Comparator<Integer> c = (a, b) -> a.equals(b) ? 0 : 1;", "en": "Comparator<Integer> c = (a, b) -> a.equals(b) ? 0 : 1;" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "Çıkarma yerine, taşmaya karşı güvenli hazır bir metot kullan.", "en": "Use a ready, overflow-safe method instead of subtraction." },
+      "explanation": { "tr": "a - b, Integer.MIN_VALUE gibi uç değerlerde taşıp işaret değiştirir. Integer.compare(a, b) taşmadan doğru işaret döndürür. (int) cast taşmayı çözmez; b - a yalnızca sırayı tersine çevirir ve hâlâ taşar; son seçenek anti-simetri sözleşmesini bozar.", "en": "a - b overflows and flips sign at extremes like Integer.MIN_VALUE. Integer.compare(a, b) returns the correct sign without overflow. The (int) cast does not fix overflow; b - a only reverses the order and still overflows; the last option breaks the anti-symmetry contract." }
+    },
+    {
+      "id": "l93-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Önce isme göre artan, eşitlik durumunda yaşa göre azalan sıralayan comparator'ı tamamla.", "en": "Complete the comparator: ascending by name, then descending by age on ties." },
+      "code": "Comparator<Person> c =\n    Comparator.{{0}}(Person::name)\n              .{{1}}(Comparator.comparingInt(Person::age).{{2}}());",
+      "blanks": [
+        { "accepted": ["comparing"], "width": 12 },
+        { "accepted": ["thenComparing"], "width": 16 },
+        { "accepted": ["reversed"], "width": 10 }
+      ],
+      "hint": { "tr": "İkincil anahtar için thenComparing, tersine çevirmek için reversed kullanılır.", "en": "Use thenComparing for the secondary key and reversed to flip it." },
+      "explanation": { "tr": "comparing(Person::name) birincil (artan isim) sırayı kurar; thenComparing(...) isimler eşitse devreye giren ikincil anahtarı ekler; comparingInt(age).reversed() yaşı azalan yapar.", "en": "comparing(Person::name) sets the primary (ascending name) order; thenComparing(...) adds a secondary key for name ties; comparingInt(age).reversed() makes age descending." }
+    },
+    {
+      "id": "l93-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "sortByLengthThenAlpha(List<String>) metodunu yaz: önce string uzunluğuna göre artan, uzunluk eşitse alfabetik (doğal) sıraya göre sırala ve yeni bir liste döndür. Girdiyi değiştirme.", "en": "Write sortByLengthThenAlpha(List<String>): sort ascending by string length, then alphabetically (natural order) on length ties, returning a new list. Do not mutate the input." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static List<String> sortByLengthThenAlpha(List<String> input) {\n        // TODO: uzunluğa göre artan, eşitse alfabetik sırala; yeni liste döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static List<String> sortByLengthThenAlpha(List<String> input) {\n        List<String> result = new ArrayList<>(input);\n        result.sort(\n            Comparator.comparingInt(String::length)\n                      .thenComparing(Comparator.naturalOrder()));\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sortsByLengthThenAlpha() {\n        List<String> in = List.of(\"bb\", \"a\", \"cc\", \"aa\", \"ddd\");\n        assertEquals(List.of(\"a\", \"aa\", \"bb\", \"cc\", \"ddd\"),\n                     Solution.sortByLengthThenAlpha(in));\n    }\n\n    @Test\n    void doesNotMutateInput() {\n        List<String> in = new ArrayList<>(List.of(\"zz\", \"a\"));\n        Solution.sortByLengthThenAlpha(in);\n        assertEquals(List.of(\"zz\", \"a\"), in);\n    }\n\n    @Test\n    void handlesEmpty() {\n        assertEquals(List.of(), Solution.sortByLengthThenAlpha(List.of()));\n    }\n}\n",
+      "hint": { "tr": "Comparator.comparingInt(String::length) ile başla, sonra .thenComparing(Comparator.naturalOrder()) ekle. Girdiyi kopyala.", "en": "Start with Comparator.comparingInt(String::length), then add .thenComparing(Comparator.naturalOrder()). Copy the input first." },
+      "explanation": { "tr": "Girdiyi yeni bir ArrayList'e kopyalayıp orijinali korursun. comparingInt(String::length) uzunluğa göre artan sırayı kurar; thenComparing(naturalOrder()) eşit uzunluktakileri alfabetik ayırır.", "en": "Copy the input into a new ArrayList to preserve the original. comparingInt(String::length) sorts ascending by length; thenComparing(naturalOrder()) breaks length ties alphabetically." }
+    }
+  ]
+}

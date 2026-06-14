@@ -1,0 +1,112 @@
+{
+  "id": 128,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "count, min, max, sum ve average terminal işlemlerini doğru kullanmak", "en": "Use the count, min, max, sum and average terminal operations correctly" },
+    { "tr": "Stream<T> üzerinde min/max'in neden Optional döndürdüğünü anlamak", "en": "Understand why min/max on a Stream<T> return an Optional" },
+    { "tr": "Toplulaştırmalarda primitive akışları (IntStream vb.) tercih etmek", "en": "Prefer primitive streams (IntStream etc.) for aggregations" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Toplulaştırma Terminal İşlemleri", "en": "Aggregation Terminal Operations" },
+      "body": {
+        "tr": "Bir stream pipeline'ı her zaman bir **terminal işlem** ile biter. Bu seviyede en sık kullanılan *toplulaştırma* (aggregation) terminallerine bakıyoruz: bir akıştaki çok sayıda elemanı tek bir özet değere indirgeyenler.\n\n| İşlem | Akış tipi | Dönüş tipi |\n|---|---|---|\n| `count()` | her akış | `long` |\n| `min(Comparator)` | `Stream<T>` | `Optional<T>` |\n| `max(Comparator)` | `Stream<T>` | `Optional<T>` |\n| `sum()` | `IntStream` / `LongStream` / `DoubleStream` | `int` / `long` / `double` |\n| `average()` | primitive akışlar | `OptionalDouble` |\n| `min()` / `max()` | primitive akışlar | `OptionalInt` / `OptionalLong` / `OptionalDouble` |\n\nDikkat: `count()` daima bir `long` döndürür çünkü bir akış `int` aralığını aşacak kadar büyük olabilir.\n\n```java\nList<String> words = List.of(\"alpha\", \"beta\", \"gamma\");\nlong n = words.stream().count();          // 3\n```\n\n> [!note] Bunların hepsi terminal işlemdir; çağırdığın anda pipeline çalışır ve akış tüketilir. Aynı akışı ikinci kez kullanamazsın.",
+        "en": "A stream pipeline always ends with a **terminal operation**. In this level we look at the most common *aggregation* terminals: those that reduce many elements of a stream down to a single summary value.\n\n| Operation | Stream type | Return type |\n|---|---|---|\n| `count()` | any stream | `long` |\n| `min(Comparator)` | `Stream<T>` | `Optional<T>` |\n| `max(Comparator)` | `Stream<T>` | `Optional<T>` |\n| `sum()` | `IntStream` / `LongStream` / `DoubleStream` | `int` / `long` / `double` |\n| `average()` | primitive streams | `OptionalDouble` |\n| `min()` / `max()` | primitive streams | `OptionalInt` / `OptionalLong` / `OptionalDouble` |\n\nNote: `count()` always returns a `long` because a stream can be larger than the `int` range.\n\n```java\nList<String> words = List.of(\"alpha\", \"beta\", \"gamma\");\nlong n = words.stream().count();          // 3\n```\n\n> [!note] These are all terminal operations; the moment you call one, the pipeline runs and the stream is consumed. You cannot reuse the same stream a second time."
+      }
+    },
+    {
+      "heading": { "tr": "min / max ve Neden Optional?", "en": "min / max and Why Optional?" },
+      "body": {
+        "tr": "`Stream<T>` üzerinde `min` ve `max` bir `Comparator` ister, çünkü genel bir `T` tipinin doğal sırası olmayabilir. Sonuç bir `Optional<T>`'dir: akış **boşsa** minimum veya maksimum diye bir şey yoktur, bu yüzden boş bir `Optional` döner.\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\n\nOptional<String> longest =\n    names.stream().max(Comparator.comparingInt(String::length));\nSystem.out.println(longest.get());   // \"Linus\"\n\nOptional<String> shortest =\n    names.stream().min(Comparator.comparingInt(String::length));\nSystem.out.println(shortest.get());  // \"Ada\"\n```\n\nBoş akış durumunda `get()` çağırmak `NoSuchElementException` fırlatır; bunun yerine `orElse` kullan:\n\n```java\nint maxLen = Stream.<String>of()\n    .mapToInt(String::length)\n    .max()\n    .orElse(0);                      // 0\n```\n\n> [!tip] `min`/`max` özünde `reduce`'un özel bir halidir. `comparingInt`, `comparing` gibi `Comparator` fabrikaları kıyaslamayı okunabilir tutar.\n\n> [!warn] `Optional` üzerinde körlemesine `get()` çağırma. Akış boş olabiliyorsa `orElse`, `orElseThrow` veya `ifPresent` kullan.",
+        "en": "On a `Stream<T>`, `min` and `max` require a `Comparator`, because a generic `T` may have no natural ordering. The result is an `Optional<T>`: if the stream is **empty** there is no minimum or maximum, so you get an empty `Optional`.\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\n\nOptional<String> longest =\n    names.stream().max(Comparator.comparingInt(String::length));\nSystem.out.println(longest.get());   // \"Linus\"\n\nOptional<String> shortest =\n    names.stream().min(Comparator.comparingInt(String::length));\nSystem.out.println(shortest.get());  // \"Ada\"\n```\n\nCalling `get()` on an empty stream's result throws `NoSuchElementException`; use `orElse` instead:\n\n```java\nint maxLen = Stream.<String>of()\n    .mapToInt(String::length)\n    .max()\n    .orElse(0);                      // 0\n```\n\n> [!tip] `min`/`max` are essentially a special case of `reduce`. `Comparator` factories like `comparingInt` and `comparing` keep the comparison readable.\n\n> [!warn] Do not blindly call `get()` on an `Optional`. If the stream can be empty, use `orElse`, `orElseThrow`, or `ifPresent`."
+      }
+    },
+    {
+      "heading": { "tr": "sum, average ve Primitive Akışlar", "en": "sum, average and Primitive Streams" },
+      "body": {
+        "tr": "`Stream<T>` üzerinde doğrudan `sum()` **yoktur** — toplama anlamı sadece sayılar için vardır. Önce `mapToInt`, `mapToLong` veya `mapToDouble` ile bir **primitive akışa** geçersin; ardından `sum`, `average`, `min`, `max` kullanabilirsin.\n\n```java\nList<String> words = List.of(\"alpha\", \"beta\", \"gamma\");\n\nint totalChars = words.stream()\n    .mapToInt(String::length)        // IntStream\n    .sum();                          // 14\n\nOptionalDouble avgLen = words.stream()\n    .mapToInt(String::length)\n    .average();                      // OptionalDouble[4.666...]\nSystem.out.println(avgLen.getAsDouble());\n```\n\n`sum()` boş bir akışta sıfır döndürür (toplamanın etkisiz elemanı), ama `average()` `OptionalDouble` döndürür çünkü boş bir akışın ortalaması tanımsızdır.\n\nKutu açma (unboxing) maliyetinden kaçınmak için sayısal toplulaştırmalarda primitive akışları tercih et. `Stream<Integer>` her elemanı tek tek kutudan çıkarmak zorunda kalır.\n\n> [!tip] Birden fazla istatistiği tek geçişte istiyorsan `summaryStatistics()` (sonraki seviye) `count`, `sum`, `min`, `max` ve `average`'i birlikte verir.",
+        "en": "There is **no** `sum()` directly on `Stream<T>` — summation only makes sense for numbers. You first switch to a **primitive stream** with `mapToInt`, `mapToLong`, or `mapToDouble`; then you can use `sum`, `average`, `min`, `max`.\n\n```java\nList<String> words = List.of(\"alpha\", \"beta\", \"gamma\");\n\nint totalChars = words.stream()\n    .mapToInt(String::length)        // IntStream\n    .sum();                          // 14\n\nOptionalDouble avgLen = words.stream()\n    .mapToInt(String::length)\n    .average();                      // OptionalDouble[4.666...]\nSystem.out.println(avgLen.getAsDouble());\n```\n\n`sum()` returns zero on an empty stream (the identity of addition), but `average()` returns an `OptionalDouble` because the average of an empty stream is undefined.\n\nPrefer primitive streams for numeric aggregations to avoid unboxing costs. A `Stream<Integer>` has to unbox each element one by one.\n\n> [!tip] If you want several statistics in a single pass, `summaryStatistics()` (next level) gives you `count`, `sum`, `min`, `max`, and `average` together."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l128-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Stream<String> üzerinde max(Comparator) ne döndürür?", "en": "What does max(Comparator) return on a Stream<String>?" },
+      "code": "Stream<String> s = Stream.of(\"a\", \"bb\", \"ccc\");\nvar result = s.max(Comparator.comparingInt(String::length));",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "String", "en": "String" } },
+        { "id": "b", "text": { "tr": "Optional<String>", "en": "Optional<String>" } },
+        { "id": "c", "text": { "tr": "OptionalInt", "en": "OptionalInt" } },
+        { "id": "d", "text": { "tr": "long", "en": "long" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Stream<T> üzerinde min/max bir Optional<T> döndürür, çünkü akış boş olabilir ve o zaman maksimum diye bir şey olmaz.", "en": "min/max on a Stream<T> return an Optional<T>, because the stream may be empty, in which case there is no maximum." }
+    },
+    {
+      "id": "l128-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"alpha\", \"beta\", \"gamma\");\n        long count = words.stream().count();\n        int total = words.stream().mapToInt(String::length).sum();\n        System.out.println(count);\n        System.out.println(total);\n    }\n}",
+      "expected": "3\n14",
+      "hint": { "tr": "count eleman sayısını verir; sum ise tüm uzunlukları toplar (5 + 4 + 5).", "en": "count gives the number of elements; sum adds all the lengths (5 + 4 + 5)." },
+      "explanation": { "tr": "3 eleman vardır, bu yüzden count() = 3. Uzunluklar 5, 4, 5 olduğundan mapToInt(...).sum() = 14.", "en": "There are 3 elements, so count() = 3. The lengths are 5, 4, 5, so mapToInt(...).sum() = 14." }
+    },
+    {
+      "id": "l128-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.stream.IntStream;\n\npublic class Main {\n    public static void main(String[] args) {\n        int sum = IntStream.empty().sum();\n        int max = IntStream.empty().max().orElse(-1);\n        System.out.println(sum);\n        System.out.println(max);\n    }\n}",
+      "expected": "0\n-1",
+      "hint": { "tr": "Boş bir akışta toplama etkisiz elemanı 0'dır; max ise tanımsız olduğundan Optional boştur.", "en": "On an empty stream the identity of sum is 0; max is undefined, so the Optional is empty." },
+      "explanation": { "tr": "sum() boş akışta 0 döndürür. max() boş bir OptionalInt döndürür, bu yüzden orElse(-1) devreye girer ve -1 yazılır.", "en": "sum() returns 0 on an empty stream. max() returns an empty OptionalInt, so orElse(-1) kicks in and prints -1." }
+    },
+    {
+      "id": "l128-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor: Stream<String> üzerinde sum() yok. Düzelt.", "en": "This code does not compile: there is no sum() on Stream<String>. Fix it." },
+      "code": "List<String> words = List.of(\"alpha\", \"beta\");\nint total = words.stream().sum();",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "int total = words.stream().mapToInt(String::length).sum();", "en": "int total = words.stream().mapToInt(String::length).sum();" } },
+        { "id": "b", "text": { "tr": "int total = words.stream().count();", "en": "int total = words.stream().count();" } },
+        { "id": "c", "text": { "tr": "int total = words.stream().map(String::length).sum();", "en": "int total = words.stream().map(String::length).sum();" } },
+        { "id": "d", "text": { "tr": "int total = words.sum();", "en": "int total = words.sum();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "sum() yalnızca primitive akışlarda (IntStream vb.) vardır. mapToInt ile bir IntStream üretip sum() çağırmalısın. map(...) hâlâ Stream<Integer> döndürür ve onun da sum()'ı yoktur; count() ise long döndürür ve toplam değildir.", "en": "sum() exists only on primitive streams (IntStream etc.). You must produce an IntStream with mapToInt and then call sum(). map(...) still yields a Stream<Integer> which has no sum() either; count() returns a long and is not the total." }
+    },
+    {
+      "id": "l128-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "En uzun kelimeyi bul ve akış boşsa \"?\" döndür.", "en": "Find the longest word, returning \"?\" if the stream is empty." },
+      "code": "Optional<String> longest = words.stream()\n    .{{0}}(Comparator.comparingInt(String::length));\nString answer = longest.{{1}}(\"?\");",
+      "blanks": [
+        { "accepted": ["max"], "width": 6 },
+        { "accepted": ["orElse"], "width": 8 }
+      ],
+      "hint": { "tr": "En uzunu için max kullan; boş Optional için varsayılan değer veren orElse'i çağır.", "en": "Use max for the longest; call orElse to supply a default for an empty Optional." },
+      "explanation": { "tr": "max(comparator) en büyük elemanı bir Optional içinde verir; orElse(\"?\") akış boşsa varsayılan değeri döndürür.", "en": "max(comparator) returns the greatest element wrapped in an Optional; orElse(\"?\") returns the default when the stream is empty." }
+    },
+    {
+      "id": "l128-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "averageLength metodunu, verilen listedeki String'lerin ortalama uzunluğunu döndürecek şekilde yaz. Liste boşsa 0.0 döndür.", "en": "Write averageLength so it returns the average length of the Strings in the list. Return 0.0 if the list is empty." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static double averageLength(List<String> words) {\n        // TODO: kelime uzunluklarının ortalamasını döndür; boşsa 0.0\n        return 0.0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static double averageLength(List<String> words) {\n        return words.stream()\n            .mapToInt(String::length)\n            .average()\n            .orElse(0.0);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void averagesLengths() {\n        assertEquals(4.0, Solution.averageLength(List.of(\"ab\", \"cccc\", \"ffffff\")), 1e-9);\n    }\n\n    @Test\n    void singleWord() {\n        assertEquals(3.0, Solution.averageLength(List.of(\"abc\")), 1e-9);\n    }\n\n    @Test\n    void emptyReturnsZero() {\n        assertEquals(0.0, Solution.averageLength(List.of()), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "mapToInt(String::length) ile IntStream üret, average() ile OptionalDouble al, orElse(0.0) ile boş durumu karşıla.", "en": "Produce an IntStream with mapToInt(String::length), get an OptionalDouble with average(), and handle the empty case with orElse(0.0)." },
+      "explanation": { "tr": "mapToInt(String::length) ile uzunlukları bir IntStream'e dönüştürürüz; average() bir OptionalDouble döndürür çünkü boş akışın ortalaması tanımsızdır; orElse(0.0) ile boş durumu karşılarız. Örneğin uzunlukları 2, 4, 6 olan kelimelerde ortalama (2+4+6)/3 = 4.0 olur.", "en": "mapToInt(String::length) turns the lengths into an IntStream; average() returns an OptionalDouble because the average of an empty stream is undefined; orElse(0.0) handles the empty case. For words of length 2, 4, 6 the average is (2+4+6)/3 = 4.0." }
+    }
+  ]
+}

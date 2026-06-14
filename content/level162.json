@@ -1,0 +1,115 @@
+{
+  "id": 162,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Yaygın standart istisnaları (IllegalArgumentException, IllegalStateException, NullPointerException, IndexOutOfBoundsException, UnsupportedOperationException) ve ne zaman kullanılacağını bilmek", "en": "Know the common standard exceptions (IllegalArgumentException, IllegalStateException, NullPointerException, IndexOutOfBoundsException, UnsupportedOperationException) and when to use each" },
+    { "tr": "Gereksiz özel istisna sınıfları yazmak yerine mevcut standart istisnaları yeniden kullanmayı tercih etmek", "en": "Prefer reusing existing standard exceptions over writing unnecessary custom exception classes" },
+    { "tr": "IllegalArgumentException ile IllegalStateException arasında doğru seçim yapmayı öğrenmek", "en": "Learn to choose correctly between IllegalArgumentException and IllegalStateException" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Standart İstisnaları Yeniden Kullanmalı?", "en": "Why Reuse Standard Exceptions?" },
+      "body": {
+        "tr": "Tecrübeli geliştiricileri tecrübesizlerden ayıran şeylerden biri, kod tabanını **yeniden kullanılabilir** tutmalarıdır. Bu, istisnalar için de geçerlidir. Java kütüphanesi bir dizi hazır, anlamı herkesçe bilinen istisna sunar. Yeni bir hata durumu için sıfırdan bir sınıf yazmadan önce, bu standart istisnalardan birinin uygun olup olmadığını sor.\n\nStandart istisnaları yeniden kullanmanın üç büyük faydası vardır:\n\n1. **Tanıdıklık** — API'ni kullananlar `IllegalArgumentException` görünce ne demek istediğini anında anlar; yeni bir `BadInputException` öğrenmeleri gerekmez.\n2. **Okunabilirlik** — Daha az alışılmadık istisna sınıfı, daha kolay okunan kod demektir.\n3. **Hafiflik** — Daha az sınıf, daha küçük bellek ayak izi ve daha hızlı sınıf yükleme süresi.\n\n```java\n// Kötü: tek satırlık doğrulama için koca bir özel sınıf\nclass NegativeAgeException extends RuntimeException { /* ... */ }\nif (age < 0) throw new NegativeAgeException();\n\n// İyi: standart istisnayı yeniden kullan\nif (age < 0) throw new IllegalArgumentException(\"age must be >= 0, got \" + age);\n```\n\n> [!ej 72] Standart istisnaları tercih et: Mümkün olduğunda yeni istisna tipleri uydurmak yerine kütüphanenin sunduğu standart istisnaları yeniden kullan. Bu, API'ni öğrenmesi ve kullanması kolay kılar ve gereksiz sınıf yükünden kaçınır.",
+        "en": "One thing that distinguishes seasoned developers from novices is that they keep the codebase **reusable** — and this applies to exceptions too. The Java library provides a set of ready-made exceptions whose meaning is universally understood. Before writing a brand-new class for a new failure condition, ask whether one of these standard exceptions already fits.\n\nReusing standard exceptions offers three major benefits:\n\n1. **Familiarity** — Users of your API instantly grasp what `IllegalArgumentException` means; they don't have to learn a new `BadInputException`.\n2. **Readability** — Fewer unfamiliar exception classes means code that is easier to read.\n3. **Lightness** — Fewer classes means a smaller memory footprint and faster class-loading time.\n\n```java\n// Bad: a whole custom class for a one-line validation\nclass NegativeAgeException extends RuntimeException { /* ... */ }\nif (age < 0) throw new NegativeAgeException();\n\n// Good: reuse a standard exception\nif (age < 0) throw new IllegalArgumentException(\"age must be >= 0, got \" + age);\n```\n\n> [!ej 72] Favor the use of standard exceptions: Whenever possible, reuse the standard exceptions the library provides instead of inventing new exception types. This makes your API easier to learn and use, and avoids the burden of unnecessary classes."
+      }
+    },
+    {
+      "heading": { "tr": "En Sık Kullanılan Standart İstisnalar", "en": "The Most Commonly Reused Standard Exceptions" },
+      "body": {
+        "tr": "Aşağıdaki tablo, günlük kodda en sık karşına çıkacak standart istisnaları ve tipik kullanım durumlarını özetler.\n\n| İstisna | Ne zaman fırlatılır |\n|---|---|\n| `IllegalArgumentException` | Bir argümanın değeri uygun değil (örn. negatif bir boyut) |\n| `IllegalStateException` | Nesnenin durumu, çağrılan metot için uygun değil (örn. başlatılmamış nesne) |\n| `NullPointerException` | Bir parametre `null` yasaklanmışken `null` verildi |\n| `IndexOutOfBoundsException` | Bir indeks parametresi sınır dışı |\n| `ConcurrentModificationException` | Eşzamanlı değişiklik yasakken nesne değiştirildi |\n| `UnsupportedOperationException` | Nesne, istenen işlemi desteklemiyor (örn. değişmez listeye `add`) |\n\nDikkat: `NullPointerException` ve `IndexOutOfBoundsException`, aslında `IllegalArgumentException`'ın özel halleridir. Java bunlar için özel istisnalar sunduğundan, genel `IllegalArgumentException` yerine bu daha **spesifik** olanları tercih et.\n\n```java\nObjects.requireNonNull(name, \"name\");   // null ise NullPointerException\nObjects.checkIndex(i, list.size());      // sınır dışıysa IndexOutOfBoundsException\n```\n\n> [!tip] `Objects.requireNonNull` hem null kontrolü yapar hem de değeri geri döndürür, böylece atama ile birleştirebilirsin: `this.name = Objects.requireNonNull(name);`.",
+        "en": "The table below summarizes the standard exceptions you'll meet most often in everyday code, with their typical use cases.\n\n| Exception | When to throw |\n|---|---|\n| `IllegalArgumentException` | An argument's value is inappropriate (e.g. a negative size) |\n| `IllegalStateException` | The object's state is inappropriate for the called method (e.g. an uninitialized object) |\n| `NullPointerException` | A parameter is `null` where null is forbidden |\n| `IndexOutOfBoundsException` | An index parameter is out of range |\n| `ConcurrentModificationException` | Concurrent modification was detected where it is prohibited |\n| `UnsupportedOperationException` | The object does not support the requested operation (e.g. `add` on an immutable list) |\n\nNote: `NullPointerException` and `IndexOutOfBoundsException` are really special cases of `IllegalArgumentException`. Since Java provides dedicated exceptions for them, prefer these more **specific** ones over the generic `IllegalArgumentException`.\n\n```java\nObjects.requireNonNull(name, \"name\");   // throws NullPointerException if null\nObjects.checkIndex(i, list.size());      // throws IndexOutOfBoundsException if out of range\n```\n\n> [!tip] `Objects.requireNonNull` both checks for null and returns the value, so you can combine it with assignment: `this.name = Objects.requireNonNull(name);`."
+      }
+    },
+    {
+      "heading": { "tr": "IllegalArgument mı, IllegalState mi?", "en": "IllegalArgument or IllegalState?" },
+      "body": {
+        "tr": "Pratikte en çok karıştırılan ikili `IllegalArgumentException` ile `IllegalStateException`'dır. Basit bir kural:\n\n- **Argümanın değeri** ne olursa olsun metot çağrısı başarısız olacaktıysa → `IllegalStateException` (nesne yanlış durumda).\n- Metot, **belirli bir argüman değeri** yüzünden başarısız oluyorsa → `IllegalArgumentException`.\n\n```java\nclass Connection {\n    private boolean open = false;\n\n    void send(byte[] data) {\n        Objects.requireNonNull(data, \"data\");           // null argüman\n        if (data.length == 0)\n            throw new IllegalArgumentException(\"data is empty\"); // kötü argüman değeri\n        if (!open)\n            throw new IllegalStateException(\"connection not open\"); // yanlış nesne durumu\n        // ... gönder\n    }\n}\n```\n\nYukarıda `data` parametresi geçerli olsa bile bağlantı kapalıysa metot çalışmaz; bu yüzden `IllegalStateException` doğrudur. Ancak `data` boşsa sorun argümanın değerindedir, dolayısıyla `IllegalArgumentException` uygundur.\n\n> [!warn] Hiçbir standart istisna tam oturmuyorsa kendi istisnanı yazmaktan çekinme. Anlamı bozarak yanlış bir standart istisnayı zorlamak, özel bir istisna yazmaktan daha kötüdür.\n\n> [!note] `Exception`, `RuntimeException`, `Throwable` veya `Error`'u doğrudan **fırlatma** ve bunları **doğrudan yakalama**. Bunlar diğer istisnaların üst sınıfı olduğundan çok geneldir ve gerçek hatayı gizlerler.",
+        "en": "In practice, the pair most often confused is `IllegalArgumentException` versus `IllegalStateException`. A simple rule:\n\n- If the method call would have failed **regardless of the argument values** → `IllegalStateException` (the object is in the wrong state).\n- If the method fails because of a **particular argument value** → `IllegalArgumentException`.\n\n```java\nclass Connection {\n    private boolean open = false;\n\n    void send(byte[] data) {\n        Objects.requireNonNull(data, \"data\");           // null argument\n        if (data.length == 0)\n            throw new IllegalArgumentException(\"data is empty\"); // bad argument value\n        if (!open)\n            throw new IllegalStateException(\"connection not open\"); // wrong object state\n        // ... send\n    }\n}\n```\n\nAbove, even if `data` is valid the method won't run while the connection is closed, so `IllegalStateException` is right. But if `data` is empty the problem is in the argument's value, so `IllegalArgumentException` fits.\n\n> [!warn] If no standard exception fits well, don't hesitate to write your own. Forcing the wrong standard exception by distorting its meaning is worse than writing a custom exception.\n\n> [!note] Do not **throw** `Exception`, `RuntimeException`, `Throwable`, or `Error` directly, and do not **catch** them directly either. They are superclasses of other exceptions, so they are too general and mask the real failure."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l162-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir metoda geçirilen sayısal argüman geçersiz bir değere (örneğin negatif bir boyut) sahip olduğunda hangi standart istisna en uygundur?", "en": "Which standard exception best fits when a numeric argument passed to a method has an invalid value (e.g. a negative size)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "IllegalStateException", "en": "IllegalStateException" } },
+        { "id": "b", "text": { "tr": "IllegalArgumentException", "en": "IllegalArgumentException" } },
+        { "id": "c", "text": { "tr": "UnsupportedOperationException", "en": "UnsupportedOperationException" } },
+        { "id": "d", "text": { "tr": "RuntimeException", "en": "RuntimeException" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Hata belirli bir argüman değerinden kaynaklanıyorsa IllegalArgumentException uygundur. RuntimeException ise çok geneldir ve doğrudan fırlatılmamalıdır.", "en": "When the failure is due to a particular argument value, IllegalArgumentException is appropriate. RuntimeException is too general and should not be thrown directly." }
+    },
+    {
+      "id": "l162-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir nesnenin durumu, çağrılan metot için uygun olmadığında (örneğin kapalı bir bağlantı üzerinden veri göndermeye çalışmak) hangi istisna tercih edilmelidir?", "en": "Which exception should be preferred when an object's state is inappropriate for the invoked method (e.g. trying to send data over a closed connection)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "IllegalArgumentException", "en": "IllegalArgumentException" } },
+        { "id": "b", "text": { "tr": "IndexOutOfBoundsException", "en": "IndexOutOfBoundsException" } },
+        { "id": "c", "text": { "tr": "IllegalStateException", "en": "IllegalStateException" } },
+        { "id": "d", "text": { "tr": "NullPointerException", "en": "NullPointerException" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "Argüman değerleri ne olursa olsun çağrı başarısız olacaksa, sorun nesnenin durumundadır ve IllegalStateException kullanılır.", "en": "If the call would fail regardless of the argument values, the problem is the object's state, so IllegalStateException is used." }
+    },
+    {
+      "id": "l162-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    static void setAge(int age) {\n        if (age < 0) {\n            throw new IllegalArgumentException(\"age must be >= 0, got \" + age);\n        }\n    }\n\n    public static void main(String[] args) {\n        try {\n            setAge(-3);\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"caught: \" + e.getMessage());\n        }\n        List<Integer> list = new ArrayList<>(List.of(10, 20));\n        try {\n            list.get(5);\n        } catch (IndexOutOfBoundsException e) {\n            System.out.println(\"index error\");\n        }\n        Iterator<Integer> it = list.iterator();\n        it.next();\n        it.next();\n        try {\n            it.next();\n        } catch (NoSuchElementException e) {\n            System.out.println(\"no more elements\");\n        }\n    }\n}\n",
+      "expected": "caught: age must be >= 0, got -3\nindex error\nno more elements",
+      "explanation": { "tr": "setAge negatif argüman için IllegalArgumentException fırlatır; list.get(5) sınır dışı olduğundan IndexOutOfBoundsException; iterator tüm elemanları tükettikten sonra next() çağrısı NoSuchElementException fırlatır. Bunların hepsi standart istisnalardır.", "en": "setAge throws IllegalArgumentException for a negative argument; list.get(5) is out of range so it throws IndexOutOfBoundsException; after the iterator is exhausted, calling next() throws NoSuchElementException. These are all standard exceptions." }
+    },
+    {
+      "id": "l162-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, tek satırlık bir doğrulama için gereksiz bir özel istisna sınıfı kullanıyor. EJ Item 72'ye göre en iyi düzeltme hangisidir?", "en": "This code uses an unnecessary custom exception class for a one-line validation. Per EJ Item 72, which is the best fix?" },
+      "code": "class NegativeBalanceException extends RuntimeException {\n    NegativeBalanceException(String m) { super(m); }\n}\n\nvoid withdraw(int amount) {\n    if (amount < 0) {\n        throw new NegativeBalanceException(\"amount < 0\");\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "if (amount < 0) throw new IllegalArgumentException(\"amount must be >= 0, got \" + amount);", "en": "if (amount < 0) throw new IllegalArgumentException(\"amount must be >= 0, got \" + amount);" } },
+        { "id": "b", "text": { "tr": "if (amount < 0) throw new Exception(\"amount < 0\");", "en": "if (amount < 0) throw new Exception(\"amount < 0\");" } },
+        { "id": "c", "text": { "tr": "if (amount < 0) throw new RuntimeException();", "en": "if (amount < 0) throw new RuntimeException();" } },
+        { "id": "d", "text": { "tr": "if (amount < 0) return;", "en": "if (amount < 0) return;" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Geçersiz argüman değeri için standart IllegalArgumentException'ı yeniden kullanmak idealdir; ayrıca açıklayıcı bir mesaj eklemek hata ayıklamayı kolaylaştırır. Exception/RuntimeException çok geneldir ve doğrudan fırlatılmamalıdır; sessizce return etmek ise hatayı yutar.", "en": "Reusing the standard IllegalArgumentException for an invalid argument value is ideal, and adding a descriptive message aids debugging. Exception/RuntimeException are too general to throw directly, and silently returning swallows the error." }
+    },
+    {
+      "id": "l162-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doğru standart istisna sınıflarıyla doldur.", "en": "Fill in the blanks with the correct standard exception classes." },
+      "code": "Objects.requireNonNull(name);          // throws {{0}} if null\nList.of(1, 2).add(3);                   // throws {{1}}",
+      "blanks": [
+        { "accepted": ["NullPointerException"], "width": 24 },
+        { "accepted": ["UnsupportedOperationException"], "width": 30 }
+      ],
+      "hint": { "tr": "Biri null parametre içindir; diğeri değişmez bir koleksiyonu değiştirmeye çalıştığında fırlatılır.", "en": "One is for a null parameter; the other is thrown when you try to mutate an immutable collection." },
+      "explanation": { "tr": "Objects.requireNonNull, değer null ise NullPointerException fırlatır. List.of(...) değişmez bir liste döndürür; add çağrısı UnsupportedOperationException ile sonuçlanır.", "en": "Objects.requireNonNull throws NullPointerException if the value is null. List.of(...) returns an immutable list, so calling add results in UnsupportedOperationException." }
+    },
+    {
+      "id": "l162-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "parsePort metodunu tamamla: bir String alır, port numarasını ayrıştırır ve döndürür. text null ise NullPointerException; metin geçerli bir sayı değilse IllegalArgumentException (sebep olarak orijinal NumberFormatException ile); port 1..65535 aralığında değilse IllegalArgumentException fırlat. Yeni bir özel istisna sınıfı yazma; standart istisnaları yeniden kullan.", "en": "Complete parsePort: it takes a String, parses a port number, and returns it. Throw NullPointerException if text is null; IllegalArgumentException (with the original NumberFormatException as the cause) if the text is not a valid number; and IllegalArgumentException if the port is not in the range 1..65535. Do not write a new custom exception class; reuse standard exceptions." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int parsePort(String text) {\n        // TODO: null kontrolü -> NullPointerException\n        // TODO: Integer.parseInt; başarısız olursa IllegalArgumentException (cause ile)\n        // TODO: 1..65535 aralık kontrolü -> IllegalArgumentException\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int parsePort(String text) {\n        if (text == null) {\n            throw new NullPointerException(\"text must not be null\");\n        }\n        int port;\n        try {\n            port = Integer.parseInt(text);\n        } catch (NumberFormatException e) {\n            throw new IllegalArgumentException(\"not a number: \" + text, e);\n        }\n        if (port < 1 || port > 65535) {\n            throw new IllegalArgumentException(\"port out of range: \" + port);\n        }\n        return port;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void parsesValidPort() {\n        assertEquals(8080, Solution.parsePort(\"8080\"));\n        assertEquals(1, Solution.parsePort(\"1\"));\n        assertEquals(65535, Solution.parsePort(\"65535\"));\n    }\n\n    @Test\n    void nullThrowsNpe() {\n        assertThrows(NullPointerException.class, () -> Solution.parsePort(null));\n    }\n\n    @Test\n    void nonNumberThrowsIae() {\n        IllegalArgumentException ex = assertThrows(\n            IllegalArgumentException.class, () -> Solution.parsePort(\"abc\"));\n        assertTrue(ex.getCause() instanceof NumberFormatException);\n    }\n\n    @Test\n    void outOfRangeThrowsIae() {\n        assertThrows(IllegalArgumentException.class, () -> Solution.parsePort(\"0\"));\n        assertThrows(IllegalArgumentException.class, () -> Solution.parsePort(\"70000\"));\n    }\n}\n",
+      "hint": { "tr": "Integer.parseInt zaten NumberFormatException fırlatır; bunu yakalayıp daha açıklayıcı bir IllegalArgumentException olarak yeniden fırlatabilirsin: throw new IllegalArgumentException(msg, e);", "en": "Integer.parseInt already throws NumberFormatException; catch it and rethrow as a clearer IllegalArgumentException: throw new IllegalArgumentException(msg, e);" },
+      "explanation": { "tr": "Her hata durumu için uygun standart istisnayı yeniden kullanıyoruz: null parametre için NullPointerException, geçersiz argüman değerleri için IllegalArgumentException. Orijinal NumberFormatException'ı cause olarak iletmek, hata zincirini korur (istisna zincirleme).", "en": "We reuse the appropriate standard exception for each failure: NullPointerException for a null parameter, and IllegalArgumentException for invalid argument values. Passing the original NumberFormatException as the cause preserves the failure chain (exception chaining)." }
+    }
+  ]
+}

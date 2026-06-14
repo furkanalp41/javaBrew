@@ -1,0 +1,101 @@
+{
+  "id": 99,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Iterable ve Iterator arayüzleri arasındaki farkı ve for-each ile ilişkisini açıklamak", "en": "Explain the difference between the Iterable and Iterator interfaces and how they relate to for-each" },
+    { "tr": "Kendi sınıfını for-each döngüsünde gezilebilir hale getirmek için Iterable<T> uygulamak", "en": "Implement Iterable<T> to make your own class traversable with a for-each loop" },
+    { "tr": "hasNext/next sözleşmesini ve NoSuchElementException ile remove davranışını doğru kullanmak", "en": "Use the hasNext/next contract correctly, along with NoSuchElementException and remove behavior" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Iterable mı, Iterator mı?", "en": "Iterable or Iterator?" },
+      "body": {
+        "tr": "Java'da \"gezilebilir\" olmak iki ayrı arayüzle ifade edilir ve bunları karıştırmak yaygın bir hatadır.\n\n- **`Iterable<T>`**: \"Beni gezebilirsin\" diyen koleksiyonun kendisidir. Tek soyut metodu vardır: `Iterator<T> iterator()`.\n- **`Iterator<T>`**: Asıl gezme işini yapan, durumu (geçerli konumu) tutan **kürsör**dür. İki temel metodu vardır: `boolean hasNext()` ve `T next()`.\n\nİlişki şudur: `Iterable`, istendiğinde **yeni bir `Iterator` üretir**. Her `iterator()` çağrısı baştan başlayan taze bir kürsör vermelidir.\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nIterator<String> it = names.iterator(); // Iterable -> Iterator\nwhile (it.hasNext()) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\n> [!tip] Kafa karışıklığını önlemek için şunu hatırla: bir koleksiyon `Iterable`'dır (gezilebilir), `Iterator` ise onu gezen tek kullanımlık kürsördür.\n\n> [!note] `Collection` arayüzü `Iterable`'ı genişletir; bu yüzden `List`, `Set`, `Queue` gibi tüm koleksiyonlar zaten `Iterable`'dır.",
+        "en": "Being \"traversable\" in Java is expressed by two separate interfaces, and mixing them up is a common mistake.\n\n- **`Iterable<T>`**: the collection itself, which says \"you can iterate over me\". It has a single abstract method: `Iterator<T> iterator()`.\n- **`Iterator<T>`**: the **cursor** that does the actual traversal and holds the state (the current position). It has two core methods: `boolean hasNext()` and `T next()`.\n\nThe relationship: an `Iterable` **produces a new `Iterator`** on demand. Each call to `iterator()` must hand back a fresh cursor that starts from the beginning.\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nIterator<String> it = names.iterator(); // Iterable -> Iterator\nwhile (it.hasNext()) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\n> [!tip] To avoid confusion remember: a collection is `Iterable` (traversable), while an `Iterator` is the single-use cursor that walks over it.\n\n> [!note] The `Collection` interface extends `Iterable`, which is why all collections like `List`, `Set` and `Queue` are already `Iterable`."
+      }
+    },
+    {
+      "heading": { "tr": "for-each Aslında Ne Yapar?", "en": "What for-each Really Does" },
+      "body": {
+        "tr": "Gelişmiş `for` döngüsü (for-each), arka planda `Iterator` çağrılarına derlenen tatlı bir söz dizimidir (syntactic sugar). Bu yüzden **sadece `Iterable` uygulayan** tipler (ve diziler) for-each ile gezilebilir.\n\nŞu döngü:\n\n```java\nfor (String name : names) {\n    System.out.println(name);\n}\n```\n\nderleyici tarafından kabaca şuna çevrilir:\n\n```java\nfor (Iterator<String> it = names.iterator(); it.hasNext(); ) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\nİçinde `it` adında bir değişken görmesen de tam olarak budur. Sonuçları:\n\n- Sınıfın `Iterable` değilse for-each kullanamazsın — derleme hatası alırsın.\n- for-each sırasında koleksiyonu yapısal olarak değiştirirsen (eleman ekleme/silme), çoğu koleksiyon `ConcurrentModificationException` fırlatır.\n\n> [!warn] for-each döngüsü içinde elemana erişebilir ama indeksini bilemezsin. İndekse veya iki koleksiyonu paralel gezmeye ihtiyacın varsa açık bir `Iterator` ya da sayaçlı `for` kullan.",
+        "en": "The enhanced `for` loop (for-each) is syntactic sugar that the compiler turns into `Iterator` calls behind the scenes. That is why only types that **implement `Iterable`** (plus arrays) can be used with for-each.\n\nThis loop:\n\n```java\nfor (String name : names) {\n    System.out.println(name);\n}\n```\n\nis roughly translated by the compiler into:\n\n```java\nfor (Iterator<String> it = names.iterator(); it.hasNext(); ) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\nEven though you never see a variable called `it`, that is exactly what happens. The consequences:\n\n- If your class is not `Iterable`, you cannot use for-each on it — you get a compile error.\n- If you structurally modify a collection (add/remove) while iterating with for-each, most collections throw `ConcurrentModificationException`.\n\n> [!warn] In a for-each loop you can reach each element but you do not know its index. If you need the index or want to walk two collections in parallel, use an explicit `Iterator` or a counted `for`."
+      }
+    },
+    {
+      "heading": { "tr": "Kendi Iterator'ını Yazmak", "en": "Writing Your Own Iterator" },
+      "body": {
+        "tr": "Kendi veri yapını for-each ile gezilebilir yapmak için `Iterable<T>` uygula ve bir `Iterator<T>` döndür. Iterator'ı genellikle **ayrı bir iç sınıf** olarak yazarsın; çünkü dolaşma durumunu (örneğin bir indeks) tutması gerekir ve her `iterator()` çağrısında sıfırdan başlayan yeni bir örnek gelmelidir.\n\n`hasNext`/`next` sözleşmesinde iki kural kritiktir:\n\n1. `next()`, gezilecek eleman kalmadığında **`NoSuchElementException`** fırlatmalıdır.\n2. `hasNext()` durumu **değiştirmemeli**; sadece sorgulamalıdır. Onu istediğin kadar çağırabilmelisin.\n\nÖrnek: belirli bir aralıktaki tamsayıları üreten basit bir aralık (range) sınıfı.\n\n```java\nimport java.util.Iterator;\nimport java.util.NoSuchElementException;\n\npublic final class IntRange implements Iterable<Integer> {\n    private final int start, end; // [start, end)\n\n    public IntRange(int start, int end) {\n        this.start = start;\n        this.end = end;\n    }\n\n    @Override\n    public Iterator<Integer> iterator() {\n        return new Iterator<>() {\n            private int cursor = start; // taze durum, her çağrıda yeniden başlar\n\n            @Override public boolean hasNext() { return cursor < end; }\n\n            @Override public Integer next() {\n                if (!hasNext()) throw new NoSuchElementException();\n                return cursor++;\n            }\n        };\n    }\n}\n```\n\nArtık şunu yazabilirsin:\n\n```java\nfor (int n : new IntRange(1, 4)) {\n    System.out.print(n + \" \"); // 1 2 3\n}\n```\n\n`Iterator` arayüzünün bir de `default` `remove()` metodu vardır; varsayılan olarak `UnsupportedOperationException` fırlatır. Salt-okunur bir gezme için bunu olduğu gibi bırakman tamamen geçerlidir.\n\n> [!tip] `iterator()` her seferinde **yeni** bir kürsör döndürdüğü için, aynı `Iterable`'ı iç içe iki for-each ile sorunsuzca gezebilirsin — her döngünün kendi durumu olur.",
+        "en": "To make your own data structure traversable with for-each, implement `Iterable<T>` and return an `Iterator<T>`. You usually write the iterator as a **separate inner class**, because it must hold the traversal state (such as an index) and each call to `iterator()` must return a fresh instance that starts from scratch.\n\nTwo rules in the `hasNext`/`next` contract are critical:\n\n1. `next()` must throw **`NoSuchElementException`** when there are no elements left to traverse.\n2. `hasNext()` must **not** change state; it only queries. You should be able to call it as many times as you like.\n\nExample: a simple range class that yields the integers in a given interval.\n\n```java\nimport java.util.Iterator;\nimport java.util.NoSuchElementException;\n\npublic final class IntRange implements Iterable<Integer> {\n    private final int start, end; // [start, end)\n\n    public IntRange(int start, int end) {\n        this.start = start;\n        this.end = end;\n    }\n\n    @Override\n    public Iterator<Integer> iterator() {\n        return new Iterator<>() {\n            private int cursor = start; // fresh state, restarts on each call\n\n            @Override public boolean hasNext() { return cursor < end; }\n\n            @Override public Integer next() {\n                if (!hasNext()) throw new NoSuchElementException();\n                return cursor++;\n            }\n        };\n    }\n}\n```\n\nNow you can write:\n\n```java\nfor (int n : new IntRange(1, 4)) {\n    System.out.print(n + \" \"); // 1 2 3\n}\n```\n\nThe `Iterator` interface also has a `default` `remove()` method; by default it throws `UnsupportedOperationException`. For a read-only traversal it is perfectly fine to leave it as is.\n\n> [!tip] Because `iterator()` returns a **new** cursor every time, you can safely walk the same `Iterable` with two nested for-each loops — each loop gets its own state."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l99-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıfı for-each döngüsünde gezilebilir yapmak için hangi arayüzü uygulamalısın?", "en": "Which interface must you implement to make a class usable in a for-each loop?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Iterator<T>", "en": "Iterator<T>" } },
+        { "id": "b", "text": { "tr": "Iterable<T>", "en": "Iterable<T>" } },
+        { "id": "c", "text": { "tr": "Comparable<T>", "en": "Comparable<T>" } },
+        { "id": "d", "text": { "tr": "Collection<T>", "en": "Collection<T>" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "for-each, derleyici tarafından iterator() çağrısına çevrilir; bu metot Iterable<T> arayüzünde tanımlıdır. Iterator<T> ise asıl gezmeyi yapan kürsördür, ama for-each doğrudan onu değil Iterable'ı ister.", "en": "for-each is translated by the compiler into a call to iterator(), which is declared in Iterable<T>. Iterator<T> is the cursor that performs the actual traversal, but for-each requires the Iterable, not the Iterator directly." }
+    },
+    {
+      "id": "l99-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.Iterator;\nimport java.util.NoSuchElementException;\n\npublic class Main {\n    static class Countdown implements Iterable<Integer> {\n        private final int from;\n        Countdown(int from) { this.from = from; }\n        public Iterator<Integer> iterator() {\n            return new Iterator<>() {\n                private int n = from;\n                public boolean hasNext() { return n > 0; }\n                public Integer next() {\n                    if (!hasNext()) throw new NoSuchElementException();\n                    return n--;\n                }\n            };\n        }\n    }\n\n    public static void main(String[] args) {\n        StringBuilder sb = new StringBuilder();\n        for (int x : new Countdown(3)) {\n            sb.append(x);\n        }\n        System.out.println(sb.toString());\n    }\n}\n",
+      "expected": "321",
+      "hint": { "tr": "next() önce n'in mevcut değerini döndürür, sonra n'i azaltır (post-decrement).", "en": "next() returns the current value of n first, then decrements n (post-decrement)." },
+      "explanation": { "tr": "Iterator n=3 ile başlar. hasNext() n>0 olduğu sürece true döner. next() her seferinde n'in o anki değerini döndürüp n--'i uygular: 3, 2, 1. n=0 olunca hasNext() false döner ve döngü biter. Sonuç: 321.", "en": "The iterator starts at n=3. hasNext() returns true while n>0. next() returns the current value of n each time and applies n--: 3, 2, 1. When n=0, hasNext() returns false and the loop ends. Result: 321." }
+    },
+    {
+      "id": "l99-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu Iterator, eleman bittiğinde sözleşmeyi ihlal ediyor. Doğru düzeltmeyi seç.", "en": "This Iterator violates the contract when elements run out. Pick the correct fix." },
+      "code": "public Integer next() {\n    // hata: sınır kontrolü yok\n    return data[cursor++];\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "if (cursor >= data.length) return null;\nreturn data[cursor++];", "en": "if (cursor >= data.length) return null;\nreturn data[cursor++];" } },
+        { "id": "b", "text": { "tr": "if (!hasNext()) throw new NoSuchElementException();\nreturn data[cursor++];", "en": "if (!hasNext()) throw new NoSuchElementException();\nreturn data[cursor++];" } },
+        { "id": "c", "text": { "tr": "if (!hasNext()) throw new IllegalStateException();\nreturn data[cursor++];", "en": "if (!hasNext()) throw new IllegalStateException();\nreturn data[cursor++];" } },
+        { "id": "d", "text": { "tr": "return hasNext() ? data[cursor++] : data[0];", "en": "return hasNext() ? data[cursor++] : data[0];" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Iterator sözleşmesine göre, gezilecek eleman kalmadığında next() NoSuchElementException fırlatmalıdır. null döndürmek (a) çağıranı şaşırtır; IllegalStateException (c) remove() ihlalleri için ayrılmıştır; (d) ise yanlış veri döndürür.", "en": "Per the Iterator contract, next() must throw NoSuchElementException when no elements remain. Returning null (a) confuses callers; IllegalStateException (c) is reserved for remove() misuse; (d) returns the wrong data." }
+    },
+    {
+      "id": "l99-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sınıfı for-each ile gezilebilir yapan arayüzü ve döndürülen tipi tamamla.", "en": "Complete the interface that makes the class for-each traversable and the returned type." },
+      "code": "public class Bag<T> implements {{0}}<T> {\n    public {{1}}<T> iterator() {\n        // ...\n    }\n}",
+      "blanks": [
+        { "accepted": ["Iterable"], "width": 10 },
+        { "accepted": ["Iterator"], "width": 10 }
+      ],
+      "hint": { "tr": "Sınıf gezilebilir olur (implements ...), ama iterator() metodu bir kürsör döndürür.", "en": "The class becomes traversable (implements ...), but the iterator() method returns a cursor." },
+      "explanation": { "tr": "Sınıf Iterable<T> uygular (gezilebilir olur) ve iterator() metodu Iterator<T> döndürür (asıl gezmeyi yapan kürsör). İkisini karıştırmak yaygın bir hatadır.", "en": "The class implements Iterable<T> (becomes traversable) and the iterator() method returns Iterator<T> (the cursor that performs the traversal). Mixing the two up is a common mistake." }
+    },
+    {
+      "id": "l99-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Sabit boyutlu bir tamsayı dizisini saran Sequence sınıfını, for-each ile elemanları SIRAYLA gezilebilecek şekilde Iterable<Integer> uygulayarak tamamla. iterator() her çağrıda baştan başlayan taze bir kürsör döndürmeli ve next() eleman bittiğinde NoSuchElementException fırlatmalı.", "en": "Complete the Sequence class, which wraps a fixed int array, by implementing Iterable<Integer> so its elements can be traversed IN ORDER with for-each. iterator() must return a fresh cursor that starts from the beginning on each call, and next() must throw NoSuchElementException when elements run out." },
+      "entryClass": "Sequence",
+      "starter": "import java.util.Iterator;\nimport java.util.NoSuchElementException;\n\npublic class Sequence implements Iterable<Integer> {\n    private final int[] data;\n\n    public Sequence(int[] data) {\n        this.data = data;\n    }\n\n    @Override\n    public Iterator<Integer> iterator() {\n        // TODO: dizinin elemanlarını sırayla döndüren bir Iterator döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.Iterator;\nimport java.util.NoSuchElementException;\n\npublic class Sequence implements Iterable<Integer> {\n    private final int[] data;\n\n    public Sequence(int[] data) {\n        this.data = data;\n    }\n\n    @Override\n    public Iterator<Integer> iterator() {\n        return new Iterator<>() {\n            private int cursor = 0;\n\n            @Override\n            public boolean hasNext() {\n                return cursor < data.length;\n            }\n\n            @Override\n            public Integer next() {\n                if (!hasNext()) {\n                    throw new NoSuchElementException();\n                }\n                return data[cursor++];\n            }\n        };\n    }\n}\n",
+      "testClass": "SequenceTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.ArrayList;\nimport java.util.Iterator;\nimport java.util.List;\nimport java.util.NoSuchElementException;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SequenceTest {\n    @Test\n    void traversesInOrder() {\n        Sequence seq = new Sequence(new int[] {10, 20, 30});\n        List<Integer> out = new ArrayList<>();\n        for (int x : seq) {\n            out.add(x);\n        }\n        assertEquals(List.of(10, 20, 30), out);\n    }\n\n    @Test\n    void freshCursorEachTime() {\n        Sequence seq = new Sequence(new int[] {1, 2});\n        List<Integer> combined = new ArrayList<>();\n        for (int a : seq) {\n            for (int b : seq) {\n                combined.add(a * 10 + b);\n            }\n        }\n        assertEquals(List.of(11, 12, 21, 22), combined);\n    }\n\n    @Test\n    void emptySequenceHasNoNext() {\n        Sequence seq = new Sequence(new int[] {});\n        assertFalse(seq.iterator().hasNext());\n    }\n\n    @Test\n    void nextThrowsWhenExhausted() {\n        Sequence seq = new Sequence(new int[] {7});\n        Iterator<Integer> it = seq.iterator();\n        assertEquals(7, it.next());\n        assertThrows(NoSuchElementException.class, it::next);\n    }\n}\n",
+      "hint": { "tr": "İç sınıf veya anonim sınıf olarak bir Iterator<Integer> oluştur; bir cursor alanı tut, hasNext() cursor < data.length kontrol etsin, next() data[cursor++] döndürsün (önce sınır kontrolü).", "en": "Create an Iterator<Integer> as an inner or anonymous class; keep a cursor field, hasNext() checks cursor < data.length, and next() returns data[cursor++] (after a bounds check)." },
+      "explanation": { "tr": "iterator() her çağrıldığında cursor'u 0'dan başlatan yeni bir anonim Iterator döndürür; böylece her döngü kendi durumuna sahip olur. hasNext() cursor'u data.length ile karşılaştırır, next() ise önce sınırı kontrol edip data[cursor++] döndürür. Bu desen herhangi bir dizi veya bağlı yapı için aynıdır.", "en": "Each call to iterator() returns a new anonymous Iterator that starts cursor at 0, so each loop has its own state. hasNext() compares cursor against data.length, and next() checks the bound first and then returns data[cursor++]. This pattern is the same for any array or linked structure." }
+    }
+  ]
+}

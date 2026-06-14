@@ -1,0 +1,100 @@
+{
+  "id": 91,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Iterator ve Iterable arayüzlerinin görevini ve hasNext()/next() döngüsünü anlamak", "en": "Understand the role of the Iterator and Iterable interfaces and the hasNext()/next() loop" },
+    { "tr": "for-each döngüsünün arka planda bir Iterator kullandığını kavramak", "en": "Grasp that the for-each loop uses an Iterator under the hood" },
+    { "tr": "Dolaşırken güvenli silme için Iterator.remove() kullanmak ve ConcurrentModificationException'dan kaçınmak", "en": "Use Iterator.remove() to delete safely while traversing and avoid ConcurrentModificationException" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Iterator Nedir?", "en": "What Is an Iterator?" },
+      "body": {
+        "tr": "Bir **Iterator**, bir koleksiyonun elemanlarını tek tek, koleksiyonun iç yapısını bilmeden gezmeni sağlayan bir nesnedir. `ArrayList`, `LinkedList`, `HashSet`, `TreeSet`... hepsi farklı şekilde saklanır, ama hepsi aynı `Iterator` sözleşmesini sunar. Böylece dolaşma kodu koleksiyon tipinden bağımsız olur.\n\n`Iterator<E>` arayüzünün üç ana metodu vardır:\n\n| Metot | Açıklama |\n|---|---|\n| `boolean hasNext()` | Gezilecek başka eleman var mı? |\n| `E next()` | Sıradaki elemanı döndürür ve imleci ilerletir |\n| `void remove()` | `next()` ile dönen son elemanı koleksiyondan siler (isteğe bağlı) |\n\nHer koleksiyon `iterator()` metodu ile yeni bir imleç verir. Tipik el ile dolaşma şöyledir:\n\n```java\nList<String> names = new ArrayList<>(List.of(\"Ada\", \"Linus\", \"Grace\"));\nIterator<String> it = names.iterator();\nwhile (it.hasNext()) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\nImleç başlangıçta ilk elemandan **önce** durur; her `next()` çağrısı imleci bir ileri taşır ve geçtiği elemanı döndürür.\n\n> [!warn] `hasNext()` kontrol etmeden ardı ardına `next()` çağırırsan, eleman kalmadığında `NoSuchElementException` fırlatılır. Her `next()` öncesi `hasNext()` ile kontrol et.",
+        "en": "An **Iterator** is an object that lets you walk a collection's elements one at a time without knowing its internal structure. `ArrayList`, `LinkedList`, `HashSet`, `TreeSet`... all store data differently, yet they all expose the same `Iterator` contract. That makes traversal code independent of the collection type.\n\nThe `Iterator<E>` interface has three core methods:\n\n| Method | Description |\n|---|---|\n| `boolean hasNext()` | Is there another element to visit? |\n| `E next()` | Returns the next element and advances the cursor |\n| `void remove()` | Removes the last element returned by `next()` (optional) |\n\nEvery collection hands you a fresh cursor via its `iterator()` method. A typical manual traversal looks like this:\n\n```java\nList<String> names = new ArrayList<>(List.of(\"Ada\", \"Linus\", \"Grace\"));\nIterator<String> it = names.iterator();\nwhile (it.hasNext()) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\nThe cursor starts positioned **before** the first element; each `next()` call moves it forward one step and returns the element it passed over.\n\n> [!warn] If you call `next()` repeatedly without checking `hasNext()`, you get a `NoSuchElementException` once the elements run out. Always guard each `next()` with `hasNext()`."
+      }
+    },
+    {
+      "heading": { "tr": "for-each = Gizli Iterator", "en": "for-each = A Hidden Iterator" },
+      "body": {
+        "tr": "Gelişmiş `for` (for-each) döngüsü aslında bir Iterator için **söz dizimsel şeker**tir. Bir tip `Iterable<E>` arayüzünü uyguladığında (tek metodu `Iterator<E> iterator()`'dır), for-each ile dolaşılabilir hale gelir. Tüm `Collection` tipleri `Iterable`'dır.\n\nŞu iki kod tamamen eşdeğerdir:\n\n```java\n// for-each\nfor (String name : names) {\n    System.out.println(name);\n}\n\n// derleyicinin ürettiği eşdeğer\nfor (Iterator<String> it = names.iterator(); it.hasNext(); ) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\nİşte bu yüzden for-each çok temizdir: imleç değişkenini, `hasNext()` ve `next()` çağrılarını senin yerine derleyici yazar.\n\n> [!tip] Sadece her elemanı okuyacaksan **for-each** kullan; en okunaklı ve hatasız seçenektir. Iterator'ı el ile yönetmen yalnızca dolaşırken silme (`remove()`) ya da indeks/eş zamanlı iki koleksiyonu gezme gibi özel durumlarda gerekir.\n\nfor-each'in bir sınırı vardır: döngü gövdesi içinden mevcut Iterator'a erişemezsin, dolayısıyla onun `remove()` metodunu çağıramazsın. Silme gerekiyorsa Iterator'ı el ile tutmalısın.",
+        "en": "The enhanced `for` (for-each) loop is really **syntactic sugar** for an Iterator. When a type implements the `Iterable<E>` interface (whose single method is `Iterator<E> iterator()`), it becomes traversable with for-each. Every `Collection` type is `Iterable`.\n\nThese two pieces of code are exactly equivalent:\n\n```java\n// for-each\nfor (String name : names) {\n    System.out.println(name);\n}\n\n// the equivalent the compiler generates\nfor (Iterator<String> it = names.iterator(); it.hasNext(); ) {\n    String name = it.next();\n    System.out.println(name);\n}\n```\n\nThat is why for-each is so clean: the compiler writes the cursor variable, the `hasNext()`, and the `next()` calls for you.\n\n> [!tip] If you only need to read each element, use **for-each** — it is the most readable and least error-prone choice. You only need to manage an Iterator by hand for special cases like removing while iterating (`remove()`), or walking two collections in lockstep.\n\nfor-each has one limit: you cannot reach the underlying Iterator from inside the loop body, so you cannot call its `remove()`. If you must delete, you have to hold the Iterator manually."
+      }
+    },
+    {
+      "heading": { "tr": "Güvenli Silme & ConcurrentModificationException", "en": "Safe Removal & ConcurrentModificationException" },
+      "body": {
+        "tr": "Çoğu koleksiyonun iterator'ı **fail-fast**'tır: bir Iterator oluşturduktan sonra koleksiyonu *iterator dışında* bir yolla (örneğin `list.remove(...)` ya da `list.add(...)`) değiştirirsen, bir sonraki `next()` veya `hasNext()` çağrısı `ConcurrentModificationException` (CME) fırlatabilir. Bu, sessiz, takip edilmesi zor hataları erkenden yakalamak için tasarlanmış bir güvenlik önlemidir.\n\nKlasik tuzak — for-each içinde koleksiyondan silmek:\n\n```java\nList<Integer> nums = new ArrayList<>(List.of(1, 2, 3, 4));\nfor (Integer n : nums) {\n    if (n % 2 == 0) {\n        nums.remove(n); // CME! koleksiyonu iterator'ın arkasından değiştiriyor\n    }\n}\n```\n\nDoğrusu, Iterator'ı el ile tutup **onun** `remove()` metodunu çağırmaktır. Bu, hem elemanı siler hem de iterator'ın iç sayacını güncel tutar:\n\n```java\nIterator<Integer> it = nums.iterator();\nwhile (it.hasNext()) {\n    Integer n = it.next();\n    if (n % 2 == 0) {\n        it.remove(); // güvenli: imleç ile uyumlu silme\n    }\n}\n```\n\n`it.remove()` her zaman bir `next()` çağrısından *sonra* gelmelidir; `next()` çağırmadan `remove()` çağırmak `IllegalStateException` verir.\n\n> [!tip] Java 8+ ile koşullu toplu silme için en kısa yol `Collection.removeIf` metodudur: `nums.removeIf(n -> n % 2 == 0);` — perde arkasında güvenli iterator silmesi yapar.\n\n> [!note] `CopyOnWriteArrayList` gibi eşzamanlı koleksiyonların iterator'ı fail-fast değildir; bir anlık görüntü üzerinde gezer ve CME fırlatmaz, ama dolaşma sırasındaki değişiklikleri görmez.",
+        "en": "Most collections' iterators are **fail-fast**: after you create an Iterator, if you change the collection by *any path other than the iterator* (for example `list.remove(...)` or `list.add(...)`), the next `next()` or `hasNext()` call may throw a `ConcurrentModificationException` (CME). This is a safety mechanism designed to catch silent, hard-to-track bugs early.\n\nThe classic trap — removing from a collection inside for-each:\n\n```java\nList<Integer> nums = new ArrayList<>(List.of(1, 2, 3, 4));\nfor (Integer n : nums) {\n    if (n % 2 == 0) {\n        nums.remove(n); // CME! mutating the collection behind the iterator's back\n    }\n}\n```\n\nThe fix is to hold the Iterator manually and call **its** `remove()`. That both deletes the element and keeps the iterator's internal counter in sync:\n\n```java\nIterator<Integer> it = nums.iterator();\nwhile (it.hasNext()) {\n    Integer n = it.next();\n    if (n % 2 == 0) {\n        it.remove(); // safe: removal coordinated with the cursor\n    }\n}\n```\n\n`it.remove()` must always come *after* a `next()` call; calling `remove()` without first calling `next()` throws an `IllegalStateException`.\n\n> [!tip] On Java 8+ the shortest way to do conditional bulk removal is `Collection.removeIf`: `nums.removeIf(n -> n % 2 == 0);` — it performs a safe iterator removal behind the scenes.\n\n> [!note] Concurrent collections like `CopyOnWriteArrayList` have iterators that are not fail-fast; they walk a snapshot and never throw CME, but they will not see modifications made during traversal."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l91-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir for-each döngüsü bir koleksiyonu dolaşmak için arka planda neyi kullanır?", "en": "What does a for-each loop use behind the scenes to traverse a collection?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Koleksiyonun get(index) metodunu", "en": "The collection's get(index) method" } },
+        { "id": "b", "text": { "tr": "iterator() ile alınan bir Iterator nesnesini", "en": "An Iterator obtained via iterator()" } },
+        { "id": "c", "text": { "tr": "Yansıma (reflection)", "en": "Reflection" } },
+        { "id": "d", "text": { "tr": "Bir Stream'i", "en": "A Stream" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "for-each, Iterable.iterator() ile bir Iterator alır ve hasNext()/next() çağrılarını senin yerine üretir. Bu yüzden LinkedList gibi indeksli get'i yavaş olan koleksiyonlarda bile verimlidir.", "en": "for-each obtains an Iterator via Iterable.iterator() and generates the hasNext()/next() calls for you. That is why it stays efficient even on collections like LinkedList where indexed get is slow." }
+    },
+    {
+      "id": "l91-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> letters = new ArrayList<>(List.of(\"a\", \"b\", \"c\"));\n        Iterator<String> it = letters.iterator();\n        StringBuilder sb = new StringBuilder();\n        while (it.hasNext()) {\n            sb.append(it.next());\n        }\n        System.out.println(sb.toString());\n        System.out.println(it.hasNext());\n    }\n}\n",
+      "expected": "abc\nfalse",
+      "explanation": { "tr": "Iterator elemanları sırayla a, b, c döndürür ve StringBuilder'a eklenir, böylece 'abc' yazılır. Son next() sonrası gezilecek eleman kalmadığından hasNext() artık false döner.", "en": "The iterator returns a, b, c in order, appended to the StringBuilder, so it prints 'abc'. After the final next() there are no elements left, so hasNext() now returns false." }
+    },
+    {
+      "id": "l91-fixbug-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu kod, çift sayıları silmeye çalışırken ConcurrentModificationException fırlatıyor. Hangi düzeltme doğrudur?", "en": "This code throws a ConcurrentModificationException while trying to remove even numbers. Which fix is correct?" },
+      "code": "List<Integer> nums = new ArrayList<>(List.of(1, 2, 3, 4));\nfor (Integer n : nums) {\n    if (n % 2 == 0) {\n        nums.remove(n);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Iterator<Integer> it = nums.iterator();\nwhile (it.hasNext()) {\n    if (it.next() % 2 == 0) it.remove();\n}", "en": "Iterator<Integer> it = nums.iterator();\nwhile (it.hasNext()) {\n    if (it.next() % 2 == 0) it.remove();\n}" } },
+        { "id": "b", "text": { "tr": "for (Integer n : nums) {\n    if (n % 2 == 0) nums.set(0, n);\n}", "en": "for (Integer n : nums) {\n    if (n % 2 == 0) nums.set(0, n);\n}" } },
+        { "id": "c", "text": { "tr": "for (Integer n : nums) {\n    if (n % 2 == 0) nums.add(n);\n}", "en": "for (Integer n : nums) {\n    if (n % 2 == 0) nums.add(n);\n}" } },
+        { "id": "d", "text": { "tr": "for (int i = 0; i < nums.size(); i++) {\n    if (nums.get(i) % 2 == 0) nums.remove(nums.get(i));\n}", "en": "for (int i = 0; i < nums.size(); i++) {\n    if (nums.get(i) % 2 == 0) nums.remove(nums.get(i));\n}" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "Dolaşırken silmenin tek güvenli yolu, koleksiyonun kendi remove'u değil, Iterator'ın remove() metodudur.", "en": "The only safe way to remove during traversal is the Iterator's remove() method, not the collection's own remove." },
+      "explanation": { "tr": "Iterator'ı el ile tutup it.remove() çağırmak hem elemanı siler hem de iterator'ın iç sayacını günceller, böylece CME oluşmaz. (Daha kısa bir alternatif: nums.removeIf(n -> n % 2 == 0).) Diğer seçenekler ya koleksiyonu iterator'ın arkasından değiştirir ya da yanlış davranır.", "en": "Holding the Iterator manually and calling it.remove() both deletes the element and updates the iterator's internal counter, so no CME occurs. (A shorter alternative: nums.removeIf(n -> n % 2 == 0).) The other options either mutate the collection behind the iterator's back or behave incorrectly." }
+    },
+    {
+      "id": "l91-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "El ile Iterator dolaşma döngüsünü tamamla: önce başka eleman var mı kontrol et, sonra sıradaki elemanı al.", "en": "Complete the manual Iterator traversal loop: first check whether there is another element, then fetch the next one." },
+      "code": "Iterator<String> it = list.iterator();\nwhile (it.{{0}}) {\n    String s = it.{{1}};\n    System.out.println(s);\n}",
+      "blanks": [
+        { "accepted": ["hasNext()"], "width": 12 },
+        { "accepted": ["next()"], "width": 10 }
+      ],
+      "hint": { "tr": "Biri boolean döndürüp döngü koşulu olur, diğeri elemanı döndürüp imleci ilerletir.", "en": "One returns a boolean to act as the loop condition, the other returns the element and advances the cursor." },
+      "explanation": { "tr": "hasNext() gezilecek eleman kalıp kalmadığını söyler; next() sıradaki elemanı döndürüp imleci ilerletir. Bu ikili, her Iterator dolaşmasının temelidir.", "en": "hasNext() tells you whether elements remain; next() returns the next element and advances the cursor. This pair is the foundation of every Iterator traversal." }
+    },
+    {
+      "id": "l91-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "removeShort metodunu yaz: verilen List<String>'i bir Iterator ile gezerek uzunluğu minLen'den kısa olan tüm dizgileri yerinde sil. Aynı listeyi geri döndür.", "en": "Write removeShort: traverse the given List<String> with an Iterator and remove, in place, every string shorter than minLen. Return the same list." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static List<String> removeShort(List<String> words, int minLen) {\n        // TODO: bir Iterator ile gez ve uzunluğu minLen'den kısa olanları sil\n        return words;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static List<String> removeShort(List<String> words, int minLen) {\n        Iterator<String> it = words.iterator();\n        while (it.hasNext()) {\n            String w = it.next();\n            if (w.length() < minLen) {\n                it.remove();\n            }\n        }\n        return words;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void removesShortStrings() {\n        List<String> in = new ArrayList<>(List.of(\"hi\", \"hello\", \"a\", \"world\", \"ok\"));\n        List<String> out = Solution.removeShort(in, 3);\n        assertEquals(List.of(\"hello\", \"world\"), out);\n    }\n\n    @Test\n    void mutatesInPlace() {\n        List<String> in = new ArrayList<>(List.of(\"ab\", \"abcd\"));\n        List<String> out = Solution.removeShort(in, 3);\n        assertSame(in, out);\n        assertEquals(List.of(\"abcd\"), in);\n    }\n\n    @Test\n    void keepsAllWhenLongEnough() {\n        List<String> in = new ArrayList<>(List.of(\"alpha\", \"beta\"));\n        assertEquals(List.of(\"alpha\", \"beta\"), Solution.removeShort(in, 1));\n    }\n}\n",
+      "hint": { "tr": "words.iterator() ile imleç al; while (it.hasNext()) içinde it.next() ile elemanı oku, kısa ise it.remove() çağır.", "en": "Get a cursor with words.iterator(); inside while (it.hasNext()), read the element with it.next(), and if it is short call it.remove()." },
+      "explanation": { "tr": "Iterator.remove(), dolaşırken silmenin güvenli yoludur: son next() ile dönen elemanı siler ve iterator'ın iç sayacını günceller, böylece ConcurrentModificationException oluşmaz. Liste yerinde değiştirildiği için aynı referans geri döner.", "en": "Iterator.remove() is the safe way to delete while traversing: it removes the element last returned by next() and updates the iterator's internal counter, so no ConcurrentModificationException occurs. Because the list is mutated in place, the same reference is returned." }
+    }
+  ]
+}

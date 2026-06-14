@@ -1,0 +1,109 @@
+{
+  "id": 15,
+  "xpReward": 50,
+  "objectives": [
+    { "tr": "while döngüsünün koşulunu ve gövdesini doğru kurabilmek", "en": "Correctly build a while loop's condition and body" },
+    { "tr": "while ile do-while arasındaki farkı (gövdenin en az bir kez çalışması) anlamak", "en": "Understand the difference between while and do-while (the body runs at least once)" },
+    { "tr": "Sonsuz döngülerden kaçınmak ve break ile döngüden çıkmak", "en": "Avoid infinite loops and exit a loop with break" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "while Döngüsü", "en": "The while Loop" },
+      "body": {
+        "tr": "`while` döngüsü, bir **koşul** `true` olduğu sürece bir blok kodu tekrar tekrar çalıştırır. Koşul her tekrardan **önce** kontrol edilir; bu yüzden `while`, **önce-kontrol** (pre-test) döngüsü olarak bilinir.\n\n```java\nint i = 0;\nwhile (i < 3) {\n    System.out.println(\"i = \" + i);\n    i++;          // ilerleme adımı: koşulu eninde sonunda false yapar\n}\n// Çıktı:\n// i = 0\n// i = 1\n// i = 2\n```\n\nHer `while` döngüsünün üç parçası vardır ve hepsini düşünmen gerekir:\n\n1. **Başlangıç** — döngüden önce sayaç/durum hazırlanır (`int i = 0;`).\n2. **Koşul** — `boolean` bir ifade; `true` olduğu sürece gövde çalışır.\n3. **İlerleme** — gövde içinde durumu değiştiren adım (`i++`), yoksa döngü asla bitmez.\n\nKoşul **en başta** `false` ise gövde **hiç** çalışmaz:\n\n```java\nint n = 5;\nwhile (n < 0) {       // koşul baştan false\n    System.out.println(\"asla yazılmaz\");\n}\n```\n\n> [!tip] `while`, kaç kez döneceğini önceden bilmediğin durumlar için idealdir (örneğin \"kullanıcı geçerli bir değer girene kadar\"). Tekrar sayısı baştan belliyse `for` daha okunaklıdır.",
+        "en": "A `while` loop runs a block of code over and over **as long as** a **condition** is `true`. The condition is checked **before** each repetition, which is why `while` is known as a **pre-test** loop.\n\n```java\nint i = 0;\nwhile (i < 3) {\n    System.out.println(\"i = \" + i);\n    i++;          // the progress step: eventually makes the condition false\n}\n// Output:\n// i = 0\n// i = 1\n// i = 2\n```\n\nEvery `while` loop has three parts, and you must think about all of them:\n\n1. **Initialization** — set up the counter/state before the loop (`int i = 0;`).\n2. **Condition** — a `boolean` expression; the body runs while it is `true`.\n3. **Progress** — a step inside the body that changes the state (`i++`); without it the loop never ends.\n\nIf the condition is `false` **from the start**, the body runs **zero** times:\n\n```java\nint n = 5;\nwhile (n < 0) {       // condition is false right away\n    System.out.println(\"never printed\");\n}\n```\n\n> [!tip] `while` is ideal when you don't know up front how many times you'll loop (e.g. \"until the user enters a valid value\"). When the repetition count is known in advance, a `for` loop reads more clearly."
+      }
+    },
+    {
+      "heading": { "tr": "do-while Döngüsü", "en": "The do-while Loop" },
+      "body": {
+        "tr": "`do-while` döngüsü, koşulu gövdeden **sonra** kontrol eder. Bu yüzden gövde **en az bir kez** kesinlikle çalışır — buna **sonra-kontrol** (post-test) döngüsü denir.\n\n```java\nint i = 0;\ndo {\n    System.out.println(\"i = \" + i);\n    i++;\n} while (i < 3);\n```\n\nDikkat: `do-while` blokunun sonundaki `while (...)` ifadesinin ardından **noktalı virgül `;` gelir** — bu, en sık unutulan ayrıntıdır.\n\nAradaki farkı bir örnekte görelim. Koşul baştan `false` olsa bile `do-while` gövdesi bir kez çalışır:\n\n```java\nint n = 5;\nwhile (n < 0) {\n    System.out.println(\"while: çalışmaz\");\n}\ndo {\n    System.out.println(\"do-while: bir kez çalışır\");\n} while (n < 0);\n// Çıktı:\n// do-while: bir kez çalışır\n```\n\n| Özellik | `while` | `do-while` |\n|---|---|---|\n| Koşul ne zaman? | gövdeden **önce** | gövdeden **sonra** |\n| Minimum çalışma | **0** kez | **1** kez |\n| Tipik kullanım | önce kontrol et | önce yap, sonra kontrol et |\n\n> [!note] `do-while`, genellikle bir menü göstermek ya da girdiyi en az bir kez okumak gibi \"önce yap, sonra geçerliliğini sorgula\" durumlarında kullanılır. Pratikte `while`'dan çok daha az görülür.",
+        "en": "A `do-while` loop checks the condition **after** the body. That means the body is guaranteed to run **at least once** — this is a **post-test** loop.\n\n```java\nint i = 0;\ndo {\n    System.out.println(\"i = \" + i);\n    i++;\n} while (i < 3);\n```\n\nNote: the `while (...)` at the end of a `do-while` block is **followed by a semicolon `;`** — this is the most commonly forgotten detail.\n\nLet's see the difference in one example. Even when the condition is `false` from the start, the `do-while` body runs once:\n\n```java\nint n = 5;\nwhile (n < 0) {\n    System.out.println(\"while: does not run\");\n}\ndo {\n    System.out.println(\"do-while: runs once\");\n} while (n < 0);\n// Output:\n// do-while: runs once\n```\n\n| Feature | `while` | `do-while` |\n|---|---|---|\n| When is the condition checked? | **before** the body | **after** the body |\n| Minimum executions | **0** times | **1** time |\n| Typical use | check first | do first, then check |\n\n> [!note] `do-while` is typically used for \"do first, then validate\" situations, such as showing a menu or reading input at least once. In practice it appears far less often than `while`."
+      }
+    },
+    {
+      "heading": { "tr": "Sonsuz Döngüler, break ve continue", "en": "Infinite Loops, break and continue" },
+      "body": {
+        "tr": "Koşul hiçbir zaman `false` olmazsa döngü sonsuza kadar döner. En sık sebep, **ilerleme adımını unutmaktır**:\n\n```java\nint i = 0;\nwhile (i < 3) {\n    System.out.println(i);\n    // i++ yok!  i hep 0 kalır -> sonsuz döngü\n}\n```\n\nBazen sonsuz döngü **kasıtlıdır** ve içeriden `break` ile çıkılır:\n\n```java\nint sum = 0;\nint x = 1;\nwhile (true) {            // kasıtlı sonsuz döngü\n    sum += x;\n    if (sum > 10) {\n        break;            // koşul sağlanınca döngüden çık\n    }\n    x++;\n}\nSystem.out.println(sum);  // 15  (1+2+3+4+5)\n```\n\nİki akış kontrol anahtarı:\n\n- **`break`** — döngüyü **tamamen** sonlandırır, döngüden sonraki satırdan devam eder.\n- **`continue`** — geçerli tekrarı **atlar**, koşulu yeniden kontrol etmek için döngünün başına döner.\n\n```java\nint i = 0;\nwhile (i < 5) {\n    i++;\n    if (i % 2 == 0) {\n        continue;         // çift sayıları atla\n    }\n    System.out.println(i); // 1, 3, 5\n}\n```\n\n> [!warn] `while` döngüsünde `continue` kullanırken dikkat et: ilerleme adımını `continue`'dan **önce** yapmazsan, atlanan tekrarda sayaç ilerlemez ve sonsuz döngüye düşersin.",
+        "en": "If the condition never becomes `false`, the loop runs forever. The most common cause is **forgetting the progress step**:\n\n```java\nint i = 0;\nwhile (i < 3) {\n    System.out.println(i);\n    // no i++!  i stays 0 -> infinite loop\n}\n```\n\nSometimes an infinite loop is **intentional** and you exit it from the inside with `break`:\n\n```java\nint sum = 0;\nint x = 1;\nwhile (true) {            // intentional infinite loop\n    sum += x;\n    if (sum > 10) {\n        break;            // leave the loop once the condition is met\n    }\n    x++;\n}\nSystem.out.println(sum);  // 15  (1+2+3+4+5)\n```\n\nTwo flow-control keywords:\n\n- **`break`** — ends the loop **entirely** and continues on the line after the loop.\n- **`continue`** — **skips** the current iteration and jumps back to re-check the condition.\n\n```java\nint i = 0;\nwhile (i < 5) {\n    i++;\n    if (i % 2 == 0) {\n        continue;         // skip even numbers\n    }\n    System.out.println(i); // 1, 3, 5\n}\n```\n\n> [!warn] Be careful with `continue` in a `while` loop: if you don't perform the progress step **before** the `continue`, the counter won't advance on the skipped iteration and you'll fall into an infinite loop."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l15-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "while ve do-while arasındaki temel fark nedir?", "en": "What is the key difference between while and do-while?" },
+      "options": [
+        { "id": "a", "text": { "tr": "do-while daha hızlı çalışır", "en": "do-while runs faster" } },
+        { "id": "b", "text": { "tr": "do-while gövdeyi en az bir kez çalıştırır; while sıfır kez çalıştırabilir", "en": "do-while runs the body at least once; while may run it zero times" } },
+        { "id": "c", "text": { "tr": "while sadece sayılarla, do-while string'lerle çalışır", "en": "while only works with numbers, do-while with strings" } },
+        { "id": "d", "text": { "tr": "Hiçbir fark yoktur, sadece yazım stili", "en": "There is no difference, only writing style" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "while koşulu gövdeden önce kontrol eder, bu yüzden koşul baştan false ise gövde hiç çalışmaz. do-while koşulu gövdeden sonra kontrol ettiği için gövde her zaman en az bir kez çalışır.", "en": "while checks the condition before the body, so if the condition is false at the start the body never runs. do-while checks the condition after the body, so the body always runs at least once." }
+    },
+    {
+      "id": "l15-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int i = 5;\n        while (i < 5) {\n            System.out.println(\"while\");\n        }\n        do {\n            System.out.println(\"do-while\");\n        } while (i < 5);\n    }\n}",
+      "expected": "do-while",
+      "hint": { "tr": "while koşulu baştan false. do-while gövdesi koşuldan önce bir kez çalışır.", "en": "The while condition is false from the start. The do-while body runs once before the condition is checked." },
+      "explanation": { "tr": "i = 5 olduğu için while (i < 5) koşulu baştan false ve while gövdesi hiç çalışmaz. do-while ise koşulu gövdeden sonra kontrol ettiğinden 'do-while' bir kez yazdırılır, ardından i < 5 false olduğu için döngü sona erer.", "en": "Since i = 5, the condition while (i < 5) is false from the start and the while body never runs. The do-while checks its condition after the body, so 'do-while' is printed once, and then the loop ends because i < 5 is false." }
+    },
+    {
+      "id": "l15-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int sum = 0;\n        int x = 1;\n        while (true) {\n            sum += x;\n            if (sum >= 10) {\n                break;\n            }\n            x++;\n        }\n        System.out.println(sum);\n    }\n}",
+      "expected": "10",
+      "hint": { "tr": "x = 1, 2, 3, 4 toplandığında sum kaç olur? break ne zaman tetiklenir?", "en": "What is sum after adding x = 1, 2, 3, 4? When does break fire?" },
+      "explanation": { "tr": "sum sırasıyla 1 (x=1), 3 (x=2), 6 (x=3), 10 (x=4) olur. sum 10'a ulaşınca sum >= 10 true olur ve break döngüden çıkar; sonuç 10 yazdırılır.", "en": "sum becomes 1 (x=1), 3 (x=2), 6 (x=3), 10 (x=4). When sum reaches 10, sum >= 10 is true and break exits the loop; the result 10 is printed." }
+    },
+    {
+      "id": "l15-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu while döngüsü sonsuza kadar dönüyor. Sorunu hangi düzeltme giderir?", "en": "This while loop runs forever. Which fix resolves the problem?" },
+      "code": "int i = 0;\nwhile (i < 3) {\n    System.out.println(i);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Gövdeye i++; ekle", "en": "Add i++; inside the body" } },
+        { "id": "b", "text": { "tr": "Koşulu while (i > 3) yap", "en": "Change the condition to while (i > 3)" } },
+        { "id": "c", "text": { "tr": "while kelimesini do ile değiştir", "en": "Replace the word while with do" } },
+        { "id": "d", "text": { "tr": "println satırını sil", "en": "Delete the println line" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Döngünün ilerleme adımı eksik: i hiç değişmediği için i < 3 koşulu sonsuza kadar true kalır. Gövdeye i++; eklemek i'yi her tekrarda artırır ve koşul eninde sonunda false olur.", "en": "The loop's progress step is missing: since i never changes, the condition i < 3 stays true forever. Adding i++; in the body increments i each iteration, so the condition eventually becomes false." }
+    },
+    {
+      "id": "l15-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "do-while döngüsünü tamamla: anahtar kelimeyi ve eksik noktalı virgülü doldur.", "en": "Complete the do-while loop: fill in the keyword and the missing semicolon." },
+      "code": "int i = 0;\n{{0}} {\n    System.out.println(i);\n    i++;\n} while (i < 3){{1}}",
+      "blanks": [
+        { "accepted": ["do"], "width": 4 },
+        { "accepted": [";"], "width": 2 }
+      ],
+      "hint": { "tr": "do-while bloku 'do' ile başlar ve kapanış while koşulundan sonra ';' ile biter.", "en": "A do-while block starts with 'do' and ends with a ';' after the closing while condition." },
+      "explanation": { "tr": "do-while sözdizimi: do { ... } while (koşul); Açılışta 'do', kapanışta while koşulundan sonra noktalı virgül gelir; bu noktalı virgül sık unutulur.", "en": "The do-while syntax is: do { ... } while (condition); It opens with 'do' and ends with a semicolon after the while condition; that semicolon is often forgotten." }
+    },
+    {
+      "id": "l15-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir while döngüsü kullanarak 1'den n'e kadar (n dahil) olan tam sayıların toplamını döndüren sumTo(int n) metodunu yaz. n <= 0 ise 0 döndür.", "en": "Using a while loop, write sumTo(int n) that returns the sum of the integers from 1 to n (inclusive). Return 0 if n <= 0." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int sumTo(int n) {\n        // TODO: 1'den n'e kadar olan sayıları bir while döngüsüyle topla\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int sumTo(int n) {\n        int sum = 0;\n        int i = 1;\n        while (i <= n) {\n            sum += i;\n            i++;\n        }\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsOneToFive() {\n        assertEquals(15, Solution.sumTo(5));\n    }\n\n    @Test\n    void sumsOne() {\n        assertEquals(1, Solution.sumTo(1));\n    }\n\n    @Test\n    void zeroForNonPositive() {\n        assertEquals(0, Solution.sumTo(0));\n        assertEquals(0, Solution.sumTo(-3));\n    }\n\n    @Test\n    void sumsOneToTen() {\n        assertEquals(55, Solution.sumTo(10));\n    }\n}\n",
+      "hint": { "tr": "Bir sayaç i = 1 ile başla, sum'a i'yi ekle ve i <= n olduğu sürece i'yi artır. n <= 0 ise döngü hiç çalışmaz ve sum 0 kalır.", "en": "Start a counter i = 1, add i to sum, and increment i while i <= n. If n <= 0 the loop never runs and sum stays 0." },
+      "explanation": { "tr": "sum biriktiriciyi 0, sayacı 1 ile başlatırız. while (i <= n) koşulu n <= 0 iken baştan false olduğundan döngü hiç çalışmaz ve 0 döner; aksi halde her tekrarda i toplanır ve i artırılarak doğru toplam elde edilir.", "en": "We initialize the accumulator sum to 0 and the counter to 1. The condition while (i <= n) is false from the start when n <= 0, so the loop never runs and returns 0; otherwise each iteration adds i and increments i to build the correct sum." }
+    }
+  ]
+}

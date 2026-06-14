@@ -1,0 +1,116 @@
+{
+  "id": 243,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Inlining'in nasıl çalıştığını ve neden diğer JIT optimizasyonlarının kapısı olduğunu açıklamak", "en": "Explain how inlining works and why it is the gateway to other JIT optimizations" },
+    { "tr": "Kaçış analizinin (escape analysis) ne tespit ettiğini ve hangi optimizasyonları mümkün kıldığını anlamak", "en": "Understand what escape analysis detects and which optimizations it unlocks" },
+    { "tr": "Skaler değiştirme, yığın tahsisi ve kilit kaldırmanın gözlemlenebilir sonuçlarını ayırt etmek", "en": "Distinguish the observable effects of scalar replacement, stack allocation and lock elision" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Inlining: Tüm Optimizasyonların Kapısı", "en": "Inlining: The Gateway Optimization" },
+      "body": {
+        "tr": "HotSpot JIT derleyicisi (C2), sık çalışan (\"hot\") kodu makine koduna derlerken **inlining** yapar: bir metot çağrısını, çağrılan metodun gövdesiyle yerinde değiştirir. Çağrı çerçevesi kurma/yıkma maliyetini ortadan kaldırır, ama asıl kazanç bu değildir.\n\nInlining'in gerçek değeri, **diğer optimizasyonların kapısını açmasıdır**. Bir çağrı satır içine alındığında, JIT artık çağıranın ve çağrılanın kodunu tek bir bütün olarak görür; sabit yayma (constant propagation), ölü kod eleme ve en önemlisi **kaçış analizi** ancak bu birleşik görünüm üzerinde çalışabilir.\n\n```java\nint area(int w, int h) { return w * h; }\n\nint total() {\n    return area(3, 4) + area(5, 2);   // her ikisi de inline edilir\n}\n// inline + sabit katlama sonrası, JIT bunu sabit 22 olarak derler\n```\n\nJIT, çok büyük metotları (varsayılan `-XX:MaxInlineSize`, `-XX:FreezeInlineSize` eşikleri) ve megamorfik (çok sayıda farklı tip üzerinden çağrılan) sanal çağrıları inline etmez. Küçük, odaklı metotlar yazmak inlining'e yardım eder.\n\n> [!tip] Inlining bir çalışma anı (runtime) kararıdır; küçük metotlara bölmek için \"çağrı maliyeti\" endişesiyle elle inline yapma — JIT bunu senden iyi yapar.\n\n> [!note] `-XX:+PrintInlining` (genelde `-XX:+UnlockDiagnosticVMOptions` ile) hangi çağrıların inline edildiğini ve neden edilmediğini gösterir.",
+        "en": "The HotSpot JIT compiler (C2) performs **inlining** when it compiles frequently executed (\"hot\") code to machine code: it replaces a method call with the body of the called method in place. This removes the cost of building and tearing down a call frame — but that is not the real win.\n\nThe true value of inlining is that it **opens the door to other optimizations**. Once a call is inlined, the JIT sees the caller's and callee's code as a single unit; constant propagation, dead-code elimination and — most importantly — **escape analysis** can only operate on this merged view.\n\n```java\nint area(int w, int h) { return w * h; }\n\nint total() {\n    return area(3, 4) + area(5, 2);   // both calls get inlined\n}\n// after inlining + constant folding, the JIT compiles this to the constant 22\n```\n\nThe JIT will not inline overly large methods (default `-XX:MaxInlineSize`, `-XX:FreezeInlineSize` thresholds) nor megamorphic virtual calls (dispatched over many different types). Writing small, focused methods helps inlining.\n\n> [!tip] Inlining is a runtime decision; do not hand-inline small methods out of fear of \"call overhead\" — the JIT does it better than you.\n\n> [!note] `-XX:+PrintInlining` (usually with `-XX:+UnlockDiagnosticVMOptions`) shows which calls were inlined and why others were not."
+      }
+    },
+    {
+      "heading": { "tr": "Kaçış Analizi: Nesne Nereye Gidiyor?", "en": "Escape Analysis: Where Does the Object Go?" },
+      "body": {
+        "tr": "**Kaçış analizi (escape analysis)**, JIT'in bir metot içinde oluşturulan nesnenin \"yaşam alanını\" çıkarmasıdır. Soru şudur: bu nesne, onu oluşturan metottan veya iş parçacığından **kaçar mı**? Üç durum vardır:\n\n- **NoEscape** — nesne yalnızca yerel olarak kullanılır; ne döndürülür, ne bir alana atanır, ne başka iş parçacığına geçer.\n- **ArgEscape** — nesne, inline edilmeyen bir metoda argüman olarak geçer (o çağrı boyunca \"kaçar\").\n- **GlobalEscape** — nesne döndürülür, statik bir alana atanır veya başka iş parçacığından görülebilir.\n\nBir nesne **kaçmıyorsa**, JIT cesur kararlar verebilir:\n\n| Optimizasyon | Ne yapar |\n|---|---|\n| **Skaler değiştirme** (scalar replacement) | Nesneyi hiç tahsis etmez; alanlarını ayrı yerel değişkenlere/register'lara böler |\n| **Yığın (stack) tahsisi** | Nesneyi heap yerine çağrı yığınında tutar (HotSpot pratikte çoğunlukla skaler değiştirme uygular) |\n| **Kilit kaldırma** (lock elision) | Kaçmayan nesne üzerindeki `synchronized` kilidini tamamen siler |\n\n```java\nString label(int id) {\n    // Bu StringBuilder metottan kaçmaz -> skaler değiştirmeye aday\n    StringBuilder sb = new StringBuilder();\n    sb.append(\"#\").append(id);\n    return sb.toString();\n}\n```\n\nÖnemli püf nokta: kaçış analizi **inlining'e bağımlıdır**. `append` ve `toString` çağrıları inline edilmezse, JIT `sb`'nin kaçıp kaçmadığını göremez ve nesne heap'te tahsis edilir.\n\n> [!warn] Kaçış analizi gözlemlenebilir davranışı **asla** değiştirmez. Skaler değiştirilmiş bir nesnenin de `==` kimliği korunur (kendisiyle karşılaştırıldığında `true`); sadece bellek tahsisi gözlemden gizlenir.",
+        "en": "**Escape analysis** is how the JIT infers the \"reach\" of an object created inside a method. The question is: does this object **escape** the method or thread that created it? There are three cases:\n\n- **NoEscape** — the object is used only locally; it is not returned, stored in a field, or handed to another thread.\n- **ArgEscape** — the object is passed as an argument to a method that is not inlined (it \"escapes\" for the duration of that call).\n- **GlobalEscape** — the object is returned, stored in a static field, or made visible to another thread.\n\nWhen an object **does not escape**, the JIT can make bold decisions:\n\n| Optimization | What it does |\n|---|---|\n| **Scalar replacement** | Never allocates the object at all; splits its fields into separate locals/registers |\n| **Stack allocation** | Keeps the object on the call stack instead of the heap (in practice HotSpot mostly applies scalar replacement instead) |\n| **Lock elision** | Removes the `synchronized` lock on a non-escaping object entirely |\n\n```java\nString label(int id) {\n    // This StringBuilder never escapes the method -> candidate for scalar replacement\n    StringBuilder sb = new StringBuilder();\n    sb.append(\"#\").append(id);\n    return sb.toString();\n}\n```\n\nA crucial subtlety: escape analysis **depends on inlining**. If the `append` and `toString` calls are not inlined, the JIT cannot see whether `sb` escapes, and the object is allocated on the heap.\n\n> [!warn] Escape analysis **never** changes observable behavior. A scalar-replaced object still keeps its `==` identity (comparing it to itself is `true`); only the memory allocation is hidden from observation."
+      }
+    },
+    {
+      "heading": { "tr": "Pratik Sonuçlar ve Item 6", "en": "Practical Consequences and Item 6" },
+      "body": {
+        "tr": "Bu optimizasyonlar neden önemli? Çünkü modern Java'da \"küçük yardımcı nesne yaratmak\" çoğu zaman ücretsizdir. Kısa ömürlü, kaçmayan nesneler (örneğin geçici `Point`, `Optional`, autobox edilmiş `Integer`) JIT tarafından tamamen ortadan kaldırılabilir. Bu, temiz ve nesne yönelimli kod yazmanı, performans için elle mikro-optimize etmeden mümkün kılar.\n\nYine de bu, _Effective Java_ Item 6 ile çelişmez:\n\n> [!ej 6] **Gereksiz nesne yaratmaktan kaçın.** Kaçış analizi güçlüdür ama bir _garanti_ değildir — derleyici bir nesnenin kaçmadığını kanıtlayamazsa (ör. çağrı inline edilmezse, nesne bir alana sızarsa veya döngü çok büyükse) tahsis gerçekten yapılır. Değişmez nesneleri yeniden kullan (`Boolean.valueOf` gibi statik fabrikalar), pahalı nesneleri (regex `Pattern`, `DateTimeFormatter`) önbelleğe al ve gereksiz autoboxing'den kaçın. JIT'in seni kurtarmasına _güvenme_; sıcak yollarda gereksiz tahsisten kaçınmayı sen tasarla.\n\nÖrnek — sızdıran (leaking) bir nesne kaçış analizini engeller:\n\n```java\nstatic List<int[]> CACHE = new ArrayList<>();\n\nint[] make() {\n    int[] a = {1, 2, 3};   // bu GlobalEscape olur\n    CACHE.add(a);          // statik alana ulaştığı için heap'te tahsis edilir\n    return a;\n}\n```\n\n> [!tip] Kaçışı azaltmak için: nesneleri mümkün olan en dar kapsamda tut, gereksiz yere döndürme, ve onları statik koleksiyonlara/alanlara \"sızdırma\".\n\n> [!note] HotSpot'ta kaçış analizi varsayılan olarak açıktır (`-XX:+DoEscapeAnalysis`). `-XX:-DoEscapeAnalysis` ile kapatıp aynı mikro-benchmark'ı çalıştırarak farkı ölçebilirsin.",
+        "en": "Why do these optimizations matter? Because in modern Java \"creating a small helper object\" is often free. Short-lived, non-escaping objects (such as a temporary `Point`, an `Optional`, an autoboxed `Integer`) can be eliminated entirely by the JIT. This lets you write clean, object-oriented code without hand micro-optimizing for performance.\n\nStill, this does not contradict _Effective Java_ Item 6:\n\n> [!ej 6] **Avoid creating unnecessary objects.** Escape analysis is powerful but it is not a _guarantee_ — if the compiler cannot prove an object does not escape (e.g. the call is not inlined, the object leaks to a field, or the loop is too large), the allocation really happens. Reuse immutable objects (static factories like `Boolean.valueOf`), cache expensive objects (a regex `Pattern`, a `DateTimeFormatter`), and avoid needless autoboxing. Do not _rely_ on the JIT to save you; design hot paths to avoid the unnecessary allocation yourself.\n\nExample — a leaking object defeats escape analysis:\n\n```java\nstatic List<int[]> CACHE = new ArrayList<>();\n\nint[] make() {\n    int[] a = {1, 2, 3};   // this is GlobalEscape\n    CACHE.add(a);          // because it reaches a static field, it is heap-allocated\n    return a;\n}\n```\n\n> [!tip] To reduce escape: keep objects in the narrowest possible scope, do not return them unnecessarily, and do not \"leak\" them into static collections/fields.\n\n> [!note] In HotSpot escape analysis is on by default (`-XX:+DoEscapeAnalysis`). You can turn it off with `-XX:-DoEscapeAnalysis` and run the same micro-benchmark to measure the difference."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l243-mcq-inline-gateway",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Inlining'in JIT için en önemli faydası neden \"sadece çağrı maliyetini azaltmak\" değildir?", "en": "Why is the most important benefit of inlining for the JIT not merely \"reducing call overhead\"?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çünkü çağrı çerçeveleri zaten ücretsizdir", "en": "Because call frames are already free" } },
+        { "id": "b", "text": { "tr": "Çünkü inlining, kaçış analizi gibi diğer optimizasyonların çağıran ve çağrılanı birlikte görmesini sağlar", "en": "Because inlining lets other optimizations like escape analysis see the caller and callee together" } },
+        { "id": "c", "text": { "tr": "Çünkü inlining bytecode'u daha küçük yapar", "en": "Because inlining makes the bytecode smaller" } },
+        { "id": "d", "text": { "tr": "Çünkü inlining çöp toplayıcıyı (GC) devre dışı bırakır", "en": "Because inlining disables the garbage collector (GC)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Inlining çağrı maliyetini de düşürür, ama asıl değeri çağıran ile çağrılanın kodunu birleştirmesidir; ancak bu birleşik görünüm üzerinde sabit yayma, ölü kod eleme ve kaçış analizi etkili olabilir.", "en": "Inlining does reduce call overhead, but its real value is merging caller and callee code; only on this combined view can constant propagation, dead-code elimination and escape analysis become effective." }
+    },
+    {
+      "id": "l243-mcq-escape-state",
+      "type": "mcq",
+      "xp": 25,
+      "optionsMono": true,
+      "prompt": { "tr": "Aşağıdaki metotta `p` nesnesinin kaçış durumu (escape state) nedir?", "en": "What is the escape state of the object `p` in the method below?" },
+      "code": "static Point LAST;\nstatic void record(int x, int y) {\n    Point p = new Point(x, y);\n    LAST = p;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "NoEscape", "en": "NoEscape" } },
+        { "id": "b", "text": { "tr": "ArgEscape", "en": "ArgEscape" } },
+        { "id": "c", "text": { "tr": "GlobalEscape", "en": "GlobalEscape" } },
+        { "id": "d", "text": { "tr": "Tahsis tamamen kaldırılır", "en": "The allocation is eliminated entirely" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "`p` statik alan `LAST`'a atanır, yani metottan sonra da erişilebilir ve başka iş parçacıklarından görülebilir. Bu GlobalEscape'tir; skaler değiştirme veya yığın tahsisi uygulanamaz, nesne heap'te tahsis edilir.", "en": "`p` is assigned to the static field `LAST`, so it is reachable after the method returns and visible to other threads. That is GlobalEscape; scalar replacement or stack allocation cannot apply, and the object is heap-allocated." }
+    },
+    {
+      "id": "l243-predict-identity",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Kaçış analizi nesneleri tahsis etmeyebilir, ama gözlemlenebilir davranışı asla değiştirmez. Bu program ne yazar?", "en": "Escape analysis may skip allocating objects, but it never changes observable behavior. What does this program print?" },
+      "code": "public class Main {\n    static final class Box {\n        final int v;\n        Box(int v) { this.v = v; }\n    }\n    static int sum(int n) {\n        int total = 0;\n        for (int i = 0; i < n; i++) {\n            Box b = new Box(i);   // non-escaping: scalar replacement candidate\n            total += b.v;\n        }\n        return total;\n    }\n    public static void main(String[] args) {\n        Box self = new Box(7);\n        System.out.println(self == self);\n        System.out.println(sum(5));\n    }\n}",
+      "expected": "true\n10",
+      "hint": { "tr": "`self == self` her zaman true'dur; sum(5), 0+1+2+3+4 toplamıdır.", "en": "`self == self` is always true; sum(5) is 0+1+2+3+4." },
+      "explanation": { "tr": "Bir referansın kendisiyle `==` karşılaştırması daima `true`'dur — skaler değiştirme bu kimliği korur. sum(5) döngüde 0+1+2+3+4 = 10 toplar. Box ister heap'te tahsis edilsin ister skaler değiştirilsin, çıktı aynıdır.", "en": "Comparing a reference with itself using `==` is always `true` — scalar replacement preserves this identity. sum(5) adds 0+1+2+3+4 = 10 in the loop. Whether Box is heap-allocated or scalar-replaced, the output is identical." }
+    },
+    {
+      "id": "l243-fix-leak",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu yardımcı metot her çağrıda küçük bir geçici tampon (buffer) yaratıyor ve kaçış analizinden faydalanmasını istiyoruz. Ne yazık ki tamponu statik bir listeye sızdırarak GlobalEscape'e zorluyor. Tamponun kaçmamasını (NoEscape) sağlayan düzeltme hangisi?", "en": "This helper creates a small temporary buffer on each call and we want it to benefit from escape analysis. Unfortunately it leaks the buffer into a static list, forcing GlobalEscape. Which fix keeps the buffer non-escaping (NoEscape)?" },
+      "code": "static final List<StringBuilder> LOG = new ArrayList<>();\n\nstatic String render(int id, String name) {\n    StringBuilder sb = new StringBuilder();\n    sb.append(id).append(':').append(name);\n    LOG.add(sb);            // leaks sb to a static field\n    return sb.toString();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "LOG.add(sb.toString()); // String'i sakla, StringBuilder'ı değil — sb artık kaçmaz", "en": "LOG.add(sb.toString()); // store the String, not the StringBuilder — sb no longer escapes" } },
+        { "id": "b", "text": { "tr": "StringBuilder sb = new StringBuilder(64); // başlangıç kapasitesi ver", "en": "StringBuilder sb = new StringBuilder(64); // give an initial capacity" } },
+        { "id": "c", "text": { "tr": "synchronized (sb) { LOG.add(sb); } // erişimi senkronize et", "en": "synchronized (sb) { LOG.add(sb); } // synchronize the access" } },
+        { "id": "d", "text": { "tr": "return new String(sb); // toString yerine yapıcı kullan", "en": "return new String(sb); // use a constructor instead of toString" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sorun `sb`'nin statik `LOG` listesine eklenmesidir; bu onu GlobalEscape yapar, dolayısıyla heap'te tahsis edilir ve skaler değiştirilemez. Listeye `StringBuilder` yerine değişmez `String`'i koyarsak `sb` artık metottan kaçmaz (NoEscape) ve skaler değiştirmeye aday olur. Kapasite vermek, senkronizasyon veya farklı bir yapıcı kaçış durumunu değiştirmez.", "en": "The problem is adding `sb` to the static `LOG` list; that makes it GlobalEscape, so it is heap-allocated and cannot be scalar-replaced. Storing the immutable `String` instead of the `StringBuilder` means `sb` no longer escapes the method (NoEscape) and becomes a scalar-replacement candidate. Giving capacity, synchronizing, or using a different constructor does not change the escape state." }
+    },
+    {
+      "id": "l243-order-pipeline",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir nesnenin tahsisinin tamamen ortadan kalkmasına yol açan JIT karar zincirini doğru sıraya koy.", "en": "Put the JIT decision chain that leads to an object's allocation being eliminated in the correct order." },
+      "lines": [
+        { "id": "p1", "text": "Method becomes hot and is queued for C2 compilation" },
+        { "id": "p2", "text": "The constructor / helper calls are inlined into the caller" },
+        { "id": "p3", "text": "Escape analysis proves the object is NoEscape" },
+        { "id": "p4", "text": "Scalar replacement removes the allocation; fields become registers" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4"],
+      "explanation": { "tr": "Önce metot \"hot\" olur ve C2 tarafından derlenir. İnlining çağrıları birleştirir; ancak o zaman kaçış analizi nesnenin kaçmadığını kanıtlayabilir; bu kanıt da skaler değiştirmenin tahsisi kaldırmasına izin verir. İnlining olmadan kaçış analizi nesneyi göremez.", "en": "First the method gets hot and is compiled by C2. Inlining merges the calls; only then can escape analysis prove the object does not escape; that proof in turn lets scalar replacement remove the allocation. Without inlining, escape analysis cannot see the object." }
+    },
+    {
+      "id": "l243-code-noescape",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Sıcak bir yolda çağrılacak bir `distanceSquared(int x1, int y1, int x2, int y2)` metodu yaz. İki nokta arasındaki uzaklığın karesini, `(x2-x1)^2 + (y2-y1)^2`, döndür. Hiçbir nesne döndürme, alana atama veya başka metoda sızdırma yapma; sadece yereller kullan ki nesne yaratsan bile kaçış analizinin işini kolaylaştır.", "en": "Write a `distanceSquared(int x1, int y1, int x2, int y2)` method to be called on a hot path. Return the squared distance between two points, `(x2-x1)^2 + (y2-y1)^2`. Do not return, store in a field, or leak any object to another method; use only locals so that even if you create objects, escape analysis has an easy job." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static long distanceSquared(int x1, int y1, int x2, int y2) {\n        // TODO: compute (x2-x1)^2 + (y2-y1)^2 using only local variables\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static long distanceSquared(int x1, int y1, int x2, int y2) {\n        long dx = (long) x2 - x1;\n        long dy = (long) y2 - y1;\n        return dx * dx + dy * dy;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void zeroDistance() {\n        assertEquals(0L, Solution.distanceSquared(5, 5, 5, 5));\n    }\n    @Test\n    void simpleTriple() {\n        assertEquals(25L, Solution.distanceSquared(0, 0, 3, 4));\n    }\n    @Test\n    void negativeCoords() {\n        assertEquals(8L, Solution.distanceSquared(-1, -1, 1, 1));\n    }\n    @Test\n    void noIntOverflow() {\n        assertEquals(2L * 2_000_000_000L * 2_000_000_000L,\n                Solution.distanceSquared(-1_000_000_000, -1_000_000_000, 1_000_000_000, 1_000_000_000));\n    }\n}\n",
+      "hint": { "tr": "Karesini almadan önce farkları `long`'a yükselt ki büyük koordinatlarda int taşması olmasın; sadece ilkel yerel değişkenler kullan.", "en": "Widen the differences to `long` before squaring so large coordinates do not overflow int; use only primitive local variables." },
+      "explanation": { "tr": "Farkları `long`'a genişletip kareleri toplamak yeterli. Yalnızca ilkel yerel değişkenler kullandığımız için hiçbir nesne kaçmaz — zaten hiç nesne yaratılmaz. `(long)` cast'i, ±2e9 gibi büyük koordinatlarda int çarpımının taşmasını önler.", "en": "Widening the differences to `long` and summing their squares is enough. Since we use only primitive locals, nothing escapes — in fact no object is created at all. The `(long)` cast prevents int overflow of the product for large coordinates like ±2e9." }
+    }
+  ]
+}

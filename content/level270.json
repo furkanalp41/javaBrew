@@ -1,0 +1,111 @@
+{
+  "id": 270,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "HttpClient, HttpRequest ve HttpResponse'u kullanarak modern bir HTTP isteği kurmak", "en": "Build a modern HTTP call using HttpClient, HttpRequest and HttpResponse" },
+    { "tr": "Senkron (send) ve asenkron (sendAsync) çağrılar arasındaki farkı kavramak", "en": "Grasp the difference between synchronous (send) and asynchronous (sendAsync) calls" },
+    { "tr": "BodyPublishers ve BodyHandlers ile gövde gönderip almayı öğrenmek", "en": "Learn to send and receive bodies with BodyPublishers and BodyHandlers" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Yeni HttpClient?", "en": "Why the New HttpClient?" },
+      "body": {
+        "tr": "Yıllarca Java'da HTTP demek `HttpURLConnection` demekti: hantal, blocking, HTTP/2 desteği olmayan ve test edilmesi zor bir API. Java 11 ile birlikte `java.net.http` paketi standartlaştı ve artık üçüncü parti kütüphanelere ihtiyaç duymadan modern, akıcı bir istemciye sahibiz.\n\nÜç ana tip vardır:\n\n| Tip | Görevi |\n|---|---|\n| `HttpClient` | İstekleri gönderen, yeniden kullanılabilir istemci |\n| `HttpRequest` | Değişmez (immutable) bir istek tanımı |\n| `HttpResponse<T>` | Durum kodu, başlıklar ve gövdeyi taşıyan yanıt |\n\n`HttpClient` **pahalı ve thread-safe** bir nesnedir; bağlantı havuzu tutar. Bu yüzden uygulama başına bir kez oluşturup tekrar tekrar kullanmalısın — her istek için yeni bir client yaratma.\n\n```java\nimport java.net.URI;\nimport java.net.http.*;\n\nHttpClient client = HttpClient.newHttpClient(); // makul varsayılanlar\n\nHttpRequest request = HttpRequest.newBuilder()\n        .uri(URI.create(\"https://api.example.com/users\"))\n        .GET()                       // varsayılan zaten GET'tir\n        .header(\"Accept\", \"application/json\")\n        .build();\n\nHttpResponse<String> response =\n        client.send(request, HttpResponse.BodyHandlers.ofString());\n\nSystem.out.println(response.statusCode()); // 200\nSystem.out.println(response.body());       // gövde String olarak\n```\n\n> [!tip] `HttpClient.newHttpClient()` hızlı bir başlangıçtır; ince ayar gerektiğinde `HttpClient.newBuilder()` ile versiyon, timeout, redirect ve proxy gibi seçenekleri yapılandır.\n\n> [!note] `HttpRequest` değişmezdir: builder ile kurduktan sonra değiştiremezsin. Aynı isteği güvenle birden çok kez ve birden çok thread'den gönderebilirsin.",
+        "en": "For years, HTTP in Java meant `HttpURLConnection`: a clunky, blocking API with no HTTP/2 support and painful testing. Java 11 standardized the `java.net.http` package, giving us a modern, fluent client without reaching for third-party libraries.\n\nThere are three core types:\n\n| Type | Role |\n|---|---|\n| `HttpClient` | The reusable client that sends requests |\n| `HttpRequest` | An immutable request definition |\n| `HttpResponse<T>` | The response carrying status code, headers and body |\n\nAn `HttpClient` is an **expensive, thread-safe** object that holds a connection pool. So create one per application and reuse it — do not build a new client for every request.\n\n```java\nimport java.net.URI;\nimport java.net.http.*;\n\nHttpClient client = HttpClient.newHttpClient(); // sensible defaults\n\nHttpRequest request = HttpRequest.newBuilder()\n        .uri(URI.create(\"https://api.example.com/users\"))\n        .GET()                       // GET is already the default\n        .header(\"Accept\", \"application/json\")\n        .build();\n\nHttpResponse<String> response =\n        client.send(request, HttpResponse.BodyHandlers.ofString());\n\nSystem.out.println(response.statusCode()); // 200\nSystem.out.println(response.body());       // body as a String\n```\n\n> [!tip] `HttpClient.newHttpClient()` is a quick start; when you need tuning, use `HttpClient.newBuilder()` to configure version, timeout, redirect and proxy options.\n\n> [!note] `HttpRequest` is immutable: once built, you cannot change it. You can safely send the same request multiple times and from multiple threads."
+      }
+    },
+    {
+      "heading": { "tr": "İstemciyi ve İsteği Yapılandırmak", "en": "Configuring the Client and the Request" },
+      "body": {
+        "tr": "Gerçek hayatta varsayılanlar yetmez. `HttpClient.newBuilder()` ile davranışı şekillendirebilirsin:\n\n```java\nimport java.time.Duration;\n\nHttpClient client = HttpClient.newBuilder()\n        .version(HttpClient.Version.HTTP_2)            // HTTP/2 dene, gerekirse 1.1'e düş\n        .followRedirects(HttpClient.Redirect.NORMAL)   // 3xx yönlendirmelerini izle\n        .connectTimeout(Duration.ofSeconds(5))         // bağlantı kurma süresi\n        .build();\n```\n\nİstek tarafında ise HTTP metodunu, başlıkları ve **istek bazında** bir timeout belirlersin. `BodyPublishers`, gövdeyi nasıl ürettiğini söyler:\n\n```java\nimport java.net.http.HttpRequest.BodyPublishers;\n\nHttpRequest post = HttpRequest.newBuilder()\n        .uri(URI.create(\"https://api.example.com/users\"))\n        .timeout(Duration.ofSeconds(10))               // bu isteğe özel timeout\n        .header(\"Content-Type\", \"application/json\")\n        .POST(BodyPublishers.ofString(\"{\\\"name\\\":\\\"Ada\\\"}\"))\n        .build();\n```\n\nYaygın `BodyPublishers`:\n\n- `BodyPublishers.ofString(s)` — düz metin / JSON gövdesi.\n- `BodyPublishers.ofFile(path)` — dosya yükleme.\n- `BodyPublishers.noBody()` — gövdesiz istek (örn. boş POST/DELETE).\n\n> [!warn] `connectTimeout` (client'ta) sadece **bağlantı kurma** süresini sınırlar; tüm isteğin süresini değil. Yanıtın tamamı için istek üzerinde `timeout(...)` kullan; aksi halde yavaş bir sunucu seni sonsuza dek bekletebilir.\n\n> [!tip] Başlık adları büyük/küçük harfe duyarsızdır, ancak aynı başlığı birden çok kez eklemek için `header(...)`'ı tekrar çağırabilir, tek bir değer için `setHeader(...)` kullanabilirsin.",
+        "en": "In the real world, defaults are not enough. With `HttpClient.newBuilder()` you can shape behavior:\n\n```java\nimport java.time.Duration;\n\nHttpClient client = HttpClient.newBuilder()\n        .version(HttpClient.Version.HTTP_2)            // try HTTP/2, fall back to 1.1\n        .followRedirects(HttpClient.Redirect.NORMAL)   // follow 3xx redirects\n        .connectTimeout(Duration.ofSeconds(5))         // time allowed to connect\n        .build();\n```\n\nOn the request side you set the HTTP method, headers and a **per-request** timeout. `BodyPublishers` tells the client how to produce the body:\n\n```java\nimport java.net.http.HttpRequest.BodyPublishers;\n\nHttpRequest post = HttpRequest.newBuilder()\n        .uri(URI.create(\"https://api.example.com/users\"))\n        .timeout(Duration.ofSeconds(10))               // timeout for this request\n        .header(\"Content-Type\", \"application/json\")\n        .POST(BodyPublishers.ofString(\"{\\\"name\\\":\\\"Ada\\\"}\"))\n        .build();\n```\n\nCommon `BodyPublishers`:\n\n- `BodyPublishers.ofString(s)` — plain text / JSON body.\n- `BodyPublishers.ofFile(path)` — file upload.\n- `BodyPublishers.noBody()` — a request with no body (e.g. an empty POST/DELETE).\n\n> [!warn] `connectTimeout` (on the client) only bounds **establishing the connection**, not the whole exchange. Use `timeout(...)` on the request for the full response; otherwise a slow server can keep you waiting forever.\n\n> [!tip] Header names are case-insensitive. Call `header(...)` again to add the same header multiple times, or use `setHeader(...)` to set a single value."
+      }
+    },
+    {
+      "heading": { "tr": "Yanıt Gövdesi & Senkron vs Asenkron", "en": "Response Bodies & Sync vs Async" },
+      "body": {
+        "tr": "İstemci ham byte akışını alır; bunu nasıl bir Java tipine dönüştüreceğini `BodyHandlers` söyler. `HttpResponse<T>`'deki `T`, seçtiğin handler'a göre belirlenir:\n\n| BodyHandler | Yanıt tipi |\n|---|---|\n| `BodyHandlers.ofString()` | `HttpResponse<String>` |\n| `BodyHandlers.ofByteArray()` | `HttpResponse<byte[]>` |\n| `BodyHandlers.ofFile(path)` | `HttpResponse<Path>` (doğrudan dosyaya yazar) |\n| `BodyHandlers.discarding()` | `HttpResponse<Void>` (gövdeyi atar) |\n| `BodyHandlers.ofLines()` | `HttpResponse<Stream<String>>` |\n\n**Senkron** çağrı `send(...)` mevcut thread'i bloklar ve doğrudan `HttpResponse` döndürür:\n\n```java\nHttpResponse<String> res =\n        client.send(request, HttpResponse.BodyHandlers.ofString());\nif (res.statusCode() == 200) {\n    process(res.body());\n}\n```\n\n**Asenkron** çağrı `sendAsync(...)` bloklamaz; bir `CompletableFuture<HttpResponse<T>>` döndürür. Sonucu zincirleyerek işleyebilirsin:\n\n```java\nclient.sendAsync(request, HttpResponse.BodyHandlers.ofString())\n      .thenApply(HttpResponse::statusCode)\n      .thenAccept(System.out::println);\n```\n\n> [!warn] `send` çağrısı `IOException` ve `InterruptedException` (checked) fırlatabilir; bunları yakalaman gerekir. `sendAsync`'te hatalar future'ın istisnai (exceptional) tamamlanmasına yansır; `exceptionally(...)` ile yakala.\n\n> [!note] `statusCode()` bir 4xx/5xx olsa bile istisna fırlatmaz — HTTP'de \"404 Not Found\" başarılı bir HTTP alışverişidir. Durum kodunu sen kontrol etmelisin.",
+        "en": "The client receives a raw byte stream; `BodyHandlers` tells it how to convert that into a Java type. The `T` in `HttpResponse<T>` is determined by the handler you pick:\n\n| BodyHandler | Response type |\n|---|---|\n| `BodyHandlers.ofString()` | `HttpResponse<String>` |\n| `BodyHandlers.ofByteArray()` | `HttpResponse<byte[]>` |\n| `BodyHandlers.ofFile(path)` | `HttpResponse<Path>` (writes straight to a file) |\n| `BodyHandlers.discarding()` | `HttpResponse<Void>` (throws the body away) |\n| `BodyHandlers.ofLines()` | `HttpResponse<Stream<String>>` |\n\nA **synchronous** call to `send(...)` blocks the current thread and returns the `HttpResponse` directly:\n\n```java\nHttpResponse<String> res =\n        client.send(request, HttpResponse.BodyHandlers.ofString());\nif (res.statusCode() == 200) {\n    process(res.body());\n}\n```\n\nAn **asynchronous** call to `sendAsync(...)` does not block; it returns a `CompletableFuture<HttpResponse<T>>`. You chain the result to handle it:\n\n```java\nclient.sendAsync(request, HttpResponse.BodyHandlers.ofString())\n      .thenApply(HttpResponse::statusCode)\n      .thenAccept(System.out::println);\n```\n\n> [!warn] A `send` call can throw `IOException` and `InterruptedException` (both checked); you must handle them. With `sendAsync`, errors surface as an exceptional completion of the future; catch them with `exceptionally(...)`.\n\n> [!note] `statusCode()` does not throw even on a 4xx/5xx — in HTTP, a \"404 Not Found\" is still a successful HTTP exchange. You must check the status code yourself."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l270-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir uygulamada HttpClient'ı nasıl yönetmelisin?", "en": "How should you manage an HttpClient in an application?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her HTTP isteği için yeni bir HttpClient oluştur", "en": "Create a new HttpClient for every HTTP request" } },
+        { "id": "b", "text": { "tr": "Bir kez oluştur ve thread-safe olduğu için tekrar tekrar kullan", "en": "Create one once and reuse it, since it is thread-safe" } },
+        { "id": "c", "text": { "tr": "Her thread'e ayrı bir HttpClient ata, paylaşma", "en": "Give each thread its own HttpClient and never share" } },
+        { "id": "d", "text": { "tr": "Her istekten sonra HttpClient.close() çağır", "en": "Call HttpClient.close() after every request" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "HttpClient pahalı ve thread-safe bir nesnedir; bağlantı havuzu tutar. Uygulama başına bir kez oluşturup paylaşmak hem performanslı hem güvenlidir.", "en": "An HttpClient is an expensive, thread-safe object holding a connection pool. Creating one per application and sharing it is both performant and safe." }
+    },
+    {
+      "id": "l270-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sunucu 404 döndürdüğünde aşağıdaki kod ne yapar?", "en": "What does the following code do when the server returns 404?" },
+      "code": "HttpResponse<String> res =\n    client.send(request, HttpResponse.BodyHandlers.ofString());\nSystem.out.println(res.statusCode());",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Bir istisna fırlatır, çünkü 404 bir hatadır", "en": "Throws an exception, because 404 is an error" } },
+        { "id": "b", "text": { "tr": "Sorunsuz çalışır ve 404 yazdırır", "en": "Runs fine and prints 404" } },
+        { "id": "c", "text": { "tr": "res null olur ve NullPointerException atar", "en": "res becomes null and throws a NullPointerException" } },
+        { "id": "d", "text": { "tr": "Otomatik olarak isteği yeniden dener", "en": "Automatically retries the request" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "HTTP'de 404 başarılı bir alışveriştir; HttpClient istisna fırlatmaz. statusCode() 404 döner ve sen bunu kontrol etmelisin.", "en": "In HTTP a 404 is a successful exchange; HttpClient does not throw. statusCode() returns 404 and it is up to you to check it." }
+    },
+    {
+      "id": "l270-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? HttpRequest'in değişmez tanımını incele.", "en": "What does this program print? Inspect the immutable HttpRequest definition." },
+      "code": "import java.net.URI;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpRequest.BodyPublishers;\nimport java.time.Duration;\n\npublic class Main {\n    public static void main(String[] args) {\n        HttpRequest req = HttpRequest.newBuilder()\n                .uri(URI.create(\"https://api.example.com/users\"))\n                .timeout(Duration.ofSeconds(10))\n                .header(\"Accept\", \"application/json\")\n                .GET()\n                .build();\n        System.out.println(req.method());\n        System.out.println(req.uri().getHost());\n        System.out.println(req.headers().firstValue(\"Accept\").orElse(\"none\"));\n        System.out.println(req.timeout().isPresent());\n        System.out.println(req.bodyPublisher().isPresent());\n    }\n}\n",
+      "expected": "GET\napi.example.com\napplication/json\ntrue\nfalse",
+      "explanation": { "tr": "method() varsayılan/açıkça GET'tir; uri().getHost() ana bilgisayar adını verir; firstValue başlığı Optional olarak döner; timeout ayarlandığı için present'tir; GET'in gövdesi yoktur, bu yüzden bodyPublisher boştur.", "en": "method() is GET (default/explicit); uri().getHost() yields the host; firstValue returns the header as an Optional; the timeout was set so it is present; a GET has no body, so bodyPublisher is empty." }
+    },
+    {
+      "id": "l270-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Client ve POST yapılandırmasına dikkat et.", "en": "What does this program print? Watch the client and POST configuration." },
+      "code": "import java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpRequest.BodyPublishers;\nimport java.time.Duration;\n\npublic class Main {\n    public static void main(String[] args) {\n        HttpClient client = HttpClient.newBuilder()\n                .version(HttpClient.Version.HTTP_2)\n                .followRedirects(HttpClient.Redirect.NORMAL)\n                .connectTimeout(Duration.ofSeconds(5))\n                .build();\n        System.out.println(client.version());\n        System.out.println(client.followRedirects());\n\n        HttpRequest post = HttpRequest.newBuilder(URI.create(\"https://api.example.com/users\"))\n                .header(\"Content-Type\", \"application/json\")\n                .POST(BodyPublishers.ofString(\"{\\\"name\\\":\\\"Ada\\\"}\"))\n                .build();\n        System.out.println(post.method());\n        System.out.println(post.bodyPublisher().isPresent());\n    }\n}\n",
+      "expected": "HTTP_2\nNORMAL\nPOST\ntrue",
+      "hint": { "tr": "version() ve followRedirects() enum sabitlerini döndürür; toString'leri sabitin adıdır.", "en": "version() and followRedirects() return enum constants; their toString is the constant's name." },
+      "explanation": { "tr": "Client HTTP_2 ve NORMAL redirect ile yapılandırıldı. İstek POST metodu kullanıyor ve ofString bir gövde sağladığı için bodyPublisher present'tir.", "en": "The client was configured with HTTP_2 and NORMAL redirects. The request uses the POST method, and because ofString supplies a body the bodyPublisher is present." }
+    },
+    {
+      "id": "l270-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod yanıt gövdesini String olarak almalı ama derlenmiyor / yanlış. Doğru düzeltmeyi seç.", "en": "This code should receive the response body as a String but is wrong. Pick the correct fix." },
+      "code": "HttpResponse<String> res =\n    client.send(request, HttpResponse.BodyPublishers.ofString());\nSystem.out.println(res.body());",
+      "options": [
+        { "id": "a", "text": { "tr": "client.send(request, HttpResponse.BodyHandlers.ofString());", "en": "client.send(request, HttpResponse.BodyHandlers.ofString());" } },
+        { "id": "b", "text": { "tr": "client.send(request, HttpRequest.BodyPublishers.ofString());", "en": "client.send(request, HttpRequest.BodyPublishers.ofString());" } },
+        { "id": "c", "text": { "tr": "client.send(request, BodyPublishers.ofString());", "en": "client.send(request, BodyPublishers.ofString());" } },
+        { "id": "d", "text": { "tr": "client.send(request, HttpResponse.ofString());", "en": "client.send(request, HttpResponse.ofString());" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Gövdeyi GÖNDERMEK için BodyPublishers, gövdeyi ALMAK için BodyHandlers kullanılır. send'in ikinci argümanı bir BodyHandler beklediği için HttpResponse.BodyHandlers.ofString() doğrudur.", "en": "BodyPublishers SEND a body; BodyHandlers RECEIVE one. send's second argument expects a BodyHandler, so HttpResponse.BodyHandlers.ofString() is correct." }
+    },
+    {
+      "id": "l270-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "buildJsonPost(url, json) metodunu tamamla: verilen URL'ye, Content-Type: application/json başlığı ve gövdesi json olan bir HttpRequest (POST) kursun ve döndürsün.", "en": "Complete buildJsonPost(url, json): build and return a POST HttpRequest to the given URL, with a Content-Type: application/json header and json as the body." },
+      "entryClass": "Solution",
+      "starter": "import java.net.URI;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpRequest.BodyPublishers;\n\npublic class Solution {\n    public static HttpRequest buildJsonPost(String url, String json) {\n        // TODO: POST isteğini kur: uri(url), Content-Type başlığı, gövde olarak json\n        return null;\n    }\n}\n",
+      "solution": "import java.net.URI;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpRequest.BodyPublishers;\n\npublic class Solution {\n    public static HttpRequest buildJsonPost(String url, String json) {\n        return HttpRequest.newBuilder()\n                .uri(URI.create(url))\n                .header(\"Content-Type\", \"application/json\")\n                .POST(BodyPublishers.ofString(json))\n                .build();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.net.http.HttpRequest;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void buildsJsonPost() {\n        HttpRequest r = Solution.buildJsonPost(\"https://api.test/items\", \"{\\\"id\\\":1}\");\n        assertEquals(\"POST\", r.method());\n        assertEquals(\"https://api.test/items\", r.uri().toString());\n        assertEquals(\"application/json\", r.headers().firstValue(\"Content-Type\").orElse(\"\"));\n        assertTrue(r.bodyPublisher().isPresent());\n    }\n}\n",
+      "hint": { "tr": "HttpRequest.newBuilder() ile başla; .uri(URI.create(url)), .header(...), .POST(BodyPublishers.ofString(json)) ve .build() zincirle.", "en": "Start with HttpRequest.newBuilder(); chain .uri(URI.create(url)), .header(...), .POST(BodyPublishers.ofString(json)) and .build()." },
+      "explanation": { "tr": "BodyPublishers.ofString(json) gövdeyi sağlar, .POST(...) metodu POST yapar ve .header(...) Content-Type'ı ekler. Builder akıcıdır ve .build() değişmez bir HttpRequest döndürür.", "en": "BodyPublishers.ofString(json) supplies the body, .POST(...) sets the method to POST, and .header(...) adds the Content-Type. The builder is fluent and .build() returns an immutable HttpRequest." }
+    }
+  ]
+}

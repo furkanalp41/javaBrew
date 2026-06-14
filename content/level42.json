@@ -1,0 +1,115 @@
+{
+  "id": 42,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Sınıfların bağımlılıklarını içeride sabitlemenin neden esnekliği ve test edilebilirliği bozduğunu açıklamak", "en": "Explain why hardwiring a class's dependencies hurts flexibility and testability" },
+    { "tr": "Yapıcı (constructor) enjeksiyonuyla bağımlılıkları dışarıdan vermek", "en": "Wire dependencies from outside using constructor injection" },
+    { "tr": "Esnek fabrikalar için kaynakların bir Supplier ile enjekte edilmesini kullanmak", "en": "Use a Supplier to inject resource factories for flexibility" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sorun: Kaynakları Sabitlemek", "en": "The Problem: Hardwiring Resources" },
+      "body": {
+        "tr": "Birçok sınıf bir veya daha fazla **kaynağa** (resource) bağımlıdır. Örneğin bir yazım denetleyicisi (`SpellChecker`) bir sözlüğe (`Dictionary`) ihtiyaç duyar. Yeni başlayanların sık yaptığı hata, bu kaynağı sınıfın **içinde** sabitlemektir:\n\n```java\n// KÖTÜ — kaynak doğrudan sabitlenmiş (static utility)\npublic class SpellChecker {\n    private static final Dictionary dictionary = new EnglishDictionary();\n\n    private SpellChecker() {} // örneklenemez\n\n    public static boolean isValid(String word) {\n        return dictionary.contains(word);\n    }\n}\n```\n\n```java\n// KÖTÜ — kaynak singleton içinde sabitlenmiş\npublic class SpellChecker {\n    private final Dictionary dictionary = new EnglishDictionary();\n    public static final SpellChecker INSTANCE = new SpellChecker();\n    private SpellChecker() {}\n}\n```\n\nHer iki yaklaşım da **tek bir sözlüğün** yeterli olduğunu varsayar. Gerçekte Türkçe, İngilizce, alan-özel (tıbbi, hukuki) sözlükler gerekebilir; testte ise sahte (mock/test) bir sözlük gerekir. Sabitlenmiş kaynaklı bir sınıfı **test etmek** ve **yeniden kullanmak** zordur.\n\n> [!warn] static yardımcı sınıflar ve singleton'lar, davranışı altta yatan bir kaynağa bağlı olan sınıflar için uygun değildir.",
+        "en": "Many classes depend on one or more underlying **resources**. For example a spell checker (`SpellChecker`) depends on a dictionary (`Dictionary`). A common beginner mistake is to hardwire that resource **inside** the class:\n\n```java\n// BAD — resource hardwired (static utility)\npublic class SpellChecker {\n    private static final Dictionary dictionary = new EnglishDictionary();\n\n    private SpellChecker() {} // noninstantiable\n\n    public static boolean isValid(String word) {\n        return dictionary.contains(word);\n    }\n}\n```\n\n```java\n// BAD — resource hardwired in a singleton\npublic class SpellChecker {\n    private final Dictionary dictionary = new EnglishDictionary();\n    public static final SpellChecker INSTANCE = new SpellChecker();\n    private SpellChecker() {}\n}\n```\n\nBoth approaches assume a **single dictionary** is enough. In reality you may need Turkish, English, or domain-specific (medical, legal) dictionaries, and a fake (mock/test) dictionary in tests. A class with a hardwired resource is hard to **test** and to **reuse**.\n\n> [!warn] static utility classes and singletons are inappropriate for classes whose behavior is parameterized by an underlying resource."
+      }
+    },
+    {
+      "heading": { "tr": "Çözüm: Yapıcı Enjeksiyonu", "en": "The Solution: Constructor Injection" },
+      "body": {
+        "tr": "Doğru desen basittir: **kaynağı dışarıdan, yapıcıya parametre olarak ver.** Buna *bağımlılık enjeksiyonu* (dependency injection, DI) denir. Sınıf artık kaynağı kendisi yaratmaz; çağıran taraf hangi kaynağı kullanacağına karar verir.\n\n```java\npublic class SpellChecker {\n    private final Dictionary dictionary;\n\n    // bağımlılık dışarıdan enjekte edilir\n    public SpellChecker(Dictionary dictionary) {\n        this.dictionary = Objects.requireNonNull(dictionary);\n    }\n\n    public boolean isValid(String word) {\n        return dictionary.contains(word);\n    }\n}\n```\n\nKullanımı:\n\n```java\nvar english = new SpellChecker(new EnglishDictionary());\nvar turkish = new SpellChecker(new TurkishDictionary());\nvar testing = new SpellChecker(new FakeDictionary()); // testte sahte kaynak\n```\n\nFaydaları:\n\n- **Esneklik** — aynı sınıf farklı sözlüklerle çalışır.\n- **Test edilebilirlik** — testte sahte bir `Dictionary` enjekte edersin; gerçek dosya/ağ gerekmez.\n- **Değişmezlik** — `dictionary` alanı `final` olabilir; nesne güvenle paylaşılabilir.\n\n> [!ej 5] Sınıfların davranışını altta yatan kaynaklar belirliyorsa, kaynakları **doğrudan sabitlemek** yerine **bağımlılık enjeksiyonunu** tercih et. Kaynağı yapıcıya (ya da statik fabrikaya / builder'a) bir parametre olarak geçir.\n\n> [!tip] DI bir çatı (Spring, Guice, Dagger) gerektirmez. Saf Java'da bir yapıcı parametresi geçmek tamamen yeterli ve en sade DI biçimidir.",
+        "en": "The correct pattern is simple: **pass the resource in from outside, as a constructor parameter.** This is called *dependency injection* (DI). The class no longer creates the resource itself; the caller decides which resource to use.\n\n```java\npublic class SpellChecker {\n    private final Dictionary dictionary;\n\n    // the dependency is injected from outside\n    public SpellChecker(Dictionary dictionary) {\n        this.dictionary = Objects.requireNonNull(dictionary);\n    }\n\n    public boolean isValid(String word) {\n        return dictionary.contains(word);\n    }\n}\n```\n\nUsing it:\n\n```java\nvar english = new SpellChecker(new EnglishDictionary());\nvar turkish = new SpellChecker(new TurkishDictionary());\nvar testing = new SpellChecker(new FakeDictionary()); // fake resource in a test\n```\n\nBenefits:\n\n- **Flexibility** — the same class works with different dictionaries.\n- **Testability** — inject a fake `Dictionary` in a test; no real file/network needed.\n- **Immutability** — the `dictionary` field can be `final`; the object is safe to share.\n\n> [!ej 5] When a class's behavior is parameterized by underlying resources, prefer **dependency injection** over **hardwiring** them. Pass the resource into the constructor (or a static factory / builder) as a parameter.\n\n> [!tip] DI does not require a framework (Spring, Guice, Dagger). In plain Java, passing a constructor parameter is perfectly sufficient and the simplest form of DI."
+      }
+    },
+    {
+      "heading": { "tr": "Fabrikaları Enjekte Etmek: Supplier", "en": "Injecting Factories: Supplier" },
+      "body": {
+        "tr": "Bazen tek bir kaynak örneği değil, **kaynak üreten bir fabrika** enjekte etmek istersin; böylece sınıf gerektiğinde yeni örnekler oluşturabilir. Java 8'den beri bunun için ideal tip `Supplier<T>`'dir.\n\n```java\nimport java.util.function.Supplier;\n\npublic class TileFactory {\n    private final Supplier<? extends Tile> tileSupplier;\n\n    public TileFactory(Supplier<? extends Tile> tileSupplier) {\n        this.tileSupplier = tileSupplier;\n    }\n\n    public Tile create() {\n        return tileSupplier.get(); // her çağrıda yeni bir Tile\n    }\n}\n```\n\nKullanırken bir yapıcı referansı (`Tile::new`) veya lambda geçebilirsin:\n\n```java\nvar factory = new TileFactory(GrassTile::new);\nTile t1 = factory.create();\nTile t2 = factory.create();\n```\n\nİmzada `Supplier<? extends Tile>` kullanmak, çağıranın `Tile`'ın herhangi bir alt tipini üreten bir fabrika geçebilmesini sağlar (joker karakter esnekliği).\n\n> [!note] DI'nın dezavantajı: çok sayıda bağımlılığı olan büyük projelerde elle bağlama dağınıklaşabilir. Spring, Guice gibi DI çatıları bu bağlamayı otomatikleştirir — ama altında yatan fikir hâlâ aynı yapıcı enjeksiyonudur.",
+        "en": "Sometimes you want to inject not a single resource instance but a **factory that produces resources**, so the class can create new instances on demand. Since Java 8 the ideal type for this is `Supplier<T>`.\n\n```java\nimport java.util.function.Supplier;\n\npublic class TileFactory {\n    private final Supplier<? extends Tile> tileSupplier;\n\n    public TileFactory(Supplier<? extends Tile> tileSupplier) {\n        this.tileSupplier = tileSupplier;\n    }\n\n    public Tile create() {\n        return tileSupplier.get(); // a fresh Tile on every call\n    }\n}\n```\n\nWhen using it you can pass a constructor reference (`Tile::new`) or a lambda:\n\n```java\nvar factory = new TileFactory(GrassTile::new);\nTile t1 = factory.create();\nTile t2 = factory.create();\n```\n\nUsing `Supplier<? extends Tile>` in the signature lets the caller pass a factory that produces any subtype of `Tile` (wildcard flexibility).\n\n> [!note] DI's downside: in large projects with many dependencies, wiring them by hand can get cluttered. DI frameworks like Spring and Guice automate that wiring — but the underlying idea is still the same constructor injection."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l42-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Davranışı altta yatan bir kaynağa bağlı olan bir sınıf için Effective Java hangi yaklaşımı önerir?", "en": "For a class whose behavior depends on an underlying resource, what does Effective Java recommend?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kaynağı static final bir alan olarak içeride sabitlemek", "en": "Hardwire the resource as a static final field inside the class" } },
+        { "id": "b", "text": { "tr": "Sınıfı bir singleton yapmak ve kaynağı içinde oluşturmak", "en": "Make the class a singleton and create the resource inside it" } },
+        { "id": "c", "text": { "tr": "Kaynağı yapıcıya parametre olarak enjekte etmek", "en": "Inject the resource into the constructor as a parameter" } },
+        { "id": "d", "text": { "tr": "Kaynağı her metot çağrısında yeniden new'lemek", "en": "new the resource again on every method call" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "EJ Item 5: kaynakları sabitlemek yerine bağımlılık enjeksiyonunu tercih et. Kaynak yapıcıya geçilirse sınıf esnek ve test edilebilir olur; static yardımcı veya singleton ise tek bir kaynağa kilitlenir.", "en": "EJ Item 5: prefer dependency injection to hardwiring resources. Passing the resource to the constructor makes the class flexible and testable; a static utility or singleton locks you into a single resource." }
+    },
+    {
+      "id": "l42-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sınıf SpellChecker'ı tek bir sözlüğe kilitliyor ve test edilemez. Bağımlılık enjeksiyonunu uygulayan düzeltmeyi seç.", "en": "This class locks SpellChecker into a single dictionary and cannot be tested. Pick the fix that applies dependency injection." },
+      "code": "public class SpellChecker {\n    private final Dictionary dictionary = new EnglishDictionary();\n\n    public boolean isValid(String word) {\n        return dictionary.contains(word);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "private final Dictionary dictionary;\npublic SpellChecker(Dictionary dictionary) {\n    this.dictionary = Objects.requireNonNull(dictionary);\n}", "en": "private final Dictionary dictionary;\npublic SpellChecker(Dictionary dictionary) {\n    this.dictionary = Objects.requireNonNull(dictionary);\n}" } },
+        { "id": "b", "text": { "tr": "private static final Dictionary dictionary = new EnglishDictionary();", "en": "private static final Dictionary dictionary = new EnglishDictionary();" } },
+        { "id": "c", "text": { "tr": "public static final SpellChecker INSTANCE = new SpellChecker();", "en": "public static final SpellChecker INSTANCE = new SpellChecker();" } },
+        { "id": "d", "text": { "tr": "public boolean isValid(String word) {\n    return new EnglishDictionary().contains(word);\n}", "en": "public boolean isValid(String word) {\n    return new EnglishDictionary().contains(word);\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru çözüm, sözlüğü yapıcıya parametre olarak enjekte etmektir. Böylece farklı sözlükler (ya da testte sahte sözlük) geçilebilir. Diğer seçenekler sınıfı yine sabit bir kaynağa kilitler.", "en": "The correct fix injects the dictionary via the constructor, so different dictionaries (or a fake in tests) can be passed. The other options still lock the class to a fixed resource." }
+    },
+    {
+      "id": "l42-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki program tam olarak ne yazar? Burada Logger bağımlılığı yapıcıya enjekte ediliyor.", "en": "Exactly what does this program print? Here a Logger dependency is injected into the constructor." },
+      "code": "public class Main {\n    interface Logger { String render(String msg); }\n\n    static class Service {\n        private final Logger logger;\n        Service(Logger logger) { this.logger = logger; }\n        String run(String msg) { return logger.render(msg); }\n    }\n\n    public static void main(String[] args) {\n        Logger upper = msg -> \"[UP] \" + msg.toUpperCase();\n        Logger plain = msg -> \"[--] \" + msg;\n        Service a = new Service(upper);\n        Service b = new Service(plain);\n        System.out.println(a.run(\"hi\"));\n        System.out.println(b.run(\"hi\"));\n    }\n}",
+      "expected": "[UP] HI\n[--] hi",
+      "explanation": { "tr": "Aynı Service sınıfı iki farklı Logger ile oluşturuluyor. İlki mesajı büyük harfe çevirip '[UP] ' ekler, ikincisi mesajı olduğu gibi '[--] ' ile döndürür. Enjekte edilen bağımlılık davranışı belirler.", "en": "The same Service class is created with two different Loggers. The first uppercases the message and prefixes '[UP] ', the second returns it unchanged with '[--] '. The injected dependency determines the behavior." }
+    },
+    {
+      "id": "l42-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Kaynak üreten bir fabrikayı enjekte etmek için boşlukları doldur: tip parametresinin tipi ve örnek üreten metot.", "en": "Fill in the blanks to inject a resource-producing factory: the field's type and the method that produces an instance." },
+      "code": "import java.util.function.Supplier;\n\npublic class TileFactory {\n    private final {{0}}<? extends Tile> tileSupplier;\n\n    public TileFactory({{1}}<? extends Tile> tileSupplier) {\n        this.tileSupplier = tileSupplier;\n    }\n\n    public Tile create() {\n        return tileSupplier.{{2}}();\n    }\n}",
+      "blanks": [
+        { "accepted": ["Supplier"], "width": 10 },
+        { "accepted": ["Supplier"], "width": 10 },
+        { "accepted": ["get"], "width": 6 }
+      ],
+      "hint": { "tr": "java.util.function paketindeki argümansız üretici arayüz ve onun tek soyut metodu.", "en": "The no-argument producer interface in java.util.function and its single abstract method." },
+      "explanation": { "tr": "Supplier<T> argüman almadan bir T üreten fonksiyonel arayüzdür; tek metodu get()'tir. Bir fabrikayı (örn. Tile::new) enjekte ederek sınıf gerektiğinde yeni örnekler oluşturabilir.", "en": "Supplier<T> is a functional interface that produces a T with no arguments; its single method is get(). By injecting a factory (e.g. Tile::new) the class can create fresh instances on demand." }
+    },
+    {
+      "id": "l42-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Yapıcı enjeksiyonu kullanan bir sınıfı oluşturmak için satırları doğru sıraya koy.", "en": "Order the lines to build a class that uses constructor injection." },
+      "lines": [
+        { "id": "s1", "text": "public class Report {" },
+        { "id": "s2", "text": "    private final DataSource source;" },
+        { "id": "s3", "text": "    public Report(DataSource source) {" },
+        { "id": "s4", "text": "        this.source = Objects.requireNonNull(source);" },
+        { "id": "s5", "text": "    }" },
+        { "id": "s6", "text": "}" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5", "s6"],
+      "explanation": { "tr": "Önce sınıf açılır, final alan bildirilir, ardından yapıcı bağımlılığı parametre olarak alıp null kontrolüyle alana atar, son olarak yapıcı ve sınıf kapanır.", "en": "First open the class, declare the final field, then the constructor takes the dependency as a parameter and assigns it with a null check, finally close the constructor and the class." }
+    },
+    {
+      "id": "l42-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Notifier sınıfını yapıcı enjeksiyonu kullanacak şekilde tamamla. Bir MessageChannel bağımlılığını yapıcıdan al (null ise NullPointerException fırlat) ve send(text) içinde channel.deliver(text) sonucunu döndür.", "en": "Complete the Notifier class to use constructor injection. Take a MessageChannel dependency in the constructor (throw NullPointerException if null) and in send(text) return the result of channel.deliver(text)." },
+      "entryClass": "Notifier",
+      "starter": "import java.util.Objects;\n\npublic class Notifier {\n    public interface MessageChannel {\n        String deliver(String text);\n    }\n\n    private final MessageChannel channel;\n\n    public Notifier(MessageChannel channel) {\n        // TODO: bağımlılığı null kontrolüyle enjekte et\n    }\n\n    public String send(String text) {\n        // TODO: channel.deliver(text) sonucunu döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.Objects;\n\npublic class Notifier {\n    public interface MessageChannel {\n        String deliver(String text);\n    }\n\n    private final MessageChannel channel;\n\n    public Notifier(MessageChannel channel) {\n        this.channel = Objects.requireNonNull(channel);\n    }\n\n    public String send(String text) {\n        return channel.deliver(text);\n    }\n}\n",
+      "testClass": "NotifierTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass NotifierTest {\n    @Test\n    void usesInjectedChannel() {\n        Notifier n = new Notifier(text -> \"SMS:\" + text);\n        assertEquals(\"SMS:hello\", n.send(\"hello\"));\n    }\n\n    @Test\n    void worksWithADifferentChannel() {\n        Notifier n = new Notifier(text -> \"EMAIL[\" + text + \"]\");\n        assertEquals(\"EMAIL[hi]\", n.send(\"hi\"));\n    }\n\n    @Test\n    void rejectsNullDependency() {\n        assertThrows(NullPointerException.class, () -> new Notifier(null));\n    }\n}\n",
+      "hint": { "tr": "Alanı yapıcıda this.channel = Objects.requireNonNull(channel); ile ata; send içinde channel.deliver(text) döndür.", "en": "Assign the field in the constructor with this.channel = Objects.requireNonNull(channel); and return channel.deliver(text) in send." },
+      "explanation": { "tr": "Bağımlılık (MessageChannel) yapıcıdan enjekte edildiği için aynı Notifier farklı kanallarla (SMS, e-posta, testte sahte) çalışır. Objects.requireNonNull null bağımlılığı erkenden yakalar.", "en": "Because the dependency (MessageChannel) is injected via the constructor, the same Notifier works with different channels (SMS, email, a fake in tests). Objects.requireNonNull catches a null dependency early." }
+    }
+  ]
+}

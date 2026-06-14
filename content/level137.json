@@ -1,0 +1,116 @@
+{
+  "id": 137,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Stream.iterate ve Stream.generate ile sonsuz akışlar oluşturmak", "en": "Create infinite streams with Stream.iterate and Stream.generate" },
+    { "tr": "Sonsuz akışların neden limit veya takeWhile gibi kısa devre işlemleri gerektirdiğini anlamak", "en": "Understand why infinite streams require short-circuiting operations like limit or takeWhile" },
+    { "tr": "Tembel değerlendirmenin sonsuz akışları neden mümkün kıldığını kavramak", "en": "Grasp how lazy evaluation makes infinite streams possible" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sonsuz Akış Nedir?", "en": "What Is an Infinite Stream?" },
+      "body": {
+        "tr": "Şimdiye kadar akışları sonlu kaynaklardan (`List`, dizi, `Stream.of(...)`) ürettin. Ama bir akışın **sonu olmak zorunda değil**. Java, eleman üretmeyi asla durdurmayan **sonsuz (infinite) akışlar** kurmana izin verir.\n\nBu mümkün çünkü akışlar **tembeldir (lazy)**: bir ara işlem (`map`, `filter`) tanımlamak hiçbir eleman üretmez. Hesaplama yalnızca bir **terminal işlem** (örneğin `forEach`, `collect`) çağrıldığında ve **ancak ihtiyaç duyulan kadar** başlar.\n\nSonsuz akış üretmenin iki ana yolu vardır:\n\n| Metot | İmza | Ne yapar |\n|---|---|---|\n| `Stream.iterate` | `iterate(seed, UnaryOperator)` | Bir tohumdan başlayıp her elemana fonksiyonu uygular |\n| `Stream.generate` | `generate(Supplier)` | Her eleman için `Supplier`'ı tekrar tekrar çağırır |\n\n```java\n// 0, 1, 2, 3, 4, ... (asla bitmez)\nStream<Integer> naturals = Stream.iterate(0, n -> n + 1);\n\n// 1, 1, 1, 1, ... (her seferinde aynı tedarikçi)\nStream<Integer> ones = Stream.generate(() -> 1);\n```\n\n> [!warn] Bu akışlar üzerinde doğrudan `count()`, `forEach()` ya da `collect()` çağırırsan program **sonsuza kadar çalışır** (ya da `OutOfMemoryError` alır). Mutlaka bir kısa devre işlemiyle sınırlamalısın.",
+        "en": "So far you produced streams from finite sources (a `List`, an array, `Stream.of(...)`). But a stream **does not have to end**. Java lets you build **infinite streams** that never stop producing elements.\n\nThis is possible because streams are **lazy**: defining an intermediate operation (`map`, `filter`) produces no elements. Computation only starts when a **terminal operation** (such as `forEach` or `collect`) is invoked, and only **as far as it is needed**.\n\nThere are two main ways to produce an infinite stream:\n\n| Method | Signature | What it does |\n|---|---|---|\n| `Stream.iterate` | `iterate(seed, UnaryOperator)` | Starts from a seed and applies the function to each element |\n| `Stream.generate` | `generate(Supplier)` | Calls the `Supplier` over and over for each element |\n\n```java\n// 0, 1, 2, 3, 4, ... (never ends)\nStream<Integer> naturals = Stream.iterate(0, n -> n + 1);\n\n// 1, 1, 1, 1, ... (the same supplier each time)\nStream<Integer> ones = Stream.generate(() -> 1);\n```\n\n> [!warn] Calling `count()`, `forEach()` or `collect()` directly on these streams will run **forever** (or throw `OutOfMemoryError`). You must always bound them with a short-circuiting operation."
+      }
+    },
+    {
+      "heading": { "tr": "Sınırlama: limit ve takeWhile", "en": "Bounding: limit and takeWhile" },
+      "body": {
+        "tr": "Sonsuz bir akışı kullanışlı kılmak için onu sonlu hale getirmen gerekir. En yaygın iki araç şunlardır:\n\n- **`limit(n)`** — yalnızca ilk `n` elemanı alır, sonra akışı kapatır.\n- **`takeWhile(predicate)`** (Java 9+) — koşul `true` olduğu sürece eleman alır, koşul ilk kez `false` olunca **durur**.\n\n```java\n// İlk 5 doğal sayı: [0, 1, 2, 3, 4]\nList<Integer> first5 = Stream.iterate(0, n -> n + 1)\n        .limit(5)\n        .toList();\n\n// 100'den küçük 2'nin kuvvetleri\nList<Integer> powers = Stream.iterate(1, n -> n * 2)\n        .takeWhile(n -> n < 100)\n        .toList(); // [1, 2, 4, 8, 16, 32, 64]\n```\n\n`takeWhile`'ı `filter` ile karıştırma! `filter` akışın **tamamını** dolaşmaya çalışır; sonsuz bir akışta asla bitmez. `takeWhile` ise ilk başarısızlıkta **durur**, bu yüzden sonsuz akışlarda güvenlidir.\n\nJava 9, `iterate`'in **üç argümanlı** bir aşırı yüklemesini de ekledi; bu sürüm bir bitiş koşulu (`hasNext`) içerir ve sonlu, `for` döngüsü benzeri akışlar için idealdir:\n\n```java\n// Klasik for döngüsünün akış karşılığı\nStream.iterate(1, n -> n <= 5, n -> n + 1)\n      .forEach(System.out::println); // 1 2 3 4 5\n```\n\n> [!tip] `Stream.iterate(seed, hasNext, next)` zaten sonludur; ayrıca `limit` koymana gerek yoktur. İki argümanlı `iterate` ve `generate` ise her zaman sonsuzdur.",
+        "en": "To make an infinite stream useful you must make it finite. The two most common tools are:\n\n- **`limit(n)`** — takes only the first `n` elements, then closes the stream.\n- **`takeWhile(predicate)`** (Java 9+) — takes elements while the condition is `true`, and **stops** the first time the condition is `false`.\n\n```java\n// First 5 natural numbers: [0, 1, 2, 3, 4]\nList<Integer> first5 = Stream.iterate(0, n -> n + 1)\n        .limit(5)\n        .toList();\n\n// Powers of two below 100\nList<Integer> powers = Stream.iterate(1, n -> n * 2)\n        .takeWhile(n -> n < 100)\n        .toList(); // [1, 2, 4, 8, 16, 32, 64]\n```\n\nDo not confuse `takeWhile` with `filter`! `filter` tries to traverse the **entire** stream, which never finishes on an infinite stream. `takeWhile` **stops** at the first failure, so it is safe on infinite streams.\n\nJava 9 also added a **three-argument** overload of `iterate` that carries a stopping condition (`hasNext`) and is ideal for finite, `for`-loop-like streams:\n\n```java\n// The stream equivalent of a classic for loop\nStream.iterate(1, n -> n <= 5, n -> n + 1)\n      .forEach(System.out::println); // 1 2 3 4 5\n```\n\n> [!tip] `Stream.iterate(seed, hasNext, next)` is already finite; you do not need an extra `limit`. The two-argument `iterate` and `generate` are always infinite."
+      }
+    },
+    {
+      "heading": { "tr": "iterate vs generate ve Tembellik", "en": "iterate vs generate and Laziness" },
+      "body": {
+        "tr": "İkisi de sonsuz akış üretir ama temel farkları vardır:\n\n- **`iterate`** *durumludur (stateful)*: her yeni eleman bir **öncekine** bağlıdır. Bu yüzden doğal olarak **sıralıdır** ve paralelleştirmesi zordur.\n- **`generate`** *durumsuzdur (stateless)*: `Supplier` önceki elemanı bilmez; bağımsız değerler üretir. Sabitler, rastgele değerler veya bir sayaçtan okuma için uygundur.\n\n```java\n// iterate: her eleman bir öncekine dayanır (Fibonacci)\nStream.iterate(new int[]{0, 1}, a -> new int[]{a[1], a[0] + a[1]})\n      .limit(8)\n      .map(a -> a[0])\n      .forEach(System.out::println); // 0 1 1 2 3 5 8 13\n\n// generate: bağımsız değerler\nStream.generate(() -> \"poll\").limit(3).forEach(System.out::println);\n```\n\nTembelliği gözlemlemek öğreticidir. Ara işlemler tek tek, eleman bazında çalışır; yani her eleman pipeline'ın sonuna kadar **akar**, sonra bir sonraki eleman üretilir:\n\n```java\nStream.iterate(1, n -> n + 1)\n      .peek(n -> System.out.println(\"üretildi: \" + n))\n      .map(n -> n * n)\n      .limit(2)\n      .forEach(n -> System.out.println(\"kare: \" + n));\n// üretildi: 1 / kare: 1 / üretildi: 2 / kare: 4\n```\n\nÇıktıdaki iç içe geçme, `limit(2)` nedeniyle akışın yalnızca **iki** eleman ürettiğini kanıtlar — sonsuz akış asla baştan sona materyalize edilmez.\n\n> [!note] Sıralı bir bağımlılık olmadığında `generate`, paralel akışlarda `iterate`'ten daha iyi davranır; ancak çoğu durumda küçük sonlu işler için sıralı akış zaten yeterlidir.",
+        "en": "Both produce infinite streams but differ in a fundamental way:\n\n- **`iterate`** is *stateful*: each new element depends on the **previous** one. That makes it inherently **sequential** and hard to parallelize.\n- **`generate`** is *stateless*: the `Supplier` does not know the previous element; it produces independent values. It suits constants, random values, or reading from a counter.\n\n```java\n// iterate: each element builds on the previous one (Fibonacci)\nStream.iterate(new int[]{0, 1}, a -> new int[]{a[1], a[0] + a[1]})\n      .limit(8)\n      .map(a -> a[0])\n      .forEach(System.out::println); // 0 1 1 2 3 5 8 13\n\n// generate: independent values\nStream.generate(() -> \"poll\").limit(3).forEach(System.out::println);\n```\n\nObserving laziness is instructive. Intermediate operations run one element at a time; each element **flows** all the way to the end of the pipeline before the next is produced:\n\n```java\nStream.iterate(1, n -> n + 1)\n      .peek(n -> System.out.println(\"produced: \" + n))\n      .map(n -> n * n)\n      .limit(2)\n      .forEach(n -> System.out.println(\"square: \" + n));\n// produced: 1 / square: 1 / produced: 2 / square: 4\n```\n\nThe interleaving in the output proves that, because of `limit(2)`, the stream produces only **two** elements — an infinite stream is never materialized end to end.\n\n> [!note] When there is no sequential dependency, `generate` behaves better than `iterate` in parallel streams; but for small finite work a sequential stream is usually plenty."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l137-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod neden problemlidir?", "en": "Why is the following code problematic?" },
+      "code": "Stream.iterate(0, n -> n + 1)\n      .filter(n -> n < 5)\n      .forEach(System.out::println);",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "filter sonsuz akışı bitiremez; forEach asla durmaz", "en": "filter cannot terminate the infinite stream; forEach never stops" } },
+        { "id": "b", "text": { "tr": "iterate yalnızca iki argüman aldığı için derlenmez", "en": "iterate does not compile because it takes only two arguments" } },
+        { "id": "c", "text": { "tr": "forEach bir ara işlemdir, terminal değildir", "en": "forEach is an intermediate operation, not a terminal one" } },
+        { "id": "d", "text": { "tr": "filter sadece ilk 5 elemanı üretip durur", "en": "filter produces only the first 5 elements and stops" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "filter, koşulu sağlamayan elemanları atlar ama akışı bitirmez; sonsuz akış üzerinde dolaşmaya devam eder. Burada takeWhile(n -> n < 5) ya da limit(5) gerekirdi.", "en": "filter skips elements that fail the test but never ends the stream; it keeps traversing an infinite stream forever. Here you would need takeWhile(n -> n < 5) or limit(5)." }
+    },
+    {
+      "id": "l137-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) {\n        Stream.iterate(1, n -> n * 2)\n              .takeWhile(n -> n < 50)\n              .forEach(System.out::println);\n    }\n}",
+      "expected": "1\n2\n4\n8\n16\n32",
+      "hint": { "tr": "1'den başla ve her adımda ikiye katla; 50'ye ulaşınca dur.", "en": "Start at 1 and double each step; stop once you reach 50." },
+      "explanation": { "tr": "iterate 1'den başlayıp her elemanı ikiye katlar: 1, 2, 4, 8, 16, 32, 64... takeWhile, 64 < 50 yanlış olunca durur, yani 64 hiç yazılmaz.", "en": "iterate starts at 1 and doubles each element: 1, 2, 4, 8, 16, 32, 64... takeWhile stops when 64 < 50 is false, so 64 is never printed." }
+    },
+    {
+      "id": "l137-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod ilk 3 elemanı yazmak yerine sonsuza kadar çalışıyor. Hangi düzeltme doğrudur?", "en": "This code runs forever instead of printing the first 3 elements. Which fix is correct?" },
+      "code": "Stream.generate(() -> \"tick\")\n      .forEach(System.out::println);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Stream.generate(() -> \"tick\")\n      .limit(3)\n      .forEach(System.out::println);", "en": "Stream.generate(() -> \"tick\")\n      .limit(3)\n      .forEach(System.out::println);" } },
+        { "id": "b", "text": { "tr": "Stream.generate(() -> \"tick\")\n      .filter(s -> s.length() < 3)\n      .forEach(System.out::println);", "en": "Stream.generate(() -> \"tick\")\n      .filter(s -> s.length() < 3)\n      .forEach(System.out::println);" } },
+        { "id": "c", "text": { "tr": "Stream.generate(() -> \"tick\")\n      .map(s -> s + \"!\")\n      .forEach(System.out::println);", "en": "Stream.generate(() -> \"tick\")\n      .map(s -> s + \"!\")\n      .forEach(System.out::println);" } },
+        { "id": "d", "text": { "tr": "Stream.generate(() -> \"tick\")\n      .skip(3)\n      .forEach(System.out::println);", "en": "Stream.generate(() -> \"tick\")\n      .skip(3)\n      .forEach(System.out::println);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "limit(3) sonsuz akışı ilk 3 elemandan sonra kapatan kısa devre işlemidir. filter ve map akışı bitirmez; skip yalnızca baştan atlar ama yine sonsuz kalır.", "en": "limit(3) is the short-circuiting operation that closes the infinite stream after the first 3 elements. filter and map do not end the stream; skip only drops from the front and the stream stays infinite." }
+    },
+    {
+      "id": "l137-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "1'den 5'e kadar olan sayıları yazan sonlu akışı, üç argümanlı iterate ile tamamla.", "en": "Complete the finite stream that prints 1 to 5 using the three-argument iterate." },
+      "code": "Stream.{{0}}(1, n -> n {{1}} 5, n -> n + 1)\n      .forEach(System.out::println);",
+      "blanks": [
+        { "accepted": ["iterate"], "width": 9 },
+        { "accepted": ["<="], "width": 4 }
+      ],
+      "hint": { "tr": "Önceki elemana bağlı üretim iterate ile yapılır; 5 dahil olmalı.", "en": "Production that depends on the previous element uses iterate; 5 must be included." },
+      "explanation": { "tr": "Stream.iterate(seed, hasNext, next) üç argümanlı sürümdür: hasNext koşulu n <= 5 doğru olduğu sürece üretim sürer, böylece 1, 2, 3, 4, 5 yazılır.", "en": "Stream.iterate(seed, hasNext, next) is the three-argument version: production continues while the hasNext condition n <= 5 is true, so it prints 1, 2, 3, 4, 5." }
+    },
+    {
+      "id": "l137-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Tembel değerlendirmeyi gösteren pipeline çıktısını üretilme sırasına göre diz.", "en": "Order the pipeline output that demonstrates lazy evaluation by production order." },
+      "lines": [
+        { "id": "p1", "text": "produced: 1" },
+        { "id": "s1", "text": "square: 1" },
+        { "id": "p2", "text": "produced: 2" },
+        { "id": "s2", "text": "square: 4" }
+      ],
+      "correctOrder": ["p1", "s1", "p2", "s2"],
+      "explanation": { "tr": "Akışlar eleman bazında çalışır: 1 üretilir, pipeline'ın sonuna kadar akar (square: 1), sonra 2 üretilir ve akar. limit(2) yüzünden yalnızca iki eleman işlenir.", "en": "Streams work element by element: 1 is produced, flows to the end of the pipeline (square: 1), then 2 is produced and flows. Because of limit(2) only two elements are processed." }
+    },
+    {
+      "id": "l137-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "firstNEven(int n) metodunu, sonsuz bir Stream.iterate kullanarak ilk n çift sayıyı (0'dan başlayarak) içeren bir List<Integer> döndürecek şekilde tamamla.", "en": "Complete firstNEven(int n) so it returns a List<Integer> of the first n even numbers (starting from 0) using an infinite Stream.iterate." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.stream.Stream;\n\npublic class Solution {\n    public static List<Integer> firstNEven(int n) {\n        // TODO: 0, 2, 4, ... ilk n çift sayıyı döndür\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.stream.Stream;\n\npublic class Solution {\n    public static List<Integer> firstNEven(int n) {\n        return Stream.iterate(0, x -> x + 2)\n                .limit(n)\n                .toList();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void firstFive() {\n        assertEquals(List.of(0, 2, 4, 6, 8), Solution.firstNEven(5));\n    }\n\n    @Test\n    void zeroIsEmpty() {\n        assertEquals(List.of(), Solution.firstNEven(0));\n    }\n\n    @Test\n    void singleElement() {\n        assertEquals(List.of(0), Solution.firstNEven(1));\n    }\n}\n",
+      "hint": { "tr": "Stream.iterate(0, x -> x + 2) sonsuz çift sayı akışı üretir; limit(n) ile sonlu yap ve toList() ile topla.", "en": "Stream.iterate(0, x -> x + 2) produces an infinite even-number stream; bound it with limit(n) and collect with toList()." },
+      "explanation": { "tr": "Tohum 0, adım fonksiyonu x -> x + 2 ile çift sayıları üretir. limit(n) sonsuz akışı ilk n elemanla sınırlar; toList() değişmez bir liste döndürür. n = 0 olduğunda limit(0) boş liste verir.", "en": "Seed 0 with step function x -> x + 2 produces even numbers. limit(n) bounds the infinite stream to the first n elements; toList() returns an immutable list. When n = 0, limit(0) yields an empty list." }
+    }
+  ]
+}

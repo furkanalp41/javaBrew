@@ -1,0 +1,115 @@
+{
+  "id": 235,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Serial, Parallel ve G1 toplayıcılarının çalışma modellerini ve hedeflerini karşılaştırmak", "en": "Compare the working models and goals of the Serial, Parallel and G1 collectors" },
+    { "tr": "Throughput (verimlilik) ile latency (gecikme/pause time) arasındaki ödünleşimi anlamak", "en": "Understand the trade-off between throughput and latency (pause time)" },
+    { "tr": "Bir iş yükü için doğru toplayıcıyı seçmek ve ilgili JVM bayraklarını tanımak", "en": "Pick the right collector for a workload and recognize the relevant JVM flags" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Ortak Temel: Nesil Hipotezi ve STW", "en": "The Common Foundation: Generational Hypothesis & STW" },
+      "body": {
+        "tr": "HotSpot'taki Serial, Parallel ve G1'in üçü de **nesil temelli (generational)** toplayıcılardır. Hepsi aynı ampirik gözleme dayanır: **çoğu nesne genç ölür** (weak generational hypothesis). Bu yüzden yığın (heap) kabaca **Young** (Eden + iki Survivor) ve **Old** (tenured) bölgelerine ayrılır.\n\n- **Minor GC**: sadece Young bölgesini toplar. Sık ama ucuzdur; hayatta kalan nesneler Survivor'lar arasında kopyalanır, yeterince yaşlanınca Old'a **terfi** (promotion) eder.\n- **Major / Full GC**: Old (ve genelde tüm yığın) toplanır. Nadir ama pahalıdır.\n\nÜç toplayıcının da bazı evreleri **Stop-The-World (STW)**'dür: GC çalışırken tüm uygulama iş parçacıkları **güvenli bir noktada (safepoint)** durdurulur. Bir toplayıcıyı diğerinden ayıran şey, *bu duraklamaları ne kadar kısaltabildiği* ve *bunu kaç çekirdek kullanarak yaptığıdır*.\n\n```text\n[ Eden | S0 | S1 ]      [        Old / Tenured        ]\n\\___ Young (minor) __/   \\________ Old (major) ________/\n```\n\nİki temel metrik şunlardır:\n\n- **Throughput**: CPU zamanının ne kadarının GC değil, *uygulama* için harcandığı (ör. %98 = zamanın %2'si GC).\n- **Latency / pause time**: tek bir GC duraklamasının süresi (ör. p99 = 5 ms).\n\n> [!note] Java 9+ için **varsayılan toplayıcı G1**'dir. Java 8'de varsayılan Parallel (throughput) toplayıcısıydı; bu ayrım mülakatlarda sık sorulur.",
+        "en": "In HotSpot, Serial, Parallel and G1 are all **generational** collectors. They share one empirical observation: **most objects die young** (the weak generational hypothesis). So the heap is split roughly into a **Young** region (Eden + two Survivors) and an **Old** (tenured) region.\n\n- **Minor GC**: collects only the Young region. Frequent but cheap; survivors are copied between Survivor spaces and, once old enough, are **promoted** to Old.\n- **Major / Full GC**: collects Old (and usually the whole heap). Rare but expensive.\n\nAll three collectors have phases that are **Stop-The-World (STW)**: while GC runs, every application thread is paused at a **safepoint**. What distinguishes one collector from another is *how short it can keep those pauses* and *how many cores it uses to do so*.\n\n```text\n[ Eden | S0 | S1 ]      [        Old / Tenured        ]\n\\___ Young (minor) __/   \\________ Old (major) ________/\n```\n\nThe two key metrics are:\n\n- **Throughput**: what fraction of CPU time is spent on the *application* rather than GC (e.g. 98% = 2% of time in GC).\n- **Latency / pause time**: the duration of a single GC pause (e.g. p99 = 5 ms).\n\n> [!note] Since Java 9 the **default collector is G1**. On Java 8 the default was the Parallel (throughput) collector; this distinction is a frequent interview question."
+      }
+    },
+    {
+      "heading": { "tr": "Serial ve Parallel: Verimlilik Toplayıcıları", "en": "Serial and Parallel: The Throughput Collectors" },
+      "body": {
+        "tr": "**Serial GC** (`-XX:+UseSerialGC`) en basit toplayıcıdır: **tek bir iş parçacığı** kullanır. Young için kopyalama (copying), Old için mark-sweep-**compact** algoritması uygular ve her şeyi tek thread'de, tamamen STW olarak yapar.\n\n- Artıları: minimum CPU ve bellek tepe yükü (overhead); küçük yığınlar için en verimlisi.\n- Eksileri: çok çekirdeği kullanmaz; büyük yığında duraklamalar uzar.\n- Nerede: container'larda küçük heap (≲ birkaç yüz MB), tek-vCPU ortamlar, kısa ömürlü CLI araçları. JVM, kaynakları kısıtlı bir makine algılarsa Serial'i **ergonomik olarak** seçebilir.\n\n**Parallel GC** (`-XX:+UseParallelGC`, eski adıyla \"Throughput Collector\") aynı algoritmaları kullanır ama hem Young hem Old toplamayı **çok sayıda iş parçacığıyla paralel** yapar. Duraklamalar yine STW'dir, fakat birden çok çekirdek arasında bölündüğü için *daha kısa sürer*.\n\n- Hedefi: **maksimum throughput**. Toplam GC zamanını en aza indirir, tek tek duraklama süresini değil.\n- `-XX:MaxGCPauseMillis` ve `-XX:GCTimeRatio` ile yönlendirilebilir; JVM heap boyutlarını bu hedeflere göre ayarlar (adaptive sizing).\n- Nerede: batch işleme, raporlama, bilimsel hesaplama gibi *bütün işi bitirme süresi* önemli olan, ara duraklamaların önemsediği iş yükleri.\n\n```bash\njava -XX:+UseSerialGC    -Xmx256m App   # tek thread, en az overhead\njava -XX:+UseParallelGC  -Xmx8g  App    # çok thread, en yüksek throughput\n```\n\n> [!tip] Parallel GC, toplam GC süresini düşürür ama **tek bir Full GC** çok büyük yığında saniyeler sürebilir. Tail latency (p99 duraklama) önemliyse Parallel yanlış tercihtir.",
+        "en": "**Serial GC** (`-XX:+UseSerialGC`) is the simplest collector: it uses a **single thread**. It applies copying for Young and a mark-sweep-**compact** algorithm for Old, doing everything on one thread, fully Stop-The-World.\n\n- Pros: minimal CPU and memory overhead; the most efficient choice for small heaps.\n- Cons: it ignores extra cores; pauses grow long on a large heap.\n- Where: small heaps in containers (≲ a few hundred MB), single-vCPU environments, short-lived CLI tools. The JVM may pick Serial **ergonomically** when it detects a resource-constrained machine.\n\n**Parallel GC** (`-XX:+UseParallelGC`, historically the \"Throughput Collector\") uses the same algorithms but performs both Young and Old collection **in parallel with many threads**. Pauses are still STW, but because the work is split across cores they *finish faster*.\n\n- Goal: **maximum throughput**. It minimizes total GC time, not the length of any single pause.\n- It can be steered with `-XX:MaxGCPauseMillis` and `-XX:GCTimeRatio`; the JVM resizes the heap toward those goals (adaptive sizing).\n- Where: batch processing, reporting, scientific computing — workloads where *total time to finish* matters and intermittent pauses are tolerable.\n\n```bash\njava -XX:+UseSerialGC    -Xmx256m App   # single thread, least overhead\njava -XX:+UseParallelGC  -Xmx8g  App    # many threads, highest throughput\n```\n\n> [!tip] Parallel GC lowers total GC time, but a **single Full GC** on a very large heap can take seconds. If tail latency (p99 pause) matters, Parallel is the wrong choice."
+      }
+    },
+    {
+      "heading": { "tr": "G1: Bölgeli ve Duraklama Hedefli Toplayıcı", "en": "G1: The Region-Based, Pause-Targeted Collector" },
+      "body": {
+        "tr": "**G1 (Garbage-First)** (`-XX:+UseG1GC`) Java 9'dan beri varsayılandır ve farklı bir bellek modeli kullanır: yığını sabit boyutlu (genelde 1–32 MB) **bölgelere (regions)** böler. Her bölge anlık olarak Eden, Survivor, Old veya **Humongous** (bir bölgenin yarısından büyük dev nesneler) rolünü üstlenebilir. Genç/yaşlı ayrımı artık bitişik bellek blokları değil, *bölge etiketleridir*.\n\nG1'in oyun planı:\n\n1. Eşzamanlı (concurrent) bir **marking** evresinde her bölgenin ne kadar canlı/çöp içerdiğini hesaplar.\n2. Toplama sırasında **en çok çöp barındıran bölgeleri önce** seçer — adı buradan gelir: *Garbage First*.\n3. Bir **duraklama bütçesi** hedefler: `-XX:MaxGCPauseMillis` (varsayılan **200 ms**). G1, bu bütçeye sığacak kadar bölgeyi bir **collection set (CSet)** içinde toplar; bütçeyi aşmamak için bazı çöp bölgeleri o tura ertelenir.\n\nBu sayede G1, **öngörülebilir duraklamalarla makul throughput** dengesi kurar. Tek bir devasa Old toplaması yerine işi küçük artımlı (incremental) parçalara böler. Marking eşzamanlı, ama nesneleri taşıyan kopyalama/tahliye (**evacuation**) evreleri yine STW'dir.\n\n| Toplayıcı | İş parçacığı | Asıl hedef | Bellek modeli | Tipik yığın |\n|---|---|---|---|---|\n| Serial | 1 | En az overhead | Bitişik nesiller | Küçük (≲ 100 MB) |\n| Parallel | Çok | Max throughput | Bitişik nesiller | Orta–büyük, batch |\n| G1 | Çok + concurrent | Düşük/öngörülebilir duraklama | Bölgeler | Büyük (≳ birkaç GB) |\n\n```bash\njava -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -Xmx16g App\n```\n\n> [!warn] `MaxGCPauseMillis`'i aşırı düşürmek (ör. 5 ms) bedavaya gelmez: G1 her turda daha az iş yapar, daha sık toplar ve **throughput düşer**. Hedefi gerçekçi tutun.\n\n> [!tip] Ultra-düşük (sub-millisecond) duraklamalar gerekiyorsa sıra **ZGC** (`-XX:+UseZGC`) veya **Shenandoah**'dadır; bunlar tahliyeyi de büyük ölçüde eşzamanlı yapar. G1, throughput ile latency arasındaki *dengeli varsayılandır*.",
+        "en": "**G1 (Garbage-First)** (`-XX:+UseG1GC`) has been the default since Java 9 and uses a different memory model: it splits the heap into fixed-size (typically 1–32 MB) **regions**. Each region can act, at any moment, as Eden, Survivor, Old, or **Humongous** (huge objects larger than half a region). The young/old split is no longer contiguous memory blocks but *region labels*.\n\nG1's game plan:\n\n1. A concurrent **marking** phase computes how much live data / garbage each region holds.\n2. During collection it picks the **regions with the most garbage first** — hence the name *Garbage First*.\n3. It targets a **pause budget**: `-XX:MaxGCPauseMillis` (default **200 ms**). G1 packs as many regions as will fit that budget into a **collection set (CSet)**; to stay within budget some garbage regions are deferred to a later cycle.\n\nThis lets G1 strike a balance of **predictable pauses with reasonable throughput**. Instead of one giant Old collection, it breaks the work into small incremental chunks. Marking is concurrent, but the copying/**evacuation** phases that move objects are still STW.\n\n| Collector | Threads | Primary goal | Memory model | Typical heap |\n|---|---|---|---|---|\n| Serial | 1 | Least overhead | Contiguous generations | Small (≲ 100 MB) |\n| Parallel | Many | Max throughput | Contiguous generations | Medium–large, batch |\n| G1 | Many + concurrent | Low/predictable pause | Regions | Large (≳ a few GB) |\n\n```bash\njava -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -Xmx16g App\n```\n\n> [!warn] Driving `MaxGCPauseMillis` very low (e.g. 5 ms) is not free: G1 does less work per cycle, collects more often, and **throughput drops**. Keep the goal realistic.\n\n> [!tip] If you need ultra-low (sub-millisecond) pauses, reach for **ZGC** (`-XX:+UseZGC`) or **Shenandoah**, which make even evacuation largely concurrent. G1 is the *balanced default* between throughput and latency."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l235-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Java 11 ile bir uygulamayı hiçbir GC bayrağı vermeden çalıştırırsanız hangi toplayıcı kullanılır?", "en": "If you run an application on Java 11 without specifying any GC flag, which collector is used?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Serial GC", "en": "Serial GC" } },
+        { "id": "b", "text": { "tr": "Parallel GC", "en": "Parallel GC" } },
+        { "id": "c", "text": { "tr": "G1 GC", "en": "G1 GC" } },
+        { "id": "d", "text": { "tr": "ZGC", "en": "ZGC" } }
+      ],
+      "correctOptionId": "c",
+      "hint": { "tr": "Varsayılan, Java 9 sürümünde değişti.", "en": "The default changed in Java 9." },
+      "explanation": { "tr": "Java 9'dan itibaren varsayılan toplayıcı G1'dir. Java 8'de varsayılan Parallel GC idi. (Çok kısıtlı makinelerde JVM ergonomisi Serial'i seçebilir, ama tipik bir sunucuda G1 gelir.)", "en": "Since Java 9 the default collector is G1. On Java 8 the default was Parallel GC. (On very constrained machines JVM ergonomics can pick Serial, but on a typical server you get G1.)" }
+    },
+    {
+      "id": "l235-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Tail latency'nin (p99 duraklama süresi) kritik olduğu, 16 GB yığınlı düşük gecikmeli bir servis için en uygun toplayıcı hangisidir?", "en": "For a low-latency service with a 16 GB heap where tail latency (p99 pause time) is critical, which collector is the best fit?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Serial GC, çünkü en az overhead'e sahiptir", "en": "Serial GC, because it has the least overhead" } },
+        { "id": "b", "text": { "tr": "Parallel GC, çünkü en yüksek throughput'u verir", "en": "Parallel GC, because it gives the highest throughput" } },
+        { "id": "c", "text": { "tr": "G1 GC, çünkü öngörülebilir duraklama hedefi vardır", "en": "G1 GC, because it has a predictable pause target" } },
+        { "id": "d", "text": { "tr": "Hiçbiri; büyük yığında GC kullanılamaz", "en": "None; GC cannot be used on a large heap" } }
+      ],
+      "correctOptionId": "c",
+      "hint": { "tr": "Hangi toplayıcı bir duraklama bütçesini (MaxGCPauseMillis) hedefler?", "en": "Which collector targets a pause budget (MaxGCPauseMillis)?" },
+      "explanation": { "tr": "G1, MaxGCPauseMillis ile bir duraklama bütçesi hedefleyip işi artımlı parçalara böldüğü için büyük yığınlarda öngörülebilir, kısa duraklamalar sağlar. Serial tek thread'le çok uzun duraklar; Parallel ise tek tek duraklamaları değil toplam throughput'u optimize eder ve Full GC çok uzun sürebilir.", "en": "G1 targets a pause budget via MaxGCPauseMillis and breaks the work into incremental chunks, giving predictable, short pauses on large heaps. Serial pauses very long on one thread; Parallel optimizes total throughput rather than individual pauses, and its Full GC can take very long." }
+    },
+    {
+      "id": "l235-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program çalıştığında ne yazdırır? GC kavramlarını (her toplayıcının ortak temeli) hatırla.", "en": "What does this program print when it runs? Recall the GC concepts (the common foundation of every collector)." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String[] collectors = { \"Serial\", \"Parallel\", \"G1\" };\n        boolean[] generational = { true, true, true };\n        int generationalCount = 0;\n        for (boolean g : generational) {\n            if (g) generationalCount++;\n        }\n        System.out.println(\"Collectors: \" + collectors.length);\n        System.out.println(\"Generational: \" + generationalCount);\n        String defaultSince9 = collectors[2];\n        System.out.println(\"Default since Java 9: \" + defaultSince9);\n        int pauseTargetMs = 200;\n        System.out.println(\"G1 default pause target (ms): \" + pauseTargetMs);\n    }\n}\n",
+      "expected": "Collectors: 3\nGenerational: 3\nDefault since Java 9: G1\nG1 default pause target (ms): 200",
+      "hint": { "tr": "Dizi uzunluğu 3'tür, üçü de nesil temellidir ve G1 indeks 2'dedir. G1'in varsayılan duraklama hedefi 200 ms'dir.", "en": "The array length is 3, all three are generational, and G1 is at index 2. G1's default pause target is 200 ms." },
+      "explanation": { "tr": "collectors.length 3'tür. Tüm generational değerleri true olduğundan sayaç 3 olur. collectors[2] \"G1\"dir (Java 9'dan beri varsayılan) ve G1'in varsayılan MaxGCPauseMillis değeri 200 ms'dir.", "en": "collectors.length is 3. Every generational value is true, so the counter reaches 3. collectors[2] is \"G1\" (the default since Java 9), and G1's default MaxGCPauseMillis is 200 ms." }
+    },
+    {
+      "id": "l235-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "G1'in bir toplama döngüsündeki yüksek seviyeli adımlarını doğru sıraya koyun.", "en": "Put the high-level steps of one G1 collection cycle in the correct order." },
+      "lines": [
+        { "id": "g1", "text": "Heap'i sabit boyutlu region'lara böl (Eden/Survivor/Old/Humongous)" },
+        { "id": "g2", "text": "Eşzamanlı marking ile her region'ın canlı/çöp oranını hesapla" },
+        { "id": "g3", "text": "En çok çöp içeren region'ları seçip collection set (CSet) oluştur" },
+        { "id": "g4", "text": "MaxGCPauseMillis bütçesine sığacak region'ları STW evacuation ile tahliye et" }
+      ],
+      "correctOrder": ["g1", "g2", "g3", "g4"],
+      "hint": { "tr": "Önce bellek bölünür, sonra işaretlenir, sonra en çöplüler seçilir, en son tahliye edilir.", "en": "First memory is partitioned, then marked, then the most-garbage regions are chosen, and finally they are evacuated." },
+      "explanation": { "tr": "G1 önce heap'i region'lara böler, eşzamanlı marking ile çöp oranını ölçer, en çok çöplü region'ları (Garbage First) seçerek bir CSet kurar ve duraklama bütçesine sığdığı kadarını STW tahliye (evacuation) ile temizler.", "en": "G1 first partitions the heap into regions, measures garbage via concurrent marking, selects the most-garbage regions (Garbage First) into a CSet, and evacuates as many as fit the pause budget with an STW evacuation." }
+    },
+    {
+      "id": "l235-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "GC seçim bayraklarını tamamlayın: biri çok-thread'li throughput toplayıcısını, diğeri varsayılan bölgeli toplayıcıyı açar.", "en": "Complete the GC selection flags: one enables the multi-threaded throughput collector, the other the default region-based collector." },
+      "code": "java -XX:+Use{{0}}GC -Xmx8g BatchJob\njava -XX:+Use{{1}}GC -XX:MaxGCPauseMillis=50 -Xmx16g LowLatencyService",
+      "blanks": [
+        { "accepted": ["Parallel"], "width": 10 },
+        { "accepted": ["G1"], "width": 6 }
+      ],
+      "hint": { "tr": "Throughput = Parallel; öngörülebilir duraklama ve MaxGCPauseMillis = G1.", "en": "Throughput = Parallel; predictable pauses and MaxGCPauseMillis = G1." },
+      "explanation": { "tr": "-XX:+UseParallelGC throughput'u en üst düzeye çıkaran çok-thread'li toplayıcıyı seçer; -XX:+UseG1GC ise MaxGCPauseMillis ile yönlendirilen, varsayılan bölgeli (region-based) toplayıcıyı seçer.", "en": "-XX:+UseParallelGC selects the multi-threaded throughput-maximizing collector; -XX:+UseG1GC selects the default region-based collector that is steered by MaxGCPauseMillis." }
+    },
+    {
+      "id": "l235-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir iş yükü profiline göre toplayıcı öneren recommend(int heapMb, boolean lowLatency) metodunu tamamlayın. Kurallar: yığın ≤ 256 MB ise \"Serial\"; düşük gecikme isteniyorsa \"G1\"; aksi halde \"Parallel\".", "en": "Complete recommend(int heapMb, boolean lowLatency), which recommends a collector for a workload profile. Rules: if heap ≤ 256 MB return \"Serial\"; if low latency is requested return \"G1\"; otherwise return \"Parallel\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String recommend(int heapMb, boolean lowLatency) {\n        // TODO: küçük yığın -> Serial, düşük gecikme -> G1, aksi halde -> Parallel\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String recommend(int heapMb, boolean lowLatency) {\n        if (heapMb <= 256) {\n            return \"Serial\";\n        }\n        if (lowLatency) {\n            return \"G1\";\n        }\n        return \"Parallel\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void smallHeapPicksSerial() {\n        assertEquals(\"Serial\", Solution.recommend(128, false));\n        assertEquals(\"Serial\", Solution.recommend(256, true));\n    }\n\n    @Test\n    void lowLatencyPicksG1() {\n        assertEquals(\"G1\", Solution.recommend(16384, true));\n    }\n\n    @Test\n    void otherwisePicksParallel() {\n        assertEquals(\"Parallel\", Solution.recommend(8192, false));\n    }\n}\n",
+      "hint": { "tr": "Önce küçük yığını kontrol et (256 dahil), sonra lowLatency'yi, en son varsayılan olarak Parallel döndür.", "en": "Check the small heap first (256 inclusive), then lowLatency, and finally default to Parallel." },
+      "explanation": { "tr": "Kontrol sırası önemlidir: önce heapMb <= 256 ile Serial, sonra lowLatency ile G1, kalan tüm durumlar için Parallel döndürülür. Bu sıra, küçük yığında düşük gecikme istense bile Serial'in seçilmesini sağlar.", "en": "Order of checks matters: first heapMb <= 256 returns Serial, then lowLatency returns G1, and every remaining case returns Parallel. This order ensures Serial wins for a small heap even when low latency is requested." }
+    }
+  ]
+}

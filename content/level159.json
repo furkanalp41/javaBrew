@@ -1,0 +1,110 @@
+{
+  "id": 159,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir istisnayı yeniden fırlatırken orijinal sebebi (cause) kaybetmeden zincirlemeyi öğrenmek", "en": "Learn to chain exceptions when rethrowing without losing the original cause" },
+    { "tr": "Throwable'ın cause, initCause ve getCause API'lerini doğru kullanmak", "en": "Use Throwable's cause, initCause and getCause APIs correctly" },
+    { "tr": "Bastırılmış (suppressed) istisnaları ve 'Caused by' yığın izini okuyabilmek", "en": "Read suppressed exceptions and the 'Caused by' section of a stack trace" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Sebebi Korumalıyız?", "en": "Why Preserve the Cause?" },
+      "body": {
+        "tr": "Bir istisnayı yakalayıp katmanına daha uygun bir istisnayla yeniden fırlatmak yaygındır (örneğin bir `SQLException`'ı `DataAccessException`'a çevirmek). Tehlike şudur: yeni istisnayı **orijinali atarak** fırlatırsan, hatanın gerçek kökenini sonsuza dek kaybedersin.\n\n```java\n// KÖTÜ: orijinal sebep kayboldu\ntry {\n    readConfig();\n} catch (IOException e) {\n    throw new ConfigException(\"Yapılandırma yüklenemedi\");\n}\n```\n\nYukarıdaki `catch` bloğunda `e` hiç kullanılmıyor. Üretimde log'a düşen yığın izi sadece `ConfigException`'ı gösterir; dosyanın neden okunamadığını (izin? eksik dosya?) asla öğrenemezsin.\n\nÇözüm **istisna zincirleme (exception chaining)**: yeni istisnaya orijinalini **cause** olarak iliştir.\n\n```java\n// İYİ: sebep korunuyor\ntry {\n    readConfig();\n} catch (IOException e) {\n    throw new ConfigException(\"Yapılandırma yüklenemedi\", e);\n}\n```\n\n> [!tip] Bir istisnayı yakalayıp yeniden fırlatıyorsan ve onu tamamen ele almıyorsan, orijinali neredeyse her zaman cause olarak geçir. \"Sebebi yutmak\" hata ayıklamayı bir kâbusa çevirir.",
+        "en": "Catching an exception and rethrowing it as something more appropriate for your layer is common (for example, turning a `SQLException` into a `DataAccessException`). The danger is this: if you throw the new exception while **discarding the original**, you lose the true origin of the failure forever.\n\n```java\n// BAD: the original cause is lost\ntry {\n    readConfig();\n} catch (IOException e) {\n    throw new ConfigException(\"Could not load configuration\");\n}\n```\n\nIn the `catch` block above, `e` is never used. The stack trace that lands in your logs in production shows only `ConfigException`; you will never learn *why* the file could not be read (permissions? missing file?).\n\nThe fix is **exception chaining**: attach the original exception to the new one as its **cause**.\n\n```java\n// GOOD: the cause is preserved\ntry {\n    readConfig();\n} catch (IOException e) {\n    throw new ConfigException(\"Could not load configuration\", e);\n}\n```\n\n> [!tip] If you catch an exception and rethrow it without fully handling it, pass the original as the cause almost every time. \"Swallowing the cause\" turns debugging into a nightmare."
+      }
+    },
+    {
+      "heading": { "tr": "Zincirleme API'si: cause, initCause, getCause", "en": "The Chaining API: cause, initCause, getCause" },
+      "body": {
+        "tr": "`Throwable` çekirdek API'sinde zincirleme yerleşiktir. İki standart kurucu (constructor) vardır:\n\n```java\npublic Throwable(String message, Throwable cause)\npublic Throwable(Throwable cause)\n```\n\nNeredeyse tüm standart istisnalar (`RuntimeException`, `IllegalStateException`, `IOException` ...) bu iki imzayı sağlar. Kendi istisnanı yazarken de bu kurucuları üst sınıfa devretmelisin:\n\n```java\npublic class ConfigException extends RuntimeException {\n    public ConfigException(String message, Throwable cause) {\n        super(message, cause);   // cause'u Throwable'a ilet\n    }\n}\n```\n\nSebebi sonradan bağlamanın da bir yolu vardır: `initCause`. Bu, yalnızca cause kabul eden kurucusu olmayan eski istisnalar için kullanışlıdır:\n\n```java\nThrowable t = new SomeLegacyException(\"oops\");\nt.initCause(original);   // yalnızca BİR KEZ çağrılabilir\nthrow t;\n```\n\nZincirdeki sebebe `getCause()` ile ulaşırsın; sebep yoksa `null` döner.\n\n| Üye | İşlevi |\n|---|---|\n| `Throwable(msg, cause)` | Sebepli en yaygın kurucu |\n| `Throwable(cause)` | Mesaj = `cause.toString()` |\n| `initCause(cause)` | Sebebi sonradan bağlar (bir kez) |\n| `getCause()` | Bağlı sebebi döndürür (yoksa `null`) |\n\n> [!warn] `initCause` yalnızca bir kez çağrılabilir; ayrıca cause'lu bir kurucuyla zaten sebep bağlanmışsa `initCause` çağırmak `IllegalStateException` fırlatır.\n\n> [!note] Sebep zincirinin başlangıçtaki istisnaya (root cause) inmek için zinciri `getCause()` ile gezebilirsin; `null` görene kadar devam et.",
+        "en": "Chaining is built into the core `Throwable` API. There are two standard constructors:\n\n```java\npublic Throwable(String message, Throwable cause)\npublic Throwable(Throwable cause)\n```\n\nAlmost every standard exception (`RuntimeException`, `IllegalStateException`, `IOException` ...) provides these two signatures. When you write your own exception, you should delegate these constructors up to the superclass:\n\n```java\npublic class ConfigException extends RuntimeException {\n    public ConfigException(String message, Throwable cause) {\n        super(message, cause);   // forward the cause to Throwable\n    }\n}\n```\n\nThere is also a way to attach the cause afterwards: `initCause`. This is useful only for legacy exceptions that lack a cause-accepting constructor:\n\n```java\nThrowable t = new SomeLegacyException(\"oops\");\nt.initCause(original);   // can be called only ONCE\nthrow t;\n```\n\nYou reach the cause in the chain with `getCause()`; it returns `null` if there is no cause.\n\n| Member | What it does |\n|---|---|\n| `Throwable(msg, cause)` | The most common cause-carrying constructor |\n| `Throwable(cause)` | message = `cause.toString()` |\n| `initCause(cause)` | Attaches the cause afterwards (once) |\n| `getCause()` | Returns the attached cause (or `null`) |\n\n> [!warn] `initCause` can be called only once; also, if a cause was already attached via a cause-taking constructor, calling `initCause` throws `IllegalStateException`.\n\n> [!note] To dig down to the root cause, you can walk the chain with `getCause()`, continuing until you see `null`."
+      }
+    },
+    {
+      "heading": { "tr": "Yığın İzini Okumak: 'Caused by'", "en": "Reading the Stack Trace: 'Caused by'" },
+      "body": {
+        "tr": "Zincirlenmiş bir istisna yazdırıldığında JVM, her sebebi **`Caused by:`** satırıyla gösterir. En üstte fırlatılan (en dış) istisna, en altta kök sebep yer alır:\n\n```text\nException in thread \"main\" ConfigException: Yapılandırma yüklenemedi\n    at App.load(App.java:12)\n    ...\nCaused by: java.io.IOException: settings.json bulunamadı\n    at App.readConfig(App.java:20)\n    ...\n```\n\nBu, hata ayıklamada altın değerindedir: dıştaki istisna **ne** olduğunu (yapılandırma yüklenemedi), `Caused by` ise **neden** olduğunu (dosya yok) anlatır.\n\n**Bastırılmış (suppressed) istisnalar** ayrı bir kavramdır. try-with-resources içinde `close()` bir istisna fırlatırsa ve gövde de zaten bir istisna fırlatmışsa, `close()`'unki **bastırılır** ve yığın izinde `Suppressed:` etiketiyle görünür. Bunlar `getSuppressed()` ile bir dizi olarak alınır; `addSuppressed(t)` ile elle de eklenebilir.\n\n```java\ntry {\n    Throwable primary = new RuntimeException(\"asıl hata\");\n    primary.addSuppressed(new RuntimeException(\"temizlik hatası\"));\n    throw primary;\n} catch (RuntimeException e) {\n    System.out.println(e.getSuppressed().length); // 1\n}\n```\n\n> [!tip] Cause ile suppressed'ı karıştırma: **cause** \"bu istisnaya *yol açan* tek bir hata\"dır; **suppressed** ise \"asıl hata yayılırken *yanında oluşan* ve göz ardı edilmek yerine saklanan ek hatalar\"dır.",
+        "en": "When a chained exception is printed, the JVM shows each cause on a **`Caused by:`** line. The thrown (outermost) exception is at the top and the root cause at the bottom:\n\n```text\nException in thread \"main\" ConfigException: Could not load configuration\n    at App.load(App.java:12)\n    ...\nCaused by: java.io.IOException: settings.json not found\n    at App.readConfig(App.java:20)\n    ...\n```\n\nThis is gold during debugging: the outer exception tells you **what** happened (configuration could not be loaded), while `Caused by` tells you **why** (the file is missing).\n\n**Suppressed exceptions** are a separate concept. Inside try-with-resources, if `close()` throws while the body has already thrown, the `close()` exception is **suppressed** and appears in the stack trace tagged `Suppressed:`. You retrieve them as an array via `getSuppressed()`; you can also add one manually with `addSuppressed(t)`.\n\n```java\ntry {\n    Throwable primary = new RuntimeException(\"primary failure\");\n    primary.addSuppressed(new RuntimeException(\"cleanup failure\"));\n    throw primary;\n} catch (RuntimeException e) {\n    System.out.println(e.getSuppressed().length); // 1\n}\n```\n\n> [!tip] Don't confuse cause with suppressed: a **cause** is \"the single error that *led to* this exception\", whereas **suppressed** exceptions are \"additional errors that occurred *alongside* the primary failure as it propagated, kept instead of being discarded\"."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l159-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Yakaladığın bir istisnayı yeniden fırlatırken orijinal sebebi korumanın doğru yolu hangisidir?", "en": "What is the correct way to preserve the original cause when rethrowing a caught exception?" },
+      "code": "} catch (IOException e) {\n    // here\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "throw new ConfigException(\"failed\");", "en": "throw new ConfigException(\"failed\");" } },
+        { "id": "b", "text": { "tr": "throw new ConfigException(\"failed\", e);", "en": "throw new ConfigException(\"failed\", e);" } },
+        { "id": "c", "text": { "tr": "throw new ConfigException(e.getMessage());", "en": "throw new ConfigException(e.getMessage());" } },
+        { "id": "d", "text": { "tr": "e.printStackTrace(); throw new ConfigException(\"failed\");", "en": "e.printStackTrace(); throw new ConfigException(\"failed\");" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sebebi korumanın tek doğru yolu, yakalanan istisnayı yeni istisnanın cause'u olarak geçirmektir: new ConfigException(\"failed\", e). Mesajı kopyalamak (c) veya yığın izini yazdırmak (d) zinciri kurmaz; yığın izindeki 'Caused by' bölümü oluşmaz.", "en": "The only correct way to preserve the cause is to pass the caught exception as the new exception's cause: new ConfigException(\"failed\", e). Copying the message (c) or printing the stack trace (d) does not build the chain; the 'Caused by' section never appears." }
+    },
+    {
+      "id": "l159-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        Throwable root = new IllegalArgumentException(\"bad input\");\n        Throwable wrapper = new RuntimeException(\"operation failed\", root);\n        System.out.println(wrapper.getMessage());\n        System.out.println(wrapper.getCause().getMessage());\n        System.out.println(wrapper.getCause().getCause());\n    }\n}",
+      "expected": "operation failed\nbad input\nnull",
+      "explanation": { "tr": "wrapper.getMessage() kendi mesajını ('operation failed') döndürür. getCause() root istisnayı verir, onun mesajı 'bad input'tur. root'un bir sebebi olmadığı için getCause() null döndürür ve println bunu 'null' olarak yazar.", "en": "wrapper.getMessage() returns its own message ('operation failed'). getCause() yields the root exception whose message is 'bad input'. Since root has no cause, getCause() returns null and println prints it as 'null'." }
+    },
+    {
+      "id": "l159-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu özel istisna sınıfı sebebi kaybediyor. Hangi düzeltme cause'u doğru korur?", "en": "This custom exception class loses the cause. Which fix correctly preserves the cause?" },
+      "code": "public class ConfigException extends RuntimeException {\n    public ConfigException(String message, Throwable cause) {\n        super(message); // cause is dropped!\n    }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "super(message, cause);", "en": "super(message, cause);" } },
+        { "id": "b", "text": { "tr": "super(message); this.cause = cause;", "en": "super(message); this.cause = cause;" } },
+        { "id": "c", "text": { "tr": "super(cause.getMessage());", "en": "super(cause.getMessage());" } },
+        { "id": "d", "text": { "tr": "super(message); cause.printStackTrace();", "en": "super(message); cause.printStackTrace();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Throwable'ın (message, cause) kurucusu sebebi zincire yerleştirir; doğru çözüm super(message, cause) çağrısıdır. 'cause' adında bir alana atama yapmak (b) Throwable'ın getCause/yığın izi mantığını kullanmaz; (c) ve (d) sebebi hiç bağlamaz.", "en": "Throwable's (message, cause) constructor places the cause into the chain, so the correct fix is super(message, cause). Assigning to a field named 'cause' (b) does not use Throwable's getCause/stack-trace machinery; (c) and (d) never attach the cause." }
+    },
+    {
+      "id": "l159-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sebebi olmayan eski bir istisnaya sebebi sonradan bağla, sonra kök sebebi oku.", "en": "Attach the cause afterwards to a legacy exception that lacks a cause constructor, then read the root cause back." },
+      "code": "Throwable original = new IllegalStateException(\"db down\");\nThrowable legacy = new LegacyException(\"wrapper\");\nlegacy.{{0}}(original);\nThrowable root = legacy.{{1}}();",
+      "blanks": [
+        { "accepted": ["initCause"], "width": 10 },
+        { "accepted": ["getCause"], "width": 10 }
+      ],
+      "hint": { "tr": "Biri sebebi 'başlatır' (init...), diğeri sebebi 'getirir' (get...).", "en": "One 'inits' the cause (init...), the other 'gets' the cause (get...)." },
+      "explanation": { "tr": "Sebep alan kurucusu olmayan istisnalarda sebebi initCause(original) ile bir kez bağlarsın; daha sonra getCause() ile geri okursun.", "en": "For exceptions without a cause-taking constructor, you attach the cause once with initCause(original); later you read it back with getCause()." }
+    },
+    {
+      "id": "l159-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bastırılmış istisnalarla ilgili bu program ne yazar?", "en": "What does this program about suppressed exceptions print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        Throwable primary = new RuntimeException(\"primary\");\n        primary.addSuppressed(new RuntimeException(\"cleanup-1\"));\n        primary.addSuppressed(new RuntimeException(\"cleanup-2\"));\n        Throwable[] s = primary.getSuppressed();\n        System.out.println(s.length);\n        System.out.println(s[0].getMessage());\n        System.out.println(primary.getCause());\n    }\n}",
+      "expected": "2\ncleanup-1\nnull",
+      "explanation": { "tr": "İki kez addSuppressed çağrıldığı için getSuppressed() iki elemanlı bir dizi döndürür (length = 2) ve ilk eleman 'cleanup-1'dir. addSuppressed cause'u DEĞİŞTİRMEZ; primary'nin bir cause'u hiç bağlanmadığından getCause() null döner.", "en": "Because addSuppressed was called twice, getSuppressed() returns a two-element array (length = 2) and the first element is 'cleanup-1'. addSuppressed does NOT set the cause; since primary never had a cause attached, getCause() returns null." }
+    },
+    {
+      "id": "l159-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir sebep zincirinin en altındaki kök sebebi (root cause) döndüren rootCause(Throwable t) metodunu yaz. Zincirde başka sebep kalmayan ilk istisnayı döndür; t null değildir.", "en": "Write a method rootCause(Throwable t) that returns the root cause at the bottom of a chain. Return the first exception that has no further cause; t is non-null." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static Throwable rootCause(Throwable t) {\n        // TODO: getCause() null olana kadar zinciri gez ve en alttakini döndür\n        return t;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static Throwable rootCause(Throwable t) {\n        Throwable cur = t;\n        while (cur.getCause() != null) {\n            cur = cur.getCause();\n        }\n        return cur;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsRootOfChain() {\n        Throwable root = new IllegalArgumentException(\"root\");\n        Throwable mid = new IllegalStateException(\"mid\", root);\n        Throwable top = new RuntimeException(\"top\", mid);\n        assertSame(root, Solution.rootCause(top));\n    }\n\n    @Test\n    void returnsSelfWhenNoCause() {\n        Throwable only = new RuntimeException(\"only\");\n        assertSame(only, Solution.rootCause(only));\n    }\n}\n",
+      "hint": { "tr": "Bir döngüyle while (cur.getCause() != null) ilerle ve cur'u güncelle; döngü bitince cur kök sebeptir.", "en": "Loop with while (cur.getCause() != null), updating cur each time; when the loop ends, cur is the root cause." },
+      "explanation": { "tr": "getCause() null dönene kadar zinciri takip edersin. Her adımda cur'u bir alt sebebe taşırsın; döngü kök sebebte (sebebi olmayan istisnada) durur. Sebep hiç yoksa ilk t zaten köktür.", "en": "You follow the chain until getCause() returns null. Each step moves cur to the next cause; the loop stops at the root cause (the exception with no cause). If there is no cause at all, the original t is already the root." }
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "id": 61,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "int sabit deseninin neden tehlikeli olduğunu açıklamak", "en": "Explain why the int enum pattern is dangerous" },
+    { "tr": "enum tip tanımlayıp tip güvenli sabitler oluşturmak", "en": "Define an enum type to create typesafe constants" },
+    { "tr": "values(), valueOf(), name() ve ordinal() metotlarını doğru kullanmak", "en": "Use values(), valueOf(), name() and ordinal() correctly" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "int Sabitlerinin Derdi", "en": "The Trouble with int Constants" },
+      "body": {
+        "tr": "Enum'lar gelmeden önce, sabit bir küme değeri (örneğin haftanın günleri veya gezegenler) genellikle `int` sabitleriyle ifade edilirdi. Buna **int enum deseni** denir ve ciddi kusurları vardır:\n\n```java\npublic static final int SEASON_SPRING = 0;\npublic static final int SEASON_SUMMER = 1;\npublic static final int SEASON_FALL   = 2;\npublic static final int SEASON_WINTER = 3;\n```\n\nSorunlar:\n\n- **Tip güvenliği yok.** Bir mevsim bekleyen metoda yanlışlıkla bir gezegen sabiti (veya rastgele bir `int`) geçirebilirsin; derleyici şikayet etmez.\n- **Anlamlı isim yok.** Bir `int`'i yazdırdığında ekranda sadece `1` görürsün, `SUMMER` değil.\n- **Kırılgan.** Sabitler `int` değerlerine derlenir (inline edilir), bu yüzden değeri değiştirirsen istemcileri **yeniden derlemen** gerekir.\n\nString tabanlı varyant (**String enum deseni**) daha da kötüdür: yazım hatalarına açıktır ve string karşılaştırması performansı düşürür.\n\n> [!warn] `int` sabitleri sadece sayıdır: `processSeason(99)` derlenir ve çalışma anında patlar.",
+        "en": "Before enums, a fixed set of values (like the days of the week or the planets) was usually expressed with `int` constants. This is called the **int enum pattern** and it has serious flaws:\n\n```java\npublic static final int SEASON_SPRING = 0;\npublic static final int SEASON_SUMMER = 1;\npublic static final int SEASON_FALL   = 2;\npublic static final int SEASON_WINTER = 3;\n```\n\nThe problems:\n\n- **No type safety.** You can accidentally pass a planet constant (or any random `int`) to a method expecting a season; the compiler will not complain.\n- **No meaningful names.** Printing an `int` shows just `1` on screen, not `SUMMER`.\n- **Brittle.** The constants compile to their `int` values (they are inlined), so if you change a value you must **recompile** the clients.\n\nThe string-based variant (the **String enum pattern**) is even worse: it invites typos and string comparison hurts performance.\n\n> [!warn] `int` constants are just numbers: `processSeason(99)` compiles and blows up at runtime."
+      }
+    },
+    {
+      "heading": { "tr": "enum: Tip Güvenli Sabitler", "en": "enum: Typesafe Constants" },
+      "body": {
+        "tr": "Java'nın `enum` tipi bu sorunları çözer. Bir enum, sabit sayıda örneği (instance) olan bir sınıftır; her sabit `public static final` bir alandır. Enum, dışarıdan örneklenemez (yapıcısı `private`'tır), bu yüzden var olan tek örnekler senin tanımladıklarındır.\n\n```java\npublic enum Season { SPRING, SUMMER, FALL, WINTER }\n```\n\nArtık tip güvenlisin:\n\n```java\nvoid plant(Season s) { /* ... */ }\n\nplant(Season.SPRING);   // OK\n// plant(0);            // derleme HATASI — int bir Season değildir\n// plant(Planet.EARTH); // derleme HATASI — yanlış enum tipi\n```\n\nHer enum sabiti tek bir nesnedir (singleton), bu yüzden `==` ile güvenle karşılaştırabilirsin — `equals()` gerekmez:\n\n```java\nif (s == Season.WINTER) { /* ... */ }\n```\n\n> [!ej 34] int sabitleri yerine enum kullan. Enum'lar derleme anında tip güvenliği sağlar, anlamlı `toString` üretir, kendi metotlarını ve alanlarını taşıyabilir, ve int desenindeki kırılganlığı tamamen ortadan kaldırır.\n\n> [!tip] Enum sabitlerini `switch` ile kullanırken `case` etiketlerinde tip adı yazmazsın: `case WINTER ->` yeterlidir.",
+        "en": "Java's `enum` type fixes all of this. An enum is a class with a fixed number of instances; each constant is a `public static final` field. An enum cannot be instantiated from outside (its constructor is `private`), so the only instances that exist are the ones you declare.\n\n```java\npublic enum Season { SPRING, SUMMER, FALL, WINTER }\n```\n\nNow you are type safe:\n\n```java\nvoid plant(Season s) { /* ... */ }\n\nplant(Season.SPRING);   // OK\n// plant(0);            // COMPILE ERROR — an int is not a Season\n// plant(Planet.EARTH); // COMPILE ERROR — wrong enum type\n```\n\nEach enum constant is a single object (a singleton), so you can safely compare with `==` — no `equals()` needed:\n\n```java\nif (s == Season.WINTER) { /* ... */ }\n```\n\n> [!ej 34] Use enums instead of int constants. Enums provide compile-time type safety, generate a meaningful `toString`, can carry their own methods and fields, and remove the brittleness of the int pattern entirely.\n\n> [!tip] When using enum constants in a `switch`, you do not write the type name in the `case` labels: `case WINTER ->` is enough."
+      }
+    },
+    {
+      "heading": { "tr": "Yerleşik Enum Metotları", "en": "Built-in Enum Methods" },
+      "body": {
+        "tr": "Her enum, `java.lang.Enum` sınıfından otomatik olarak kullanışlı metotlar miras alır ve derleyici iki statik metot ekler:\n\n| Metot | Ne döndürür |\n|---|---|\n| `values()` | Tüm sabitleri bildirim sırasına göre içeren bir dizi |\n| `valueOf(\"SUMMER\")` | İsme karşılık gelen sabit (yoksa `IllegalArgumentException`) |\n| `name()` | Sabitin tam olarak yazıldığı isim (`\"SUMMER\"`) |\n| `ordinal()` | Sabitin sıfırdan başlayan bildirim indeksi |\n\n```java\nfor (Season s : Season.values()) {\n    System.out.println(s.ordinal() + \" = \" + s.name());\n}\n// 0 = SPRING\n// 1 = SUMMER\n// 2 = FALL\n// 3 = WINTER\n\nSeason s = Season.valueOf(\"FALL\");   // Season.FALL\n```\n\nVarsayılan `toString()`, `name()` ile aynı değeri döndürür; bu yüzden `System.out.println(Season.SUMMER)` ekrana `SUMMER` yazar.\n\n> [!warn] `ordinal()`'i bir koda veya kalıcı veriye gömme! Sabitleri yeniden sıralarsan tüm indeksler kayar. Bir değere ihtiyacın varsa onu enum'a bir alan olarak ekle (sonraki seviye).\n\n> [!note] `valueOf` büyük/küçük harfe duyarlıdır: `Season.valueOf(\"summer\")` bir istisna fırlatır.",
+        "en": "Every enum automatically inherits useful methods from `java.lang.Enum`, and the compiler adds two static methods:\n\n| Method | What it returns |\n|---|---|\n| `values()` | An array of all constants in declaration order |\n| `valueOf(\"SUMMER\")` | The constant matching the name (`IllegalArgumentException` if none) |\n| `name()` | The exact spelling of the constant (`\"SUMMER\"`) |\n| `ordinal()` | The zero-based declaration index of the constant |\n\n```java\nfor (Season s : Season.values()) {\n    System.out.println(s.ordinal() + \" = \" + s.name());\n}\n// 0 = SPRING\n// 1 = SUMMER\n// 2 = FALL\n// 3 = WINTER\n\nSeason s = Season.valueOf(\"FALL\");   // Season.FALL\n```\n\nThe default `toString()` returns the same value as `name()`, so `System.out.println(Season.SUMMER)` prints `SUMMER`.\n\n> [!warn] Never hardwire `ordinal()` into logic or persisted data! If you reorder the constants, every index shifts. If you need a value, add it as a field on the enum (next level).\n\n> [!note] `valueOf` is case-sensitive: `Season.valueOf(\"summer\")` throws an exception."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l61-mcq-why",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "int enum deseni yerine enum kullanmanın temel avantajı nedir?", "en": "What is the core advantage of using an enum instead of the int enum pattern?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Programı daha hızlı çalıştırır", "en": "It makes the program run faster" } },
+        { "id": "b", "text": { "tr": "Derleme anında tip güvenliği sağlar", "en": "It provides compile-time type safety" } },
+        { "id": "c", "text": { "tr": "Bellekten daha az yer kaplar", "en": "It uses less memory" } },
+        { "id": "d", "text": { "tr": "Sabitleri otomatik olarak alfabetik sıralar", "en": "It sorts the constants alphabetically" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Enum kullandığında derleyici yanlış tipte bir değer geçirmeni engeller; ayrıca anlamlı isimler ve toString elde edersin. int sabitleri sadece sayıdır ve hiçbir tip kontrolü yapmaz.", "en": "With an enum the compiler stops you from passing a value of the wrong type; you also get meaningful names and toString. int constants are just numbers with no type checking." }
+    },
+    {
+      "id": "l61-predict-values",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    enum Suit { HEARTS, DIAMONDS, CLUBS, SPADES }\n\n    public static void main(String[] args) {\n        Suit s = Suit.CLUBS;\n        System.out.println(s);\n        System.out.println(s.name());\n        System.out.println(s.ordinal());\n        System.out.println(Suit.values().length);\n    }\n}\n",
+      "expected": "CLUBS\nCLUBS\n2\n4",
+      "explanation": { "tr": "println(s) varsayılan toString'i çağırır ve name() ile aynı olan CLUBS'ı yazar. name() de CLUBS verir. ordinal() bildirim indeksidir: HEARTS=0, DIAMONDS=1, CLUBS=2. values() dört sabitlik bir dizi döndürür, yani length 4'tür.", "en": "println(s) calls the default toString, which equals name(), printing CLUBS. name() also gives CLUBS. ordinal() is the declaration index: HEARTS=0, DIAMONDS=1, CLUBS=2. values() returns an array of the four constants, so length is 4." }
+    },
+    {
+      "id": "l61-fill-define",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Üç sabitli bir enum tanımını ve isimden bir sabit elde etmeyi tamamla.", "en": "Complete an enum declaration with three constants and look up a constant by name." },
+      "code": "public {{0}} Direction { NORTH, EAST, SOUTH }\n\nDirection d = Direction.{{1}}(\"EAST\");",
+      "blanks": [
+        { "accepted": ["enum"], "width": 8 },
+        { "accepted": ["valueOf"], "width": 10 }
+      ],
+      "hint": { "tr": "Anahtar kelime class değil, sabit tip içindir. İsimden sabite çeviren statik metodun adı ne?", "en": "The keyword is not class but the one for a constant type. What static method turns a name into a constant?" },
+      "explanation": { "tr": "Bir sabit tipi enum anahtar kelimesiyle tanımlanır. valueOf(\"EAST\"), ismi tam eşleşen sabiti döndürür (eşleşme yoksa IllegalArgumentException fırlatır).", "en": "A constant type is declared with the enum keyword. valueOf(\"EAST\") returns the constant whose name matches exactly (it throws IllegalArgumentException if there is no match)." }
+    },
+    {
+      "id": "l61-fixbug-compare",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod, bir enum sabitini güvenli ve deyimsel (idiomatic) şekilde karşılaştırmıyor. Hangi düzeltme en doğrudur?", "en": "This code does not compare an enum constant in a safe, idiomatic way. Which fix is most correct?" },
+      "code": "Season s = getSeason();\nif (s.ordinal() == 3) {\n    System.out.println(\"Winter is here\");\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "if (s == Season.WINTER) {", "en": "if (s == Season.WINTER) {" } },
+        { "id": "b", "text": { "tr": "if (s.name() == \"WINTER\") {", "en": "if (s.name() == \"WINTER\") {" } },
+        { "id": "c", "text": { "tr": "if (s == 3) {", "en": "if (s == 3) {" } },
+        { "id": "d", "text": { "tr": "if (s.ordinal().equals(3)) {", "en": "if (s.ordinal().equals(3)) {" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Enum sabitleri singleton olduğu için == ile karşılaştırmak hem güvenli hem hızlıdır ve niyeti açıkça gösterir. ordinal() değerine güvenmek kırılgandır: sabitleri yeniden sıralarsan 3 başka bir mevsime kayar. name() bir String'tir ve == yerine equals ile karşılaştırılmalıdır; s == 3 ise derlenmez.", "en": "Because enum constants are singletons, comparing with == is safe, fast and shows intent clearly. Relying on ordinal() is brittle: reordering the constants shifts 3 to a different season. name() is a String and should be compared with equals, not ==; and s == 3 does not even compile." }
+    },
+    {
+      "id": "l61-order-pipeline",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir Level enum'u tanımlayıp tüm sabitlerini yazdıran kodu doğru sıraya koy.", "en": "Order the code that defines a Level enum and prints all of its constants." },
+      "lines": [
+        { "id": "s1", "text": "enum Level { LOW, MEDIUM, HIGH }" },
+        { "id": "s2", "text": "for (Level lv : Level.values()) {" },
+        { "id": "s3", "text": "    System.out.println(lv);" },
+        { "id": "s4", "text": "}" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce enum tipini bildirirsin, sonra values() ile tüm sabitler üzerinde bir for-each döngüsü kurarsın, döngü gövdesinde her sabiti yazdırırsın ve süslü parantezle döngüyü kapatırsın.", "en": "First you declare the enum type, then you open a for-each loop over values(), print each constant in the loop body, and close the loop with the brace." }
+    },
+    {
+      "id": "l61-code-fromcode",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir TrafficLight enum'u (RED, YELLOW, GREEN) tanımla ve verilen bir TrafficLight için bir sonraki ışığı döndüren static next(TrafficLight) metodunu yaz: RED→GREEN, GREEN→YELLOW, YELLOW→RED. values() ve ordinal() kullanabilirsin.", "en": "Define a TrafficLight enum (RED, YELLOW, GREEN) and write a static next(TrafficLight) method returning the next light for a given one: RED→GREEN, GREEN→YELLOW, YELLOW→RED. You may use values() and ordinal()." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public enum TrafficLight { RED, YELLOW, GREEN }\n\n    public static TrafficLight next(TrafficLight light) {\n        // TODO: RED -> GREEN, GREEN -> YELLOW, YELLOW -> RED\n        return light;\n    }\n}\n",
+      "solution": "public class Solution {\n    public enum TrafficLight { RED, YELLOW, GREEN }\n\n    public static TrafficLight next(TrafficLight light) {\n        return switch (light) {\n            case RED -> TrafficLight.GREEN;\n            case GREEN -> TrafficLight.YELLOW;\n            case YELLOW -> TrafficLight.RED;\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void redGoesToGreen() {\n        assertEquals(Solution.TrafficLight.GREEN, Solution.next(Solution.TrafficLight.RED));\n    }\n\n    @Test\n    void greenGoesToYellow() {\n        assertEquals(Solution.TrafficLight.YELLOW, Solution.next(Solution.TrafficLight.GREEN));\n    }\n\n    @Test\n    void yellowGoesToRed() {\n        assertEquals(Solution.TrafficLight.RED, Solution.next(Solution.TrafficLight.YELLOW));\n    }\n\n    @Test\n    void threeStepsReturnToStart() {\n        assertEquals(Solution.TrafficLight.RED,\n            Solution.next(Solution.next(Solution.next(Solution.TrafficLight.RED))));\n    }\n}\n",
+      "hint": { "tr": "Modern bir switch ifadesi (case RED -> ...) her sabit için dönüş değerini temiz şekilde verir. Enum üzerindeki switch'te tip adını yazmana gerek yoktur.", "en": "A modern switch expression (case RED -> ...) cleanly returns a value per constant. In a switch over an enum you do not write the type name." },
+      "explanation": { "tr": "Enum üzerinde bir switch ifadesi her sabiti açıkça eşler ve niyeti netleştirir. switch tüm sabitleri kapsadığı için ayrı bir default gerekmez. Alternatif olarak values() ve ordinal() ile aritmetik yapabilirsin, ancak switch genellikle daha okunaklıdır.", "en": "A switch expression over the enum maps each constant explicitly and makes intent clear. Because the switch covers every constant, no default is needed. Alternatively you could do arithmetic with values() and ordinal(), but a switch is usually more readable." }
+    }
+  ]
+}

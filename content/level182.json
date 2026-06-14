@@ -1,0 +1,115 @@
+{
+  "id": 182,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "synchronized'ın karşılıklı dışlama (mutual exclusion) sağladığını ve hangi kilidi tuttuğunu açıklayabilmek", "en": "Explain how synchronized provides mutual exclusion and which lock it acquires" },
+    { "tr": "synchronized metot ile synchronized blok arasındaki farkı ve ne zaman hangisini seçeceğini bilmek", "en": "Know the difference between a synchronized method and a synchronized block, and when to use each" },
+    { "tr": "Paylaşılan değişebilir veriye erişimi senkronize ederek yarış koşullarını (race conditions) önleyebilmek", "en": "Prevent race conditions by synchronizing access to shared mutable data" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Kilit, Karşılıklı Dışlama Demektir", "en": "A Lock Means Mutual Exclusion" },
+      "body": {
+        "tr": "Bir önceki seviyede `count++` gibi masum görünen bir işlemin aslında **oku → arttır → yaz** şeklinde üç ayrı adım olduğunu ve iki iş parçacığının bu adımları iç içe çalıştırarak güncellemeleri **kaybettiğini** gördük. Çözüm, bu kritik bölgeye aynı anda yalnızca **tek bir** iş parçacığının girmesini garanti etmektir. Buna **karşılıklı dışlama** (mutual exclusion) denir.\n\nJava'da bunun en temel aracı `synchronized` anahtar sözcüğüdür. Her Java nesnesinin görünmez bir **içsel kilidi** (intrinsic lock / monitor) vardır. Bir iş parçacığı `synchronized` bir bölgeye girerken o nesnenin kilidini **edinir**; bölgeden çıkarken kilidi **bırakır**. Kilit başka birindeyse, gelen iş parçacığı kilit serbest kalana kadar **bloke olur**.\n\n```java\nclass Counter {\n    private int count = 0;\n\n    public synchronized void increment() { // this'in kilidini tutar\n        count++;                            // artık bölünmez (atomik) gibi davranır\n    }\n\n    public synchronized int get() {\n        return count;\n    }\n}\n```\n\nÖnemli olan: `increment` ve `get` **aynı kilidi** (`this`) paylaştığı için aynı anda yalnızca biri çalışır. Aynı kilit üzerinden korunmayan bir erişim, senkronizasyonu hükümsüz kılar.\n\n> [!warn] `synchronized`, kilit edinen iş parçacığı için yeniden girilebilirdir (reentrant): kilidi tutan bir iş parçacığı, aynı kilidi tutan başka bir `synchronized` metodu kilitlenmeden çağırabilir.",
+        "en": "In the previous level we saw that a seemingly innocent operation like `count++` is actually three separate steps — **read → add → write** — and that two threads interleaving those steps can **lose** updates. The fix is to guarantee that only **one** thread at a time enters that critical region. This is called **mutual exclusion**.\n\nIn Java the most fundamental tool for this is the `synchronized` keyword. Every Java object has an invisible **intrinsic lock** (a monitor). When a thread enters a `synchronized` region it **acquires** that object's lock; when it leaves the region it **releases** the lock. If the lock is held by someone else, the arriving thread **blocks** until the lock becomes free.\n\n```java\nclass Counter {\n    private int count = 0;\n\n    public synchronized void increment() { // holds this's lock\n        count++;                            // now behaves as if indivisible (atomic)\n    }\n\n    public synchronized int get() {\n        return count;\n    }\n}\n```\n\nThe key point: because `increment` and `get` share the **same lock** (`this`), only one of them runs at a time. An access that is not guarded by that same lock voids the synchronization.\n\n> [!warn] `synchronized` is reentrant for the thread that owns the lock: a thread already holding the lock can call another `synchronized` method guarded by the same lock without deadlocking itself."
+      }
+    },
+    {
+      "heading": { "tr": "Synchronized Metot vs Synchronized Blok", "en": "Synchronized Method vs Synchronized Block" },
+      "body": {
+        "tr": "`synchronized` iki biçimde kullanılır:\n\n**1. Synchronized metot** — kilit, örnek metotlarda `this`, statik metotlarda ise `ClassName.class` nesnesidir.\n\n```java\npublic synchronized void m() { ... }          // this üzerinde kilitlenir\npublic static synchronized void s() { ... }   // Foo.class üzerinde kilitlenir\n```\n\n**2. Synchronized blok** — kilitlenecek nesneyi sen seçersin ve yalnızca gerçekten korunması gereken satırları sararsın:\n\n```java\nprivate final Object lock = new Object();\nprivate int count;\n\nvoid increment() {\n    doSlowUnsharedWork();        // kilit dışında: paralel çalışabilir\n    synchronized (lock) {        // sadece kritik bölge kilitli\n        count++;\n    }\n}\n```\n\nİki neden bloku tercih ettirir:\n\n- **Daha dar kapsam, daha az çekişme.** Yalnızca paylaşılan veriye dokunan satırları korursun; gerisi paralel kalır.\n- **Özel (private) kilit nesnesi.** `this` üzerinde kilitlenirsen, sınıfının dışındaki kod da aynı nesne üzerinde kilitlenip kilidini ele geçirebilir. `private final Object lock` ile bu sızıntıyı kapatırsın.\n\n> [!tip] Kilit nesnesini her zaman `private final` yap ve dışarıya verme. Kamuya açık bir nesne (örn. `this` veya bir `String` sabiti) üzerinde kilitlenmek, üçüncü tarafların senkronizasyon protokolüne müdahale etmesine yol açar.\n\n> [!note] `synchronized`, hem **atomiklik** (kritik bölge bölünmez çalışır) hem de **görünürlük** (kilidi bırakan iş parçacığının yazdıkları, kilidi sonradan alan iş parçacığı tarafından görülür) garantisi verir. Görünürlük, sonraki seviyelerde `volatile` ve happens-before ile derinleşecek.",
+        "en": "`synchronized` is used in two forms:\n\n**1. Synchronized method** — the lock is `this` for instance methods, and the `ClassName.class` object for static methods.\n\n```java\npublic synchronized void m() { ... }          // locks on this\npublic static synchronized void s() { ... }   // locks on Foo.class\n```\n\n**2. Synchronized block** — you choose the object to lock on and wrap only the lines that truly need protection:\n\n```java\nprivate final Object lock = new Object();\nprivate int count;\n\nvoid increment() {\n    doSlowUnsharedWork();        // outside the lock: can run in parallel\n    synchronized (lock) {        // only the critical region is locked\n        count++;\n    }\n}\n```\n\nTwo reasons favor the block form:\n\n- **Narrower scope, less contention.** You guard only the lines that touch shared data; the rest stays parallel.\n- **A private lock object.** If you lock on `this`, code outside your class can also lock on the same object and seize your lock. A `private final Object lock` closes that leak.\n\n> [!tip] Always make the lock object `private final` and never expose it. Locking on a publicly accessible object (e.g. `this` or a `String` constant) lets third parties interfere with your synchronization protocol.\n\n> [!note] `synchronized` guarantees both **atomicity** (the critical region runs indivisibly) and **visibility** (writes made by the thread releasing the lock are seen by the thread that later acquires it). Visibility deepens in later levels with `volatile` and happens-before."
+      }
+    },
+    {
+      "heading": { "tr": "Paylaşılan Değişebilir Veriye Erişimi Senkronize Et", "en": "Synchronize Access to Shared Mutable Data" },
+      "body": {
+        "tr": "En kritik kural: **bir alanı birden çok iş parçacığı paylaşıyor ve en az biri onu değiştiriyorsa, hem yazma hem de okuma aynı kilitle senkronize edilmelidir.** Sadece yazmayı senkronize edip okumayı serbest bırakmak yetmez — senkronize edilmeyen okuma, eski (bayat) bir değer görebilir ya da yarı yazılmış bir değer yakalayabilir.\n\n```java\nclass StoppableTask {\n    private boolean stop = false;\n\n    synchronized void requestStop()  { stop = true; }\n    synchronized boolean shouldStop() { return stop; }\n\n    void run() {\n        while (!shouldStop()) {\n            // ... iş yap ...\n        }\n    }\n}\n```\n\nBurada `boolean` yazmak/okumak donanımda atomik olsa bile, **görünürlük** garantisi olmadan döngüdeki iş parçacığı `stop` değişikliğini hiç görmeyebilir ve sonsuza dek dönebilir. Hem yazıcı hem okuyucu aynı kilidi kullandığı için JVM, değişikliğin görünür olmasını sağlar.\n\n> [!ej 78] *Paylaşılan değişebilir veriye erişimi senkronize et.* Senkronizasyon yalnızca karşılıklı dışlama için değil, aynı zamanda **güvenilir iletişim** içindir: bir iş parçacığının yaptığı değişikliklerin diğerleri tarafından görülebilmesini garanti eder. Hem yazma hem okuma senkronize edilmezse, program rastgele ve yeniden üretilmesi zor şekillerde bozulur. En iyisi: değişebilir durumu iş parçacıkları arasında **hiç paylaşmamak**; paylaşman gerekiyorsa, ona erişen *her* metodu senkronize et.\n\n> [!warn] Senkronizasyon ucuz değildir ama yetersiz senkronizasyon çok daha pahalıdır: hataları sporadik, makineye/yüke bağlı ve hata ayıklaması neredeyse imkânsızdır. \"Çoğu zaman çalışıyor\" eşzamanlılıkta **çalışmıyor** demektir.",
+        "en": "The most critical rule: **if a field is shared by multiple threads and at least one of them mutates it, then both writes and reads must be synchronized on the same lock.** Synchronizing only the write and leaving the read unguarded is not enough — an unsynchronized read can observe a stale value or catch a half-written one.\n\n```java\nclass StoppableTask {\n    private boolean stop = false;\n\n    synchronized void requestStop()  { stop = true; }\n    synchronized boolean shouldStop() { return stop; }\n\n    void run() {\n        while (!shouldStop()) {\n            // ... do work ...\n        }\n    }\n}\n```\n\nEven though reading/writing a `boolean` is atomic in hardware, without a **visibility** guarantee the looping thread might never see the change to `stop` and could spin forever. Because both the writer and the reader use the same lock, the JVM ensures the change becomes visible.\n\n> [!ej 78] *Synchronize access to shared mutable data.* Synchronization is not only for mutual exclusion but also for **reliable communication**: it guarantees that changes made by one thread are visible to others. If you fail to synchronize both writes and reads, the program breaks in random, hard-to-reproduce ways. Best of all is to **not share** mutable state between threads at all; if you must share it, synchronize *every* method that accesses it.\n\n> [!warn] Synchronization is not free, but insufficient synchronization is far more expensive: its bugs are sporadic, machine- and load-dependent, and nearly impossible to debug. \"Works most of the time\" means **broken** in concurrency."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l182-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir örnek metodu `synchronized` yaptığında hangi nesnenin kilidi edinilir?", "en": "When you make an instance method `synchronized`, which object's lock is acquired?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Metodun ilk parametresinin", "en": "The method's first parameter" } },
+        { "id": "b", "text": { "tr": "Metodun çağrıldığı örneğin (this)", "en": "The instance the method is invoked on (this)" } },
+        { "id": "c", "text": { "tr": "ClassName.class nesnesinin", "en": "The ClassName.class object" } },
+        { "id": "d", "text": { "tr": "Her zaman global, tek bir JVM kilidinin", "en": "Always a single, global JVM-wide lock" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Örnek metotlarda kilit `this`'tir; statik metotlarda ise `ClassName.class` nesnesidir. Tek bir global kilit yoktur — her nesnenin kendi içsel kilidi vardır.", "en": "For instance methods the lock is `this`; for static methods it is the `ClassName.class` object. There is no single global lock — every object has its own intrinsic lock." }
+    },
+    {
+      "id": "l182-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki `Counter` neden hâlâ iş parçacığı güvenli (thread-safe) DEĞİLDİR?", "en": "Why is the following `Counter` still NOT thread-safe?" },
+      "code": "class Counter {\n    private int count = 0;\n    public synchronized void increment() { count++; }\n    public int get() { return count; }\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "`increment` senkronize değil", "en": "`increment` is not synchronized" } },
+        { "id": "b", "text": { "tr": "`get` aynı kilitle senkronize edilmediği için bayat bir değer okuyabilir", "en": "`get` is not synchronized on the same lock, so it can read a stale value" } },
+        { "id": "c", "text": { "tr": "`count` alanı `private` olduğu için", "en": "Because the `count` field is `private`" } },
+        { "id": "d", "text": { "tr": "`count++` tek başına zaten atomiktir, sorun yok", "en": "`count++` is already atomic on its own, so there is no problem" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yazma senkronize ama okuma değil. Senkronize edilmeyen `get`, görünürlük garantisi olmadığı için bayat bir değer görebilir. Paylaşılan değişebilir veriye HEM yazma HEM okuma aynı kilitle senkronize edilmelidir (EJ 78).", "en": "The write is synchronized but the read is not. The unsynchronized `get` may observe a stale value because it has no visibility guarantee. Both writes AND reads of shared mutable data must be synchronized on the same lock (EJ 78)." }
+    },
+    {
+      "id": "l182-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "İki iş parçacığı, statik synchronized `inc()` ile sayacı 1000'er kez arttırıp join ile bekliyor. Program ne yazdırır?", "en": "Two threads each call the static synchronized `inc()` 1000 times, then we join them. What does the program print?" },
+      "code": "public class Main {\n    static int count = 0;\n    static synchronized void inc() { count++; }\n\n    public static void main(String[] args) throws InterruptedException {\n        Runnable job = () -> { for (int i = 0; i < 1000; i++) inc(); };\n        Thread t1 = new Thread(job);\n        Thread t2 = new Thread(job);\n        t1.start();\n        t2.start();\n        t1.join();\n        t2.join();\n        System.out.println(count);\n    }\n}\n",
+      "expected": "2000",
+      "hint": { "tr": "synchronized her artışı atomik yapar; join, her iki iş parçacığının da bittiğinden emin olur. Hiç güncelleme kaybolmaz.", "en": "synchronized makes each increment atomic; join ensures both threads finished. No update is lost." },
+      "explanation": { "tr": "`inc()` statik synchronized olduğu için kilit `Main.class`'tır ve her artış karşılıklı dışlama altında çalışır; hiçbir güncelleme kaybolmaz. `join` ana iş parçacığının iki iş parçacığı da bitmeden okumamasını garanti eder. Bu yüzden sonuç her zaman 1000 + 1000 = 2000'dir.", "en": "Because `inc()` is static synchronized, the lock is `Main.class` and each increment runs under mutual exclusion; no update is lost. `join` ensures the main thread does not read until both threads have finished. So the result is always 1000 + 1000 = 2000." }
+    },
+    {
+      "id": "l182-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu sınıf, harici bir koddan kilit çalınmasına açık. Kilit sızıntısını kapatan en iyi düzeltme hangisi?", "en": "This class is exposed to lock stealing by external code. Which fix best closes the lock leak?" },
+      "code": "class Registry {\n    private int size = 0;\n    public void add() {\n        synchronized (this) {   // dışarıdaki kod da this üzerinde kilitlenebilir\n            size++;\n        }\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "synchronized (\"LOCK\") { size++; }", "en": "synchronized (\"LOCK\") { size++; }" } },
+        { "id": "b", "text": { "tr": "private final Object lock = new Object();  ...  synchronized (lock) { size++; }", "en": "private final Object lock = new Object();  ...  synchronized (lock) { size++; }" } },
+        { "id": "c", "text": { "tr": "synchronized (Registry.class) { size++; }", "en": "synchronized (Registry.class) { size++; }" } },
+        { "id": "d", "text": { "tr": "synchronized (Integer.valueOf(size)) { size++; }", "en": "synchronized (Integer.valueOf(size)) { size++; }" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Özel (private) bir `final` kilit nesnesi, dışarıya hiç sızmaz, bu yüzden başka kod onu ele geçiremez. `\"LOCK\"` gibi bir String sabiti havuzda paylaşıldığı için herkese açıktır; `Registry.class` da herkesçe erişilebilir; `Integer.valueOf(size)` ise her çağrıda farklı/önbelleğe bağlı bir nesne döndürerek kilidi anlamsız kılar.", "en": "A private `final` lock object never escapes, so no other code can seize it. A String constant like `\"LOCK\"` is interned and shared, hence public; `Registry.class` is also publicly reachable; and `Integer.valueOf(size)` returns a different/cache-dependent object each call, making the lock meaningless." }
+    },
+    {
+      "id": "l182-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Yalnızca kritik bölgeyi, özel bir kilit nesnesi üzerinde koruyacak şekilde boşlukları doldur.", "en": "Fill the blanks so that only the critical region is guarded on a private lock object." },
+      "code": "private final Object lock = new {{0}}();\nprivate int count;\n\nvoid increment() {\n    {{1}} (lock) {\n        count++;\n    }\n}",
+      "blanks": [
+        { "accepted": ["Object"], "width": 8 },
+        { "accepted": ["synchronized"], "width": 14 }
+      ],
+      "hint": { "tr": "Kilit için sade bir `Object` örneği yeterlidir; bloğu başlatan anahtar sözcük kritik bölgeyi sarar.", "en": "A plain `Object` instance is enough for a lock; the keyword that opens the block wraps the critical region." },
+      "explanation": { "tr": "`new Object()` özel kilit nesnesini oluşturur; `synchronized (lock) { ... }` yalnızca paylaşılan veriye dokunan satırı karşılıklı dışlama altına alır.", "en": "`new Object()` creates the private lock object; `synchronized (lock) { ... }` puts only the line touching shared data under mutual exclusion." }
+    },
+    {
+      "id": "l182-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İş parçacığı güvenli bir sayaç yaz. `increment()` her çağrıda sayacı 1 arttırmalı, `get()` güncel değeri döndürmeli. Birden çok iş parçacığı aynı anda `increment()` çağırsa bile hiçbir güncelleme kaybolmamalı.", "en": "Write a thread-safe counter. `increment()` must add 1 each call, and `get()` must return the current value. Even when multiple threads call `increment()` concurrently, no update may be lost." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    private int count = 0;\n\n    // TODO: increment() ve get()'i iş parçacığı güvenli yap\n    public void increment() {\n        count++;\n    }\n\n    public int get() {\n        return count;\n    }\n}\n",
+      "solution": "public class Solution {\n    private int count = 0;\n\n    public synchronized void increment() {\n        count++;\n    }\n\n    public synchronized int get() {\n        return count;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void startsAtZero() {\n        assertEquals(0, new Solution().get());\n    }\n\n    @Test\n    void countsCorrectlyUnderContention() throws InterruptedException {\n        Solution counter = new Solution();\n        Runnable job = () -> { for (int i = 0; i < 10000; i++) counter.increment(); };\n        Thread t1 = new Thread(job);\n        Thread t2 = new Thread(job);\n        Thread t3 = new Thread(job);\n        t1.start(); t2.start(); t3.start();\n        t1.join(); t2.join(); t3.join();\n        assertEquals(30000, counter.get());\n    }\n}\n",
+      "hint": { "tr": "Hem yazma (`increment`) hem okuma (`get`) aynı kilitle korunmalı. En basiti her iki metodu da `synchronized` yapmaktır (kilit `this` olur).", "en": "Both the write (`increment`) and the read (`get`) must be guarded by the same lock. The simplest way is to make both methods `synchronized` (the lock becomes `this`)." },
+      "explanation": { "tr": "Her iki metodu da `synchronized` yapmak, ikisini de `this` kilidi altına alır. Böylece artışlar karşılıklı dışlama altında atomik çalışır ve `get` her zaman görünür, güncel değeri okur. Yalnızca `increment`'i senkronize etmek görünürlük garantisi vermediği için yeterli olmazdı (EJ 78).", "en": "Making both methods `synchronized` puts both under the `this` lock. Increments then run atomically under mutual exclusion, and `get` always reads a visible, up-to-date value. Synchronizing only `increment` would not suffice because it gives no visibility guarantee (EJ 78)." }
+    }
+  ]
+}

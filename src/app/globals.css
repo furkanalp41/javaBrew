@@ -1,0 +1,288 @@
+@import "tailwindcss";
+
+/*
+  JavaBrew — "espresso" coffee theme.
+  Warm dark roast by default; the whole product lives in dark mode.
+*/
+:root {
+  --background: #1a100c; /* deep espresso */
+  --background-2: #21140e; /* page gradient stop */
+  --surface: #271811; /* panels */
+  --surface-2: #32211a; /* raised cards */
+  --surface-3: #3d281e; /* hover */
+  --border: #4a3327; /* roasted border */
+  --border-strong: #5e4334;
+  --foreground: #f5ead9; /* crema text */
+  --muted: #c8b29c; /* muted crema */
+  --subtle: #9a8470; /* low-emphasis */
+  --primary: #d98a2b; /* caramel / amber */
+  --primary-hover: #e8a13f;
+  --primary-foreground: #1a100c;
+  --accent: #e9b974; /* latte foam */
+  --bean: #8bc34a; /* XP green bean */
+  --bean-foreground: #16210a;
+  --info: #6fb6d6;
+  --danger: #e5564a;
+  --danger-foreground: #2a0d0a;
+  --ring: #d98a2b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-background-2: var(--background-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-bean: var(--bean);
+  --color-bean-foreground: var(--bean-foreground);
+  --color-info: var(--info);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "JetBrains Mono",
+    "Fira Code", monospace;
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(
+      1100px 600px at 78% -8%,
+      rgba(217, 138, 43, 0.14),
+      transparent 60%
+    ),
+    radial-gradient(
+      900px 500px at 8% 4%,
+      rgba(233, 185, 116, 0.08),
+      transparent 55%
+    ),
+    linear-gradient(180deg, var(--background-2), var(--background) 40%);
+  background-attachment: fixed;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom scrollbar — roasted */
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: 9999px;
+  border: 2px solid var(--background);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* Selection */
+::selection {
+  background: rgba(217, 138, 43, 0.32);
+  color: var(--foreground);
+}
+
+@layer utilities {
+  .text-gradient-coffee {
+    background: linear-gradient(92deg, var(--accent), var(--primary) 60%, #b86f1f);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .card-coffee {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent),
+      var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xl);
+  }
+  .ring-focus {
+    outline: none;
+  }
+  .ring-focus:focus-visible {
+    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
+  }
+  /* rising steam animation for the hero mug */
+  @keyframes steam {
+    0% {
+      opacity: 0;
+      transform: translateY(6px) scaleX(0.9);
+    }
+    40% {
+      opacity: 0.7;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-22px) scaleX(1.25);
+    }
+  }
+  .animate-steam {
+    animation: steam 3.2s ease-in-out infinite;
+  }
+}
+
+/* Markdown / prose tuning for lessons */
+.prose-coffee {
+  color: var(--foreground);
+  line-height: 1.75;
+}
+.prose-coffee h1,
+.prose-coffee h2,
+.prose-coffee h3 {
+  color: var(--foreground);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 1.6em 0 0.6em;
+}
+.prose-coffee h2 {
+  font-size: 1.4rem;
+}
+.prose-coffee h3 {
+  font-size: 1.15rem;
+}
+.prose-coffee p {
+  margin: 0.85em 0;
+}
+.prose-coffee ul,
+.prose-coffee ol {
+  margin: 0.7em 0;
+  padding-left: 1.4em;
+}
+.prose-coffee ul {
+  list-style: disc;
+}
+.prose-coffee ol {
+  list-style: decimal;
+}
+.prose-coffee li {
+  margin: 0.3em 0;
+}
+.prose-coffee a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose-coffee strong {
+  color: var(--accent);
+  font-weight: 700;
+}
+.prose-coffee blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 1em;
+  margin: 1em 0;
+  color: var(--muted);
+}
+.prose-coffee table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 0.92rem;
+}
+.prose-coffee th,
+.prose-coffee td {
+  border: 1px solid var(--border);
+  padding: 0.5em 0.75em;
+  text-align: left;
+}
+.prose-coffee th {
+  background: var(--surface-2);
+}
+/* inline code (block code is rendered by Shiki with its own styling) */
+.prose-coffee :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 0.4em;
+  padding: 0.1em 0.4em;
+  color: var(--accent);
+}
+.prose-coffee pre {
+  margin: 1em 0;
+  border-radius: 0.9rem;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+.prose-coffee pre code {
+  font-family: var(--font-mono);
+  display: block;
+  padding: 1rem 1.1rem;
+}
+.prose-coffee pre.shiki {
+  background: #1b1310 !important;
+}
+
+/* Callouts: > [!tip] / [!warn] / [!note] / [!ej N] */
+.prose-coffee .callout {
+  margin: 1.1em 0;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  padding: 0.75rem 1rem;
+  background: var(--surface-2);
+}
+.prose-coffee .callout > p {
+  margin: 0.25em 0;
+}
+.prose-coffee .callout::before {
+  font-weight: 800;
+  display: block;
+  margin-bottom: 0.3em;
+}
+.prose-coffee .callout-tip {
+  border-left-color: var(--bean);
+}
+.prose-coffee .callout-tip::before {
+  content: "☕ İpucu / Tip";
+  color: var(--bean);
+}
+.prose-coffee .callout-warn {
+  border-left-color: var(--danger);
+  background: rgba(229, 86, 74, 0.08);
+}
+.prose-coffee .callout-warn::before {
+  content: "⚠ Dikkat / Warning";
+  color: var(--danger);
+}
+.prose-coffee .callout-note {
+  border-left-color: var(--info);
+}
+.prose-coffee .callout-note::before {
+  content: "ℹ Not / Note";
+  color: var(--info);
+}
+.prose-coffee .callout-ej {
+  border-left-color: var(--primary);
+  background: rgba(217, 138, 43, 0.08);
+}
+.prose-coffee .callout-ej::before {
+  content: "📘 Effective Java · Item " attr(data-ej);
+  color: var(--accent);
+}

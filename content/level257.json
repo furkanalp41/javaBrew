@@ -1,0 +1,113 @@
+{
+  "id": 257,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Files.list, Files.walk ve Files.find arasındaki farkı bilmek ve doğru olanı seçebilmek", "en": "Know the difference between Files.list, Files.walk and Files.find and pick the right one" },
+    { "tr": "Bu metotların döndürdüğü Stream<Path>'i try-with-resources ile güvenle kapatabilmek", "en": "Safely close the Stream<Path> these methods return using try-with-resources" },
+    { "tr": "Derinlik sınırı, lazy filtreleme ve FileVisitor ile bir dizin ağacını gezebilmek", "en": "Walk a directory tree with a depth limit, lazy filtering and a FileVisitor" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Üç Kapı: list, walk, find", "en": "Three Doors: list, walk, find" },
+      "body": {
+        "tr": "Bir dizinin içeriğini gezmek için `java.nio.file.Files` sınıfı üç tane tembel (lazy) akış metodu sunar. Üçü de `Stream<Path>` döndürür ama kapsamları farklıdır:\n\n| Metot | Kapsam | Derinlik |\n|---|---|---|\n| `Files.list(dir)` | Yalnızca **doğrudan** çocuklar | 1 seviye |\n| `Files.walk(dir)` | Tüm ağaç (kökün kendisi dâhil) | Sınırsız ya da verilen `maxDepth` |\n| `Files.find(dir, depth, matcher)` | Tüm ağaç + bir `BiPredicate` filtresi | Verilen `maxDepth` |\n\n`Files.list` sığ (shallow) bir tarama yapar: sadece o klasörün içindeki dosya ve alt klasörleri verir, içlerine girmez. `Files.walk` ise derinlemesine (recursive) gider; ilk öğe her zaman kökün kendisidir.\n\n```java\nPath dir = Path.of(\"src\");\n\n// 1) Sadece doğrudan çocuklar\ntry (Stream<Path> s = Files.list(dir)) {\n    s.forEach(System.out::println);\n}\n\n// 2) Tüm ağaç, kök dâhil\ntry (Stream<Path> s = Files.walk(dir)) {\n    s.filter(Files::isRegularFile).forEach(System.out::println);\n}\n\n// 3) Tüm ağaç + filtre (path + attributes birlikte)\ntry (Stream<Path> s = Files.find(dir, Integer.MAX_VALUE,\n        (p, attr) -> attr.isRegularFile() && p.toString().endsWith(\".java\"))) {\n    s.forEach(System.out::println);\n}\n```\n\n`Files.find`, `Files.walk(...).filter(...)`'a benzer ama önemli bir avantajı vardır: `BiPredicate<Path, BasicFileAttributes>` aldığı için her dosyanın özniteliklerine (boyut, tür, zaman) **ekstra bir disk çağrısı yapmadan** erişebilirsin; attribute'lar zaten okunmuştur.\n\n> [!tip] `find` ile dosya türünü kontrol etmek için `attr.isRegularFile()` kullan; `p.toString().endsWith(...)` yalnızca isim/uzantı içindir.",
+        "en": "To traverse a directory the `java.nio.file.Files` class offers three lazy stream methods. All three return a `Stream<Path>`, but their scope differs:\n\n| Method | Scope | Depth |\n|---|---|---|\n| `Files.list(dir)` | Only the **direct** children | 1 level |\n| `Files.walk(dir)` | The whole tree (including the root itself) | Unbounded or a given `maxDepth` |\n| `Files.find(dir, depth, matcher)` | The whole tree + a `BiPredicate` filter | A given `maxDepth` |\n\n`Files.list` does a shallow scan: it yields only the files and subfolders inside that folder, without descending into them. `Files.walk` goes recursively deep; its first element is always the root itself.\n\n```java\nPath dir = Path.of(\"src\");\n\n// 1) Direct children only\ntry (Stream<Path> s = Files.list(dir)) {\n    s.forEach(System.out::println);\n}\n\n// 2) The whole tree, root included\ntry (Stream<Path> s = Files.walk(dir)) {\n    s.filter(Files::isRegularFile).forEach(System.out::println);\n}\n\n// 3) The whole tree + a filter (path + attributes together)\ntry (Stream<Path> s = Files.find(dir, Integer.MAX_VALUE,\n        (p, attr) -> attr.isRegularFile() && p.toString().endsWith(\".java\"))) {\n    s.forEach(System.out::println);\n}\n```\n\n`Files.find` is similar to `Files.walk(...).filter(...)` but has a key advantage: because it takes a `BiPredicate<Path, BasicFileAttributes>`, you can read each file's attributes (size, type, time) **without an extra disk call** — the attributes have already been fetched.\n\n> [!tip] Use `attr.isRegularFile()` to check the file type in `find`; `p.toString().endsWith(...)` is only for the name/extension."
+      }
+    },
+    {
+      "heading": { "tr": "Akışı Mutlaka Kapat: try-with-resources", "en": "Always Close the Stream: try-with-resources" },
+      "body": {
+        "tr": "Bu üç metodun döndürdüğü `Stream<Path>`, sıradan bir collection akışı değildir: altta açık bir dizin tanıtıcısı (directory handle / file descriptor) tutar. Bu yüzden `Stream` arayüzü `AutoCloseable`'ı genişletir ve bu akışları **mutlaka kapatman** gerekir; aksi halde işletim sistemi kaynaklarını sızdırırsın.\n\nÇözüm her zaman **try-with-resources**'tır:\n\n```java\ntry (Stream<Path> paths = Files.walk(root)) {\n    long count = paths.filter(Files::isRegularFile).count();\n    System.out.println(count);\n} // <- akış burada otomatik kapanır\n```\n\nÇoğu sıradan Stream (`list.stream()` gibi) kapatılmasa da sorun olmaz; ama `Files.walk/list/find` akışlarını kapatmamak gerçek bir kaynak sızıntısıdır.\n\n> [!warn] `Files.walk(root).forEach(...)` şeklinde akışı bir değişkene almadan zincirleme yazarsan onu kapatamazsın ve dizin tanıtıcısı sızar. Her zaman try-with-resources kullan.\n\nAyrıca bu metotlar **kontrollü (checked) `IOException`** fırlatır; akış oluşturulurken dizin okunamazsa hata gelir. Lambda içinde I/O yaparsan (örn. `Files.size(p)`) yine checked exception ile uğraşman gerekir; bu yüzden mümkünse `Files.find`'ın attribute'larını kullan.",
+        "en": "The `Stream<Path>` returned by these three methods is not an ordinary collection stream: it holds an open directory handle (file descriptor) underneath. That is why the `Stream` interface extends `AutoCloseable`, and you **must close** these streams — otherwise you leak operating-system resources.\n\nThe answer is always **try-with-resources**:\n\n```java\ntry (Stream<Path> paths = Files.walk(root)) {\n    long count = paths.filter(Files::isRegularFile).count();\n    System.out.println(count);\n} // <- the stream closes automatically here\n```\n\nMost ordinary streams (like `list.stream()`) are fine if left unclosed; but failing to close a `Files.walk/list/find` stream is a real resource leak.\n\n> [!warn] If you chain `Files.walk(root).forEach(...)` without assigning the stream to a variable, you cannot close it and the directory handle leaks. Always use try-with-resources.\n\nThese methods also throw a **checked `IOException`**: an error surfaces when the stream is created if the directory cannot be read. If you do I/O inside the lambda (e.g. `Files.size(p)`) you must again deal with checked exceptions, which is another reason to prefer the attributes that `Files.find` gives you."
+      }
+    },
+    {
+      "heading": { "tr": "Derinlik, Sıra ve FileVisitor", "en": "Depth, Order and FileVisitor" },
+      "body": {
+        "tr": "`Files.walk` ve `Files.find` ikinci/ilk argüman olarak bir **`maxDepth`** alır. `maxDepth = 0` sadece kökü; `1` kök + doğrudan çocukları; `Integer.MAX_VALUE` ise pratikte sınırsız derinliği verir. Yani `Files.walk(dir, 1)`, `Files.list(dir)` artı kökün kendisine yaklaşık eşittir.\n\n`Files.walk` ağacı **derinlik öncelikli (depth-first)** dolaşır: bir öğe ziyaret edilmeden önce ataları ziyaret edilir (pre-order). Ancak aynı dizindeki kardeşlerin **sırası tanımlı değildir** — dosya sistemine bağlıdır. Belirli bir sıra istiyorsan akışı kendin `sorted()` ile sıralamalısın.\n\n```java\ntry (Stream<Path> s = Files.walk(dir, 2)) {   // en fazla 2 seviye derin\n    s.sorted().forEach(System.out::println);  // deterministik sıra\n}\n```\n\nDaha fazla denetim için (örn. her dizine girerken/çıkarken iş yapmak, ya da bir dizini atlamak) düşük seviyeli **`Files.walkFileTree`** ve `FileVisitor`/`SimpleFileVisitor` API'sini kullan:\n\n```java\nFiles.walkFileTree(root, new SimpleFileVisitor<>() {\n    @Override\n    public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {\n        System.out.println(\"file: \" + file);\n        return FileVisitResult.CONTINUE;\n    }\n    @Override\n    public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {\n        if (dir.getFileName().toString().equals(\".git\")) {\n            return FileVisitResult.SKIP_SUBTREE;   // bu dalı atla\n        }\n        return FileVisitResult.CONTINUE;\n    }\n});\n```\n\n`FileVisitResult` ile akışı yönlendirebilirsin: `CONTINUE`, `SKIP_SUBTREE` (alt ağacı atla), `SKIP_SIBLINGS`, `TERMINATE`. Bir ağacı silmek gibi işlemler için (önce çocuklar, sonra dizin) `postVisitDirectory`'yi de kullanırsın.\n\n> [!note] `Files.walk` varsayılan olarak sembolik bağlantıları **takip etmez**. Takip etmek istiyorsan `FileVisitOption.FOLLOW_LINKS` ver — ama döngüsel bağlantılar `FileSystemLoopException`'a yol açabilir.",
+        "en": "`Files.walk` and `Files.find` take a **`maxDepth`** as the second/last argument. `maxDepth = 0` yields only the root; `1` the root plus its direct children; `Integer.MAX_VALUE` is practically unbounded depth. So `Files.walk(dir, 1)` is roughly `Files.list(dir)` plus the root itself.\n\n`Files.walk` traverses the tree **depth-first**: an element's ancestors are visited before it (pre-order). However, the **order of siblings** within the same directory **is not defined** — it depends on the file system. If you want a specific order, sort the stream yourself with `sorted()`.\n\n```java\ntry (Stream<Path> s = Files.walk(dir, 2)) {   // at most 2 levels deep\n    s.sorted().forEach(System.out::println);  // deterministic order\n}\n```\n\nFor more control (e.g. doing work when entering/leaving each directory, or skipping a directory) use the lower-level **`Files.walkFileTree`** and the `FileVisitor`/`SimpleFileVisitor` API:\n\n```java\nFiles.walkFileTree(root, new SimpleFileVisitor<>() {\n    @Override\n    public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {\n        System.out.println(\"file: \" + file);\n        return FileVisitResult.CONTINUE;\n    }\n    @Override\n    public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {\n        if (dir.getFileName().toString().equals(\".git\")) {\n            return FileVisitResult.SKIP_SUBTREE;   // skip this branch\n        }\n        return FileVisitResult.CONTINUE;\n    }\n});\n```\n\nWith `FileVisitResult` you steer the traversal: `CONTINUE`, `SKIP_SUBTREE` (skip the subtree), `SKIP_SIBLINGS`, `TERMINATE`. For operations like deleting a tree (children first, directory last) you also use `postVisitDirectory`.\n\n> [!note] `Files.walk` does **not** follow symbolic links by default. To follow them pass `FileVisitOption.FOLLOW_LINKS` — but cyclic links can cause a `FileSystemLoopException`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l257-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir dizinin SADECE doğrudan çocuklarını (alt klasörlerin içine girmeden) almak için hangisini kullanırsın?", "en": "Which one do you use to get ONLY the direct children of a directory (without descending into subfolders)?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Files.list(dir)", "en": "Files.list(dir)" } },
+        { "id": "b", "text": { "tr": "Files.walk(dir)", "en": "Files.walk(dir)" } },
+        { "id": "c", "text": { "tr": "Files.find(dir, Integer.MAX_VALUE, m)", "en": "Files.find(dir, Integer.MAX_VALUE, m)" } },
+        { "id": "d", "text": { "tr": "Files.readAllLines(dir)", "en": "Files.readAllLines(dir)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Files.list sığ bir taramadır: yalnızca o dizinin doğrudan çocuklarını verir. walk/find ise tüm ağaca iner. Files.readAllLines bir dosyanın satırlarını okur, dizin için değildir.", "en": "Files.list is a shallow scan: it yields only the directory's direct children. walk/find descend into the whole tree. Files.readAllLines reads a file's lines, not a directory." }
+    },
+    {
+      "id": "l257-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod bir dizin tanıtıcısı (resource) sızdırıyor. Doğru düzeltmeyi seç.", "en": "This code leaks a directory handle (resource). Pick the correct fix." },
+      "code": "long count = Files.walk(root)\n        .filter(Files::isRegularFile)\n        .count();\nSystem.out.println(count);",
+      "options": [
+        { "id": "a", "text": { "tr": "long count;\ntry (Stream<Path> s = Files.walk(root)) {\n    count = s.filter(Files::isRegularFile).count();\n}\nSystem.out.println(count);", "en": "long count;\ntry (Stream<Path> s = Files.walk(root)) {\n    count = s.filter(Files::isRegularFile).count();\n}\nSystem.out.println(count);" } },
+        { "id": "b", "text": { "tr": "long count = Files.walk(root)\n        .filter(Files::isRegularFile)\n        .count()\n        .close();\nSystem.out.println(count);", "en": "long count = Files.walk(root)\n        .filter(Files::isRegularFile)\n        .count()\n        .close();\nSystem.out.println(count);" } },
+        { "id": "c", "text": { "tr": "long count = Files.list(root)\n        .filter(Files::isRegularFile)\n        .count();\nSystem.out.println(count);", "en": "long count = Files.list(root)\n        .filter(Files::isRegularFile)\n        .count();\nSystem.out.println(count);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Files.walk açık bir dizin tanıtıcısı tutan bir Stream döndürür; bunu try-with-resources içinde kapatmalısın. (b) derlenmez çünkü count() bir long döndürür, .close() çağrılamaz; (c) hem ağaca inmez hem de hâlâ kapatılmıyor.", "en": "Files.walk returns a Stream holding an open directory handle; you must close it with try-with-resources. (b) does not compile because count() returns a long, you cannot call .close() on it; (c) neither descends the tree nor is it closed." }
+    },
+    {
+      "id": "l257-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Çıktı deterministik olsun diye sonuçlar sıralanıyor.)", "en": "What does this program print? (Results are sorted so the output is deterministic.)" },
+      "code": "import java.nio.file.*;\nimport java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Path root = Files.createTempDirectory(\"jb\");\n        Files.createDirectories(root.resolve(\"docs\"));\n        Files.writeString(root.resolve(\"notes.txt\"), \"a\");\n        Files.writeString(root.resolve(\"todo.md\"), \"b\");\n        Files.writeString(root.resolve(\"docs/guide.txt\"), \"c\");\n\n        try (Stream<Path> s = Files.list(root)) {\n            List<String> names = s.map(p -> p.getFileName().toString())\n                                  .sorted()\n                                  .collect(Collectors.toList());\n            System.out.println(\"list=\" + names);\n        }\n        try (Stream<Path> s = Files.walk(root)) {\n            long files = s.filter(Files::isRegularFile).count();\n            System.out.println(\"walkFiles=\" + files);\n        }\n        try (Stream<Path> s = Files.find(root, Integer.MAX_VALUE,\n                (p, attr) -> attr.isRegularFile() && p.toString().endsWith(\".txt\"))) {\n            System.out.println(\"txt=\" + s.count());\n        }\n    }\n}",
+      "expected": "list=[docs, notes.txt, todo.md]\nwalkFiles=3\ntxt=2",
+      "explanation": { "tr": "Files.list yalnızca doğrudan çocukları verir: docs (klasör), notes.txt, todo.md → sıralanınca [docs, notes.txt, todo.md]. Files.walk tüm ağaçtaki normal dosyaları sayar: notes.txt, todo.md, docs/guide.txt = 3. Files.find ise .txt ile biten normal dosyaları sayar: notes.txt ve docs/guide.txt = 2.", "en": "Files.list yields only the direct children: docs (folder), notes.txt, todo.md → sorted to [docs, notes.txt, todo.md]. Files.walk counts the regular files in the whole tree: notes.txt, todo.md, docs/guide.txt = 3. Files.find counts the regular files ending in .txt: notes.txt and docs/guide.txt = 2." }
+    },
+    {
+      "id": "l257-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir dizin ağacındaki tüm normal dosyaları, akışı güvenle kapatarak sayan kodu tamamla.", "en": "Complete the code that counts all regular files in a directory tree while safely closing the stream." },
+      "code": "try ({{0}}<Path> s = Files.{{1}}(root)) {\n    long n = s.filter(Files::{{2}}).count();\n    System.out.println(n);\n}",
+      "blanks": [
+        { "accepted": ["Stream"], "width": 8 },
+        { "accepted": ["walk"], "width": 6 },
+        { "accepted": ["isRegularFile"], "width": 16 }
+      ],
+      "hint": { "tr": "Tembel akış tipi Stream'dir; tüm ağaca inen metot walk; normal dosya kontrolü isRegularFile.", "en": "The lazy stream type is Stream; the method that descends the whole tree is walk; the regular-file check is isRegularFile." },
+      "explanation": { "tr": "Files.walk bir Stream<Path> döndürür ve try-with-resources içinde kapatılır; Files::isRegularFile metot referansıyla yalnızca normal dosyalar filtrelenir.", "en": "Files.walk returns a Stream<Path> closed by try-with-resources; the Files::isRegularFile method reference filters down to regular files only." }
+    },
+    {
+      "id": "l257-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir dizindeki .log uzantılı tüm dosyaları, akışı düzgün kapatarak listeleyen kodu doğru sıraya koy.", "en": "Order the code that lists all .log files in a tree while properly closing the stream." },
+      "lines": [
+        { "id": "a", "text": "try (Stream<Path> s = Files.walk(root)) {" },
+        { "id": "b", "text": "    s.filter(p -> p.toString().endsWith(\".log\"))" },
+        { "id": "c", "text": "     .forEach(System.out::println);" },
+        { "id": "d", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Önce try-with-resources içinde walk akışı açılır, sonra .log dosyaları filtrelenir, forEach ile yazdırılır ve blok kapanınca akış otomatik kapanır.", "en": "First the walk stream is opened in try-with-resources, then .log files are filtered, printed with forEach, and the stream closes automatically when the block ends." }
+    },
+    {
+      "id": "l257-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "countByExtension(root, ext) metodunu yaz: verilen kök dizinin TÜM ağacında, uzantısı ext olan (örn. \"txt\") normal dosyaların sayısını döndürsün. Akışı try-with-resources ile kapatmayı unutma. Yalnızca \".\" + ext ile biten dosyalar sayılmalı.", "en": "Write countByExtension(root, ext): return the count of regular files in the WHOLE tree under root whose extension is ext (e.g. \"txt\"). Close the stream with try-with-resources. Only files ending in \".\" + ext should count." },
+      "entryClass": "Solution",
+      "starter": "import java.io.IOException;\nimport java.nio.file.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    public static long countByExtension(Path root, String ext) throws IOException {\n        // TODO: walk the tree, keep regular files ending in \".\" + ext, count them\n        return 0;\n    }\n}\n",
+      "solution": "import java.io.IOException;\nimport java.nio.file.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    public static long countByExtension(Path root, String ext) throws IOException {\n        String suffix = \".\" + ext;\n        try (Stream<Path> s = Files.walk(root)) {\n            return s.filter(Files::isRegularFile)\n                    .filter(p -> p.getFileName().toString().endsWith(suffix))\n                    .count();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.*;\nimport java.io.IOException;\nimport java.nio.file.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsAcrossWholeTree() throws IOException {\n        Path root = Files.createTempDirectory(\"jbtest\");\n        Files.createDirectories(root.resolve(\"sub/deep\"));\n        Files.writeString(root.resolve(\"a.txt\"), \"1\");\n        Files.writeString(root.resolve(\"b.txt\"), \"2\");\n        Files.writeString(root.resolve(\"c.md\"), \"3\");\n        Files.writeString(root.resolve(\"sub/d.txt\"), \"4\");\n        Files.writeString(root.resolve(\"sub/deep/e.txt\"), \"5\");\n        Files.writeString(root.resolve(\"sub/deep/f.log\"), \"6\");\n\n        assertEquals(4, Solution.countByExtension(root, \"txt\"));\n        assertEquals(1, Solution.countByExtension(root, \"md\"));\n        assertEquals(1, Solution.countByExtension(root, \"log\"));\n        assertEquals(0, Solution.countByExtension(root, \"json\"));\n    }\n\n    @Test\n    void emptyDirReturnsZero() throws IOException {\n        Path root = Files.createTempDirectory(\"jbempty\");\n        assertEquals(0, Solution.countByExtension(root, \"txt\"));\n    }\n}\n",
+      "hint": { "tr": "Files.walk(root) ile ağaca in, Files::isRegularFile ile normal dosyaları süz, sonra getFileName().toString().endsWith(\".\" + ext) ile uzantıyı kontrol et ve count() ile say.", "en": "Descend with Files.walk(root), filter regular files via Files::isRegularFile, then check the extension with getFileName().toString().endsWith(\".\" + ext) and count()." },
+      "explanation": { "tr": "Files.walk tüm ağacı verir; try-with-resources akışı kapatır. Önce Files::isRegularFile ile dizinleri eleriz, sonra dosya adının \".\" + ext ile bitip bitmediğine bakar ve count() ile sayarız.", "en": "Files.walk yields the whole tree; try-with-resources closes the stream. We drop directories with Files::isRegularFile, then check whether the file name ends in \".\" + ext, and count() them." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 173,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "NullPointerException'ın gerçekte ne anlama geldiğini ve hangi işlemlerin onu fırlattığını anlamak", "en": "Understand what a NullPointerException really means and which operations throw it" },
+    { "tr": "Java 14+ Yardımcı NPE Mesajları (Helpful NullPointerExceptions) ile suçlu değişkeni okumak", "en": "Read the culprit variable using Java 14+ Helpful NullPointerExceptions" },
+    { "tr": "Objects.requireNonNull ve null güvenli kalıplarla NPE'yi erkenden önlemek", "en": "Prevent NPE early with Objects.requireNonNull and null-safe patterns" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "NPE Tam Olarak Nedir?", "en": "What Exactly Is an NPE?" },
+      "body": {
+        "tr": "`NullPointerException` (kısaca **NPE**), `null` olan bir referans üzerinde **bir nesne gerektiren** bir işlem yapmaya çalıştığında fırlatılan, denetlenmeyen (unchecked) bir istisnadır. `null`, \"hiçbir nesneyi göstermiyorum\" demektir; üzerinde nokta operatörüyle bir şey çağırmak imkânsızdır.\n\nNPE'yi tetikleyen tipik işlemler:\n\n- `null` bir referansta **örnek metodu** çağırmak: `s.length()`\n- `null` bir referansta **alan** okumak/yazmak: `obj.field`\n- `null` bir **dizide** indeksleme veya `length` okuma: `arr[0]`, `arr.length`\n- `null` bir nesneyi **kutudan çıkarma** (unboxing): `int x = nullInteger;`\n- `throw null;` veya `synchronized (null)`\n\n```java\nString s = null;\nint n = s.length();   // NullPointerException — s hiçbir String'i göstermiyor\n```\n\n> [!note] NPE bir `RuntimeException`'dır; bu yüzden derleyici seni `try/catch` yazmaya zorlamaz. Onu yakalamak değil, **oluşmasını engellemek** doğru yaklaşımdır.",
+        "en": "A `NullPointerException` (**NPE** for short) is an unchecked exception thrown when you try to perform an operation that **requires an object** on a reference that is `null`. `null` means \"I point at no object,\" so calling anything on it with the dot operator is impossible.\n\nTypical operations that trigger an NPE:\n\n- Calling an **instance method** on a `null` reference: `s.length()`\n- Reading/writing a **field** on a `null` reference: `obj.field`\n- Indexing or reading `length` on a `null` **array**: `arr[0]`, `arr.length`\n- **Unboxing** a `null` wrapper: `int x = nullInteger;`\n- `throw null;` or `synchronized (null)`\n\n```java\nString s = null;\nint n = s.length();   // NullPointerException — s points at no String\n```\n\n> [!note] An NPE is a `RuntimeException`, so the compiler never forces you to write `try/catch`. The right approach is to **prevent** it, not to catch it."
+      }
+    },
+    {
+      "heading": { "tr": "Yardımcı NPE Mesajları (Java 14+)", "en": "Helpful NPE Messages (Java 14+)" },
+      "body": {
+        "tr": "Eski Java'da bir NPE size yalnızca satır numarasını verirdi. Bir satırda birden çok `.` zinciri varsa hangisinin `null` olduğunu tahmin etmek zorunda kalırdınız:\n\n```java\nuser.getAddress().getCity().toUpperCase();  // hangisi null?\n```\n\n**JEP 358 — Helpful NullPointerExceptions** (Java 14'te eklendi, Java 15'ten itibaren **varsayılan açık**) bu sorunu çözer. JVM, bytecode'u inceleyerek tam olarak **hangi ifadenin** `null` olduğunu ve **hangi işlemin** başarısız olduğunu anlatan bir mesaj üretir:\n\n```text\nException in thread \"main\" java.lang.NullPointerException:\n  Cannot invoke \"String.toUpperCase()\" because the return value of\n  \"Address.getCity()\" is null\n```\n\nArtık `getCity()`'nin `null` döndürdüğünü tahmin etmeden okursunuz.\n\n| Java sürümü | Durum |\n|---|---|\n| 14 | Özellik var, `-XX:+ShowCodeDetailsInExceptionMessages` ile **açılır** |\n| 15+ | **Varsayılan olarak açık** |\n\n> [!tip] Java 21 kullanıyorsanız bu mesajlar zaten aktiftir; hata ayıklarken NPE'nin tam metnini okuyun — suçluyu doğrudan söyler.",
+        "en": "In old Java an NPE only gave you a line number. If a line had several chained `.` calls, you had to guess which one was `null`:\n\n```java\nuser.getAddress().getCity().toUpperCase();  // which one is null?\n```\n\n**JEP 358 — Helpful NullPointerExceptions** (added in Java 14, **on by default** since Java 15) fixes this. The JVM inspects the bytecode and produces a message telling you exactly **which expression** was `null` and **which operation** failed:\n\n```text\nException in thread \"main\" java.lang.NullPointerException:\n  Cannot invoke \"String.toUpperCase()\" because the return value of\n  \"Address.getCity()\" is null\n```\n\nNow you read that `getCity()` returned `null` without guessing.\n\n| Java version | Status |\n|---|---|\n| 14 | Feature present, **enabled** with `-XX:+ShowCodeDetailsInExceptionMessages` |\n| 15+ | **On by default** |\n\n> [!tip] On Java 21 these messages are already active; when debugging, read the full NPE text — it names the culprit directly."
+      }
+    },
+    {
+      "heading": { "tr": "NPE'yi Önlemek", "en": "Preventing NPE" },
+      "body": {
+        "tr": "Yardımcı mesajlar teşhisi kolaylaştırır ama asıl hedef NPE'yi **hiç oluşturmamaktır**. Pratik araçlar:\n\n**1) `Objects.requireNonNull` ile erken doğrulama.** Geçersiz `null`'ı sınırda yakalayın; böylece NPE, sorunun gerçekten doğduğu yerde net bir mesajla fırlar:\n\n```java\nimport java.util.Objects;\n\nstatic int len(String s) {\n    Objects.requireNonNull(s, \"s must not be null\");\n    return s.length();\n}\n```\n\n**2) Sabiti başa koyarak güvenli karşılaştırma.** `equals`'ı `null` olabilecek değişkende değil, asla `null` olmayan sabitte çağırın:\n\n```java\nif (\"yes\".equals(input)) { ... }   // input null olsa bile NPE yok\n```\n\n**3) Null güvenli yardımcılar.**\n\n- `Objects.equals(a, b)` — iki taraf da `null` olabilir\n- `Objects.requireNonNullElse(x, def)` — `x` null ise `def` döndürür\n- `Optional` — \"değer olmayabilir\" durumunu tipte ifade eder\n\n```java\nString name = Objects.requireNonNullElse(rawName, \"anonymous\");\n```\n\n> [!warn] NPE'yi `catch (NullPointerException e)` ile yutmak neredeyse her zaman bir programlama hatasını gizler. Yakalamak yerine, `null`'ın nereden geldiğini bulup kaynağında düzeltin.",
+        "en": "Helpful messages ease diagnosis, but the real goal is to **never produce** an NPE. Practical tools:\n\n**1) Validate early with `Objects.requireNonNull`.** Catch an invalid `null` at the boundary, so the NPE is thrown with a clear message right where the problem actually originates:\n\n```java\nimport java.util.Objects;\n\nstatic int len(String s) {\n    Objects.requireNonNull(s, \"s must not be null\");\n    return s.length();\n}\n```\n\n**2) Put the constant first for safe comparisons.** Call `equals` on the constant that is never `null`, not on the possibly-`null` variable:\n\n```java\nif (\"yes\".equals(input)) { ... }   // no NPE even if input is null\n```\n\n**3) Null-safe helpers.**\n\n- `Objects.equals(a, b)` — either side may be `null`\n- `Objects.requireNonNullElse(x, def)` — returns `def` if `x` is null\n- `Optional` — expresses \"a value might be absent\" in the type\n\n```java\nString name = Objects.requireNonNullElse(rawName, \"anonymous\");\n```\n\n> [!warn] Swallowing an NPE with `catch (NullPointerException e)` almost always hides a programming bug. Instead of catching it, find where the `null` came from and fix it at the source."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l173-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki işlemlerden hangisi bir NullPointerException fırlatmaz?", "en": "Which of the following operations does NOT throw a NullPointerException?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "String s = null; s.length();", "en": "String s = null; s.length();" } },
+        { "id": "b", "text": { "tr": "int[] a = null; int n = a.length;", "en": "int[] a = null; int n = a.length;" } },
+        { "id": "c", "text": { "tr": "String s = null; boolean b = (s == null);", "en": "String s = null; boolean b = (s == null);" } },
+        { "id": "d", "text": { "tr": "Integer i = null; int x = i;", "en": "Integer i = null; int x = i;" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "`==` ile null karşılaştırması bir nesne gerektirmez; yalnızca referansları kıyaslar. Diğer üçü null üzerinde metot/alan erişimi veya unboxing yaptığı için NPE fırlatır.", "en": "Comparing with `==` to null requires no object; it just compares references. The other three throw an NPE because they access a method/field on null or unbox it." }
+    },
+    {
+      "id": "l173-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String input = null;\n        System.out.println(\"yes\".equals(input));\n        System.out.println(java.util.Objects.equals(input, \"yes\"));\n        System.out.println(java.util.Objects.requireNonNullElse(input, \"default\"));\n    }\n}",
+      "expected": "false\nfalse\ndefault",
+      "hint": { "tr": "Sabiti başa almak ve Objects yardımcıları null girdiyle bile güvenle çalışır.", "en": "Putting the constant first and the Objects helpers work safely even with null input." },
+      "explanation": { "tr": "`\"yes\".equals(null)` ve `Objects.equals(null, \"yes\")` NPE atmadan `false` döndürür; `requireNonNullElse` null görünce yedek değeri (`default`) verir.", "en": "`\"yes\".equals(null)` and `Objects.equals(null, \"yes\")` return `false` without throwing; `requireNonNullElse` returns the fallback (`default`) when it sees null." }
+    },
+    {
+      "id": "l173-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Java 21'de aşağıdaki satır bir NPE fırlatırsa, Yardımcı NPE Mesajı (JEP 358) en olası olarak ne der?", "en": "On Java 21, if the line below throws an NPE, what does the Helpful NPE Message (JEP 358) most likely say?" },
+      "code": "user.getAddress().getCity().toUpperCase();  // getCity() returned null",
+      "options": [
+        { "id": "a", "text": { "tr": "Yalnızca \"NullPointerException\" ve satır numarası, başka detay yok", "en": "Just \"NullPointerException\" and a line number, no further detail" } },
+        { "id": "b", "text": { "tr": "Cannot invoke \"String.toUpperCase()\" because the return value of \"Address.getCity()\" is null", "en": "Cannot invoke \"String.toUpperCase()\" because the return value of \"Address.getCity()\" is null" } },
+        { "id": "c", "text": { "tr": "Cannot invoke \"User.getAddress()\" because \"user\" is null", "en": "Cannot invoke \"User.getAddress()\" because \"user\" is null" } },
+        { "id": "d", "text": { "tr": "Bir derleme hatası: \"variable might be null\"", "en": "A compile error: \"variable might be null\"" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Java 15+'ta varsayılan açık olan yardımcı mesajlar, başarısız işlemi (`String.toUpperCase()`) ve null olan ifadeyi (`Address.getCity()`'nin dönüş değeri) tam olarak adlandırır. NPE bir çalışma zamanı hatasıdır, derleme hatası değil.", "en": "Helpful messages, on by default since Java 15+, name the exact failing operation (`String.toUpperCase()`) and the null expression (the return value of `Address.getCity()`). An NPE is a runtime error, not a compile error." }
+    },
+    {
+      "id": "l173-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot, status null olduğunda NullPointerException fırlatıyor. Aynı davranışı koruyup NPE'yi önleyen düzeltmeyi seç.", "en": "This method throws a NullPointerException when status is null. Pick the fix that keeps the same behavior but avoids the NPE." },
+      "code": "static boolean isActive(String status) {\n    return status.equals(\"ACTIVE\");\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return status.equals(\"ACTIVE\");", "en": "return status.equals(\"ACTIVE\");" } },
+        { "id": "b", "text": { "tr": "return \"ACTIVE\".equals(status);", "en": "return \"ACTIVE\".equals(status);" } },
+        { "id": "c", "text": { "tr": "return status == \"ACTIVE\";", "en": "return status == \"ACTIVE\";" } },
+        { "id": "d", "text": { "tr": "return status.toString().equals(\"ACTIVE\");", "en": "return status.toString().equals(\"ACTIVE\");" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`equals`'ı asla null olmayan sabit `\"ACTIVE\"` üzerinde çağırmak null girdiyi güvenle `false` yapar. `==` referansları kıyaslar (string içeriğini değil) ve `toString()` yine null üzerinde NPE atar.", "en": "Calling `equals` on the never-null constant `\"ACTIVE\"` safely yields `false` for null input. `==` compares references (not string contents), and `toString()` still throws an NPE on null." }
+    },
+    {
+      "id": "l173-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Yapıcıda name alanını, null geldiğinde net bir hata için doğrulayın.", "en": "In the constructor, validate the name field for a clear failure when null is passed." },
+      "code": "import java.util.Objects;\n\nclass User {\n    private final String name;\n    User(String name) {\n        this.name = {{0}}.{{1}}(name, \"name must not be null\");\n    }\n}",
+      "blanks": [
+        { "accepted": ["Objects"], "width": 8 },
+        { "accepted": ["requireNonNull"], "width": 16 }
+      ],
+      "hint": { "tr": "java.util sınıfı + null'ı sınırda reddeden, ikinci argümanı mesaj olan metot.", "en": "The java.util class + the method that rejects null at the boundary, taking a message as its second argument." },
+      "explanation": { "tr": "`Objects.requireNonNull(name, msg)`, name null değilse onu döndürür; null ise verilen mesajla NPE fırlatır. Böylece geçersiz değer, geç bir kullanım yerinde değil, kaynağında yakalanır.", "en": "`Objects.requireNonNull(name, msg)` returns name if non-null, or throws an NPE with the given message if null. The invalid value is caught at its source, not at some later use site." }
+    },
+    {
+      "id": "l173-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "firstChar(s) metodunu yaz: s null veya boş ise '?' döndür, aksi halde ilk karakteri döndür. Hiçbir durumda NPE fırlatma.", "en": "Write firstChar(s): return '?' if s is null or empty, otherwise return its first character. Never throw an NPE." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static char firstChar(String s) {\n        // TODO: null veya boş ise '?', aksi halde ilk karakter\n        return ' ';\n    }\n}\n",
+      "solution": "public class Solution {\n    public static char firstChar(String s) {\n        if (s == null || s.isEmpty()) {\n            return '?';\n        }\n        return s.charAt(0);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void nullReturnsQuestionMark() {\n        assertEquals('?', Solution.firstChar(null));\n    }\n\n    @Test\n    void emptyReturnsQuestionMark() {\n        assertEquals('?', Solution.firstChar(\"\"));\n    }\n\n    @Test\n    void normalReturnsFirst() {\n        assertEquals('J', Solution.firstChar(\"Java\"));\n    }\n}\n",
+      "hint": { "tr": "Null kontrolünü kısa devre || ile en başa koy; charAt'tan ÖNCE.", "en": "Put the null check first with short-circuit ||, BEFORE calling charAt." },
+      "explanation": { "tr": "`s == null || s.isEmpty()` ifadesinde `||` kısa devre yapar: s null ise `isEmpty()` hiç çalışmaz, böylece NPE oluşmaz. Sıralama önemlidir — null kontrolü mutlaka önce gelmeli.", "en": "In `s == null || s.isEmpty()` the `||` short-circuits: if s is null, `isEmpty()` is never evaluated, so no NPE occurs. Order matters — the null check must come first." }
+    }
+  ]
+}

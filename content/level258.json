@@ -1,0 +1,110 @@
+{
+  "id": 258,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "try-with-resources sözdizimini yazıp birden çok kaynağı güvenle kapatmak", "en": "Write try-with-resources syntax and safely close multiple resources" },
+    { "tr": "try-finally yerine try-with-resources tercih etmenin nedenlerini açıklamak", "en": "Explain why to prefer try-with-resources over try-finally" },
+    { "tr": "Bastırılmış istisnaların (suppressed exceptions) nasıl çalıştığını anlamak", "en": "Understand how suppressed exceptions work" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sorun: Kaynakları Elle Kapatmak", "en": "The Problem: Closing Resources by Hand" },
+      "body": {
+        "tr": "Dosyalar, soketler, veritabanı bağlantıları gibi kaynaklar işin bitince **kapatılmalıdır**. Aksi halde dosya tanıtıcıları (file descriptors) sızar ve uygulama eninde sonunda çöker. Java'da `close()` metodu olan her tip `java.lang.AutoCloseable` (veya alt arayüzü `Closeable`) arayüzünü uygular.\n\nKlasik yol `try-finally`'dir, ama hızla çirkinleşir. İki kaynak için iç içe geçmiş `try` blokları gerekir:\n\n```java\nstatic void copy(String src, String dst) throws IOException {\n    InputStream in = new FileInputStream(src);\n    try {\n        OutputStream out = new FileOutputStream(dst);\n        try {\n            byte[] buf = new byte[8192];\n            int n;\n            while ((n = in.read(buf)) >= 0) {\n                out.write(buf, 0, n);\n            }\n        } finally {\n            out.close();\n        }\n    } finally {\n        in.close();\n    }\n}\n```\n\nBu kodun gizli bir hatası daha var: `in.read(...)` bir istisna fırlatır ve `in.close()` de fırlatırsa, **ikinci istisna birinciyi gizler**. Hata ayıklarken asıl sorunu (`read` hatası) hiç göremezsin.\n\n> [!warn] `try-finally` ile iki kaynak: doğru yazmak zordur, kolayca bir `close()` çağrısını unutursun veya yanlış iç içe geçirirsin.",
+        "en": "Resources like files, sockets and database connections must be **closed** when you are done. Otherwise file descriptors leak and the application eventually crashes. In Java, every type that has a `close()` method implements the `java.lang.AutoCloseable` interface (or its subinterface `Closeable`).\n\nThe classic approach is `try-finally`, but it gets ugly fast. Two resources require nested `try` blocks:\n\n```java\nstatic void copy(String src, String dst) throws IOException {\n    InputStream in = new FileInputStream(src);\n    try {\n        OutputStream out = new FileOutputStream(dst);\n        try {\n            byte[] buf = new byte[8192];\n            int n;\n            while ((n = in.read(buf)) >= 0) {\n                out.write(buf, 0, n);\n            }\n        } finally {\n            out.close();\n        }\n    } finally {\n        in.close();\n    }\n}\n```\n\nThis code has another hidden bug: if `in.read(...)` throws and `in.close()` also throws, the **second exception hides the first**. While debugging you would never see the real problem (the `read` failure).\n\n> [!warn] With `try-finally` and two resources: it is hard to get right, and you can easily forget a `close()` call or nest it incorrectly."
+      }
+    },
+    {
+      "heading": { "tr": "Çözüm: try-with-resources", "en": "The Solution: try-with-resources" },
+      "body": {
+        "tr": "Java 7'den beri `try` anahtar kelimesinin parantezine kaynak bildirebilirsin. Bu kaynaklar, blok normal de bitse istisna da fırlatsa **otomatik olarak ve ters sırada** kapatılır. Kaynak `AutoCloseable` uygulamak zorundadır.\n\n```java\nstatic void copy(String src, String dst) throws IOException {\n    try (InputStream in = new FileInputStream(src);\n         OutputStream out = new FileOutputStream(dst)) {\n        byte[] buf = new byte[8192];\n        int n;\n        while ((n = in.read(buf)) >= 0) {\n            out.write(buf, 0, n);\n        }\n    }\n}\n```\n\nAynı işlevi yapan kod artık çok daha kısa ve okunabilir. Birden çok kaynağı noktalı virgülle ayırırsın; en son bildirilen kaynak **ilk** kapatılır.\n\nJava 9'dan itibaren, kaynak zaten `final` veya *effectively final* bir değişkende ise onu doğrudan parantez içinde kullanabilirsin:\n\n```java\nfinal Scanner sc = new Scanner(System.in);\ntry (sc) {   // Java 9+: var olan değişkeni kullan\n    System.out.println(sc.nextLine());\n}\n```\n\n`try-with-resources` ayrıca normal `catch` ve `finally` blokları da alabilir; bunlar kaynaklar kapatıldıktan sonra çalışır.\n\n> [!ej 9] *Effective Java* Madde 9: `try-finally` yerine `try-with-resources`'ı tercih et. Daha kısa, daha okunabilir kod üretir ve oluşan istisnalar daha kullanışlıdır; kaynakların kapatılmasını unutma riskini ortadan kaldırır.\n\n> [!tip] Kaynaklar parantezde **bildirildikleri sıranın tersine** kapatılır — tıpkı bir yığın (stack) gibi.",
+        "en": "Since Java 7 you can declare resources in the parentheses of the `try` keyword. Those resources are closed **automatically and in reverse order**, whether the block finishes normally or throws. The resource must implement `AutoCloseable`.\n\n```java\nstatic void copy(String src, String dst) throws IOException {\n    try (InputStream in = new FileInputStream(src);\n         OutputStream out = new FileOutputStream(dst)) {\n        byte[] buf = new byte[8192];\n        int n;\n        while ((n = in.read(buf)) >= 0) {\n            out.write(buf, 0, n);\n        }\n    }\n}\n```\n\nThe same-functioning code is now far shorter and more readable. You separate multiple resources with a semicolon; the resource declared **last** is closed **first**.\n\nSince Java 9, if a resource is already in a `final` or *effectively final* variable, you can use it directly inside the parentheses:\n\n```java\nfinal Scanner sc = new Scanner(System.in);\ntry (sc) {   // Java 9+: use an existing variable\n    System.out.println(sc.nextLine());\n}\n```\n\n`try-with-resources` can also have regular `catch` and `finally` blocks; those run after the resources are closed.\n\n> [!ej 9] *Effective Java* Item 9: prefer `try-with-resources` to `try-finally`. It produces shorter, more readable code, the exceptions it generates are more useful, and it removes the risk of forgetting to close a resource.\n\n> [!tip] Resources are closed in the **reverse of their declaration order** in the parentheses — just like a stack."
+      }
+    },
+    {
+      "heading": { "tr": "Bastırılmış İstisnalar (Suppressed Exceptions)", "en": "Suppressed Exceptions" },
+      "body": {
+        "tr": "Hem `try` gövdesi hem de `close()` bir istisna fırlatırsa, `try-with-resources` doğru olanı yapar: **gövdeden gelen istisna fırlatılır**, `close()` istisnası ise *bastırılır* (suppressed) ve birinciye iliştirilir. Hiçbir hata kaybolmaz.\n\nBastırılmış istisnalara `Throwable.getSuppressed()` ile ulaşabilirsin ve stack trace'te `Suppressed:` etiketiyle görünürler.\n\n```java\nclass Resource implements AutoCloseable {\n    final String name;\n    Resource(String name) { this.name = name; }\n    void use() { throw new RuntimeException(\"use-\" + name); }\n    public void close() { throw new RuntimeException(\"close-\" + name); }\n}\n\n// ...\ntry (Resource r = new Resource(\"A\")) {\n    r.use();   // use-A fırlatır\n}              // close-A bunu bastıramaz; iliştirilir\n```\n\nBurada `catch` ettiğin istisnanın mesajı `use-A` olur; `close-A` ise `getSuppressed()[0]` içinde durur. `try-finally` ile bunun tam tersi olurdu: `use-A` tamamen kaybolurdu.\n\n> [!note] Aynı senaryo eski `try-finally` ile yazılsaydı, `finally` içindeki `close()`'tan gelen istisna `try` gövdesindekini ezerdi — yani gerçek hatayı kaybederdin.\n\n> [!tip] Kendi `AutoCloseable` sınıfını yazarken `close()`'un mümkünse istisna fırlatmamasını hedefle; fırlatırsa bile bastırma mekanizması sayesinde asıl hata korunur.",
+        "en": "If both the `try` body and `close()` throw an exception, `try-with-resources` does the right thing: the **exception from the body is thrown**, while the `close()` exception is *suppressed* and attached to the first one. No error is lost.\n\nYou can reach suppressed exceptions via `Throwable.getSuppressed()`, and they appear in the stack trace labelled `Suppressed:`.\n\n```java\nclass Resource implements AutoCloseable {\n    final String name;\n    Resource(String name) { this.name = name; }\n    void use() { throw new RuntimeException(\"use-\" + name); }\n    public void close() { throw new RuntimeException(\"close-\" + name); }\n}\n\n// ...\ntry (Resource r = new Resource(\"A\")) {\n    r.use();   // throws use-A\n}              // close-A cannot suppress this; it is attached\n```\n\nHere the message of the exception you catch is `use-A`; `close-A` sits inside `getSuppressed()[0]`. With `try-finally` the opposite would happen: `use-A` would be lost entirely.\n\n> [!note] If the same scenario were written with the old `try-finally`, the exception from `close()` in the `finally` block would overwrite the one from the `try` body — meaning you would lose the real error.\n\n> [!tip] When you write your own `AutoCloseable` class, aim for `close()` not to throw if possible; even if it does, the suppression mechanism preserves the real error."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l258-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir tipin try-with-resources içinde kaynak olarak kullanılabilmesi için hangi arayüzü uygulaması gerekir?", "en": "Which interface must a type implement to be usable as a resource in try-with-resources?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Comparable", "en": "Comparable" } },
+        { "id": "b", "text": { "tr": "AutoCloseable", "en": "AutoCloseable" } },
+        { "id": "c", "text": { "tr": "Iterable", "en": "Iterable" } },
+        { "id": "d", "text": { "tr": "Serializable", "en": "Serializable" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Kaynak AutoCloseable (veya alt arayüzü Closeable) uygulamalıdır; böylece blok bitince close() otomatik çağrılır.", "en": "A resource must implement AutoCloseable (or its subinterface Closeable) so that close() is called automatically when the block ends." }
+    },
+    {
+      "id": "l258-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki try-with-resources bloğunda kaynaklar hangi sırayla kapatılır?", "en": "In the try-with-resources block below, in what order are the resources closed?" },
+      "code": "try (A a = new A();\n     B b = new B();\n     C c = new C()) {\n    // ...\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "a, b, c (bildirim sırası)", "en": "a, b, c (declaration order)" } },
+        { "id": "b", "text": { "tr": "c, b, a (ters sıra)", "en": "c, b, a (reverse order)" } },
+        { "id": "c", "text": { "tr": "Sıra tanımsızdır", "en": "The order is undefined" } },
+        { "id": "d", "text": { "tr": "Sadece son kaynak (c) kapatılır", "en": "Only the last resource (c) is closed" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Kaynaklar bildirimin tersine kapatılır: önce c, sonra b, en son a. Bu, bağımlı kaynakların doğru sırada serbest bırakılmasını sağlar.", "en": "Resources are closed in reverse of declaration: c first, then b, then a. This ensures dependent resources are released in the correct order." }
+    },
+    {
+      "id": "l258-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Kapatma sırasına ve normal akışa dikkat et.", "en": "What does this program print? Watch the close order and the normal flow." },
+      "code": "public class Main {\n    static class Res implements AutoCloseable {\n        final String name;\n        Res(String name) {\n            this.name = name;\n            System.out.println(\"open \" + name);\n        }\n        public void close() {\n            System.out.println(\"close \" + name);\n        }\n    }\n\n    public static void main(String[] args) {\n        try (Res a = new Res(\"A\");\n             Res b = new Res(\"B\")) {\n            System.out.println(\"body\");\n        }\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "open A\nopen B\nbody\nclose B\nclose A\ndone",
+      "explanation": { "tr": "Kaynaklar bildirim sırasıyla açılır (A, sonra B), gövde çalışır, ardından ters sırada kapatılır (B, sonra A). En sonda done yazılır.", "en": "Resources open in declaration order (A, then B), the body runs, then they close in reverse order (B, then A). Finally done is printed." }
+    },
+    {
+      "id": "l258-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Gövde de close() de istisna fırlatıyor.", "en": "What does this program print? Both the body and close() throw." },
+      "code": "public class Main {\n    static class Res implements AutoCloseable {\n        public void close() {\n            throw new RuntimeException(\"close-fail\");\n        }\n    }\n\n    public static void main(String[] args) {\n        try (Res r = new Res()) {\n            throw new RuntimeException(\"body-fail\");\n        } catch (RuntimeException e) {\n            System.out.println(\"caught: \" + e.getMessage());\n            for (Throwable s : e.getSuppressed()) {\n                System.out.println(\"suppressed: \" + s.getMessage());\n            }\n        }\n    }\n}\n",
+      "expected": "caught: body-fail\nsuppressed: close-fail",
+      "hint": { "tr": "Gövdeden gelen istisna fırlatılır; close()'tan gelen bastırılır ve getSuppressed() ile erişilir.", "en": "The body's exception is thrown; the one from close() is suppressed and reachable via getSuppressed()." },
+      "explanation": { "tr": "try-with-resources gövdeden gelen istisnayı (body-fail) öne çıkarır, close()'tan geleni (close-fail) bastırarak ona iliştirir. try-finally ile body-fail tamamen kaybolurdu.", "en": "try-with-resources surfaces the body's exception (body-fail) and suppresses the one from close() (close-fail), attaching it. With try-finally, body-fail would be lost entirely." }
+    },
+    {
+      "id": "l258-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu metot bir kaynak sızıntısına sahip: istisna olursa reader kapatılmaz. try-with-resources kullanarak düzelt.", "en": "This method has a resource leak: if an exception occurs, the reader is never closed. Fix it using try-with-resources." },
+      "code": "static String firstLine(String path) throws IOException {\n    BufferedReader reader = new BufferedReader(new FileReader(path));\n    String line = reader.readLine();\n    reader.close();\n    return line;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static String firstLine(String path) throws IOException {\n    try (BufferedReader reader = new BufferedReader(new FileReader(path))) {\n        return reader.readLine();\n    }\n}", "en": "static String firstLine(String path) throws IOException {\n    try (BufferedReader reader = new BufferedReader(new FileReader(path))) {\n        return reader.readLine();\n    }\n}" } },
+        { "id": "b", "text": { "tr": "static String firstLine(String path) throws IOException {\n    BufferedReader reader = new BufferedReader(new FileReader(path));\n    try {\n        return reader.readLine();\n    }\n}", "en": "static String firstLine(String path) throws IOException {\n    BufferedReader reader = new BufferedReader(new FileReader(path));\n    try {\n        return reader.readLine();\n    }\n}" } },
+        { "id": "c", "text": { "tr": "static String firstLine(String path) throws IOException {\n    try (FileReader fr = new FileReader(path)) {\n        return fr.toString();\n    }\n    reader.close();\n}", "en": "static String firstLine(String path) throws IOException {\n    try (FileReader fr = new FileReader(path)) {\n        return fr.toString();\n    }\n    reader.close();\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Seçenek a, reader'ı try parantezinde bildirir; böylece readLine() istisna fırlatsa bile reader otomatik kapatılır. b'deki try'ın finally/catch'i yoktur (derlenmez) ve hâlâ kapatmaz; c yanlış API kullanır ve ulaşılamayan kod içerir.", "en": "Option a declares reader in the try parentheses, so reader is closed automatically even if readLine() throws. b has a try with no finally/catch (won't compile) and still never closes; c uses the wrong API and has unreachable code." }
+    },
+    {
+      "id": "l258-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "concat(parts) metodunu, verilen StringBuilder tabanlı AutoCloseable kaynağı try-with-resources ile kullanarak tüm parçaları birleştirip döndürecek şekilde yaz. Kaynak kapanınca \"[closed]\" eklenmeli ve sonuç buna dahil edilmeli.", "en": "Write concat(parts) so that, using the given StringBuilder-backed AutoCloseable resource in try-with-resources, it appends all parts and returns the result. When the resource closes it must append \"[closed]\", and the returned result must include it." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    // A resource that records text and marks itself closed.\n    static class Buffer implements AutoCloseable {\n        private final StringBuilder sb = new StringBuilder();\n        void add(String s) { sb.append(s); }\n        @Override public void close() { sb.append(\"[closed]\"); }\n        String text() { return sb.toString(); }\n    }\n\n    public static String concat(List<String> parts) {\n        // TODO: use try-with-resources with a Buffer, add every part,\n        // then return the buffer's text AFTER it has been closed.\n        return \"\";\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    static class Buffer implements AutoCloseable {\n        private final StringBuilder sb = new StringBuilder();\n        void add(String s) { sb.append(s); }\n        @Override public void close() { sb.append(\"[closed]\"); }\n        String text() { return sb.toString(); }\n    }\n\n    public static String concat(List<String> parts) {\n        Buffer buf = new Buffer();\n        try (buf) {\n            for (String p : parts) {\n                buf.add(p);\n            }\n        }\n        return buf.text();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void joinsPartsThenClosed() {\n        assertEquals(\"abc[closed]\", Solution.concat(List.of(\"a\", \"b\", \"c\")));\n    }\n\n    @Test\n    void emptyIsJustClosed() {\n        assertEquals(\"[closed]\", Solution.concat(List.of()));\n    }\n}\n",
+      "hint": { "tr": "Önce Buffer'ı bir değişkene ata, sonra Java 9+ söziziminde try (buf) { ... } kullan; close() çağrıldıktan SONRA buf.text() döndür.", "en": "Assign the Buffer to a variable first, then use the Java 9+ form try (buf) { ... }; return buf.text() AFTER close() has run." },
+      "explanation": { "tr": "Java 9+ ile var olan effectively-final bir değişkeni try(buf) içinde kullanabilirsin. try bloğu bitince close() çağrılır ve \"[closed]\" eklenir; bu yüzden text()'i try'dan SONRA çağırınca sonuç \"[closed]\" içerir.", "en": "With Java 9+ you can use an existing effectively-final variable in try(buf). When the try block ends, close() runs and appends \"[closed]\"; so calling text() AFTER the try yields a result that includes \"[closed]\"." }
+    }
+  ]
+}

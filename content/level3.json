@@ -1,0 +1,119 @@
+{
+  "id": 3,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "javac ile bir .java dosyasını .class bytecode'una derlemek", "en": "Compile a .java file into .class bytecode with javac" },
+    { "tr": "java komutuyla derlenmiş bir sınıfı çalıştırmak", "en": "Run a compiled class with the java command" },
+    { "tr": "Dosya adı, public sınıf adı ve sık derleme hatalarını ilişkilendirmek", "en": "Relate file name, public class name and common compile errors" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "javac: Kaynaktan Bytecode'a", "en": "javac: From Source to Bytecode" },
+      "body": {
+        "tr": "Yazdığın Java kodu (`.java`) doğrudan çalışmaz. Önce **derleyici** olan `javac` onu **bytecode**'a (`.class`) çevirir. Bytecode, JVM'in anladığı platformdan bağımsız ara dildir.\n\nKüçük bir program yazalım — dosya adı **mutlaka** `Hello.java` olmalı:\n\n```java\npublic class Hello {\n    public static void main(String[] args) {\n        System.out.println(\"Hello JavaBrew!\");\n    }\n}\n```\n\nDerlemek için:\n\n```bash\njavac Hello.java\n```\n\nBu komut hata yoksa **çıktı vermez** (sessiz başarı) ve yanına `Hello.class` adında bir dosya bırakır. İçi makine kodu değil, JVM bytecode'udur.\n\n> [!warn] `public` bir sınıfın adı, dosya adıyla **birebir** aynı olmalıdır. `public class Hello` ise dosya `Hello.java` olmalı; `hello.java` veya `Main.java` derleme hatası verir.\n\n> [!tip] Birden çok dosyayı aynı anda derleyebilirsin: `javac *.java` o klasördeki tüm `.java` dosyalarını derler.",
+        "en": "The Java code you write (`.java`) does not run directly. First the **compiler** `javac` turns it into **bytecode** (`.class`). Bytecode is the platform-independent intermediate language the JVM understands.\n\nLet's write a small program — the file name **must** be `Hello.java`:\n\n```java\npublic class Hello {\n    public static void main(String[] args) {\n        System.out.println(\"Hello JavaBrew!\");\n    }\n}\n```\n\nTo compile it:\n\n```bash\njavac Hello.java\n```\n\nIf there are no errors this command prints **nothing** (silent success) and leaves a file called `Hello.class` next to it. Its contents are not machine code but JVM bytecode.\n\n> [!warn] The name of a `public` class must match the file name **exactly**. If you have `public class Hello`, the file must be `Hello.java`; `hello.java` or `Main.java` causes a compile error.\n\n> [!tip] You can compile many files at once: `javac *.java` compiles every `.java` file in that folder."
+      }
+    },
+    {
+      "heading": { "tr": "java: Sınıfı Çalıştırmak", "en": "java: Running the Class" },
+      "body": {
+        "tr": "Bytecode hazır olduğunda onu `java` komutuyla çalıştırırsın. Dikkat: `java`'ya verdiğin **sınıf adıdır**, dosya adı değil — uzantı **yazılmaz**.\n\n```bash\njava Hello\n```\n\nBu, `Hello.class` dosyasını JVM'e yükler, `main` metodunu bulur ve çalıştırır:\n\n```text\nHello JavaBrew!\n```\n\nSık yapılan hatalar:\n\n| Komut | Sonuç |\n|---|---|\n| `java Hello` | Doğru — sınıfı çalıştırır |\n| `java Hello.class` | Hata — uzantı verme |\n| `java hello` | Hata — sınıf adı büyük/küçük harfe duyarlı |\n\n> [!note] Java 11+ ile **tek dosyalık** programları derlemeden çalıştırabilirsin: `java Hello.java`. JVM arka planda bellekte derler, ama `.class` üretmez. Öğrenmek ve hızlı denemeler için pratiktir; gerçek projelerde yine `javac` kullanılır.\n\n> [!tip] Sınıf paket içindeyse (örn. `package app;`), tam nitelikli adı verirsin: `java app.Hello`.",
+        "en": "Once the bytecode is ready you run it with the `java` command. Note: what you give to `java` is the **class name**, not the file name — and you do **not** write the extension.\n\n```bash\njava Hello\n```\n\nThis loads `Hello.class` into the JVM, finds the `main` method and runs it:\n\n```text\nHello JavaBrew!\n```\n\nCommon mistakes:\n\n| Command | Result |\n|---|---|\n| `java Hello` | Correct — runs the class |\n| `java Hello.class` | Error — don't add the extension |\n| `java hello` | Error — class names are case-sensitive |\n\n> [!note] With Java 11+ you can run a **single-file** program without compiling first: `java Hello.java`. The JVM compiles it in memory behind the scenes but produces no `.class`. It's handy for learning and quick experiments; real projects still use `javac`.\n\n> [!tip] If the class is inside a package (e.g. `package app;`) you pass its fully qualified name: `java app.Hello`."
+      }
+    },
+    {
+      "heading": { "tr": "Derleme Hatası mı, Çalışma Anı Hatası mı?", "en": "Compile-Time vs Run-Time Errors" },
+      "body": {
+        "tr": "Hataları ne zaman ortaya çıktıklarına göre iki gruba ayırmak çok işine yarar:\n\n- **Derleme hataları** `javac` aşamasında yakalanır. Program **hiç çalışmaz**. Örnek: noktalı virgül unutmak, yanlış yazılmış tip.\n- **Çalışma anı hataları** program çalışırken (`java` aşamasında) ortaya çıkar. Örnek: `null` bir referansa erişmek (`NullPointerException`).\n\n```java\npublic class Broken {\n    public static void main(String[] args) {\n        int x = 5     // <- noktalı virgül yok: DERLEME hatası\n        System.out.println(x);\n    }\n}\n```\n\n`javac Broken.java` çalıştırınca derleyici şuna benzer bir mesaj verir:\n\n```text\nBroken.java:3: error: ';' expected\n        int x = 5\n                 ^\n1 error\n```\n\nMesaj her zaman **dosya:satır** numarasıyla başlar — hatanın nerede olduğunu hemen söyler.\n\n> [!tip] Derleyici bir seferde birden çok hata raporlayabilir. En **üstteki** hatadan başla; çoğu zaman alttakiler onun yan etkisidir.\n\n> [!warn] `javac` hata verdiğinde eski bir `.class` dosyası klasörde kalmış olabilir. `java` ile onu çalıştırırsan **eski** kodu çalıştırırsın. Her zaman önce başarılı bir derleme yaptığından emin ol.",
+        "en": "Splitting errors into two groups by *when* they appear is very useful:\n\n- **Compile-time errors** are caught during `javac`. The program **never runs**. Example: forgetting a semicolon, a misspelled type.\n- **Run-time errors** appear while the program runs (during `java`). Example: accessing a `null` reference (`NullPointerException`).\n\n```java\npublic class Broken {\n    public static void main(String[] args) {\n        int x = 5     // <- no semicolon: a COMPILE error\n        System.out.println(x);\n    }\n}\n```\n\nRunning `javac Broken.java` makes the compiler print something like:\n\n```text\nBroken.java:3: error: ';' expected\n        int x = 5\n                 ^\n1 error\n```\n\nThe message always starts with **file:line** — telling you exactly where the error is.\n\n> [!tip] The compiler can report several errors at once. Start from the **top** error; the lower ones are often side effects of it.\n\n> [!warn] When `javac` fails, an old `.class` file may still be in the folder. If you run it with `java` you run the **old** code. Always make sure a successful compile happened first."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l3-mcq-runcmd",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Hello.class derlendikten sonra programı çalıştırmak için doğru komut hangisidir?", "en": "After Hello.class is compiled, which command correctly runs the program?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "java Hello.class", "en": "java Hello.class" } },
+        { "id": "b", "text": { "tr": "javac Hello", "en": "javac Hello" } },
+        { "id": "c", "text": { "tr": "java Hello", "en": "java Hello" } },
+        { "id": "d", "text": { "tr": "run Hello.java", "en": "run Hello.java" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "java komutuna uzantısız sınıf adını veririz: java Hello. javac derler, java çalıştırır ve .class uzantısı yazılmaz.", "en": "We give the java command the class name without an extension: java Hello. javac compiles, java runs, and the .class extension is not written." }
+    },
+    {
+      "id": "l3-order-build",
+      "type": "orderLines",
+      "xp": 15,
+      "prompt": { "tr": "Kaynaktan çalışan programa giden adımları doğru sıraya koy.", "en": "Order the steps from source to a running program." },
+      "lines": [
+        { "id": "a", "text": "Hello.java kaynak dosyasını yaz" },
+        { "id": "b", "text": "javac Hello.java  ->  Hello.class üretilir" },
+        { "id": "c", "text": "java Hello" },
+        { "id": "d", "text": "JVM main metodunu bulup bytecode'u çalıştırır" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Önce kaynak yazılır, javac ile bytecode'a derlenir, java ile JVM'e verilir, JVM de main'i bulup çalıştırır.", "en": "First you write the source, javac compiles it to bytecode, java hands it to the JVM, and the JVM finds main and runs it." }
+    },
+    {
+      "id": "l3-mcq-errortype",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod hangi tür hataya yol açar?", "en": "What kind of error does the following code cause?" },
+      "code": "public class Demo {\n    public static void main(String[] args) {\n        int x = 5\n        System.out.println(x);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Derleme hatası (javac başarısız olur, program hiç çalışmaz)", "en": "A compile-time error (javac fails, the program never runs)" } },
+        { "id": "b", "text": { "tr": "Çalışma anı hatası (program başlar sonra çöker)", "en": "A run-time error (the program starts then crashes)" } },
+        { "id": "c", "text": { "tr": "Hata yok, 5 yazdırır", "en": "No error, it prints 5" } },
+        { "id": "d", "text": { "tr": "Sadece bir uyarı, yine de çalışır", "en": "Only a warning, it still runs" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "int x = 5 satırında noktalı virgül eksik. Bu bir sözdizimi hatasıdır ve javac aşamasında yakalanır; bytecode hiç üretilmez, dolayısıyla program çalışmaz.", "en": "The line int x = 5 is missing a semicolon. This is a syntax error caught during javac; no bytecode is produced, so the program never runs." }
+    },
+    {
+      "id": "l3-fill-commands",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları derleme ve çalıştırma komutlarıyla doldur.", "en": "Fill in the blanks with the compile and run commands." },
+      "code": "{{0}} Hello.java   # Hello.class üretir / produces Hello.class\n{{1}} Hello        # programı çalıştırır / runs the program",
+      "blanks": [
+        { "accepted": ["javac"], "width": 7 },
+        { "accepted": ["java"], "width": 7 }
+      ],
+      "hint": { "tr": "Derleyicinin adı 'c' (compiler) ile biter; çalıştırıcı sadece 'java'.", "en": "The compiler's name ends with 'c' (compiler); the runner is just 'java'." },
+      "explanation": { "tr": "javac kaynağı .class bytecode'una derler; java ise o sınıfı JVM'de çalıştırır.", "en": "javac compiles the source into .class bytecode; java runs that class on the JVM." }
+    },
+    {
+      "id": "l3-fixbug-filename",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod Greeter.java dosyasında. javac Greeter.java derleme hatası veriyor. Hangi düzeltme sorunu giderir?", "en": "This code is in Greeter.java. javac Greeter.java gives a compile error. Which fix resolves it?" },
+      "code": "// file: Greeter.java\npublic class Welcome {\n    public static void main(String[] args) {\n        System.out.println(\"Hi\");\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıfı public class Greeter olarak yeniden adlandır", "en": "Rename the class to public class Greeter" } },
+        { "id": "b", "text": { "tr": "println'i system.out.println olarak değiştir", "en": "Change println to system.out.println" } },
+        { "id": "c", "text": { "tr": "java Welcome.java olarak çalıştır", "en": "Run it as java Welcome.java" } },
+        { "id": "d", "text": { "tr": "public anahtar kelimesini sil ama class Welcome kalsın", "en": "Delete the public keyword but keep class Welcome" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bir public sınıfın adı dosya adıyla aynı olmalıdır. Dosya Greeter.java olduğundan public sınıf Greeter olmalı. (Alternatif olarak public'i silmek de derlenir ama soru sınıf adına odaklı doğru düzeltmeyi istiyor.)", "en": "A public class must share the file's name. Since the file is Greeter.java, the public class must be Greeter. (Removing public would also compile, but the intended fix matches the class to the file.)" }
+    },
+    {
+      "id": "l3-code-cli",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "buildHint() metodunu, kaynaktan çalışan programa giden komutu döndürecek şekilde tamamla. Tam olarak şunu döndürmeli: \"javac Hello.java && java Hello\"", "en": "Complete buildHint() so it returns the command that goes from source to a running program. It must return exactly: \"javac Hello.java && java Hello\"" },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String buildHint() {\n        // TODO: önce derle (javac), sonra çalıştır (java)\n        // return \"javac Hello.java && java Hello\";\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String buildHint() {\n        return \"javac Hello.java && java Hello\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsBuildHint() {\n        assertEquals(\"javac Hello.java && java Hello\", Solution.buildHint());\n    }\n}\n",
+      "hint": { "tr": "javac'a dosya adını (.java ile), java'ya sınıf adını (uzantısız) verirsin.", "en": "Give javac the file name (with .java) and java the class name (no extension)." },
+      "explanation": { "tr": "Önce javac Hello.java derler ve Hello.class üretir, sonra java Hello onu çalıştırır. && operatörü ilki başarılıysa ikinciyi çalıştırır.", "en": "First javac Hello.java compiles and produces Hello.class, then java Hello runs it. The && operator runs the second only if the first succeeds." }
+    }
+  ]
+}

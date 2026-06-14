@@ -1,0 +1,104 @@
+{
+  "id": 114,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Function<T,R> ve BiFunction<T,U,R> arayüzlerinin bir girdiyi bir çıktıya nasıl dönüştürdüğünü anlamak", "en": "Understand how Function<T,R> and BiFunction<T,U,R> transform an input into an output" },
+    { "tr": "andThen ve compose ile fonksiyonları zincirleyebilmek", "en": "Chain functions together with andThen and compose" },
+    { "tr": "identity ve özelleşmiş ilkel-tip varyantlarını doğru yerde kullanmak", "en": "Use identity and the specialized primitive variants in the right places" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Function<T,R>: Dönüştür", "en": "Function<T,R>: Transform" },
+      "body": {
+        "tr": "`Function<T, R>`, `java.util.function` paketindeki en temel dönüşüm arayüzüdür. Tek soyut metodu `apply`, **T tipinde bir girdi alıp R tipinde bir çıktı üretir**:\n\n```java\n@FunctionalInterface\npublic interface Function<T, R> {\n    R apply(T t);\n}\n```\n\nGirdi ve çıktı tipleri farklı olabilir; işte bir `String`'i uzunluğuna (`Integer`) çeviren bir fonksiyon:\n\n```java\nFunction<String, Integer> length = s -> s.length();\nint n = length.apply(\"merhaba\");   // 7\n```\n\nFonksiyonlar her yerdedir: `Map.computeIfAbsent`, `Stream.map`, `Optional.map` hepsi bir `Function` alır.\n\n```java\nList<String> names = List.of(\"ada\", \"linus\");\nList<Integer> lengths = names.stream()\n                             .map(String::length)   // Function<String,Integer>\n                             .toList();              // [3, 5]\n```\n\n> [!tip] Girdi ve çıktı **aynı** tipteyse `UnaryOperator<T>` kullan; o `Function<T,T>`'nin daha okunabilir bir alt tipidir."
+      ,
+        "en": "`Function<T, R>` is the most fundamental transformation interface in the `java.util.function` package. Its single abstract method, `apply`, **takes an input of type T and produces an output of type R**:\n\n```java\n@FunctionalInterface\npublic interface Function<T, R> {\n    R apply(T t);\n}\n```\n\nThe input and output types may differ; here is a function that turns a `String` into its length (`Integer`):\n\n```java\nFunction<String, Integer> length = s -> s.length();\nint n = length.apply(\"hello\");   // 5\n```\n\nFunctions are everywhere: `Map.computeIfAbsent`, `Stream.map`, and `Optional.map` all take a `Function`.\n\n```java\nList<String> names = List.of(\"ada\", \"linus\");\nList<Integer> lengths = names.stream()\n                             .map(String::length)   // Function<String,Integer>\n                             .toList();              // [3, 5]\n```\n\n> [!tip] When the input and output have the **same** type, use `UnaryOperator<T>`; it is a more readable subtype of `Function<T,T>`."
+      }
+    },
+    {
+      "heading": { "tr": "Zincirleme: andThen & compose", "en": "Chaining: andThen & compose" },
+      "body": {
+        "tr": "`Function` iki `default` metotla küçük fonksiyonları büyük bir boru hattına birleştirmeni sağlar. İkisi de yeni bir `Function` döndürür; orijinalleri değiştirmez.\n\n| Metot | Anlamı | Sıra |\n|---|---|---|\n| `f.andThen(g)` | önce `f`, sonra `g` | `g(f(x))` |\n| `f.compose(g)` | önce `g`, sonra `f` | `f(g(x))` |\n\n```java\nFunction<Integer, Integer> times2 = x -> x * 2;\nFunction<Integer, Integer> plus3  = x -> x + 3;\n\n// andThen: önce times2, sonra plus3 → (5*2)+3 = 13\ntimes2.andThen(plus3).apply(5);   // 13\n\n// compose: önce plus3, sonra times2 → (5+3)*2 = 16\ntimes2.compose(plus3).apply(5);   // 16\n```\n\nTipler de zincirde uyuşmalıdır: `andThen` için ilk fonksiyonun çıktısı, ikincinin girdisi olabilmelidir.\n\n```java\nFunction<String, Integer> parse   = Integer::parseInt;\nFunction<Integer, Integer> square = x -> x * x;\nparse.andThen(square).apply(\"6\");   // 36\n```\n\n> [!note] `andThen` ve `compose` aynı sonucu sırayı ters çevirerek verir: `f.andThen(g)` ile `g.compose(f)` aynıdır."
+      ,
+        "en": "`Function` provides two `default` methods that let you combine small functions into a larger pipeline. Both return a new `Function` and never mutate the originals.\n\n| Method | Meaning | Order |\n|---|---|---|\n| `f.andThen(g)` | `f` first, then `g` | `g(f(x))` |\n| `f.compose(g)` | `g` first, then `f` | `f(g(x))` |\n\n```java\nFunction<Integer, Integer> times2 = x -> x * 2;\nFunction<Integer, Integer> plus3  = x -> x + 3;\n\n// andThen: times2 first, then plus3 → (5*2)+3 = 13\ntimes2.andThen(plus3).apply(5);   // 13\n\n// compose: plus3 first, then times2 → (5+3)*2 = 16\ntimes2.compose(plus3).apply(5);   // 16\n```\n\nThe types must line up across the chain too: for `andThen`, the output of the first function must be a valid input for the second.\n\n```java\nFunction<String, Integer> parse   = Integer::parseInt;\nFunction<Integer, Integer> square = x -> x * x;\nparse.andThen(square).apply(\"6\");   // 36\n```\n\n> [!note] `andThen` and `compose` give the same result with the order reversed: `f.andThen(g)` equals `g.compose(f)`."
+      }
+    },
+    {
+      "heading": { "tr": "BiFunction & identity & İlkel Varyantlar", "en": "BiFunction, identity & Primitive Variants" },
+      "body": {
+        "tr": "**`BiFunction<T, U, R>`** iki girdi alır ve bir çıktı üretir — yani `apply(T t, U u)` imzası R döndürür. İki argümanı birleştirmen gerektiğinde idealdir:\n\n```java\nBiFunction<Integer, Integer, Integer> add = (a, b) -> a + b;\nadd.apply(2, 3);   // 5\n\nBiFunction<String, Integer, String> repeat = (s, k) -> s.repeat(k);\nrepeat.apply(\"ab\", 3);   // \"ababab\"\n```\n\n`BiFunction` da `andThen` ile sonucunu tek argümanlı bir `Function`'a aktarabilir (ama `compose`'u **yoktur**):\n\n```java\nadd.andThen(x -> x * 10).apply(2, 3);   // (2+3)*10 = 50\n```\n\n**`Function.identity()`** girdiyi olduğu gibi döndüren bir fonksiyon verir (`x -> x`). Özellikle `Collectors.toMap`'te değer olarak elemanın kendisini istediğinde kullanışlıdır:\n\n```java\nMap<String, String> byName = names.stream()\n    .collect(Collectors.toMap(Function.identity(), String::toUpperCase));\n```\n\nKutulamayı (boxing) önlemek için ilkel-tip varyantları vardır: `IntFunction<R>`, `ToIntFunction<T>`, `IntUnaryOperator`, `IntBinaryOperator`, `ToIntBiFunction<T,U>` ve `long`/`double` eşleri.\n\n> [!tip] Yoğun döngülerde `Function<Integer,Integer>` yerine `IntUnaryOperator` kullanmak, her çağrıda `Integer` kutulamasını ortadan kaldırarak gereksiz nesne üretimini engeller.\n\n> [!warn] `Function.identity()` ile `s -> s` davranışça aynıdır ama `identity()` paylaşılan tek bir örnek döndürür; `s -> s` her seferinde yeni bir lambda örneği yaratabilir. Niyeti netleştirdiği için `identity()` tercih edilir."
+      ,
+        "en": "**`BiFunction<T, U, R>`** takes two inputs and produces one output — its signature `apply(T t, U u)` returns R. It is ideal when you need to combine two arguments:\n\n```java\nBiFunction<Integer, Integer, Integer> add = (a, b) -> a + b;\nadd.apply(2, 3);   // 5\n\nBiFunction<String, Integer, String> repeat = (s, k) -> s.repeat(k);\nrepeat.apply(\"ab\", 3);   // \"ababab\"\n```\n\n`BiFunction` can also pipe its result into a one-argument `Function` with `andThen` (but it has **no** `compose`):\n\n```java\nadd.andThen(x -> x * 10).apply(2, 3);   // (2+3)*10 = 50\n```\n\n**`Function.identity()`** returns a function that hands the input straight back (`x -> x`). It is especially handy in `Collectors.toMap` when you want the element itself as the value:\n\n```java\nMap<String, String> byName = names.stream()\n    .collect(Collectors.toMap(Function.identity(), String::toUpperCase));\n```\n\nTo avoid boxing, there are primitive variants: `IntFunction<R>`, `ToIntFunction<T>`, `IntUnaryOperator`, `IntBinaryOperator`, `ToIntBiFunction<T,U>`, and their `long`/`double` counterparts.\n\n> [!tip] In hot loops, using `IntUnaryOperator` instead of `Function<Integer,Integer>` eliminates `Integer` boxing on every call, avoiding needless object creation.\n\n> [!warn] `Function.identity()` behaves the same as `s -> s`, but `identity()` returns a single shared instance, whereas `s -> s` may create a new lambda instance each time. Prefer `identity()` because it makes the intent explicit."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l114-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Function<T, R> arayüzünün tek soyut metodu hangisidir?", "en": "What is the single abstract method of the Function<T, R> interface?" },
+      "options": [
+        { "id": "a", "text": { "tr": "R apply(T t)", "en": "R apply(T t)" } },
+        { "id": "b", "text": { "tr": "void accept(T t)", "en": "void accept(T t)" } },
+        { "id": "c", "text": { "tr": "T get()", "en": "T get()" } },
+        { "id": "d", "text": { "tr": "boolean test(T t)", "en": "boolean test(T t)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Function bir girdiyi bir çıktıya dönüştürür: R apply(T t). accept Consumer'a, get Supplier'a, test Predicate'e aittir.", "en": "Function transforms an input into an output: R apply(T t). accept belongs to Consumer, get to Supplier, and test to Predicate." }
+    },
+    {
+      "id": "l114-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Function<Integer, Integer> times2 = x -> x * 2;\n        Function<Integer, Integer> plus3  = x -> x + 3;\n        System.out.println(times2.andThen(plus3).apply(5));\n        System.out.println(times2.compose(plus3).apply(5));\n    }\n}\n",
+      "expected": "13\n16",
+      "hint": { "tr": "andThen: önce soldaki çalışır. compose: önce sağdaki (argüman) çalışır.", "en": "andThen: the left one runs first. compose: the right one (the argument) runs first." },
+      "explanation": { "tr": "andThen(plus3): önce times2 → 5*2=10, sonra plus3 → 13. compose(plus3): önce plus3 → 5+3=8, sonra times2 → 16.", "en": "andThen(plus3): times2 first → 5*2=10, then plus3 → 13. compose(plus3): plus3 first → 5+3=8, then times2 → 16." }
+    },
+    {
+      "id": "l114-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İki Integer'ı toplayan bir BiFunction tanımlayıp çağır.", "en": "Declare a BiFunction that adds two Integers, then call it." },
+      "code": "{{0}}<Integer, Integer, Integer> add = (a, b) -> a + b;\nint sum = add.{{1}}(2, 3);   // 5",
+      "blanks": [
+        { "accepted": ["BiFunction"], "width": 12 },
+        { "accepted": ["apply"], "width": 8 }
+      ],
+      "hint": { "tr": "İki girdili dönüşüm arayüzü ve onun tek soyut metodu.", "en": "The two-input transformation interface and its single abstract method." },
+      "explanation": { "tr": "BiFunction<T,U,R> iki argüman alır; metodu apply(T t, U u) ile çağrılır.", "en": "BiFunction<T,U,R> takes two arguments; it is invoked via apply(T t, U u)." }
+    },
+    {
+      "id": "l114-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod \"6\" metnini önce sayıya çevirip sonra karesini almalı (36). Hangi düzeltme doğrudur?", "en": "This code should parse \"6\" to a number and then square it (36). Which fix is correct?" },
+      "code": "Function<String, Integer> parse  = Integer::parseInt;\nFunction<Integer, Integer> square = x -> x * x;\n// hedef: 36\nint r = square.andThen(parse).apply(\"6\");",
+      "options": [
+        { "id": "a", "text": { "tr": "int r = parse.andThen(square).apply(\"6\");", "en": "int r = parse.andThen(square).apply(\"6\");" } },
+        { "id": "b", "text": { "tr": "int r = square.andThen(parse).apply(6);", "en": "int r = square.andThen(parse).apply(6);" } },
+        { "id": "c", "text": { "tr": "int r = parse.compose(square).apply(\"6\");", "en": "int r = parse.compose(square).apply(\"6\");" } },
+        { "id": "d", "text": { "tr": "int r = square.compose(parse).apply(6);", "en": "int r = square.compose(parse).apply(6);" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Önce String'i ayrıştırıp sonra kareyi almak gerekir: parse.andThen(square). Bu, String girdiyi parse ile Integer'a çevirir, sonra square uygular → (6)²=36. Orijinal kod square'i önce çağırmaya çalışıp String'i int gibi kullanarak derlenmezdi.", "en": "You must parse the String first, then square: parse.andThen(square). It converts the String input to an Integer via parse, then applies square → (6)²=36. The original tried to call square first and treat a String as an int, which would not compile." }
+    },
+    {
+      "id": "l114-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki Function alıp önce ilkini sonra ikincisini uygulayan (andThen ile) bir Function döndüren pipeline metodunu tamamla.", "en": "Complete the pipeline method that takes two Functions and returns a Function applying the first then the second (via andThen)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.Function;\n\npublic class Solution {\n    // first'i, sonra second'ı uygulayan bir Function döndür.\n    public static Function<Integer, Integer> pipeline(\n            Function<Integer, Integer> first,\n            Function<Integer, Integer> second) {\n        // TODO: andThen kullan\n        return null;\n    }\n}\n",
+      "solution": "import java.util.function.Function;\n\npublic class Solution {\n    public static Function<Integer, Integer> pipeline(\n            Function<Integer, Integer> first,\n            Function<Integer, Integer> second) {\n        return first.andThen(second);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.function.Function;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void appliesInOrder() {\n        Function<Integer, Integer> times2 = x -> x * 2;\n        Function<Integer, Integer> plus3  = x -> x + 3;\n        Function<Integer, Integer> p = Solution.pipeline(times2, plus3);\n        assertEquals(13, p.apply(5));\n        assertEquals(3, p.apply(0));\n    }\n\n    @Test\n    void identityChain() {\n        Function<Integer, Integer> p = Solution.pipeline(Function.identity(), x -> x + 1);\n        assertEquals(8, p.apply(7));\n    }\n}\n",
+      "hint": { "tr": "first.andThen(second) yeni bir Function döndürür: second(first(x)).", "en": "first.andThen(second) returns a new Function: second(first(x))." },
+      "explanation": { "tr": "andThen, sol fonksiyonu önce, argüman olarak verileni sonra uygular. pipeline(times2, plus3).apply(5) → plus3(times2(5)) = (5*2)+3 = 13.", "en": "andThen applies the left function first and the argument second. pipeline(times2, plus3).apply(5) → plus3(times2(5)) = (5*2)+3 = 13." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 36,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Public alanlar yerine erişimci (getter/setter) metotlar kullanmayı kavramak", "en": "Understand why to use accessor methods (getters/setters) instead of public fields" },
+    { "tr": "Getter ve setter'ları doğru imzalarla yazabilmek", "en": "Write getters and setters with correct signatures" },
+    { "tr": "Setter'larda doğrulama ekleyerek değişmezi (invariant) korumak", "en": "Protect an invariant by adding validation in setters" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Public Alan Değil?", "en": "Why Not Public Fields?" },
+      "body": {
+        "tr": "Bir önceki seviyede kapsüllemeyi gördük: alanları `private` yapıp dış dünyaya **metotlarla** açarız. Bu metotlara **erişimci** (accessor) denir: bir değeri okuyan **getter** ve değiştiren **setter**.\n\nPublic alan, sınıfın iç temsilini dış dünyaya sızdırır. Şu \"veri sınıfını\" düşün:\n\n```java\n// KÖTÜ: alanlar doğrudan dışarıya açık\nclass Point {\n    public double x;\n    public double y;\n}\n```\n\nBuradaki sorun: `x` ve `y` artık sınıfın **API'sinin bir parçası**. İleride temsili değiştirmek istersen (örneğin kutupsal koordinatlar) tüm çağıran kodu kırarsın. Ayrıca okuma/yazmaya bir kontrol noktası ekleyemezsin: yan etki, doğrulama, kayıt (logging) ya da salt-okunurluk koyamazsın.\n\nDoğru yaklaşım, alanları `private` yapıp erişimci metotlar sunmaktır:\n\n```java\nclass Point {\n    private double x;\n    private double y;\n\n    public Point(double x, double y) { this.x = x; this.y = y; }\n\n    public double getX() { return x; }   // getter\n    public double getY() { return y; }\n\n    public void setX(double x) { this.x = x; }   // setter\n    public void setY(double y) { this.y = y; }\n}\n```\n\n> [!ej 16] Public sınıflarda, public alanlar yerine erişimci metotlar kullan. Böylece iç temsili dışarıya sızdırmadan değiştirebilir, okuma/yazmaya ek davranış (doğrulama, yan etki) ekleyebilir ve esnekliğini korursun.",
+        "en": "In the previous level we saw encapsulation: we make fields `private` and expose them to the outside world through **methods**. These methods are called **accessors**: a **getter** reads a value and a **setter** changes it.\n\nA public field leaks the internal representation of the class to the outside world. Consider this \"data class\":\n\n```java\n// BAD: fields exposed directly\nclass Point {\n    public double x;\n    public double y;\n}\n```\n\nThe problem: `x` and `y` are now part of the class's **API**. If you later want to change the representation (say, polar coordinates) you break every caller. You also have no place to intervene on read/write: no side effect, no validation, no logging, no read-only-ness.\n\nThe correct approach is to make the fields `private` and provide accessor methods:\n\n```java\nclass Point {\n    private double x;\n    private double y;\n\n    public Point(double x, double y) { this.x = x; this.y = y; }\n\n    public double getX() { return x; }   // getter\n    public double getY() { return y; }\n\n    public void setX(double x) { this.x = x; }   // setter\n    public void setY(double y) { this.y = y; }\n}\n```\n\n> [!ej 16] In public classes, use accessor methods, not public fields. This lets you change the internal representation without leaking it, add behavior on read/write (validation, side effects), and preserve flexibility."
+      }
+    },
+    {
+      "heading": { "tr": "Getter & Setter İsimlendirme Kuralları", "en": "Getter & Setter Naming Conventions" },
+      "body": {
+        "tr": "Java'da erişimciler için güçlü bir adlandırma geleneği vardır. Çoğu çerçeve (Spring, Jackson, JavaBeans) bu kalıba göre çalışır:\n\n| Alan tipi | Getter | Setter |\n|---|---|---|\n| `String name` | `getName()` | `setName(String name)` |\n| `int age` | `getAge()` | `setAge(int age)` |\n| `boolean active` | `isActive()` | `setActive(boolean active)` |\n\nKurallar:\n\n- Getter parametre **almaz**, alanla **aynı tipi döndürür**.\n- Setter alanın tipini parametre alır, `void` döner.\n- `boolean` alanlar için getter geleneksel olarak `get` yerine **`is`** ile başlar: `isActive()`.\n- Genelde alanla aynı adı taşıyan parametreyi `this.field = field;` ile gölgelemeyi (shadowing) çözeriz.\n\n```java\nclass User {\n    private String name;\n    private boolean active;\n\n    public String getName() { return name; }\n    public void setName(String name) { this.name = name; }\n\n    public boolean isActive() { return active; }\n    public void setActive(boolean active) { this.active = active; }\n}\n```\n\n> [!tip] Modern IDE'ler getter/setter üretimini otomatik yapar. Yine de imzayı kendin tanıyabilmen, hata ayıklarken ve çerçeve davranışını anlarken çok işine yarar.\n\n> [!note] `record` tipleri (ileride göreceğiz) bu kalıbın bir kısmını otomatikleştirir; ama erişimci adları `get` öneki olmadan alan adıyla aynıdır (örn. `name()`).",
+        "en": "Java has a strong naming convention for accessors. Most frameworks (Spring, Jackson, JavaBeans) rely on this pattern:\n\n| Field type | Getter | Setter |\n|---|---|---|\n| `String name` | `getName()` | `setName(String name)` |\n| `int age` | `getAge()` | `setAge(int age)` |\n| `boolean active` | `isActive()` | `setActive(boolean active)` |\n\nThe rules:\n\n- A getter takes **no** parameters and returns the **same type** as the field.\n- A setter takes the field's type as a parameter and returns `void`.\n- For `boolean` fields the getter conventionally starts with **`is`** instead of `get`: `isActive()`.\n- We usually resolve shadowing (a parameter with the same name as the field) with `this.field = field;`.\n\n```java\nclass User {\n    private String name;\n    private boolean active;\n\n    public String getName() { return name; }\n    public void setName(String name) { this.name = name; }\n\n    public boolean isActive() { return active; }\n    public void setActive(boolean active) { this.active = active; }\n}\n```\n\n> [!tip] Modern IDEs generate getters/setters for you. Still, being able to recognize the signature yourself helps a lot when debugging and when reasoning about framework behavior.\n\n> [!note] `record` types (covered later) automate part of this pattern, but their accessors are named after the field without a `get` prefix (e.g. `name()`)."
+      }
+    },
+    {
+      "heading": { "tr": "Setter'larda Doğrulama & Salt Okunur Alanlar", "en": "Validation in Setters & Read-Only Fields" },
+      "body": {
+        "tr": "Erişimcilerin asıl gücü, **araya girebilmektir**. Bir setter, geçersiz değerlerin alana yazılmasını engelleyerek sınıfın değişmezini (invariant) korur:\n\n```java\nclass Account {\n    private double balance;\n\n    public double getBalance() { return balance; }\n\n    public void setBalance(double balance) {\n        if (balance < 0) {\n            throw new IllegalArgumentException(\"balance cannot be negative\");\n        }\n        this.balance = balance;\n    }\n}\n```\n\nArtık `balance` asla negatif olamaz; public alan ile bu garantiyi veremezdin.\n\nHer alanın setter'a ihtiyacı yoktur. Bir alanı **salt okunur** yapmak istiyorsan, setter'ı hiç yazma ve alanı yapıcıda `final` ata:\n\n```java\nclass Circle {\n    private final double radius;   // sadece yapıcıda atanır\n\n    public Circle(double radius) {\n        if (radius <= 0) throw new IllegalArgumentException(\"radius must be > 0\");\n        this.radius = radius;\n    }\n\n    public double getRadius() { return radius; }   // sadece getter\n    public double area() { return Math.PI * radius * radius; }\n}\n```\n\n> [!warn] Getter, değişebilir (mutable) bir nesneye (örneğin bir dizi veya `Date`) doğrudan referans döndürürse, çağıran o nesneyi değiştirerek kapsüllemeyi delebilir. Böyle durumlarda savunmacı kopya döndürmeyi düşün (ileride göreceğiz).\n\n> [!note] Paket-private veya private iç içe sınıflarda alanları doğrudan açmak (public alan) kabul edilebilir; çünkü temsil sınıfın dışına sızmaz. Item 16'nın katı kuralı **public** sınıflar içindir.",
+        "en": "The real power of accessors is the ability to **intervene**. A setter can reject invalid values from reaching the field, protecting the class's invariant:\n\n```java\nclass Account {\n    private double balance;\n\n    public double getBalance() { return balance; }\n\n    public void setBalance(double balance) {\n        if (balance < 0) {\n            throw new IllegalArgumentException(\"balance cannot be negative\");\n        }\n        this.balance = balance;\n    }\n}\n```\n\nNow `balance` can never go negative; a public field could not give you that guarantee.\n\nNot every field needs a setter. To make a field **read-only**, simply omit the setter and assign the field as `final` in the constructor:\n\n```java\nclass Circle {\n    private final double radius;   // assigned only in the constructor\n\n    public Circle(double radius) {\n        if (radius <= 0) throw new IllegalArgumentException(\"radius must be > 0\");\n        this.radius = radius;\n    }\n\n    public double getRadius() { return radius; }   // getter only\n    public double area() { return Math.PI * radius * radius; }\n}\n```\n\n> [!warn] If a getter returns a direct reference to a mutable object (e.g. an array or a `Date`), the caller can mutate it and break encapsulation. In such cases consider returning a defensive copy (covered later).\n\n> [!note] Exposing fields directly (public fields) is acceptable in package-private or private nested classes, because the representation does not leak outside the class. Item 16's strict rule is for **public** classes."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l36-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Public sınıflarda public alan yerine erişimci metot kullanmanın temel avantajı nedir?", "en": "What is the main advantage of using accessor methods instead of public fields in public classes?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Programın daha hızlı çalışmasını sağlar", "en": "It makes the program run faster" } },
+        { "id": "b", "text": { "tr": "İç temsili değiştirme esnekliğini korur ve okuma/yazmaya ek davranış eklenebilir", "en": "It preserves the flexibility to change the internal representation and lets you add behavior on read/write" } },
+        { "id": "c", "text": { "tr": "Daha az satır kod yazmanı sağlar", "en": "It lets you write fewer lines of code" } },
+        { "id": "d", "text": { "tr": "Alanların bellekte yer kaplamamasını sağlar", "en": "It keeps fields from taking up memory" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Erişimciler iç temsili dışarıya sızdırmadan değiştirmene izin verir ve okuma/yazmaya doğrulama, yan etki gibi davranışlar eklemeni sağlar (Effective Java, Item 16).", "en": "Accessors let you change the internal representation without leaking it and let you add behavior such as validation or side effects on read/write (Effective Java, Item 16)." }
+    },
+    {
+      "id": "l36-mcq-2",
+      "type": "mcq",
+      "xp": 18,
+      "prompt": { "tr": "boolean bir alan olan `active` için geleneksel getter adı hangisidir?", "en": "What is the conventional getter name for a boolean field named `active`?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "getActive()", "en": "getActive()" } },
+        { "id": "b", "text": { "tr": "isActive()", "en": "isActive()" } },
+        { "id": "c", "text": { "tr": "active()", "en": "active()" } },
+        { "id": "d", "text": { "tr": "hasActive()", "en": "hasActive()" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "boolean alanlar için getter geleneksel olarak `get` yerine `is` ile başlar: isActive(). JavaBeans ve birçok çerçeve bu kalıbı bekler.", "en": "For boolean fields the getter conventionally starts with `is` instead of `get`: isActive(). JavaBeans and many frameworks expect this pattern." }
+    },
+    {
+      "id": "l36-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Account {\n        private double balance;\n        public double getBalance() { return balance; }\n        public void setBalance(double balance) {\n            if (balance < 0) {\n                throw new IllegalArgumentException(\"negative\");\n            }\n            this.balance = balance;\n        }\n    }\n\n    public static void main(String[] args) {\n        Account a = new Account();\n        a.setBalance(100);\n        try {\n            a.setBalance(-50);\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"rejected\");\n        }\n        System.out.println(a.getBalance());\n    }\n}\n",
+      "expected": "rejected\n100.0",
+      "hint": { "tr": "Setter negatif değeri reddedip istisna fırlatır; eski değer korunur.", "en": "The setter rejects the negative value by throwing; the old value is kept." },
+      "explanation": { "tr": "setBalance(-50) negatif olduğu için IllegalArgumentException fırlatır, catch bloğu \"rejected\" yazar ve alana yazılmaz. balance hâlâ 100; double olduğu için 100.0 yazılır.", "en": "setBalance(-50) throws IllegalArgumentException because it is negative, the catch block prints \"rejected\", and nothing is written to the field. balance is still 100, and since it is a double it prints as 100.0." }
+    },
+    {
+      "id": "l36-fix-1",
+      "type": "fixBug",
+      "xp": 22,
+      "prompt": { "tr": "Bu setter çalışmıyor: setName çağrılsa bile getName eski değeri döndürüyor. Hatayı düzelt.", "en": "This setter is broken: even after calling setName, getName returns the old value. Fix the bug." },
+      "code": "class User {\n    private String name;\n    public String getName() { return name; }\n    public void setName(String name) {\n        name = name;   // bug\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "this.name = name;", "en": "this.name = name;" } },
+        { "id": "b", "text": { "tr": "name = this.name;", "en": "name = this.name;" } },
+        { "id": "c", "text": { "tr": "return name;", "en": "return name;" } },
+        { "id": "d", "text": { "tr": "this.name == name;", "en": "this.name == name;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Parametre alanla aynı adı taşıyınca `name = name;` parametreyi kendine atar, alan değişmez (gölgeleme). `this.name = name;` ile gölgelemeyi çözüp alana yazarız.", "en": "When the parameter shares the field's name, `name = name;` assigns the parameter to itself and the field never changes (shadowing). `this.name = name;` resolves the shadowing and writes to the field." }
+    },
+    {
+      "id": "l36-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bu sınıfı bir getter ve bir setter ile tamamla.", "en": "Complete this class with a getter and a setter." },
+      "code": "class Person {\n    private int age;\n\n    public int {{0}}() { return age; }\n\n    public void {{1}}(int age) { {{2}} = age; }\n}",
+      "blanks": [
+        { "accepted": ["getAge"], "width": 8 },
+        { "accepted": ["setAge"], "width": 8 },
+        { "accepted": ["this.age"], "width": 9 }
+      ],
+      "hint": { "tr": "Getter 'get' + alan adı; setter 'set' + alan adı; gölgelemeyi this ile çöz.", "en": "Getter is 'get' + field name; setter is 'set' + field name; resolve shadowing with this." },
+      "explanation": { "tr": "Gelenek gereği getter getAge(), setter setAge(int age) olur. Parametre `age` alanı gölgelediği için atamada this.age = age; kullanılır.", "en": "By convention the getter is getAge() and the setter is setAge(int age). Because the parameter `age` shadows the field, the assignment uses this.age = age;." }
+    },
+    {
+      "id": "l36-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Temperature sınıfını tamamla: celsius alanı private olsun, getCelsius() değeri döndürsün ve setCelsius() -273.15'in (mutlak sıfır) altındaki değerleri IllegalArgumentException ile reddetsin.", "en": "Complete the Temperature class: make the celsius field private, have getCelsius() return it, and have setCelsius() reject values below -273.15 (absolute zero) with an IllegalArgumentException." },
+      "entryClass": "Temperature",
+      "starter": "public class Temperature {\n    private double celsius;\n\n    public double getCelsius() {\n        // TODO: alanı döndür\n        return 0;\n    }\n\n    public void setCelsius(double celsius) {\n        // TODO: -273.15'in altını reddet, aksi halde ata\n    }\n}\n",
+      "solution": "public class Temperature {\n    private double celsius;\n\n    public double getCelsius() {\n        return celsius;\n    }\n\n    public void setCelsius(double celsius) {\n        if (celsius < -273.15) {\n            throw new IllegalArgumentException(\"below absolute zero\");\n        }\n        this.celsius = celsius;\n    }\n}\n",
+      "testClass": "TemperatureTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass TemperatureTest {\n    @Test\n    void setAndGetRoundTrips() {\n        Temperature t = new Temperature();\n        t.setCelsius(25.0);\n        assertEquals(25.0, t.getCelsius());\n    }\n\n    @Test\n    void rejectsBelowAbsoluteZero() {\n        Temperature t = new Temperature();\n        assertThrows(IllegalArgumentException.class, () -> t.setCelsius(-300.0));\n    }\n\n    @Test\n    void keepsOldValueAfterRejection() {\n        Temperature t = new Temperature();\n        t.setCelsius(10.0);\n        try {\n            t.setCelsius(-300.0);\n        } catch (IllegalArgumentException e) {\n            // expected\n        }\n        assertEquals(10.0, t.getCelsius());\n    }\n}\n",
+      "hint": { "tr": "Getter sadece return celsius; setter önce if (celsius < -273.15) throw new IllegalArgumentException(...) sonra this.celsius = celsius;", "en": "The getter is just return celsius; the setter first does if (celsius < -273.15) throw new IllegalArgumentException(...) then this.celsius = celsius;" },
+      "explanation": { "tr": "Getter alanı olduğu gibi döndürür. Setter, mutlak sıfırın altındaki değerleri reddederek değişmezi korur; geçerli değer için this ile gölgelemeyi çözüp alana yazar.", "en": "The getter returns the field as-is. The setter protects the invariant by rejecting values below absolute zero; for valid values it resolves shadowing with this and writes the field." }
+    }
+  ]
+}

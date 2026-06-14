@@ -1,0 +1,109 @@
+{
+  "id": 20,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir metodu doğru imzayla tanımlayıp çağırabilmek", "en": "Define and call a method with the correct signature" },
+    { "tr": "Parametre ile argüman arasındaki farkı ve değer ile geçişin (pass-by-value) anlamını kavramak", "en": "Understand parameters vs arguments and what pass-by-value means" },
+    { "tr": "Dönüş tiplerini, void metotları ve return akışını doğru kullanmak", "en": "Use return types, void methods and return flow correctly" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Metot Anatomisi", "en": "Anatomy of a Method" },
+      "body": {
+        "tr": "Bir **metot**, ad verilmiş, yeniden kullanılabilir bir kod bloğudur. Onu bir kez yazar, istediğin kadar çağırırsın. Bu, tekrarı önler ve programı küçük, test edilebilir parçalara böler.\n\nBir metodun imzası (signature) birkaç parçadan oluşur:\n\n```java\npublic static int add(int a, int b) {\n    return a + b;\n}\n```\n\n| Parça | Örnekte | Anlamı |\n|---|---|---|\n| Erişim belirleyici | `public` | Kimler çağırabilir |\n| `static` | `static` | Nesne gerekmez, sınıfa aittir |\n| Dönüş tipi | `int` | Metodun geri verdiği değerin tipi |\n| Ad | `add` | Metodun ismi |\n| Parametre listesi | `(int a, int b)` | Aldığı girdiler |\n| Gövde | `{ return a + b; }` | Yaptığı iş |\n\nÇağırırken sadece ad ve argümanları kullanırsın:\n\n```java\nint sum = add(3, 4);   // sum = 7\n```\n\n> [!note] **İmza** = ad + parametre tipleri. Dönüş tipi imzanın parçası değildir; bu yüzden sadece dönüş tipi farklı iki metot tanımlayamazsın.",
+        "en": "A **method** is a named, reusable block of code. You write it once and call it as many times as you want. This avoids repetition and breaks the program into small, testable pieces.\n\nA method's signature is made of several parts:\n\n```java\npublic static int add(int a, int b) {\n    return a + b;\n}\n```\n\n| Part | In the example | Meaning |\n|---|---|---|\n| Access modifier | `public` | Who may call it |\n| `static` | `static` | No object needed, belongs to the class |\n| Return type | `int` | The type of the value handed back |\n| Name | `add` | The method's name |\n| Parameter list | `(int a, int b)` | The inputs it takes |\n| Body | `{ return a + b; }` | The work it does |\n\nTo call it you use only the name and the arguments:\n\n```java\nint sum = add(3, 4);   // sum = 7\n```\n\n> [!note] The **signature** = name + parameter types. The return type is NOT part of the signature, which is why you cannot declare two methods that differ only by return type."
+      }
+    },
+    {
+      "heading": { "tr": "Parametreler, Argümanlar ve return", "en": "Parameters, Arguments and return" },
+      "body": {
+        "tr": "İki terim sık karıştırılır:\n\n- **Parametre**: metodun tanımındaki değişken (`int a`, `int b`). Bir yer tutucudur.\n- **Argüman**: çağrıda gönderdiğin gerçek değer (`add(3, 4)` içinde `3` ve `4`).\n\nBir metot bir değer geri vermek için `return` kullanır. `return` çalıştığı anda metot biter; sonrasındaki kod çalışmaz.\n\n```java\nstatic String grade(int score) {\n    if (score >= 90) return \"A\";\n    if (score >= 80) return \"B\";\n    return \"C\";          // erken return'ler okunabilirliği artırır\n}\n```\n\nEğer metot bir değer döndürmüyorsa dönüş tipi **`void`** olur. `void` bir metotta `return;` (değersiz) yazıp erkenden çıkabilirsin, ama bir değer döndüremezsin.\n\n```java\nstatic void printBanner(String text) {\n    if (text.isEmpty()) return;     // değersiz return: sadece çık\n    System.out.println(\"== \" + text + \" ==\");\n}\n```\n\n> [!tip] `void` olmayan her metot, kodun ulaşabileceği **tüm** yollarda bir değer döndürmek zorundadır; aksi halde program derlenmez (\"missing return statement\").",
+        "en": "Two terms are often confused:\n\n- **Parameter**: the variable in the method definition (`int a`, `int b`). It is a placeholder.\n- **Argument**: the actual value you pass at the call site (`3` and `4` in `add(3, 4)`).\n\nA method uses `return` to hand back a value. The moment `return` runs the method ends; any code after it does not run.\n\n```java\nstatic String grade(int score) {\n    if (score >= 90) return \"A\";\n    if (score >= 80) return \"B\";\n    return \"C\";          // early returns improve readability\n}\n```\n\nIf a method returns no value its return type is **`void`**. In a `void` method you may write `return;` (with no value) to bail out early, but you cannot return a value.\n\n```java\nstatic void printBanner(String text) {\n    if (text.isEmpty()) return;     // bare return: just exit\n    System.out.println(\"== \" + text + \" ==\");\n}\n```\n\n> [!tip] Every non-`void` method must return a value on **all** paths the code can reach, or the program will not compile (\"missing return statement\")."
+      }
+    },
+    {
+      "heading": { "tr": "Java Her Zaman Değerle Geçer (Pass-by-Value)", "en": "Java Always Passes by Value" },
+      "body": {
+        "tr": "Bu, internship mülakatlarında en çok yanlış cevaplanan konulardandır. **Java parametreleri her zaman değerle (by value) geçer.** Yani metoda gönderilen şey, değişkenin bir **kopyasıdır**.\n\nİlkel tiplerde bu açıktır: metot içinde parametreyi değiştirmen, çağıranın değişkenini etkilemez.\n\n```java\nstatic void tryToChange(int x) {\n    x = 99;               // sadece yerel kopya değişir\n}\n\nint n = 5;\ntryToChange(n);\nSystem.out.println(n);    // 5 — değişmedi\n```\n\nReferans tiplerinde işin püf noktası şudur: **referansın kopyası** geçer. Yani kopya da aynı nesneyi gösterir. O nesneyi **değiştirebilirsin** (mutate), ama parametreyi yeni bir nesneye **bağlaman** çağıranı etkilemez.\n\n```java\nstatic void addItem(List<String> list) {\n    list.add(\"x\");        // aynı nesneyi değiştirir → görünür\n    list = new ArrayList<>(); // yerel kopyayı yeniden bağlar → görünmez\n}\n```\n\n> [!warn] \"Nesneler referansla geçer\" demek yanlıştır. Doğrusu: **nesne referansının değeri** geçer. Bu ince ayrım, mülakatlarda seni öne çıkarır.",
+        "en": "This is one of the most-often-wrong answers in internship interviews. **Java parameters are always passed by value.** That means what the method receives is a **copy** of the variable.\n\nFor primitives this is obvious: changing the parameter inside the method does not affect the caller's variable.\n\n```java\nstatic void tryToChange(int x) {\n    x = 99;               // only the local copy changes\n}\n\nint n = 5;\ntryToChange(n);\nSystem.out.println(n);    // 5 — unchanged\n```\n\nFor reference types the subtlety is this: a **copy of the reference** is passed. So the copy points at the same object. You **can** mutate that object, but **rebinding** the parameter to a new object does not affect the caller.\n\n```java\nstatic void addItem(List<String> list) {\n    list.add(\"x\");        // mutates the same object → visible\n    list = new ArrayList<>(); // rebinds the local copy → invisible\n}\n```\n\n> [!warn] Saying \"objects are passed by reference\" is wrong. The correct statement is: the **value of the object reference** is passed. This fine distinction makes you stand out in interviews."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l20-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi bir metot **imzasının** parçası DEĞİLDİR?", "en": "Which of the following is NOT part of a method **signature**?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Metodun adı", "en": "The method's name" } },
+        { "id": "b", "text": { "tr": "Parametrelerin tipleri", "en": "The parameter types" } },
+        { "id": "c", "text": { "tr": "Dönüş tipi", "en": "The return type" } },
+        { "id": "d", "text": { "tr": "Parametrelerin sırası", "en": "The order of the parameters" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "İmza = ad + parametre tipleri (ve sırası). Dönüş tipi imzaya dahil değildir; bu yüzden sadece dönüş tipi farklı iki metot tanımlanamaz.", "en": "A signature = name + parameter types (and their order). The return type is not part of it, which is why two methods cannot differ only by return type." }
+    },
+    {
+      "id": "l20-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? Java'nın değerle geçiş kuralını düşün.", "en": "What does this program print? Think about Java's pass-by-value rule." },
+      "code": "public class Main {\n    static void bump(int x) {\n        x = x + 10;\n    }\n    public static void main(String[] args) {\n        int n = 5;\n        bump(n);\n        System.out.println(n);\n    }\n}\n",
+      "expected": "5",
+      "hint": { "tr": "İlkel tipler metoda kopyalanarak gönderilir.", "en": "Primitives are copied into the method." },
+      "explanation": { "tr": "bump metodu n'in bir kopyasını alır. Kopyayı değiştirmek çağırandaki n'i etkilemez, bu yüzden 5 yazılır.", "en": "bump receives a copy of n. Changing the copy does not affect the caller's n, so it prints 5." }
+    },
+    {
+      "id": "l20-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Çıktı ne olur? Nesne değiştirme ile yeniden bağlama arasındaki farka dikkat et.", "en": "What is the output? Mind the difference between mutating and rebinding." },
+      "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    static void modify(List<String> items) {\n        items.add(\"b\");\n        items = new ArrayList<>();\n        items.add(\"c\");\n    }\n    public static void main(String[] args) {\n        List<String> list = new ArrayList<>();\n        list.add(\"a\");\n        modify(list);\n        System.out.println(list);\n    }\n}\n",
+      "expected": "[a, b]",
+      "hint": { "tr": "add aynı nesneyi değiştirir; yeni ArrayList ataması sadece yerel kopyayı yeniden bağlar.", "en": "add mutates the same object; assigning a new ArrayList only rebinds the local copy." },
+      "explanation": { "tr": "items, list ile aynı nesneyi gösterir; items.add(\"b\") o nesneyi değiştirir (görünür). Sonra items yeni bir listeye bağlanır ama bu sadece yerel kopyadır; \"c\" çağırana yansımaz. Sonuç: [a, b].", "en": "items points at the same object as list; items.add(\"b\") mutates it (visible). Then items is rebound to a new list, but that is only the local copy; \"c\" never reaches the caller. Result: [a, b]." }
+    },
+    {
+      "id": "l20-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu metot derlenmiyor: \"missing return statement\". Hangi düzeltme bunu giderir?", "en": "This method does not compile: \"missing return statement\". Which fix resolves it?" },
+      "code": "static int sign(int x) {\n    if (x > 0) return 1;\n    if (x < 0) return -1;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static int sign(int x) {\n    if (x > 0) return 1;\n    if (x < 0) return -1;\n    return 0;\n}", "en": "static int sign(int x) {\n    if (x > 0) return 1;\n    if (x < 0) return -1;\n    return 0;\n}" } },
+        { "id": "b", "text": { "tr": "static void sign(int x) {\n    if (x > 0) return 1;\n    if (x < 0) return -1;\n}", "en": "static void sign(int x) {\n    if (x > 0) return 1;\n    if (x < 0) return -1;\n}" } },
+        { "id": "c", "text": { "tr": "static int sign(int x) {\n    if (x > 0) return 1;\n    else if (x < 0) return -1;\n}", "en": "static int sign(int x) {\n    if (x > 0) return 1;\n    else if (x < 0) return -1;\n}" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "x == 0 olduğunda hiçbir return çalışmaz. Tüm yolların bir değer döndürmesi gerekir.", "en": "When x == 0 no return runs. Every path must return a value." },
+      "explanation": { "tr": "int döndüren bir metot, ulaşılabilir tüm yollarda bir değer döndürmelidir. x == 0 durumunu kapsayan son bir return 0; eklemek sorunu çözer. Seçenek b değer döndüren void olamaz; seçenek c hâlâ bir yolu açıkta bırakır.", "en": "A method returning int must return a value on every reachable path. Adding a final return 0; covers the x == 0 case. Option b is a void that still returns values (illegal); option c still leaves a path uncovered." }
+    },
+    {
+      "id": "l20-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Hiçbir değer döndürmeyen bir metot tanımla ve erkenden çık.", "en": "Define a method that returns no value and bails out early." },
+      "code": "static {{0}} warn(String msg) {\n    if (msg == null) {{1}};\n    System.out.println(\"WARN: \" + msg);\n}",
+      "blanks": [
+        { "accepted": ["void"], "width": 6 },
+        { "accepted": ["return"], "width": 8 }
+      ],
+      "hint": { "tr": "Değer döndürmeyen metotların dönüş tipi vardır; erken çıkış için değersiz bir anahtar kelime kullanılır.", "en": "Methods that return nothing still have a return type; a valueless keyword exits early." },
+      "explanation": { "tr": "Değer döndürmeyen metotlar void ile işaretlenir. void bir metotta değersiz return; ifadesi yalnızca erken çıkış sağlar.", "en": "Methods that return nothing are marked void. In a void method a bare return; simply exits early." }
+    },
+    {
+      "id": "l20-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "max3 metodunu, üç int içinde en büyüğünü döndürecek şekilde tamamla.", "en": "Complete max3 so it returns the largest of three ints." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int max3(int a, int b, int c) {\n        // TODO: a, b, c içinde en büyüğünü döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int max3(int a, int b, int c) {\n        int max = a;\n        if (b > max) max = b;\n        if (c > max) max = c;\n        return max;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void firstIsLargest() {\n        assertEquals(9, Solution.max3(9, 2, 5));\n    }\n\n    @Test\n    void middleIsLargest() {\n        assertEquals(8, Solution.max3(3, 8, 1));\n    }\n\n    @Test\n    void lastIsLargest() {\n        assertEquals(7, Solution.max3(4, 6, 7));\n    }\n\n    @Test\n    void handlesNegativesAndDuplicates() {\n        assertEquals(-1, Solution.max3(-5, -1, -3));\n        assertEquals(2, Solution.max3(2, 2, 2));\n    }\n}\n",
+      "hint": { "tr": "Bir 'max' değişkeniyle başla, sonra diğer iki değerle karşılaştırıp güncelle. Math.max(a, Math.max(b, c)) de işe yarar.", "en": "Start with a 'max' variable, then compare against the other two and update. Math.max(a, Math.max(b, c)) also works." },
+      "explanation": { "tr": "max'ı a ile başlatıp b ve c daha büyükse güncelleyerek tek geçişte en büyüğü bulursun. Math.max ile de aynı sonuca ulaşılır.", "en": "Initialize max to a and update it when b or c is larger to find the maximum in one pass. Nesting Math.max gives the same result." }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": 132,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "map ile flatMap arasındaki temel farkı kavramak", "en": "Grasp the core difference between map and flatMap" },
+    { "tr": "İç içe koleksiyonları tek bir akışa düzleştirmek", "en": "Flatten nested collections into a single stream" },
+    { "tr": "flatMap'i Optional ve metin işleme için pratikte kullanmak", "en": "Apply flatMap in practice with Optional and text processing" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "map Yetersiz Kaldığında", "en": "When map Falls Short" },
+      "body": {
+        "tr": "`map`, bir akıştaki her elemanı **tam olarak bir** sonuca dönüştürür: `Stream<T>` → `Stream<R>`. Ama bazen dönüştürme fonksiyonun her eleman için bir tek değer değil, **bir akış (veya koleksiyon)** üretir. İşte o zaman `map` seni iç içe geçmiş, garip bir tipe hapseder.\n\nÖrneğin her cümleyi kelimelere bölmek isteyelim:\n\n```java\nList<String> lines = List.of(\"merhaba dunya\", \"java akislari\");\n\nStream<String[]> wrong = lines.stream()\n    .map(line -> line.split(\" \"));   // Stream<String[]>  — iç içe!\n```\n\nElimizde `Stream<String[]>` var; oysa biz tek tek kelimelerden oluşan düz bir `Stream<String>` istiyorduk. `map` ile her zaman **bir kat** dış sarmalayıcı eklenir.\n\nİşte `flatMap` bu sorunu çözer: her elemanı bir **akışa** dönüştürür, sonra tüm o akışları **uç uca ekleyerek tek bir düz akış** haline getirir.\n\n```java\nList<String> words = lines.stream()\n    .flatMap(line -> Arrays.stream(line.split(\" \")))  // Stream<String>\n    .toList();\n// [merhaba, dunya, java, akislari]\n```\n\n> [!note] Kural: dönüştürme fonksiyonun **tek bir değer** üretiyorsa `map`, **birden çok değer (bir akış)** üretiyorsa `flatMap` kullan.",
+        "en": "`map` transforms each element of a stream into **exactly one** result: `Stream<T>` → `Stream<R>`. But sometimes your mapping function produces not a single value per element, but **a stream (or collection)**. That is when `map` traps you in an awkward, nested type.\n\nFor example, suppose we want to split each sentence into words:\n\n```java\nList<String> lines = List.of(\"hello world\", \"java streams\");\n\nStream<String[]> wrong = lines.stream()\n    .map(line -> line.split(\" \"));   // Stream<String[]>  — nested!\n```\n\nWe end up with a `Stream<String[]>`, whereas we wanted a flat `Stream<String>` of individual words. With `map` you always get **one extra layer** of wrapping.\n\nThis is exactly what `flatMap` solves: it maps each element to a **stream**, then **concatenates all those streams end to end into one flat stream**.\n\n```java\nList<String> words = lines.stream()\n    .flatMap(line -> Arrays.stream(line.split(\" \")))  // Stream<String>\n    .toList();\n// [hello, world, java, streams]\n```\n\n> [!note] Rule of thumb: if your mapping function produces **a single value**, use `map`; if it produces **multiple values (a stream)**, use `flatMap`."
+      }
+    },
+    {
+      "heading": { "tr": "İç İçe Koleksiyonları Düzleştirmek", "en": "Flattening Nested Collections" },
+      "body": {
+        "tr": "`flatMap`'in en klasik kullanımı, **liste içindeki listeleri** tek bir listeye düzleştirmektir. Diyelim ki her sınıfın bir öğrenci listesi var ve tüm öğrencileri tek bir akışta görmek istiyoruz.\n\n```java\nrecord Classroom(String name, List<String> students) {}\n\nList<Classroom> classes = List.of(\n    new Classroom(\"A\", List.of(\"Ada\", \"Ben\")),\n    new Classroom(\"B\", List.of(\"Cem\", \"Deniz\"))\n);\n\nList<String> all = classes.stream()\n    .flatMap(c -> c.students().stream())   // her listeyi akışa çevir\n    .toList();\n// [Ada, Ben, Cem, Deniz]\n```\n\nİmza şöyledir: `flatMap(Function<T, Stream<R>> mapper)`. Yani verdiğin fonksiyon **bir akış döndürmek zorundadır**; eğer elinde bir `List`, `Set` veya dizi varsa önce onu `.stream()` (veya `Arrays.stream(...)`) ile akışa çevirmen gerekir.\n\nDönüştürme + düzleştirmeyi tek adımda yapabilirsin:\n\n```java\nList<Integer> lengths = classes.stream()\n    .flatMap(c -> c.students().stream())\n    .map(String::length)\n    .toList();\n// [3, 3, 3, 5]\n```\n\n> [!tip] `flatMap` bir **ara işlemdir** (intermediate) ve tembeldir: terminal işlem gelene kadar hiçbir şey hesaplanmaz. Bu yüzden onu rahatça `filter`, `map`, `distinct` gibi diğer işlemlerle zincirleyebilirsin.\n\n> [!warn] `flatMap`'in fonksiyonu `null` değil, **boş bir akış** (`Stream.empty()`) döndürmelidir. `null` döndürmek `NullPointerException`'a yol açar.",
+        "en": "The most classic use of `flatMap` is to flatten **lists inside lists** into a single list. Say each classroom has a list of students, and we want to see all students in one stream.\n\n```java\nrecord Classroom(String name, List<String> students) {}\n\nList<Classroom> classes = List.of(\n    new Classroom(\"A\", List.of(\"Ada\", \"Ben\")),\n    new Classroom(\"B\", List.of(\"Cem\", \"Deniz\"))\n);\n\nList<String> all = classes.stream()\n    .flatMap(c -> c.students().stream())   // turn each list into a stream\n    .toList();\n// [Ada, Ben, Cem, Deniz]\n```\n\nThe signature is: `flatMap(Function<T, Stream<R>> mapper)`. So the function you pass **must return a stream**; if you hold a `List`, `Set` or array, you first turn it into a stream with `.stream()` (or `Arrays.stream(...)`).\n\nYou can do transform + flatten in a single chain:\n\n```java\nList<Integer> lengths = classes.stream()\n    .flatMap(c -> c.students().stream())\n    .map(String::length)\n    .toList();\n// [3, 3, 3, 5]\n```\n\n> [!tip] `flatMap` is an **intermediate** operation and is lazy: nothing is computed until a terminal operation runs. That is why you can freely chain it with other operations like `filter`, `map`, and `distinct`.\n\n> [!warn] The function passed to `flatMap` must return an **empty stream** (`Stream.empty()`), not `null`. Returning `null` leads to a `NullPointerException`."
+      }
+    },
+    {
+      "heading": { "tr": "Optional ve İlkel flatMap", "en": "Optional and Primitive flatMap" },
+      "body": {
+        "tr": "`flatMap` yalnızca akışlarda değil, `Optional` üzerinde de vardır. `Optional<Optional<T>>` gibi iç içe sarmalanmış değerleri düzleştirmek için kullanılır. `map`, fonksiyonun döndürdüğü `Optional`'ı tekrar `Optional`'a sarar; `flatMap` ise sarmaz.\n\n```java\nrecord User(String name, Optional<String> email) {}\n\nOptional<User> maybeUser = Optional.of(new User(\"Ada\", Optional.of(\"ada@x.com\")));\n\n// map kullanırsak: Optional<Optional<String>> — iç içe!\nOptional<Optional<String>> nested = maybeUser.map(User::email);\n\n// flatMap kullanırsak: Optional<String> — düz!\nOptional<String> email = maybeUser.flatMap(User::email);\n```\n\nİlkel akışlarda da düzleştirme yapan özel sürümler vardır: `flatMapToInt`, `flatMapToLong`, `flatMapToDouble`. Bunlar her elemanı bir `IntStream`/`LongStream`/`DoubleStream`'e dönüştürüp düzleştirir.\n\n```java\nint[][] grid = { {1, 2}, {3, 4, 5} };\n\nint total = Arrays.stream(grid)        // Stream<int[]>\n    .flatMapToInt(Arrays::stream)      // IntStream: 1,2,3,4,5\n    .sum();\n// total = 15\n```\n\nJava 16'dan itibaren tek bir elemandan **isteğe bağlı** (sıfır veya bir) sonuç üretmek için `mapMulti` da vardır; ancak çoğu durumda okunabilirliği yüksek olan `flatMap` ilk tercihtir.\n\n> [!tip] İç içe geçmiş bir `Optional` veya `Stream` gördüğünde aklına ilk gelen düzeltme `flatMap` olsun: bir kat sarmalayıcıyı kaldırır.",
+        "en": "`flatMap` exists not only on streams but also on `Optional`. It is used to flatten nested wrapped values such as `Optional<Optional<T>>`. `map` re-wraps the `Optional` the function returns into another `Optional`; `flatMap` does not.\n\n```java\nrecord User(String name, Optional<String> email) {}\n\nOptional<User> maybeUser = Optional.of(new User(\"Ada\", Optional.of(\"ada@x.com\")));\n\n// using map: Optional<Optional<String>> — nested!\nOptional<Optional<String>> nested = maybeUser.map(User::email);\n\n// using flatMap: Optional<String> — flat!\nOptional<String> email = maybeUser.flatMap(User::email);\n```\n\nPrimitive streams also have flattening variants: `flatMapToInt`, `flatMapToLong`, `flatMapToDouble`. These map each element to an `IntStream`/`LongStream`/`DoubleStream` and flatten them.\n\n```java\nint[][] grid = { {1, 2}, {3, 4, 5} };\n\nint total = Arrays.stream(grid)        // Stream<int[]>\n    .flatMapToInt(Arrays::stream)      // IntStream: 1,2,3,4,5\n    .sum();\n// total = 15\n```\n\nSince Java 16 there is also `mapMulti` for producing an **optional** (zero or one) result from a single element; but in most cases the more readable `flatMap` is the first choice.\n\n> [!tip] Whenever you see a nested `Optional` or `Stream`, let `flatMap` be the first fix that comes to mind: it removes exactly one layer of wrapping."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l132-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`flatMap`, `map`'ten ne ile ayrılır?", "en": "What sets `flatMap` apart from `map`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her elemanı tek bir değere dönüştürür", "en": "It transforms each element into a single value" } },
+        { "id": "b", "text": { "tr": "Her elemanı bir akışa dönüştürür ve tüm akışları tek bir düz akışta birleştirir", "en": "It maps each element to a stream and concatenates all streams into one flat stream" } },
+        { "id": "c", "text": { "tr": "Akışı her zaman sıralar", "en": "It always sorts the stream" } },
+        { "id": "d", "text": { "tr": "Terminal bir işlemdir ve akışı kapatır", "en": "It is a terminal operation that closes the stream" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`map` her eleman için bir değer üretip bir kat sarmalama ekler; `flatMap` her eleman için bir akış üretip onları uç uca ekleyerek düzleştirir. İkisi de ara (intermediate) işlemdir.", "en": "`map` produces one value per element, adding a layer of wrapping; `flatMap` produces a stream per element and concatenates them, flattening the result. Both are intermediate operations." }
+    },
+    {
+      "id": "l132-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> lines = List.of(\"a b\", \"c d e\");\n        long count = lines.stream()\n            .flatMap(s -> Arrays.stream(s.split(\" \")))\n            .count();\n        System.out.println(count);\n    }\n}",
+      "expected": "5",
+      "hint": { "tr": "Her satırı kelimelere böl, sonra tüm kelimeleri tek akışta say.", "en": "Split each line into words, then count all words in one flat stream." },
+      "explanation": { "tr": "\"a b\" iki kelime, \"c d e\" üç kelime verir. `flatMap` bunları tek bir akışta birleştirir; toplam 5 eleman olur.", "en": "\"a b\" yields two words and \"c d e\" yields three. `flatMap` merges them into a single stream, giving 5 elements in total." }
+    },
+    {
+      "id": "l132-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İç içe listeyi düzleştirmek için boşlukları doldur.", "en": "Fill in the blanks to flatten a nested list." },
+      "code": "List<List<Integer>> nested = List.of(List.of(1, 2), List.of(3, 4));\nList<Integer> flat = nested.stream()\n    .{{0}}(inner -> inner.{{1}}())\n    .toList();\n// flat = [1, 2, 3, 4]",
+      "blanks": [
+        { "accepted": ["flatMap"], "width": 9 },
+        { "accepted": ["stream"], "width": 8 }
+      ],
+      "hint": { "tr": "Önce iç listeyi bir akışa çevir, sonra tüm akışları birleştir.", "en": "First turn the inner list into a stream, then concatenate all streams." },
+      "explanation": { "tr": "`flatMap`, verilen fonksiyonun bir akış döndürmesini bekler; bu yüzden iç listeyi `inner.stream()` ile akışa çeviririz.", "en": "`flatMap` expects the function to return a stream, so we turn the inner list into one with `inner.stream()`." }
+    },
+    {
+      "id": "l132-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor: tip uyuşmazlığı var. Hangi düzeltme doğru?", "en": "This code does not compile: there is a type mismatch. Which fix is correct?" },
+      "code": "List<String> phrases = List.of(\"red green\", \"blue\");\nList<String> words = phrases.stream()\n    .map(p -> p.split(\" \"))   // Stream<String[]> — yanlış tip\n    .toList();",
+      "options": [
+        { "id": "a", "text": { "tr": ".flatMap(p -> Arrays.stream(p.split(\" \")))", "en": ".flatMap(p -> Arrays.stream(p.split(\" \")))" } },
+        { "id": "b", "text": { "tr": ".map(p -> Arrays.stream(p.split(\" \")))", "en": ".map(p -> Arrays.stream(p.split(\" \")))" } },
+        { "id": "c", "text": { "tr": ".flatMap(p -> p.split(\" \"))", "en": ".flatMap(p -> p.split(\" \"))" } },
+        { "id": "d", "text": { "tr": ".filter(p -> p.split(\" \"))", "en": ".filter(p -> p.split(\" \"))" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "`String[]`'i bir `Stream<String>`'e çevirip düzleştirmemiz gerekir. `Arrays.stream(...)` diziyi akışa çevirir, `flatMap` da onları tek akışta birleştirir. Seçenek (c) yanlış çünkü `flatMap`'in fonksiyonu bir dizi değil, bir akış döndürmeli.", "en": "We must turn the `String[]` into a `Stream<String>` and flatten it. `Arrays.stream(...)` converts the array to a stream and `flatMap` merges them into one stream. Option (c) is wrong because `flatMap`'s function must return a stream, not an array." }
+    },
+    {
+      "id": "l132-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "İç içe siparişlerdeki tüm ürünleri benzersiz olarak toplayan pipeline'ı doğru sıraya koy.", "en": "Order the pipeline that gathers all distinct items from nested orders." },
+      "lines": [
+        { "id": "p1", "text": "orders.stream()" },
+        { "id": "p2", "text": ".flatMap(order -> order.items().stream())" },
+        { "id": "p3", "text": ".distinct()" },
+        { "id": "p4", "text": ".toList();" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4"],
+      "explanation": { "tr": "Önce akışı aç, sonra her siparişin ürün listesini `flatMap` ile tek akışa düzleştir, ardından `distinct` ile tekrarları ele ve `toList` ile topla.", "en": "First open the stream, then flatten each order's item list with `flatMap`, remove duplicates with `distinct`, and collect with `toList`." }
+    },
+    {
+      "id": "l132-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "flatten(List<List<Integer>>) metodunu, iç içe listeyi `flatMap` kullanarak tek bir List<Integer>'a düzleştirecek şekilde tamamla.", "en": "Complete flatten(List<List<Integer>>) so it flattens the nested list into a single List<Integer> using `flatMap`." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static List<Integer> flatten(List<List<Integer>> nested) {\n        // TODO: flatMap ile düzleştir\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static List<Integer> flatten(List<List<Integer>> nested) {\n        return nested.stream()\n            .flatMap(List::stream)\n            .toList();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void flattensNestedList() {\n        List<List<Integer>> in = List.of(List.of(1, 2), List.of(3), List.of(4, 5));\n        assertEquals(List.of(1, 2, 3, 4, 5), Solution.flatten(in));\n    }\n\n    @Test\n    void handlesEmptyInner() {\n        List<List<Integer>> in = List.of(List.of(), List.of(7), List.of());\n        assertEquals(List.of(7), Solution.flatten(in));\n    }\n\n    @Test\n    void handlesEmptyOuter() {\n        assertEquals(List.of(), Solution.flatten(List.of()));\n    }\n}\n",
+      "hint": { "tr": "Dış akışta `flatMap(List::stream)` kullan; metot referansı her iç listeyi akışa çevirir.", "en": "On the outer stream use `flatMap(List::stream)`; the method reference turns each inner list into a stream." },
+      "explanation": { "tr": "`nested.stream()` bir `Stream<List<Integer>>` verir. `flatMap(List::stream)` her iç listeyi akışa çevirip hepsini uç uca ekler, böylece `Stream<Integer>` elde ederiz; `toList()` ile sonucu toplarız.", "en": "`nested.stream()` gives a `Stream<List<Integer>>`. `flatMap(List::stream)` turns each inner list into a stream and concatenates them, yielding a `Stream<Integer>`; `toList()` collects the result." }
+    }
+  ]
+}

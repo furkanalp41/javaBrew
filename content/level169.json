@@ -1,0 +1,114 @@
+{
+  "id": 169,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Genel API metotlarında parametreleri doğru istisnalarla doğrulamak", "en": "Validate parameters in public API methods with the right exceptions" },
+    { "tr": "Değiştirilebilir girdilerin savunmacı kopyasını alıp değişmezliği korumak", "en": "Defensively copy mutable inputs to protect immutability" },
+    { "tr": "Doğrulama ile kopyalama sırasını ve TOCTOU tuzağını kavramak", "en": "Grasp the order of validation vs copying and the TOCTOU trap" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Erken ve Net Doğrula", "en": "Validate Early, Validate Clearly" },
+      "body": {
+        "tr": "Bir metot, kendisine verilen değerlerin geçerli olduğunu **gövdeye girer girmez** kontrol etmelidir. Buna **fail fast** (erken başarısızlık) denir: hata, asıl sebebe en yakın yerde ortaya çıkar, kötü değer derinlere sızıp anlamsız bir yığın izine (stack trace) dönüşmez.\n\nJava'da bunun için hazır yardımcılar vardır:\n\n```java\nimport java.util.Objects;\n\npublic void setName(String name) {\n    // null ise hemen NullPointerException fırlatır, üstelik anlamlı mesajla\n    this.name = Objects.requireNonNull(name, \"name must not be null\");\n}\n\npublic void setAge(int age) {\n    if (age < 0) {\n        throw new IllegalArgumentException(\"age < 0: \" + age);\n    }\n    this.age = age;\n}\n```\n\nDoğru istisna tipini seçmek önemlidir:\n\n| Durum | İstisna |\n|---|---|\n| Parametre `null` | `NullPointerException` |\n| Değer izin verilen aralık/biçim dışı | `IllegalArgumentException` |\n| Geçerli ama nesnenin durumu uygun değil | `IllegalStateException` |\n| İndeks sınır dışı | `IndexOutOfBoundsException` |\n\n> [!ej 49] Parametrelerin geçerliliğini kontrol et. Genel (public/protected) metotlarda, her kısıtı belgele (`@throws`) ve daha hesaplama başlamadan ihlali bir istisnayla bildir. Böylece hata, hatanın kaynağına yakın patlar.\n\n> [!tip] `Objects.requireNonNull` doğrulamadan sonra değeri **geri döndürür**, bu yüzden onu doğrudan atamada kullanabilirsin: `this.x = Objects.requireNonNull(x);`",
+        "en": "A method should check that the values handed to it are valid **the moment it begins**. This is called **failing fast**: the failure surfaces as close as possible to its real cause, instead of a bad value leaking deep into the code and turning into a meaningless stack trace later.\n\nJava ships helpers for exactly this:\n\n```java\nimport java.util.Objects;\n\npublic void setName(String name) {\n    // throws NullPointerException immediately if null, with a useful message\n    this.name = Objects.requireNonNull(name, \"name must not be null\");\n}\n\npublic void setAge(int age) {\n    if (age < 0) {\n        throw new IllegalArgumentException(\"age < 0: \" + age);\n    }\n    this.age = age;\n}\n```\n\nPicking the right exception type matters:\n\n| Situation | Exception |\n|---|---|\n| Parameter is `null` | `NullPointerException` |\n| Value out of the allowed range/format | `IllegalArgumentException` |\n| Value valid but the object's state is wrong | `IllegalStateException` |\n| Index out of bounds | `IndexOutOfBoundsException` |\n\n> [!ej 49] Check the validity of parameters. In public/protected methods, document every restriction (`@throws`) and signal a violation with an exception before any computation begins, so the failure blows up near its source.\n\n> [!tip] `Objects.requireNonNull` **returns** the value after validating, so you can use it directly in an assignment: `this.x = Objects.requireNonNull(x);`"
+      }
+    },
+    {
+      "heading": { "tr": "Savunmacı Kopyalar: Sınırlarını Koru", "en": "Defensive Copies: Guard Your Boundaries" },
+      "body": {
+        "tr": "Doğrulama yetmez. Eğer bir sınıf, **değiştirilebilir** bir nesneyi (`Date`, dizi, `List`, `StringBuilder`...) parametre olarak alıp doğrudan saklarsa, çağıran kod o nesneyi dışarıdan değiştirip senin değişmezlik garantilerini bozabilir.\n\nKlasik kırık örnek:\n\n```java\npublic final class Period {\n    private final Date start;\n    private final Date end;\n    public Period(Date start, Date end) {\n        this.start = start;   // HATA: dışarıdaki Date'e referans saklanıyor\n        this.end = end;\n    }\n    public Date start() { return start; }  // HATA: iç referansı sızdırıyor\n}\n\nDate s = new Date(), e = new Date();\nPeriod p = new Period(s, e);\ne.setTime(0);     // p'nin içini dışarıdan değiştirdik!\np.start().setTime(0);  // getter üzerinden de bozabiliriz!\n```\n\nÇözüm iki yönlüdür — hem **girişte** hem **çıkışta** kopyala:\n\n```java\npublic final class Period {\n    private final Date start;\n    private final Date end;\n    public Period(Date start, Date end) {\n        this.start = new Date(start.getTime());   // savunmacı kopya\n        this.end   = new Date(end.getTime());\n        if (this.start.compareTo(this.end) > 0)   // KOPYA ÜZERİNDE doğrula\n            throw new IllegalArgumentException(start + \" after \" + end);\n    }\n    public Date start() { return new Date(start.getTime()); }  // kopya döndür\n    public Date end()   { return new Date(end.getTime()); }\n}\n```\n\n> [!ej 50] Gerektiğinde savunmacı kopyalar yap. Bir nesne, değiştirilebilir bileşenleri istemcilerden alıyor ya da onlara veriyorsa, istemci bu bileşenleri değiştirebilir varsayımıyla davran; kopyala.\n\n> [!warn] `Date` ve `Calendar` eskidir. Modern kodda değişmez `java.time` tiplerini (`Instant`, `LocalDate`) kullanırsan savunmacı kopyaya hiç gerek kalmaz; sorun en başından yok olur.",
+        "en": "Validation alone is not enough. If a class accepts a **mutable** object (`Date`, an array, a `List`, a `StringBuilder`...) as a parameter and stores it directly, the caller can later mutate that object from the outside and break your invariants.\n\nThe classic broken example:\n\n```java\npublic final class Period {\n    private final Date start;\n    private final Date end;\n    public Period(Date start, Date end) {\n        this.start = start;   // BUG: stores a reference to the caller's Date\n        this.end = end;\n    }\n    public Date start() { return start; }  // BUG: leaks the internal reference\n}\n\nDate s = new Date(), e = new Date();\nPeriod p = new Period(s, e);\ne.setTime(0);     // we mutated p's insides from outside!\np.start().setTime(0);  // we can break it through the getter too!\n```\n\nThe fix is two-sided — copy on the way **in** and on the way **out**:\n\n```java\npublic final class Period {\n    private final Date start;\n    private final Date end;\n    public Period(Date start, Date end) {\n        this.start = new Date(start.getTime());   // defensive copy\n        this.end   = new Date(end.getTime());\n        if (this.start.compareTo(this.end) > 0)   // validate the COPY\n            throw new IllegalArgumentException(start + \" after \" + end);\n    }\n    public Date start() { return new Date(start.getTime()); }  // return a copy\n    public Date end()   { return new Date(end.getTime()); }\n}\n```\n\n> [!ej 50] Make defensive copies when needed. If a class takes mutable components from clients or hands them back, assume the client may mutate those components, and copy them.\n\n> [!warn] `Date` and `Calendar` are legacy. In modern code, use the immutable `java.time` types (`Instant`, `LocalDate`) and the need for defensive copies vanishes; the problem disappears at the source."
+      }
+    },
+    {
+      "heading": { "tr": "Sıra Önemli: Kopyala, Sonra Doğrula (TOCTOU)", "en": "Order Matters: Copy First, Then Validate (TOCTOU)" },
+      "body": {
+        "tr": "İki kuralı birleştirirken **sıra kritiktir**. Savunmacı kopyayı **doğrulamadan önce** al, doğrulamayı **kopya üzerinde** yap.\n\nNeden? Çünkü parametre nesnesi `Period` sınıfının olmadığı bir tipten gelebilir (örneğin alt sınıf). Eğer önce orijinali doğrulayıp sonra kopyalarsan, başka bir iş parçacığı (veya kötü niyetli bir alt sınıf) **doğrulama ile kopyalama arasındaki o dar pencerede** nesneyi değiştirebilir. Buna **TOCTOU** (Time-Of-Check / Time-Of-Use) açığı denir.\n\n```java\n// YANLIŞ sıra — TOCTOU penceresi açık\npublic Period(Date start, Date end) {\n    if (start.compareTo(end) > 0)              // 1) orijinali kontrol et\n        throw new IllegalArgumentException();\n    this.start = new Date(start.getTime());    // 2) sonra kopyala  ← arada değişebilir!\n    this.end   = new Date(end.getTime());\n}\n```\n\nDoğru sıra her zaman: **(1) kopyala → (2) kopyayı doğrula → (3) sakla.**\n\nAyrıca savunmacı kopyada `clone()` kullanma; alt sınıf `clone()`'u geçersiz kılıp kötü niyetli bir örnek döndürebilir. Bunun yerine yapıcıyla (`new Date(...)`) kopyala.\n\n> [!note] Liste/koleksiyon alırken `List.copy` yerine `List.copyOf(input)` kullan: hem `null` elemanlara karşı doğrular hem değişmez bir kopya üretir — tek satırda hem doğrulama hem savunma.",
+        "en": "When you combine the two rules, **order is critical**. Make the defensive copy **before** validating, and run the validation **on the copy**.\n\nWhy? Because the parameter object can come from a type your class does not control (e.g. a subclass). If you validate the original first and copy afterwards, another thread (or a malicious subclass) can mutate the object **in the narrow window between the check and the copy**. This is a **TOCTOU** (Time-Of-Check / Time-Of-Use) vulnerability.\n\n```java\n// WRONG order — TOCTOU window open\npublic Period(Date start, Date end) {\n    if (start.compareTo(end) > 0)              // 1) check the original\n        throw new IllegalArgumentException();\n    this.start = new Date(start.getTime());    // 2) then copy  ← may change in between!\n    this.end   = new Date(end.getTime());\n}\n```\n\nThe correct order is always: **(1) copy → (2) validate the copy → (3) store.**\n\nAlso, do not use `clone()` for the defensive copy: a subclass could override `clone()` and hand back a malicious instance. Copy with a constructor (`new Date(...)`) instead.\n\n> [!note] When accepting a list/collection, prefer `List.copyOf(input)`: it both validates against `null` elements and produces an immutable copy — validation and defense in a single line."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l169-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir public yapıcıda savunmacı kopya alıp aynı zamanda doğrulama yaparken doğru sıra nedir?", "en": "In a public constructor that defensively copies and also validates, what is the correct order?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Önce orijinali doğrula, sonra kopyala", "en": "Validate the original first, then copy" } },
+        { "id": "b", "text": { "tr": "Önce kopyala, sonra kopyayı doğrula", "en": "Copy first, then validate the copy" } },
+        { "id": "c", "text": { "tr": "Sadece doğrula, kopyalama gereksiz", "en": "Only validate; copying is unnecessary" } },
+        { "id": "d", "text": { "tr": "Sadece kopyala, doğrulama gereksiz", "en": "Only copy; validation is unnecessary" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Önce kopyalayıp kopya üzerinde doğrulamak TOCTOU penceresini kapatır: doğrulamadan sonra başka bir iş parçacığı orijinali değiştirse bile senin sakladığın kopya etkilenmez.", "en": "Copying first and validating the copy closes the TOCTOU window: even if another thread mutates the original after the check, the copy you store is unaffected." }
+    },
+    {
+      "id": "l169-mcq-2",
+      "type": "mcq",
+      "xp": 18,
+      "prompt": { "tr": "Bir parametre null geldiğinde hangi standart istisna fırlatılmalıdır?", "en": "Which standard exception should be thrown when a parameter is null?" },
+      "code": "Objects.requireNonNull(name, \"name\");",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "IllegalArgumentException", "en": "IllegalArgumentException" } },
+        { "id": "b", "text": { "tr": "IllegalStateException", "en": "IllegalStateException" } },
+        { "id": "c", "text": { "tr": "NullPointerException", "en": "NullPointerException" } },
+        { "id": "d", "text": { "tr": "IndexOutOfBoundsException", "en": "IndexOutOfBoundsException" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Java sözleşmesi gereği null parametre NullPointerException ile bildirilir. Objects.requireNonNull tam olarak bunu yapar ve mesajı ekler.", "en": "By Java convention a null parameter is reported with NullPointerException. Objects.requireNonNull does exactly that and attaches the message." }
+    },
+    {
+      "id": "l169-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Savunmacı kopyanın etkisine dikkat et.", "en": "What does this program print? Watch the effect of the defensive copy." },
+      "code": "import java.util.Date;\n\npublic class Main {\n    static final class Period {\n        private final Date start;\n        private final Date end;\n        Period(Date start, Date end) {\n            this.start = new Date(start.getTime());\n            this.end = new Date(end.getTime());\n        }\n        long startTime() { return start.getTime(); }\n    }\n\n    public static void main(String[] args) {\n        Date s = new Date(1000L);\n        Date e = new Date(2000L);\n        Period p = new Period(s, e);\n        s.setTime(9999L);\n        System.out.println(p.startTime());\n    }\n}",
+      "expected": "1000",
+      "explanation": { "tr": "Yapıcı, gelen Date'in bir kopyasını sakladı. Çağıran kod orijinal s'i 9999L yapsa bile, Period içindeki kopya hâlâ 1000L değerini tutar. Savunmacı kopya tam da bunu sağlar.", "en": "The constructor stored a copy of the incoming Date. Even though the caller set the original s to 9999L, the copy inside Period still holds 1000L. That is exactly what the defensive copy buys you." }
+    },
+    {
+      "id": "l169-fixbug-1",
+      "type": "fixBug",
+      "xp": 22,
+      "prompt": { "tr": "Bu getter sınıfın değişmezliğini bozuyor: iç dizi referansını dışarı sızdırıyor. Hangi düzeltme doğru?", "en": "This getter breaks the class's immutability: it leaks the internal array reference. Which fix is correct?" },
+      "code": "private final int[] data;\npublic int[] getData() {\n    return data;          // leaks internal array\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "return data.clone();", "en": "return data.clone();" } },
+        { "id": "b", "text": { "tr": "return data;  // sorun yok", "en": "return data;  // it's fine" } },
+        { "id": "c", "text": { "tr": "return null;", "en": "return null;" } },
+        { "id": "d", "text": { "tr": "data = data; return data;", "en": "data = data; return data;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Diziler değiştirilebilirdir; iç referansı döndürmek istemcinin nesnenin içini değiştirmesine izin verir. data.clone() savunmacı bir kopya döndürür. (Dizilerde clone güvenlidir çünkü dizinin alt sınıfı yoktur.)", "en": "Arrays are mutable; returning the internal reference lets a client mutate the object's insides. data.clone() returns a defensive copy. (clone is safe for arrays because an array has no subclass.)" }
+    },
+    {
+      "id": "l169-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir liste parametresini hem null elemanlara karşı doğrulayan hem de değişmez savunmacı bir kopya üreten tek satırı tamamla.", "en": "Complete the single line that both validates a list parameter against null elements and produces an immutable defensive copy." },
+      "code": "this.items = List.{{0}}(items);",
+      "blanks": [
+        { "accepted": ["copyOf"], "width": 8 }
+      ],
+      "hint": { "tr": "Java 10+ ile gelen, değişmez bir kopya üreten statik fabrika metodu.", "en": "A static factory method (Java 10+) that produces an immutable copy." },
+      "explanation": { "tr": "List.copyOf(items) gelen koleksiyonun değişmez bir kopyasını döndürür; içinde null eleman varsa NullPointerException fırlatır. Böylece tek satırda hem doğrulama hem savunma elde edersin.", "en": "List.copyOf(items) returns an immutable copy of the incoming collection and throws NullPointerException if any element is null. You get validation and defense in one line." }
+    },
+    {
+      "id": "l169-code-1",
+      "type": "code",
+      "xp": 38,
+      "prompt": { "tr": "Bir TemperatureLog değişmez sınıfı yaz. Yapıcı bir int[] alır; null ise NullPointerException, boş (length 0) ise IllegalArgumentException fırlatır. Savunmacı kopya saklamalı ve readings() çağrısı her seferinde savunmacı bir kopya döndürmeli. Ayrıca max() en büyük değeri döndürür.", "en": "Write an immutable TemperatureLog class. The constructor takes an int[]; it throws NullPointerException if null and IllegalArgumentException if empty (length 0). It must store a defensive copy, and readings() must return a defensive copy every time. Also max() returns the largest value." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Objects;\n\npublic class Solution {\n    private final int[] readings;\n\n    public Solution(int[] readings) {\n        // TODO: null kontrolü, boşluk kontrolü ve savunmacı kopya\n        this.readings = null;\n    }\n\n    public int[] readings() {\n        // TODO: savunmacı kopya döndür\n        return null;\n    }\n\n    public int max() {\n        // TODO: en büyük değeri döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.Objects;\n\npublic class Solution {\n    private final int[] readings;\n\n    public Solution(int[] readings) {\n        Objects.requireNonNull(readings, \"readings must not be null\");\n        if (readings.length == 0) {\n            throw new IllegalArgumentException(\"readings must not be empty\");\n        }\n        this.readings = readings.clone();\n    }\n\n    public int[] readings() {\n        return readings.clone();\n    }\n\n    public int max() {\n        int m = readings[0];\n        for (int r : readings) {\n            if (r > m) {\n                m = r;\n            }\n        }\n        return m;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void nullThrowsNpe() {\n        assertThrows(NullPointerException.class, () -> new Solution(null));\n    }\n\n    @Test\n    void emptyThrowsIae() {\n        assertThrows(IllegalArgumentException.class, () -> new Solution(new int[0]));\n    }\n\n    @Test\n    void maxWorks() {\n        Solution s = new Solution(new int[]{3, 9, -1, 7});\n        assertEquals(9, s.max());\n    }\n\n    @Test\n    void constructorDefensivelyCopies() {\n        int[] input = {5, 6, 7};\n        Solution s = new Solution(input);\n        input[0] = 999;\n        assertEquals(7, s.max());\n        assertEquals(5, s.readings()[0]);\n    }\n\n    @Test\n    void getterDefensivelyCopies() {\n        Solution s = new Solution(new int[]{1, 2, 3});\n        int[] out = s.readings();\n        out[0] = 999;\n        assertEquals(1, s.readings()[0]);\n    }\n}\n",
+      "hint": { "tr": "Objects.requireNonNull ile null'ı yakala, length == 0 için IllegalArgumentException fırlat, hem yapıcıda hem getter'da .clone() kullan.", "en": "Catch null with Objects.requireNonNull, throw IllegalArgumentException for length == 0, and use .clone() both in the constructor and in the getter." },
+      "explanation": { "tr": "Yapıcı önce null'ı (NPE) sonra boşluğu (IAE) doğrular, ardından readings.clone() ile savunmacı kopya saklar. readings() de her çağrıda yeni bir kopya döndürdüğü için sınıf gerçekten değişmez kalır.", "en": "The constructor validates null (NPE) then emptiness (IAE), then stores a defensive copy via readings.clone(). Because readings() also returns a fresh copy on every call, the class stays truly immutable." }
+    }
+  ]
+}

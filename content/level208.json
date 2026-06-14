@@ -1,0 +1,108 @@
+{
+  "id": 208,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Paralel akışların gizlice ForkJoinPool.commonPool() üzerinde çalıştığını kavramak", "en": "Understand that parallel streams secretly run on ForkJoinPool.commonPool()" },
+    { "tr": "Ortak havuzun paralellik derecesini ve bunun neden tüm uygulama için paylaşıldığını açıklamak", "en": "Explain the common pool's parallelism level and why it is shared across the whole application" },
+    { "tr": "Bir akışı ne zaman paralelleştirmenin güvenli, ne zaman zararlı olduğuna karar verebilmek", "en": "Decide when parallelizing a stream is safe and when it is harmful" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "parallel() Aslında Nerede Çalışır?", "en": "Where Does parallel() Actually Run?" },
+      "body": {
+        "tr": "Bir akışa `.parallel()` veya bir koleksiyona `.parallelStream()` eklediğinde sihir gerçekleşmez: işiniz **kendi başına bir thread havuzu yaratmaz**. Bunun yerine, tüm uygulama boyunca paylaşılan tek bir statik havuza, yani **`ForkJoinPool.commonPool()`** üzerine gönderilir.\n\nBu havuzun **paralellik derecesi (parallelism)** varsayılan olarak `Runtime.getRuntime().availableProcessors() - 1` kadardır (en az 1). Yani 8 çekirdekli bir makinede ortak havuzda 7 worker thread vardır; ana thread de işe katıldığı için toplam 8 thread çalışabilir.\n\n```java\nint cores = Runtime.getRuntime().availableProcessors();\nint parallelism = ForkJoinPool.commonPool().getParallelism();\n// parallelism == max(1, cores - 1)\n```\n\nÖnemli sonuç: aynı JVM içindeki **her** paralel akış, web isteklerini işleyen iş parçacıkları dahil, **aynı** ortak havuzu kullanır. Biri uzun süren bir görevle havuzu doldurursa, diğerleri bekler.\n\n> [!warn] Paralel akış kendi havuzunu kurmaz; gizlice global, paylaşılan `commonPool()`'u kullanır. Bu \"gizli paylaşım\" en sık yapılan eşzamanlılık hatalarından biridir.",
+        "en": "When you add `.parallel()` to a stream or `.parallelStream()` to a collection, no magic happens: your work does **not** get its own thread pool. Instead it is submitted to a single static pool shared across the entire application — **`ForkJoinPool.commonPool()`**.\n\nThat pool's **parallelism** level defaults to `Runtime.getRuntime().availableProcessors() - 1` (at least 1). So on an 8-core machine the common pool has 7 worker threads; because the calling thread also pitches in, up to 8 threads can run.\n\n```java\nint cores = Runtime.getRuntime().availableProcessors();\nint parallelism = ForkJoinPool.commonPool().getParallelism();\n// parallelism == max(1, cores - 1)\n```\n\nThe key consequence: **every** parallel stream in the same JVM — including ones running on request-handling threads — uses the **same** common pool. If one of them floods the pool with a long task, the others wait.\n\n> [!warn] A parallel stream does not create its own pool; it silently uses the global, shared `commonPool()`. This \"hidden sharing\" is one of the most common concurrency mistakes."
+      }
+    },
+    {
+      "heading": { "tr": "Gizli Havuz Neden Tehlikeli?", "en": "Why the Hidden Pool Is Dangerous" },
+      "body": {
+        "tr": "Ortak havuz paylaşıldığı için, içine **bloklayan** (örneğin G/Ç, ağ, kilit bekleyen) işler koyarsan tüm worker thread'leri esir alırsın. O sırada başka hiçbir paralel akış ilerleyemez — bu bir tür kendini-DoS'lamadır.\n\n```java\n// KÖTÜ: ortak havuz bloklayan G/Ç ile dolar\nurls.parallelStream()\n    .map(url -> blockingHttpGet(url))   // her thread ağ bekler\n    .forEach(System.out::println);\n```\n\nGörevini kendi havuzunda çalıştırmak istersen, paralel akışı kendi `ForkJoinPool` örneğinin `submit(...)` çağrısı içinde yürütebilirsin:\n\n```java\nForkJoinPool pool = new ForkJoinPool(4);\ntry {\n    int total = pool.submit(() ->\n        list.parallelStream().mapToInt(Item::weight).sum()\n    ).get();\n} finally {\n    pool.shutdown();\n}\n```\n\nYine de kural şudur: paralel akışlar **CPU-yoğun, bloklamayan, durumsuz** işler içindir; bloklayan I/O için değil.\n\n| Senaryo | parallel() iyi mi? |\n|---|---|\n| Milyonlarca eleman üzerinde saf hesap | Evet |\n| Bloklayan ağ/dosya G/Ç | Hayır |\n| Küçük koleksiyon (örn. 100 eleman) | Hayır (genelde zarar) |\n| `findFirst`, sıralı yan etkiler | Genelde hayır |\n\n> [!ej 48] *Use caution when making streams parallel.* Bir akışı paralelleştirmek nadiren değer katar ve ölçmeden yapılırsa performansı düşürebilir, hatta yanlış sonuç (liveness/safety) üretebilir. Önce ölç, sonra paralelleştir; ortak havuzu bloklayan işlerle kirletme.",
+        "en": "Because the common pool is shared, if you put **blocking** work into it (I/O, network, lock waits), you hold its worker threads hostage. While that happens, no other parallel stream can make progress — a kind of self-inflicted denial of service.\n\n```java\n// BAD: floods the common pool with blocking I/O\nurls.parallelStream()\n    .map(url -> blockingHttpGet(url))   // each thread waits on the network\n    .forEach(System.out::println);\n```\n\nIf you must run such work on your own pool, you can execute the parallel stream inside a `submit(...)` call on your own `ForkJoinPool`:\n\n```java\nForkJoinPool pool = new ForkJoinPool(4);\ntry {\n    int total = pool.submit(() ->\n        list.parallelStream().mapToInt(Item::weight).sum()\n    ).get();\n} finally {\n    pool.shutdown();\n}\n```\n\nStill, the rule holds: parallel streams are for **CPU-bound, non-blocking, stateless** work — not for blocking I/O.\n\n| Scenario | Is parallel() a good idea? |\n|---|---|\n| Pure computation over millions of elements | Yes |\n| Blocking network/file I/O | No |\n| Small collection (e.g. 100 elements) | No (usually hurts) |\n| `findFirst`, ordered side effects | Usually no |\n\n> [!ej 48] *Use caution when making streams parallel.* Parallelizing a stream rarely pays off and, done without measuring, can slow you down or even produce incorrect results (liveness/safety failures). Measure first, parallelize second, and never pollute the common pool with blocking work."
+      }
+    },
+    {
+      "heading": { "tr": "Doğruluk: Durum, Sıra ve İlişkisellik", "en": "Correctness: State, Order, and Associativity" },
+      "body": {
+        "tr": "Paralel akışlar veriyi parçalara böler, parçaları farklı thread'lerde işler ve sonuçları birleştirir. Bu yüzden iki kural kritiktir:\n\n1. **Paylaşılan değiştirilebilir duruma dokunma.** Lambda'ların içinde paylaşılan bir değişkeni güncellemek (örn. dıştaki bir `int[]`, bir `ArrayList`) yarış koşulu yaratır. Bunun yerine `reduce` / `collect` gibi indirgemeleri kullan.\n2. **Birleştirme işlemi ilişkisel (associative) olmalı.** `reduce(identity, accumulator, combiner)` parçaları herhangi bir sırada birleştirebileceği için `(a op b) op c == a op (b op c)` olmalı. Toplama ilişkiseldir; çıkarma değildir.\n\n```java\n// Sıralı ve doğru: stream sıralı olduğu için reduce sonucu deterministiktir\nString r = List.of(\"a\", \"b\", \"c\", \"d\").parallelStream()\n        .map(String::toUpperCase)\n        .reduce(\"\", String::concat);   // \"ABCD\"\n```\n\nAkış **sıralı (ordered)** ise, `reduce` ve `forEachOrdered` karşılaşma sırasını (encounter order) korur; sonuç paralelde de seri ile aynıdır. Ama `forEach` sırayı **garanti etmez** — çıktıyı sıralı istiyorsan `forEachOrdered` kullan.\n\n> [!tip] Paralel akışların güvenli olması için aktarımların (map, filter...) yan etkisiz olması gerekir. Yan etki gerekiyorsa, paralel akış muhtemelen yanlış araçtır.\n\n> [!note] `sum()`, `count()`, `max()` gibi indirgemeler doğası gereği ilişkiseldir; bu yüzden paralelde güvenle deterministik sonuç verirler.",
+        "en": "A parallel stream splits the data into chunks, processes the chunks on different threads, and merges the results. That makes two rules critical:\n\n1. **Do not touch shared mutable state.** Updating a shared variable inside the lambdas (e.g. an outer `int[]`, an `ArrayList`) is a data race. Use reductions like `reduce` / `collect` instead.\n2. **The combining operation must be associative.** Because `reduce(identity, accumulator, combiner)` can merge chunks in any order, `(a op b) op c` must equal `a op (b op c)`. Addition is associative; subtraction is not.\n\n```java\n// Ordered and correct: because the stream is ordered, reduce is deterministic\nString r = List.of(\"a\", \"b\", \"c\", \"d\").parallelStream()\n        .map(String::toUpperCase)\n        .reduce(\"\", String::concat);   // \"ABCD\"\n```\n\nIf the stream is **ordered**, `reduce` and `forEachOrdered` preserve encounter order, so the parallel result matches the sequential one. But `forEach` does **not** guarantee order — if you want ordered output, use `forEachOrdered`.\n\n> [!tip] For parallel streams to be safe, the transforms (map, filter, ...) must be side-effect-free. If you need a side effect, a parallel stream is probably the wrong tool.\n\n> [!note] Reductions like `sum()`, `count()`, and `max()` are associative by nature, which is why they give deterministic results even in parallel."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l208-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Varsayılan olarak `someList.parallelStream()` işini hangi thread havuzuna gönderir?", "en": "By default, which thread pool does `someList.parallelStream()` submit its work to?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her akış için yeni oluşturulan, ona özel bir havuz", "en": "A brand-new pool created just for that stream" } },
+        { "id": "b", "text": { "tr": "Tüm uygulama tarafından paylaşılan ForkJoinPool.commonPool()", "en": "ForkJoinPool.commonPool(), shared by the whole application" } },
+        { "id": "c", "text": { "tr": "Sadece ana (main) thread; paralellik aslında simülasyondur", "en": "Only the main thread; parallelism is really a simulation" } },
+        { "id": "d", "text": { "tr": "Executors.newCachedThreadPool() ile dönen yeni bir havuz", "en": "A new pool returned by Executors.newCachedThreadPool()" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Paralel akışlar kendi havuzunu kurmaz; gizlice global, statik ve paylaşılan ForkJoinPool.commonPool() üzerinde çalışır. Bu yüzden bir paralel akıştaki bloklayan iş, JVM'deki diğer tüm paralel akışları etkiler.", "en": "Parallel streams do not create their own pool; they silently run on the global, static, shared ForkJoinPool.commonPool(). That's why blocking work in one parallel stream affects every other parallel stream in the JVM." }
+    },
+    {
+      "id": "l208-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (`sum()` ilişkiseldir, sıra önemli değildir.)", "en": "What does this program print? (`sum()` is associative, so order doesn't matter.)" },
+      "code": "import java.util.stream.LongStream;\n\npublic class Main {\n    public static void main(String[] args) {\n        long sum = LongStream.rangeClosed(1, 1_000_000).parallel().sum();\n        System.out.println(sum);\n        long squares = LongStream.rangeClosed(1, 10).parallel()\n                .map(n -> n * n).sum();\n        System.out.println(squares);\n    }\n}\n",
+      "expected": "500000500000\n385",
+      "hint": { "tr": "1..n toplamı n*(n+1)/2'dir; ilk 10 sayının karelerinin toplamı 385'tir. Paralel toplama deterministiktir.", "en": "The sum of 1..n is n*(n+1)/2; the sum of the first 10 squares is 385. Parallel summation is deterministic." },
+      "explanation": { "tr": "1'den 1.000.000'a toplam = 1000000*1000001/2 = 500000500000. İlk 10 karenin toplamı 1+4+9+...+100 = 385. Toplama ilişkisel olduğu için paralelde de sonuç her zaman aynıdır.", "en": "Sum from 1 to 1,000,000 = 1000000*1000001/2 = 500000500000. The sum of the first 10 squares is 1+4+9+...+100 = 385. Because addition is associative, the parallel result is always the same." }
+    },
+    {
+      "id": "l208-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Ortak havuzun paralellik derecesi ve sıralı reduce.)", "en": "What does this program print? (Common pool parallelism and an ordered reduce.)" },
+      "code": "import java.util.List;\nimport java.util.concurrent.ForkJoinPool;\n\npublic class Main {\n    public static void main(String[] args) {\n        int cores = Runtime.getRuntime().availableProcessors();\n        int parallelism = ForkJoinPool.commonPool().getParallelism();\n        System.out.println(parallelism == Math.max(1, cores - 1));\n\n        String joined = List.of(\"a\", \"b\", \"c\", \"d\").parallelStream()\n                .map(String::toUpperCase)\n                .reduce(\"\", String::concat);\n        System.out.println(joined);\n    }\n}\n",
+      "expected": "true\nABCD",
+      "hint": { "tr": "Ortak havuzun paralelliği max(1, çekirdek - 1)'dir. Akış sıralı olduğu için reduce karşılaşma sırasını korur.", "en": "The common pool's parallelism is max(1, cores - 1). Because the stream is ordered, reduce preserves encounter order." },
+      "explanation": { "tr": "commonPool().getParallelism() varsayılan olarak max(1, availableProcessors() - 1) döndürür, bu yüzden ilk satır true. Akış sıralı olduğundan reduce karşılaşma sırasını korur ve paralelde bile \"ABCD\" üretir.", "en": "commonPool().getParallelism() defaults to max(1, availableProcessors() - 1), so the first line is true. Since the stream is ordered, reduce preserves encounter order and yields \"ABCD\" even in parallel." }
+    },
+    {
+      "id": "l208-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu paralel akış, paylaşılan değiştirilebilir durum güncellediği için yarış koşulu içeriyor ve yanlış/öngörülemez sayım üretebilir. Hangi düzeltme doğru ve thread-güvenlidir?", "en": "This parallel stream has a data race because it mutates shared state, producing a wrong/unpredictable count. Which fix is correct and thread-safe?" },
+      "code": "int[] count = {0};\nnumbers.parallelStream()\n       .filter(n -> n % 2 == 0)\n       .forEach(n -> count[0]++);   // race condition\nreturn count[0];",
+      "options": [
+        { "id": "a", "text": { "tr": "return numbers.parallelStream().filter(n -> n % 2 == 0).count();", "en": "return numbers.parallelStream().filter(n -> n % 2 == 0).count();" } },
+        { "id": "b", "text": { "tr": "int[] count = {0}; numbers.parallelStream().filter(n -> n % 2 == 0).forEach(n -> { synchronized(count){count[0]++;} }); return count[0];", "en": "int[] count = {0}; numbers.parallelStream().filter(n -> n % 2 == 0).forEach(n -> { synchronized(count){count[0]++;} }); return count[0];" } },
+        { "id": "c", "text": { "tr": "int[] count = {0}; numbers.parallelStream().filter(n -> n % 2 == 0).forEach(n -> count[0] = count[0] + 1); return count[0];", "en": "int[] count = {0}; numbers.parallelStream().filter(n -> n % 2 == 0).forEach(n -> count[0] = count[0] + 1); return count[0];" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru çözüm paylaşılan durumdan tamamen kaçınmaktır: bir indirgeme olan count() thread-güvenli ve deterministiktir. (b) synchronized ile doğru olsa da paralellik kazanımını kilitle yok eder ve gereksiz karmaşıktır; (c) hâlâ bir yarış koşulu içerir.", "en": "The right fix avoids shared state entirely: count() is a reduction that is thread-safe and deterministic. (b) is correct with synchronized but serializes on a lock, killing the parallel gain and adding needless complexity; (c) still has a data race." }
+    },
+    {
+      "id": "l208-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: ortak havuzu okumak ve paralel akışı doğru bir biçimde sonlandırmak.", "en": "Fill in the blanks: read the common pool and terminate the parallel stream correctly." },
+      "code": "int p = ForkJoinPool.{{0}}().getParallelism();\nlong total = list.{{1}}()\n        .mapToLong(x -> (long) x * x)\n        .sum();",
+      "blanks": [
+        { "accepted": ["commonPool"], "width": 12 },
+        { "accepted": ["parallelStream"], "width": 16 }
+      ],
+      "hint": { "tr": "Statik metot paylaşılan havuzu döndürür; koleksiyon üzerindeki metot paralel bir akış başlatır.", "en": "The static method returns the shared pool; the collection method starts a parallel stream." },
+      "explanation": { "tr": "ForkJoinPool.commonPool() paylaşılan global havuzu döndürür. list.parallelStream() bu havuz üzerinde çalışan paralel bir akış oluşturur; sum() ilişkisel olduğu için sonuç deterministiktir.", "en": "ForkJoinPool.commonPool() returns the shared global pool. list.parallelStream() creates a parallel stream that runs on that pool; because sum() is associative, the result is deterministic." }
+    },
+    {
+      "id": "l208-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumOfSquares(List<Integer>) metodunu, verilen sayıların karelerinin toplamını PARALEL ve DETERMİNİSTİK biçimde döndürecek şekilde tamamla. Paylaşılan değiştirilebilir durum kullanma; bir indirgeme kullan.", "en": "Complete sumOfSquares(List<Integer>) so it returns the sum of the squares of the given numbers, in PARALLEL and DETERMINISTICALLY. Do not use shared mutable state; use a reduction." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    /** Sum of n*n for each n, computed in parallel and deterministically. */\n    public static long sumOfSquares(List<Integer> numbers) {\n        // TODO: parallelStream + mapToLong + sum (an associative reduction)\n        return 0L;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    /** Sum of n*n for each n, computed in parallel and deterministically. */\n    public static long sumOfSquares(List<Integer> numbers) {\n        return numbers.parallelStream()\n                .mapToLong(n -> (long) n * n)\n                .sum();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.stream.IntStream;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void smallList() {\n        assertEquals(1 + 4 + 9, Solution.sumOfSquares(List.of(1, 2, 3)));\n    }\n\n    @Test\n    void emptyList() {\n        assertEquals(0L, Solution.sumOfSquares(List.of()));\n    }\n\n    @Test\n    void largeListDeterministic() {\n        List<Integer> nums = IntStream.rangeClosed(1, 1000).boxed().toList();\n        long expected = 0;\n        for (int i = 1; i <= 1000; i++) expected += (long) i * i;\n        assertEquals(expected, Solution.sumOfSquares(nums));\n    }\n}\n",
+      "hint": { "tr": "numbers.parallelStream().mapToLong(n -> (long) n * n).sum() kullan. (long) cast'i, kareler büyürken int taşmasını önler.", "en": "Use numbers.parallelStream().mapToLong(n -> (long) n * n).sum(). The (long) cast prevents int overflow as the squares grow." },
+      "explanation": { "tr": "mapToLong her elemanı (long) n * n'e çevirir (taşmayı önlemek için long), sum() ise ilişkisel bir indirgemedir; bu yüzden paralelde bile sonuç deterministiktir ve paylaşılan durum gerekmez.", "en": "mapToLong turns each element into (long) n * n (long to avoid overflow), and sum() is an associative reduction, so the result is deterministic even in parallel and needs no shared state." }
+    }
+  ]
+}

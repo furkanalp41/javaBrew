@@ -1,0 +1,114 @@
+{
+  "id": 139,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir API'nin dizi mi, Collection mı yoksa Stream mı döndürmesi gerektiğine karar verebilmek", "en": "Decide whether an API should return an array, a Collection, or a Stream" },
+    { "tr": "Stream ile Iterable arasındaki adaptör boşluğunu ve neden Collection'ın çoğu durumda en iyi seçim olduğunu anlamak", "en": "Understand the adapter gap between Stream and Iterable and why Collection is usually the best choice" },
+    { "tr": "Büyük diziler için bellek dostu özel bir Collection görünümü tasarlamak", "en": "Design a memory-friendly custom Collection view for large sequences" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Stream Iterable Değildir (Tam Olarak)", "en": "A Stream Is Not (Quite) an Iterable" },
+      "body": {
+        "tr": "Bir dizi eleman döndüren bir metot yazdığını düşün. Java 8 öncesinde dönüş tipi neredeyse her zaman `Collection`, `List`, `Set` ya da en kötü ihtimalle bir dizi olurdu. Stream'ler geldikten sonra refleksif olarak `Stream<T>` döndürmek cazip gelir. Ama bu, çağıranların hayatını zorlaştırabilir.\n\nSorun şu: `Stream` arayüzü `Iterable`'ın tüm soyut metodunu içerir ve davranışı da uyumludur, **ama** `Stream`, `Iterable`'ı `extends` etmez. Bu yüzden bir `Stream`'i for-each döngüsünde doğrudan kullanamazsın.\n\n```java\n// Stream<String> döndüren bir API:\nStream<String> tokens = lexer.tokens();\n\n// Bu DERLENMEZ — Stream, Iterable değildir:\nfor (String t : tokens) { ... }   // hata: for-each Iterable bekler\n```\n\nFor-each ile gezmek isteyen çağıran, çirkin bir cast'e başvurmak zorunda kalır:\n\n```java\n// Derlenir ama korkunç:\nfor (String t : (Iterable<String>) tokens::iterator) { ... }\n```\n\n> [!warn] `Stream`'in `iterator()` metodu vardır, fakat `Stream` `Iterable`'ı uygulamadığı için onu for-each döngüsüne doğrudan veremezsin. Bu, yalnızca `Stream` döndüren API'lerin temel sancısıdır.",
+        "en": "Suppose you write a method that returns a sequence of elements. Before Java 8 the return type was almost always `Collection`, `List`, `Set`, or at worst an array. Once streams arrived it is tempting to reflexively return `Stream<T>`. But that can make life harder for your callers.\n\nThe problem: the `Stream` interface contains every abstract method `Iterable` defines, and its behavior is compatible, **but** `Stream` does not `extends` `Iterable`. So you cannot use a `Stream` directly in a for-each loop.\n\n```java\n// An API that returns Stream<String>:\nStream<String> tokens = lexer.tokens();\n\n// This DOES NOT COMPILE — a Stream is not an Iterable:\nfor (String t : tokens) { ... }   // error: for-each expects an Iterable\n```\n\nA caller who wants a for-each loop is forced into an ugly cast:\n\n```java\n// Compiles, but horrifying:\nfor (String t : (Iterable<String>) tokens::iterator) { ... }\n```\n\n> [!warn] A `Stream` has an `iterator()` method, but because `Stream` does not implement `Iterable` you cannot hand it straight to a for-each loop. This is the central pain of an API that returns only `Stream`."
+      }
+    },
+    {
+      "heading": { "tr": "Adaptörler ve Asıl Mesele", "en": "Adapters and the Real Lesson" },
+      "body": {
+        "tr": "Her iki yönde de adaptör yazabilirsin, ama hepsi gürültülüdür ve performans kaybı getirir:\n\n```java\n// Stream<E> -> Iterable<E>\npublic static <E> Iterable<E> iterableOf(Stream<E> stream) {\n    return stream::iterator;\n}\n\n// Iterable<E> -> Stream<E>\npublic static <E> Stream<E> streamOf(Iterable<E> iterable) {\n    return StreamSupport.stream(iterable.spliterator(), false);\n}\n```\n\nBu adaptörleri çağıranın bilmesini ve hatırlamasını beklemek kötü API tasarımıdır. Asıl ders şu: **dönüş tipini, çağıranların ne yapacağına göre seç.**\n\n| Çağıranlar ne yapacak | En iyi dönüş tipi |\n|---|---|\n| Sadece Stream pipeline'ında işleyecek | `Stream<E>` |\n| Sadece for-each ile gezecek | `Iterable<E>` |\n| Belirsiz / her ikisi de olabilir | **`Collection<E>`** |\n\n`Collection<E>`, hem `Iterable`'ı `extends` eder hem de bir `stream()` metodu sunar. Yani çağırana **her iki dünyayı** birden verir. Bu yüzden, genel amaçlı bir API yazıyorsan ve hangi tarafın kullanılacağını bilmiyorsan, neredeyse her zaman bir `Collection` veya uygun bir alt tip döndür.\n\n> [!ej 47] Bir dizi eleman döndüren bir metot için, çağıranlar hem akış pipeline'ları yazabileceğinden hem de for-each ile gezebileceğinden, dönüş tipi olarak `Stream` yerine `Collection`'ı (ya da `List`/`Set` gibi bir alt tipini) tercih et. `Collection` her iki kullanımı da doğrudan destekler.\n\n> [!tip] Bir koleksiyonu zaten elinde tutuyorsan (örneğin bir alan), basitçe onu (gerekirse `List.copyOf` ile savunmacı kopyasını) döndür. Yeni bir `Collection` oluşturup döndürmek için belleğe sığacağından emin ol.",
+        "en": "You can write adapters in both directions, but they are all noisy and add overhead:\n\n```java\n// Stream<E> -> Iterable<E>\npublic static <E> Iterable<E> iterableOf(Stream<E> stream) {\n    return stream::iterator;\n}\n\n// Iterable<E> -> Stream<E>\npublic static <E> Stream<E> streamOf(Iterable<E> iterable) {\n    return StreamSupport.stream(iterable.spliterator(), false);\n}\n```\n\nExpecting your callers to know and remember these adapters is poor API design. The real lesson is: **choose the return type based on what callers will do.**\n\n| What callers will do | Best return type |\n|---|---|\n| Only process in a stream pipeline | `Stream<E>` |\n| Only traverse with for-each | `Iterable<E>` |\n| Unknown / could be either | **`Collection<E>`** |\n\n`Collection<E>` both `extends` `Iterable` and offers a `stream()` method. So it gives the caller **both worlds** at once. Therefore, if you are writing a general-purpose API and do not know which side will be used, almost always return a `Collection` or an appropriate subtype.\n\n> [!ej 47] For a method that returns a sequence of elements, prefer `Collection` (or a subtype like `List`/`Set`) over `Stream` as the return type, because callers may want to write stream pipelines or traverse with for-each. `Collection` supports both uses directly.\n\n> [!tip] If you already hold a collection (for example, a field), just return it (defensively copying with `List.copyOf` if needed). If you must build a new `Collection` to return it, make sure it will fit in memory."
+      }
+    },
+    {
+      "heading": { "tr": "Büyük Diziler İçin Özel Collection", "en": "A Custom Collection for Large Sequences" },
+      "body": {
+        "tr": "Bazen döndürmek istediğin dizi büyük olur — örneğin bir kümenin tüm alt kümeleri (güç kümesi) `2^n` elemandır. Bunları bir `ArrayList`'e koymak bellekte patlar. Yine de çağırana `Collection` kolaylığını sunabilirsin: **`AbstractList`'i genişleterek** elemanları tembel (lazy) bir şekilde hesaplayan özel bir koleksiyon görünümü yazarsın.\n\n```java\n// {a, b, c} kümesinin tüm alt kümeleri, fiziksel olarak saklanmadan\npublic static <E> Collection<List<E>> powerSet(List<E> src) {\n    List<E> list = List.copyOf(src);\n    int n = list.size();\n    if (n > 30)\n        throw new IllegalArgumentException(\"Set too big: \" + n);\n    return new AbstractList<>() {\n        @Override public int size() { return 1 << n; }       // 2^n\n        @Override public List<E> get(int index) {            // tembel hesaplama\n            List<E> result = new ArrayList<>();\n            for (int i = 0; index != 0; i++, index >>= 1)\n                if ((index & 1) == 1)\n                    result.add(list.get(i));\n            return result;\n        }\n    };\n}\n```\n\nBu görünüm gerçek bir `Collection`'dır: `for (var subset : powerSet(list))` yazabilir veya `powerSet(list).stream()` ile bir pipeline kurabilirsin — ama bellekte yalnızca `O(n)` yer kaplar, `O(2^n)` değil.\n\n> [!note] `AbstractList`'ten yalnızca `size()` ve `get(int)` metodunu uygulamak, tam özellikli salt-okunur bir `List` elde etmek için yeterlidir. Iterator, contains, toString gibi her şey bu ikisi üzerinden gelir.\n\n> [!warn] `Collection`'ın `size()` metodu `int` döndürür, bu yüzden boyutu `Integer.MAX_VALUE` (≈ 2 milyar) ile sınırlıdır. Daha büyük diziler için `Collection` sözleşmesini ihlal etmemek adına `Stream` veya `Iterable` döndürmen gerekir.",
+        "en": "Sometimes the sequence you want to return is large — for example, all subsets of a set (the power set) has `2^n` elements. Putting those in an `ArrayList` would blow up memory. You can still offer the caller the convenience of a `Collection`: by **extending `AbstractList`** you write a custom collection view that computes elements lazily.\n\n```java\n// All subsets of the set {a, b, c}, without physically storing them\npublic static <E> Collection<List<E>> powerSet(List<E> src) {\n    List<E> list = List.copyOf(src);\n    int n = list.size();\n    if (n > 30)\n        throw new IllegalArgumentException(\"Set too big: \" + n);\n    return new AbstractList<>() {\n        @Override public int size() { return 1 << n; }       // 2^n\n        @Override public List<E> get(int index) {            // lazy computation\n            List<E> result = new ArrayList<>();\n            for (int i = 0; index != 0; i++, index >>= 1)\n                if ((index & 1) == 1)\n                    result.add(list.get(i));\n            return result;\n        }\n    };\n}\n```\n\nThis view is a real `Collection`: you can write `for (var subset : powerSet(list))` or build a pipeline with `powerSet(list).stream()` — yet it only occupies `O(n)` memory, not `O(2^n)`.\n\n> [!note] Implementing only `size()` and `get(int)` from `AbstractList` is enough to get a fully featured read-only `List`. Iterator, contains, toString and everything else come for free on top of those two.\n\n> [!warn] A `Collection`'s `size()` method returns an `int`, so its size is limited to `Integer.MAX_VALUE` (≈ 2 billion). For sequences larger than that you must return a `Stream` or `Iterable` to avoid violating the `Collection` contract."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l139-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Çağıranların hem for-each ile gezeceği hem de stream pipeline'ı yazacağı belirsizse, genel amaçlı bir API'nin en iyi dönüş tipi hangisidir?", "en": "If it is unclear whether callers will traverse with for-each or write stream pipelines, what is the best return type for a general-purpose API?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Stream<E>", "en": "Stream<E>" } },
+        { "id": "b", "text": { "tr": "Iterable<E>", "en": "Iterable<E>" } },
+        { "id": "c", "text": { "tr": "Collection<E>", "en": "Collection<E>" } },
+        { "id": "d", "text": { "tr": "E[] (dizi)", "en": "E[] (an array)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "Collection hem Iterable'ı extends eder hem de stream() metodu sunar, yani for-each ve stream kullanımının ikisini de doğrudan destekler. Bu yüzden hangi tarafın kullanılacağı belirsizse Collection en güvenli seçimdir.", "en": "Collection both extends Iterable and offers a stream() method, so it supports for-each and stream usage directly. That makes Collection the safest choice when you do not know which side callers will use." }
+    },
+    {
+      "id": "l139-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod neden derlenmez?", "en": "Why does the following code not compile?" },
+      "code": "Stream<String> names = service.names();\nfor (String n : names) {\n    System.out.println(n);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Stream<String> generic tipi for-each ile kullanılamaz", "en": "A generic type Stream<String> cannot be used with for-each" } },
+        { "id": "b", "text": { "tr": "Stream, Iterable'ı extends etmediği için for-each'e doğrudan verilemez", "en": "Stream does not extend Iterable, so it cannot be handed directly to for-each" } },
+        { "id": "c", "text": { "tr": "Stream'in iterator() metodu olmadığı için", "en": "Because Stream has no iterator() method" } },
+        { "id": "d", "text": { "tr": "Stream tek seferlik olduğu için derleyici bunu reddeder", "en": "Because a Stream is one-shot, the compiler rejects it" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "for-each döngüsü bir Iterable (veya dizi) bekler. Stream'in uyumlu bir iterator() metodu olsa da Iterable'ı uygulamadığı için for-each'e doğrudan veremezsin; bir adaptör veya cast gerekir.", "en": "A for-each loop expects an Iterable (or array). Although Stream has a compatible iterator() method, it does not implement Iterable, so you cannot hand it directly to for-each; an adapter or cast is required." }
+    },
+    {
+      "id": "l139-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? AbstractList tabanlı tembel bir Collection görünümünü inceler.", "en": "What does this program print? It examines a lazy Collection view based on AbstractList." },
+      "code": "import java.util.*;\n\npublic class Main {\n    static Collection<Integer> squares(int n) {\n        return new AbstractList<>() {\n            @Override public int size() { return n; }\n            @Override public Integer get(int index) { return index * index; }\n        };\n    }\n\n    public static void main(String[] args) {\n        Collection<Integer> sq = squares(5);\n        System.out.println(sq.size());\n        int sum = sq.stream().mapToInt(Integer::intValue).sum();\n        System.out.println(sum);\n        StringBuilder sb = new StringBuilder();\n        for (int v : sq) sb.append(v).append(\" \");\n        System.out.println(sb.toString().trim());\n    }\n}",
+      "expected": "5\n30\n0 1 4 9 16",
+      "explanation": { "tr": "size() 5 döndürür. Elemanlar 0,1,4,9,16 olduğundan toplamları 30'dur. Görünüm hem stream() ile pipeline'a hem de for-each döngüsüne verilebilir; çünkü gerçek bir Collection'dır. AbstractList yalnızca size() ve get() üzerinden iterator'ı, stream'i ve diğer her şeyi türetir.", "en": "size() returns 5. The elements are 0,1,4,9,16, so their sum is 30. The view can be fed to both a stream() pipeline and a for-each loop because it is a real Collection. AbstractList derives the iterator, the stream, and everything else from just size() and get()." }
+    },
+    {
+      "id": "l139-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot bir Stream döndürüyor ama API'nin çağıranları çoğunlukla for-each ile geziyor ve elemanları birden çok kez işliyor. Stream tek seferlik olduğu için bu kötü bir API. EJ 47'ye uyacak şekilde dönüş tipini düzelt.", "en": "This method returns a Stream, but the API's callers mostly traverse with for-each and process the elements multiple times. Because a Stream is one-shot, this is a poor API. Fix the return type to follow EJ 47." },
+      "code": "public Stream<String> activeUsers() {\n    return users.stream()\n                .filter(User::isActive)\n                .map(User::name);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public List<String> activeUsers() {\n    return users.stream()\n                .filter(User::isActive)\n                .map(User::name)\n                .toList();\n}", "en": "public List<String> activeUsers() {\n    return users.stream()\n                .filter(User::isActive)\n                .map(User::name)\n                .toList();\n}" } },
+        { "id": "b", "text": { "tr": "public Iterator<String> activeUsers() {\n    return users.stream()\n                .filter(User::isActive)\n                .map(User::name)\n                .iterator();\n}", "en": "public Iterator<String> activeUsers() {\n    return users.stream()\n                .filter(User::isActive)\n                .map(User::name)\n                .iterator();\n}" } },
+        { "id": "c", "text": { "tr": "public Stream<String> activeUsers() {\n    return users.parallelStream()\n                .filter(User::isActive)\n                .map(User::name);\n}", "en": "public Stream<String> activeUsers() {\n    return users.parallelStream()\n                .filter(User::isActive)\n                .map(User::name);\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "List, Collection'ın bir alt tipidir: hem Iterable'dır (for-each ile gezilir) hem de stream() metodu vardır. Üstelik birden çok kez gezilebilir; Stream ise yalnızca bir kez tüketilebilir. toList() (Java 16+) değişmez bir List döndürür. Iterator döndürmek (b) çağıranı kısıtlar ve tek seferliktir; parallelStream (c) hâlâ tek seferlik bir Stream döndürür.", "en": "List is a subtype of Collection: it is both an Iterable (traversable with for-each) and has a stream() method. It can also be traversed multiple times, whereas a Stream can be consumed only once. toList() (Java 16+) returns an immutable List. Returning an Iterator (b) restricts the caller and is one-shot; parallelStream (c) still returns a one-shot Stream." }
+    },
+    {
+      "id": "l139-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir Iterable'ı sıralı bir Stream'e çeviren adaptörü tamamla.", "en": "Complete the adapter that turns an Iterable into a sequential Stream." },
+      "code": "public static <E> Stream<E> streamOf(Iterable<E> it) {\n    return StreamSupport.{{0}}(it.{{1}}(), {{2}});\n}",
+      "blanks": [
+        { "accepted": ["stream"], "width": 8 },
+        { "accepted": ["spliterator"], "width": 14 },
+        { "accepted": ["false"], "width": 7 }
+      ],
+      "hint": { "tr": "StreamSupport.stream bir Spliterator ve paralellik için bir boolean alır; sıralı akış için false ver.", "en": "StreamSupport.stream takes a Spliterator and a boolean for parallelism; pass false for a sequential stream." },
+      "explanation": { "tr": "Iterable'ın spliterator() metodu vardır. StreamSupport.stream(spliterator, parallel) bir akış üretir; ikinci argüman false ise sıralı (sequential) bir Stream elde edilir. Bu adaptöre ihtiyaç duymak, baştan Collection döndürmenin neden daha iyi olduğunu da gösterir.", "en": "Iterable has a spliterator() method. StreamSupport.stream(spliterator, parallel) produces a stream; with the second argument false you get a sequential Stream. Needing this adapter is exactly why returning a Collection in the first place is better." }
+    },
+    {
+      "id": "l139-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "0'dan n-1'e kadar tamsayıların karelerini döndüren bir Collection<Integer> üreten squares(int n) metodunu yaz. Elemanları fiziksel olarak saklama: AbstractList'i genişleterek tembel (lazy) bir görünüm döndür; böylece O(n) yerine O(1) bellek kullanırsın. n < 0 ise IllegalArgumentException fırlat.", "en": "Write squares(int n) that returns a Collection<Integer> of the squares of the integers 0..n-1. Do not physically store the elements: return a lazy view by extending AbstractList so you use O(1) instead of O(n) memory. Throw IllegalArgumentException if n < 0." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static Collection<Integer> squares(int n) {\n        // TODO: AbstractList tabanlı tembel bir görünüm döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static Collection<Integer> squares(int n) {\n        if (n < 0) throw new IllegalArgumentException(\"n must be >= 0: \" + n);\n        return new AbstractList<>() {\n            @Override public int size() { return n; }\n            @Override public Integer get(int index) {\n                Objects.checkIndex(index, n);\n                return index * index;\n            }\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sizeIsN() {\n        assertEquals(5, Solution.squares(5).size());\n        assertEquals(0, Solution.squares(0).size());\n    }\n\n    @Test\n    void elementsAreSquares() {\n        List<Integer> expected = List.of(0, 1, 4, 9, 16);\n        assertEquals(expected, new ArrayList<>(Solution.squares(5)));\n    }\n\n    @Test\n    void worksAsStream() {\n        int sum = Solution.squares(5).stream().mapToInt(Integer::intValue).sum();\n        assertEquals(30, sum);\n    }\n\n    @Test\n    void worksWithForEach() {\n        int sum = 0;\n        for (int v : Solution.squares(4)) sum += v;\n        assertEquals(14, sum);\n    }\n\n    @Test\n    void rejectsNegative() {\n        assertThrows(IllegalArgumentException.class, () -> Solution.squares(-1));\n    }\n}\n",
+      "hint": { "tr": "AbstractList'ten yalnızca size() ve get(int) metodunu override etmen yeterli. size() n döndürmeli, get(index) ise index*index döndürmeli. Anonim sınıf içinde n'e doğrudan erişebilirsin (effectively final).", "en": "You only need to override size() and get(int) from AbstractList. size() should return n, and get(index) should return index*index. You can access n directly inside the anonymous class (it is effectively final)." },
+      "explanation": { "tr": "AbstractList'i genişletip size() ve get(int) override edilince, tam özellikli salt-okunur bir List elde edersin: iterator, stream, contains gibi her şey bu ikisi üzerinden çalışır. Elemanlar saklanmadığından bellek O(1)'dir, ama çağıran hem for-each ile gezebilir hem de stream() ile pipeline kurabilir — EJ 47'nin tam olarak önerdiği esneklik.", "en": "By extending AbstractList and overriding size() and get(int), you get a fully featured read-only List: iterator, stream, contains and everything else work on top of those two. Because elements are not stored, memory is O(1), yet the caller can both traverse with for-each and build a pipeline with stream() — exactly the flexibility EJ 47 recommends." }
+    }
+  ]
+}

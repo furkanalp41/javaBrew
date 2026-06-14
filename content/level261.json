@@ -1,0 +1,116 @@
+{
+  "id": 261,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Java serileştirmenin nasıl çalıştığını ve neden geniş bir saldırı yüzeyi oluşturduğunu açıklayabilmek", "en": "Explain how Java serialization works and why it creates a vast attack surface" },
+    { "tr": "Güvenilmeyen byte akışlarını deserialize etmenin uzaktan kod çalıştırmaya nasıl yol açtığını anlamak", "en": "Understand how deserializing untrusted byte streams can lead to remote code execution" },
+    { "tr": "Serileştirme yerine JSON/Protobuf gibi platform-bağımsız alternatifleri tercih etmeyi bilmek", "en": "Know to prefer cross-platform alternatives like JSON/Protobuf over serialization" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Serileştirme Nedir?", "en": "What Is Serialization?" },
+      "body": {
+        "tr": "**Serileştirme (serialization)**, bir nesnenin durumunu bir byte dizisine çevirme; **deserileştirme (deserialization)** ise o byte'lardan nesneyi geri kurma işlemidir. Java'da bu, 1997'de eklenen yerleşik bir mekanizmadır: bir sınıf `java.io.Serializable` arayüzünü uygulamak (implement etmek) yeterlidir; hiçbir metot yazmana gerek yoktur, çünkü `Serializable` bir **işaretleyici (marker) arayüzdür**.\n\n```java\nimport java.io.*;\n\nrecord Point(int x, int y) implements Serializable {}\n\nvar p = new Point(3, 4);\ntry (var out = new ObjectOutputStream(new FileOutputStream(\"p.ser\"))) {\n    out.writeObject(p);          // nesne -> byte'lar\n}\ntry (var in = new ObjectInputStream(new FileInputStream(\"p.ser\"))) {\n    Point back = (Point) in.readObject();  // byte'lar -> nesne\n}\n```\n\nGörünüşte zarif: tek satırla nesne grafiğinin tamamı (referans verdiği tüm nesneler dahil) diske yazılır. Ama bu kolaylığın bedeli ağırdır.\n\n> [!warn] `Serializable` uygulamak ucuz görünür ama uzun vadeli bir taahhüttür: byte formatın artık sınıfının **genel (public) API'sinin** parçası olur ve geriye dönük uyumlu kalmak zorundasındır.",
+        "en": "**Serialization** is turning an object's state into a byte sequence; **deserialization** is reconstructing the object from those bytes. In Java this is a built-in mechanism added in 1997: a class only has to implement the `java.io.Serializable` interface; you write no methods, because `Serializable` is a **marker interface**.\n\n```java\nimport java.io.*;\n\nrecord Point(int x, int y) implements Serializable {}\n\nvar p = new Point(3, 4);\ntry (var out = new ObjectOutputStream(new FileOutputStream(\"p.ser\"))) {\n    out.writeObject(p);          // object -> bytes\n}\ntry (var in = new ObjectInputStream(new FileInputStream(\"p.ser\"))) {\n    Point back = (Point) in.readObject();  // bytes -> object\n}\n```\n\nIt looks elegant: one line writes an entire object graph (including every object it references) to disk. But that convenience carries a heavy price.\n\n> [!warn] Implementing `Serializable` looks cheap but is a long-term commitment: the byte format becomes part of your class's **public API** and you must keep it backward compatible."
+      }
+    },
+    {
+      "heading": { "tr": "Tehlike: Gadget Zincirleri ve RCE", "en": "The Danger: Gadget Chains and RCE" },
+      "body": {
+        "tr": "Serileştirmenin asıl kusuru şudur: `readObject` çağrıldığında, JVM byte akışındaki **her nesneyi** kurarken o nesnelerin `readObject`, `readResolve`, hatta `finalize` gibi geri çağırma metotlarını **otomatik olarak çalıştırır**. Saldırgan, classpath'teki sınıfları zincirleyerek (\"**gadget chain**\") bu metotların yan etkilerini birleştirir ve sonunda `Runtime.exec(...)` gibi tehlikeli bir çağrıya ulaşır.\n\nKritik nokta: nesne **tipini doğrulamadan önce** çağrılar başlar. Yani şöyle bir kontrol seni korumaz:\n\n```java\nObject o = in.readObject();   // kötü kod ZATEN burada çalıştı\nif (!(o instanceof SafeType)) throw new SecurityException();  // ÇOK GEÇ\n```\n\nApache Commons Collections gibi yaygın kütüphanelerde bulunan gadget'lar yüzünden, **güvenilmeyen veriyi deserialize etmek** geçmişte sayısız uzaktan kod çalıştırma (RCE) açığına yol açtı.\n\n> [!ej 85] *Java serileştirmeye alternatifleri tercih et.* Serileştirme aşırı geniş bir saldırı yüzeyidir ve güvenli hale getirmek neredeyse imkânsızdır. En iyi savunma: **hiçbir zaman güvenilmeyen byte akışını deserialize etme.** Yeni sistemlerde Java serileştirmeyi tamamen bırak; veriyi JSON, Protocol Buffers gibi platformlar arası, veri-yalnızca formatlarda taşı.\n\n> [!tip] Eski kodda serileştirmeyi kaldıramıyorsan, Java 9+ ile gelen **serialization filtreleri** (`ObjectInputFilter`) ile izin verilen sınıfları beyaz listeye al — ama bu yalnızca zararı azaltır, kökten çözmez.",
+        "en": "Serialization's core flaw is this: when `readObject` runs, the JVM reconstructs **every object** in the byte stream and **automatically invokes** their callback methods such as `readObject`, `readResolve`, and even `finalize`. An attacker chains classes on the classpath (a \"**gadget chain**\") to combine the side effects of these methods, eventually reaching a dangerous call like `Runtime.exec(...)`.\n\nThe critical point: the calls start running **before** you can validate the object's type. So a check like this does not protect you:\n\n```java\nObject o = in.readObject();   // malicious code ALREADY ran here\nif (!(o instanceof SafeType)) throw new SecurityException();  // TOO LATE\n```\n\nBecause of gadgets present in common libraries like Apache Commons Collections, **deserializing untrusted data** has caused countless remote-code-execution (RCE) vulnerabilities.\n\n> [!ej 85] *Prefer alternatives to Java serialization.* Serialization is a hugely broad attack surface and is nearly impossible to secure. The best defense: **never deserialize an untrusted byte stream.** In new systems abandon Java serialization entirely; move data in cross-platform, data-only formats like JSON or Protocol Buffers.\n\n> [!tip] If you cannot remove serialization from legacy code, use the **serialization filters** (`ObjectInputFilter`) added in Java 9+ to allowlist accepted classes — but this only reduces the damage, it does not fix the root cause."
+      }
+    },
+    {
+      "heading": { "tr": "transient ve serialVersionUID", "en": "transient and serialVersionUID" },
+      "body": {
+        "tr": "Eğer serileştirmeyi (zorunlu olarak) kullanacaksan iki anahtar kelimeyi bilmelisin:\n\n- **`transient`**: Bir alanı serileştirmenin dışında tutar. Hassas veriler (parolalar, anahtarlar) ve türetilebilir/önbellek alanları `transient` olmalıdır. Geri yüklendiğinde bu alanlar tipin **varsayılan değerini** alır (`int` için `0`, referanslar için `null`).\n- **`serialVersionUID`**: Sınıfın sürüm kimliğidir. Bildirmezsen derleyici sınıf yapısından otomatik üretir; ama bu değer JVM sürümleri ve küçük değişikliklerle kayar ve eski byte'lar `InvalidClassException` ile reddedilir. Bu yüzden **her zaman elle bildir**:\n\n```java\nclass User implements Serializable {\n    private static final long serialVersionUID = 1L;\n    private String name;\n    private transient String password;   // serileştirilmez\n}\n```\n\nAşağıdaki tablo davranışı özetler:\n\n| Durum | Sonuç |\n|---|---|\n| `transient` alan | Yazılmaz; geri yüklemede varsayılan değer |\n| `static` alan | Hiç serileştirilmez (nesneye değil sınıfa ait) |\n| `serialVersionUID` uyuşmazlığı | `InvalidClassException` |\n\n> [!note] `transient` ve `static` alanlar varsayılan serileştirilmiş forma dahil edilmez. Yine de gerçek tasarımda **serileştirmeyi kullanmamak** en iyi çözümdür.",
+        "en": "If you must use serialization, you need to know two keywords:\n\n- **`transient`**: Keeps a field out of serialization. Sensitive data (passwords, keys) and derivable/cache fields should be `transient`. On restore, such fields get the type's **default value** (`0` for `int`, `null` for references).\n- **`serialVersionUID`**: The class's version identity. If you do not declare it, the compiler auto-generates one from the class structure; but that value drifts across JVM versions and minor edits, so old bytes get rejected with `InvalidClassException`. Therefore **always declare it explicitly**:\n\n```java\nclass User implements Serializable {\n    private static final long serialVersionUID = 1L;\n    private String name;\n    private transient String password;   // not serialized\n}\n```\n\nThe table below summarizes the behavior:\n\n| Case | Result |\n|---|---|\n| `transient` field | Not written; default value on restore |\n| `static` field | Never serialized (belongs to class, not object) |\n| `serialVersionUID` mismatch | `InvalidClassException` |\n\n> [!note] `transient` and `static` fields are excluded from the default serialized form. Still, in real design the best solution is to **not use serialization at all**."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l261-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 85'in serileştirme hakkındaki temel tavsiyesi nedir?", "en": "What is Effective Java Item 85's core advice about serialization?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Mümkün olan her sınıfa Serializable ekle", "en": "Add Serializable to every class you can" } },
+        { "id": "b", "text": { "tr": "Java serileştirmeye alternatifleri (JSON, Protobuf) tercih et ve güvenilmeyen veriyi asla deserialize etme", "en": "Prefer alternatives to Java serialization (JSON, Protobuf) and never deserialize untrusted data" } },
+        { "id": "c", "text": { "tr": "Sadece performans için serileştirmeyi kullan", "en": "Use serialization only for performance" } },
+        { "id": "d", "text": { "tr": "serialVersionUID bildirmek serileştirmeyi güvenli yapar", "en": "Declaring serialVersionUID makes serialization secure" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Madde 85, serileştirmenin devasa bir saldırı yüzeyi olduğunu söyler. En güvenli yol onu hiç kullanmamak, gerekiyorsa güvenilmeyen byte akışlarını deserialize etmemektir.", "en": "Item 85 says serialization is a vast attack surface. The safest path is to not use it, and if you must, to never deserialize untrusted byte streams." }
+    },
+    {
+      "id": "l261-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod neden güvenilmeyen veriye karşı koruma sağlamaz?", "en": "Why does the following code NOT protect against untrusted data?" },
+      "code": "Object o = in.readObject();\nif (!(o instanceof SafeType)) {\n    throw new SecurityException(\"reddedildi\");\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "instanceof her zaman true döner", "en": "instanceof always returns true" } },
+        { "id": "b", "text": { "tr": "readObject, tip kontrolünden önce nesneleri kurarken zararlı geri çağırma metotlarını zaten çalıştırmıştır", "en": "readObject already runs malicious callback methods while building objects, before the type check" } },
+        { "id": "c", "text": { "tr": "SecurityException yakalanamaz", "en": "SecurityException cannot be caught" } },
+        { "id": "d", "text": { "tr": "readObject derlenmez", "en": "readObject does not compile" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Zarar readObject çağrısı sırasında oluşur: JVM byte akışındaki nesneleri kurarken readObject/readResolve gibi metotları otomatik yürütür. instanceof kontrolüne geldiğinde gadget zinciri çoktan çalışmıştır.", "en": "The damage happens during readObject: the JVM auto-runs methods like readObject/readResolve while reconstructing objects. By the time you reach the instanceof check, the gadget chain has already executed." }
+    },
+    {
+      "id": "l261-predict-transient",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? transient ve serialVersionUID'in round-trip sonrası etkisine dikkat et.", "en": "What does this program print? Watch the effect of transient after a serialization round-trip." },
+      "code": "import java.io.*;\n\npublic class Main {\n    static class Account implements Serializable {\n        private static final long serialVersionUID = 1L;\n        int balance;\n        transient String pin;\n        Account(int balance, String pin) { this.balance = balance; this.pin = pin; }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Account a = new Account(100, \"1234\");\n        ByteArrayOutputStream bytes = new ByteArrayOutputStream();\n        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {\n            out.writeObject(a);\n        }\n        ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()));\n        Account b = (Account) in.readObject();\n        System.out.println(b.balance);\n        System.out.println(b.pin);\n    }\n}",
+      "expected": "100\nnull",
+      "hint": { "tr": "transient alanlar yazılmaz; geri yüklemede referans tipleri varsayılan değerini alır.", "en": "transient fields are not written; on restore reference types get their default value." },
+      "explanation": { "tr": "balance normal serileştirildiği için 100 olarak geri gelir. pin alanı transient olduğundan byte akışına yazılmaz ve deserialize edilen nesnede varsayılan değeri olan null olur.", "en": "balance is serialized normally so it comes back as 100. The pin field is transient, so it is not written to the stream and is null (the default for a reference) in the deserialized object." }
+    },
+    {
+      "id": "l261-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu sınıf parolayı düz metin olarak serileştiriyor. Hassas alanı korumak için en doğru düzeltme nedir?", "en": "This class serializes the password in plain text. What is the best fix to protect the sensitive field?" },
+      "code": "class Credentials implements Serializable {\n    private static final long serialVersionUID = 1L;\n    private String user;\n    private String password;   // gizli veri akışa yazılıyor\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "private transient String password;", "en": "private transient String password;" } },
+        { "id": "b", "text": { "tr": "private static String password;  // her örnek için durumu paylaşır", "en": "private static String password;  // shares state across instances" } },
+        { "id": "c", "text": { "tr": "public String password;", "en": "public String password;" } },
+        { "id": "d", "text": { "tr": "final String password;", "en": "final String password;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "transient, alanı serileştirilmiş formdan dışlar; böylece parola byte akışına yazılmaz. static yapmak yanlıştır çünkü durumu tüm örnekler arasında paylaşır ve anlamı bozar.", "en": "transient excludes the field from the serialized form, so the password is not written to the stream. Making it static is wrong because it shares state across all instances and breaks semantics." }
+    },
+    {
+      "id": "l261-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Serileştirilebilir bir sınıfta sürüm uyumluluğunu kontrol altında tutmak için boşlukları doldur.", "en": "Fill in the blanks to keep version compatibility under control in a serializable class." },
+      "code": "class Session implements Serializable {\n    private static final long {{0}} = 1L;\n    private {{1}} String csrfToken;   // serileştirme dışında tut\n}",
+      "blanks": [
+        { "accepted": ["serialVersionUID"], "width": 18 },
+        { "accepted": ["transient"], "width": 10 }
+      ],
+      "hint": { "tr": "Biri sınıfın sürüm kimliğidir (long), diğeri bir alanı serileştirme dışında bırakan anahtar kelimedir.", "en": "One is the class's version identity (a long), the other is the keyword that leaves a field out of serialization." },
+      "explanation": { "tr": "serialVersionUID elle bildirilince sürüm kimliği sabitlenir ve gereksiz InvalidClassException önlenir. transient ise csrfToken alanını serileştirilmiş formdan dışlar.", "en": "Declaring serialVersionUID by hand fixes the version identity and avoids spurious InvalidClassException. transient excludes the csrfToken field from the serialized form." }
+    },
+    {
+      "id": "l261-code-roundtrip",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "roundTrip metodunu tamamla: verilen Serializable nesneyi byte dizisine yazıp tekrar okuyarak kopyasını döndürsün. Bu, serileştirmenin mekaniğini gösterir (üretimde güvenilmeyen veride ASLA yapma).", "en": "Complete roundTrip: write the given Serializable object to a byte array and read it back, returning the copy. This shows serialization's mechanics (NEVER do this on untrusted data in production)." },
+      "entryClass": "Solution",
+      "starter": "import java.io.*;\n\npublic class Solution {\n    // Serialize obj to bytes, then deserialize and return the restored object.\n    public static Object roundTrip(Serializable obj) throws IOException, ClassNotFoundException {\n        // TODO: ObjectOutputStream -> ByteArrayOutputStream ile yaz,\n        //       ObjectInputStream -> ByteArrayInputStream ile geri oku\n        return null;\n    }\n}\n",
+      "solution": "import java.io.*;\n\npublic class Solution {\n    public static Object roundTrip(Serializable obj) throws IOException, ClassNotFoundException {\n        ByteArrayOutputStream bytes = new ByteArrayOutputStream();\n        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {\n            out.writeObject(obj);\n        }\n        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {\n            return in.readObject();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void roundTripsAString() throws Exception {\n        Object result = Solution.roundTrip(\"JavaBrew\");\n        assertEquals(\"JavaBrew\", result);\n    }\n\n    @Test\n    void roundTripsAnInteger() throws Exception {\n        Object result = Solution.roundTrip(42);\n        assertEquals(42, result);\n    }\n\n    @Test\n    void producesADistinctObject() throws Exception {\n        java.util.ArrayList<Integer> original = new java.util.ArrayList<>(java.util.List.of(1, 2, 3));\n        Object copy = Solution.roundTrip(original);\n        assertEquals(original, copy);\n        assertNotSame(original, copy);\n    }\n}\n",
+      "hint": { "tr": "ObjectOutputStream'i bir ByteArrayOutputStream'e sar; sonra toByteArray() ile elde ettiğin byte'ları ByteArrayInputStream'e verip ObjectInputStream.readObject() ile oku.", "en": "Wrap an ObjectOutputStream around a ByteArrayOutputStream; then feed the bytes from toByteArray() into a ByteArrayInputStream and read with ObjectInputStream.readObject()." },
+      "explanation": { "tr": "writeObject nesneyi byte'lara çevirir, readObject geri kurar. assertNotSame, deserialize'ın orijinalle aynı referans değil yeni bir nesne ürettiğini doğrular — bu yüzden serileştirme bir 'derin kopya' aracı olarak da kullanılabilir ama yavaş ve risklidir.", "en": "writeObject turns the object into bytes and readObject reconstructs it. assertNotSame confirms deserialization yields a brand-new object, not the same reference — which is why serialization can also be (ab)used as a 'deep copy' tool, though it is slow and risky." }
+    }
+  ]
+}

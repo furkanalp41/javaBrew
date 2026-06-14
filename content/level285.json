@@ -1,0 +1,117 @@
+{
+  "id": 285,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Sealed arabirim/sınıf hiyerarşilerini record'larla kapalı bir cebirsel veri tipi olarak modelleyebilmek", "en": "Model sealed interface/class hierarchies with records as a closed algebraic data type" },
+    { "tr": "switch ifadelerinde tip ve record desenlerini, deconstruction ve guard'larla birlikte kullanabilmek", "en": "Use type and record patterns in switch expressions together with deconstruction and guards" },
+    { "tr": "Veri odaklı programlamada exhaustiveness'ın derleyici tarafından nasıl garanti edildiğini açıklayabilmek", "en": "Explain how the compiler guarantees exhaustiveness in data-oriented programming" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Cebirsel Veri Tipleri: sealed + record", "en": "Algebraic Data Types: sealed + record" },
+      "body": {
+        "tr": "Veri odaklı programlamanın (data-oriented programming) temel fikri, davranışı verinin içine gömmek yerine veriyi **değişmez (immutable), şeffaf** taşıyıcılarla modellemek ve davranışı dışarıda **desen eşleştirme** ile yürütmektir. Java'da bunun iki yapı taşı vardır:\n\n- `record` — değişmez, şeffaf bir veri taşıyıcısı (toplam tip, *product type*).\n- `sealed` arabirim/sınıf — alt tiplerin kümesini **kapatır** (toplam *sum type* / `OR`).\n\nBu ikisini birleştirince **cebirsel veri tipi (ADT)** elde edersin: \"bir Shape ya Circle, ya Rectangle ya da Triangle'dır\" gibi sonlu, kapalı bir seçimler kümesi.\n\n```java\nsealed interface Shape permits Circle, Rectangle, Triangle {}\n\nrecord Circle(double radius) implements Shape {}\nrecord Rectangle(double w, double h) implements Shape {}\nrecord Triangle(double base, double height) implements Shape {}\n```\n\n`permits` cümlesi, hiyerarşiye kimin katılabileceğini derleyici düzeyinde sabitler. Aynı dosyadaki alt tipler için `permits`'i atlayabilirsin; derleyici otomatik çıkarır.\n\n> [!tip] Sealed alt tipler `final` (record'lar zaten final), `sealed` veya açıkça `non-sealed` olmalıdır. Bir record kullanmak en temiz seçimdir, çünkü hem değişmez hem de final'dır.",
+        "en": "The core idea of data-oriented programming is to model data with **immutable, transparent** carriers instead of burying behavior inside it, and to drive behavior from the outside via **pattern matching**. In Java this rests on two building blocks:\n\n- `record` — an immutable, transparent data carrier (a *product type*).\n- `sealed` interface/class — **closes** the set of subtypes (a *sum type* / `OR`).\n\nCombine the two and you get an **algebraic data type (ADT)**: a finite, closed set of choices such as \"a Shape is either a Circle, a Rectangle, or a Triangle\".\n\n```java\nsealed interface Shape permits Circle, Rectangle, Triangle {}\n\nrecord Circle(double radius) implements Shape {}\nrecord Rectangle(double w, double h) implements Shape {}\nrecord Triangle(double base, double height) implements Shape {}\n```\n\nThe `permits` clause fixes, at the compiler level, who may join the hierarchy. You can omit `permits` for subtypes in the same file; the compiler infers it.\n\n> [!tip] Sealed subtypes must be `final` (records already are), `sealed`, or explicitly `non-sealed`. A record is the cleanest choice because it is both immutable and final."
+      }
+    },
+    {
+      "heading": { "tr": "switch + Record Desenleri ve Exhaustiveness", "en": "switch + Record Patterns and Exhaustiveness" },
+      "body": {
+        "tr": "Sealed bir tip üzerinde `switch` yazdığında, derleyici **tüm permitted alt tiplerin** kapsandığını bilir. Hepsini ele alırsan `default` yazmana **gerek kalmaz** — switch *exhaustive* olur. Yeni bir alt tip eklersen ve switch'i güncellemezsen, kod **derlenmez**: bu, ADT modellemenin en büyük güvencesidir.\n\nRecord desenleri (record patterns), bir record'u tek hamlede tipine göre eşleştirip bileşenlerini **çözer (deconstruction)**:\n\n```java\nstatic double area(Shape s) {\n    return switch (s) {\n        case Circle(double r)            -> Math.PI * r * r;\n        case Rectangle(double w, double h) -> w * h;\n        case Triangle(double b, double h)  -> 0.5 * b * h;\n    };\n}\n```\n\nGuard'lar (`when`) ile bir desene ek koşul ekleyebilirsin; iç içe record desenleriyle derinlemesine eşleştirme yaparsın:\n\n```java\nrecord Point(int x, int y) {}\nrecord Line(Point a, Point b) {}\n\nstatic String describe(Object o) {\n    return switch (o) {\n        case Line(Point(var x1, var y1), Point(var x2, var y2))\n                when x1 == x2 -> \"vertical\";\n        case Line(Point p, Point q)   -> \"slanted from \" + p + \" to \" + q;\n        case null, default            -> \"not a line\";\n    };\n}\n```\n\n> [!warn] `null` davranışı: klasik switch `null` görünce NPE atar. Pattern switch'te `null`'ı ele almak istersen açıkça `case null` (veya `case null, default`) yazmalısın; aksi halde `null` gelirse yine `NullPointerException` fırlatılır.\n\n> [!note] Guard'lar exhaustiveness'a katkı **sağlamaz**: derleyici `when` koşulunun ne zaman doğru olacağını bilemez, bu yüzden yalnızca guard'lı case'lerle bir sealed tipi exhaustive yapamazsın.",
+        "en": "When you `switch` over a sealed type, the compiler knows that **all permitted subtypes** are covered. If you handle them all, you do **not** need a `default` — the switch becomes *exhaustive*. Add a new subtype and forget to update the switch, and the code **fails to compile**: this is the single biggest payoff of ADT modeling.\n\nRecord patterns match a record by its type and **deconstruct** its components in one move:\n\n```java\nstatic double area(Shape s) {\n    return switch (s) {\n        case Circle(double r)            -> Math.PI * r * r;\n        case Rectangle(double w, double h) -> w * h;\n        case Triangle(double b, double h)  -> 0.5 * b * h;\n    };\n}\n```\n\nGuards (`when`) add an extra condition to a pattern; nested record patterns let you match deeply:\n\n```java\nrecord Point(int x, int y) {}\nrecord Line(Point a, Point b) {}\n\nstatic String describe(Object o) {\n    return switch (o) {\n        case Line(Point(var x1, var y1), Point(var x2, var y2))\n                when x1 == x2 -> \"vertical\";\n        case Line(Point p, Point q)   -> \"slanted from \" + p + \" to \" + q;\n        case null, default            -> \"not a line\";\n    };\n}\n```\n\n> [!warn] `null` behavior: a classic switch throws NPE on `null`. In a pattern switch you must explicitly write `case null` (or `case null, default`) if you want to handle it; otherwise a `null` selector still throws `NullPointerException`.\n\n> [!note] Guards do **not** contribute to exhaustiveness: the compiler cannot know when a `when` condition holds, so you cannot make a sealed type exhaustive using only guarded cases."
+      }
+    },
+    {
+      "heading": { "tr": "Veri Odaklı Tasarım İlkeleri", "en": "Data-Oriented Design Principles" },
+      "body": {
+        "tr": "Brian Goetz'in formüle ettiği veri odaklı programlama dört ilkeye dayanır:\n\n1. **Veriyi (yalnızca) veri olarak modelle** — record'lar kullan.\n2. **Geçersiz durumları temsil edilemez kıl** — sealed hiyerarşilerle olası durumları kapat.\n3. **Veriyi değişmez kıl** — record bileşenleri kalıcıdır.\n4. **Davranışı veriden ayır** — desen eşleştirme ile dışarıda işle.\n\nKlasik OOP'de `area()` her alt sınıfta override edilirdi (davranış veriyle birlikte yaşar). Veri odaklı yaklaşımda veri \"aptal\"dır ve davranış, ADT üzerinde gezen ayrı fonksiyonlardadır. Bu, **yeni işlem eklemeyi** kolaylaştırır (yeni bir switch yaz) ama **yeni alt tip eklemeyi** her switch'i güncellemeyi gerektirecek şekilde zorlaştırır — \"expression problem\"in ters tarafı. Sealed sayesinde derleyici, güncellenmesi gereken her yeri sana gösterir.\n\n```java\nsealed interface Json permits JNull, JBool, JNum, JStr, JArr, JObj {}\nrecord JNull()                       implements Json {}\nrecord JBool(boolean value)          implements Json {}\nrecord JNum(double value)            implements Json {}\nrecord JStr(String value)            implements Json {}\nrecord JArr(List<Json> items)        implements Json {}\nrecord JObj(Map<String, Json> entries) implements Json {}\n```\n\nBöyle bir model, bir JSON ağacını **eksiksiz** ve **geçersiz durum üretmeden** ifade eder; üzerinde yazdığın her serileştirici/değerlendirici, derleyicinin exhaustiveness kontrolünden geçer.\n\n> [!tip] ADT'lerini ortak bir davranış için zenginleştirmek istersen, davranışı sealed arabirimde `default` metot olarak değil, ayrı bir utility/switch olarak tut; böylece veri saf kalır.",
+        "en": "The data-oriented programming style formulated by Brian Goetz rests on four principles:\n\n1. **Model data as (just) data** — use records.\n2. **Make illegal states unrepresentable** — close the set of possible states with sealed hierarchies.\n3. **Make data immutable** — record components are final.\n4. **Separate behavior from data** — process it from the outside with pattern matching.\n\nIn classic OOP, `area()` would be overridden in each subclass (behavior lives with the data). In the data-oriented approach the data is \"dumb\" and behavior lives in separate functions that walk the ADT. This makes **adding a new operation** easy (write a new switch) but makes **adding a new subtype** costly because every switch must be updated — the flip side of the \"expression problem\". Thanks to sealed types, the compiler points you at every place that needs updating.\n\n```java\nsealed interface Json permits JNull, JBool, JNum, JStr, JArr, JObj {}\nrecord JNull()                       implements Json {}\nrecord JBool(boolean value)          implements Json {}\nrecord JNum(double value)            implements Json {}\nrecord JStr(String value)            implements Json {}\nrecord JArr(List<Json> items)        implements Json {}\nrecord JObj(Map<String, Json> entries) implements Json {}\n```\n\nSuch a model expresses a JSON tree **completely** and **without producing illegal states**; every serializer/evaluator you write over it is checked for exhaustiveness by the compiler.\n\n> [!tip] If you want to enrich your ADTs with shared behavior, keep that behavior as a separate utility/switch rather than a `default` method on the sealed interface, so the data stays pure."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l285-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sealed bir arabirim üzerindeki bir switch ifadesi neden `default` dalı olmadan derlenebilir?", "en": "Why can a switch expression over a sealed interface compile without a `default` branch?" },
+      "code": "sealed interface Shape permits Circle, Rectangle {}\nrecord Circle(double r) implements Shape {}\nrecord Rectangle(double w, double h) implements Shape {}",
+      "options": [
+        { "id": "a", "text": { "tr": "switch ifadeleri default'u hiçbir zaman gerektirmez", "en": "switch expressions never require a default" } },
+        { "id": "b", "text": { "tr": "Derleyici permitted tüm alt tipleri bilir; hepsi ele alınırsa switch exhaustive olur", "en": "The compiler knows all permitted subtypes; if all are handled the switch is exhaustive" } },
+        { "id": "c", "text": { "tr": "record'lar otomatik bir default case sağlar", "en": "records automatically provide a default case" } },
+        { "id": "d", "text": { "tr": "sealed arabirimlerde null asla gelmez, bu yüzden default gereksizdir", "en": "null can never occur on sealed interfaces, so default is unnecessary" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "permits cümlesi alt tip kümesini kapatır. Tüm permitted alt tipler case olarak ele alınırsa derleyici switch'in exhaustive olduğunu kanıtlayabilir ve default'a gerek kalmaz. Yeni bir alt tip eklenirse switch derlenmez.", "en": "The permits clause closes the set of subtypes. If all permitted subtypes appear as cases, the compiler can prove the switch is exhaustive and no default is needed. Adding a new subtype makes the switch fail to compile." }
+    },
+    {
+      "id": "l285-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Record desenleri ve guard'a dikkat et.", "en": "What does this program print? Watch the record patterns and the guard." },
+      "code": "import java.util.List;\n\npublic class Main {\n    sealed interface Shape permits Circle, Rectangle {}\n    record Circle(double r) implements Shape {}\n    record Rectangle(double w, double h) implements Shape {}\n\n    static String classify(Shape s) {\n        return switch (s) {\n            case Circle(double r) when r > 10 -> \"big circle\";\n            case Circle(double r)             -> \"circle\";\n            case Rectangle(double w, double h) when w == h -> \"square\";\n            case Rectangle(double w, double h)            -> \"rectangle\";\n        };\n    }\n\n    public static void main(String[] args) {\n        List<Shape> shapes = List.of(\n            new Circle(5),\n            new Circle(20),\n            new Rectangle(3, 3),\n            new Rectangle(3, 4)\n        );\n        for (Shape s : shapes) {\n            System.out.println(classify(s));\n        }\n    }\n}",
+      "expected": "circle\nbig circle\nsquare\nrectangle",
+      "hint": { "tr": "Case'ler yukarıdan aşağıya değerlendirilir; guard'lı case eşleşmezse bir sonraki denenir.", "en": "Cases are evaluated top to bottom; if a guarded case does not match, the next one is tried." },
+      "explanation": { "tr": "Circle(5): r>10 değil, ikinci case eşleşir -> \"circle\". Circle(20): r>10, ilk case -> \"big circle\". Rectangle(3,3): w==h -> \"square\". Rectangle(3,4): w!=h -> \"rectangle\".", "en": "Circle(5): r>10 is false, the second case matches -> \"circle\". Circle(20): r>10, first case -> \"big circle\". Rectangle(3,3): w==h -> \"square\". Rectangle(3,4): w!=h -> \"rectangle\"." }
+    },
+    {
+      "id": "l285-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu switch derlenmiyor: 'the switch expression does not cover all possible input values'. Sorunu en doğru şekilde gideren seçeneği işaretle.", "en": "This switch fails to compile: 'the switch expression does not cover all possible input values'. Pick the option that fixes it most correctly." },
+      "code": "sealed interface Expr permits Num, Add {}\nrecord Num(int v) implements Expr {}\nrecord Add(Expr l, Expr r) implements Expr {}\n\nstatic int eval(Expr e) {\n    return switch (e) {\n        case Num(int v) when v > 0 -> v;\n        case Add(Expr l, Expr r)   -> eval(l) + eval(r);\n    };\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Num case'inden `when v > 0` guard'ını kaldır: `case Num(int v) -> v;`", "en": "Remove the `when v > 0` guard from the Num case: `case Num(int v) -> v;`" } },
+        { "id": "b", "text": { "tr": "Add case'ine `when true` guard'ı ekle", "en": "Add a `when true` guard to the Add case" } },
+        { "id": "c", "text": { "tr": "Expr'i sealed olmaktan çıkar (`interface Expr`)", "en": "Make Expr non-sealed (`interface Expr`)" } },
+        { "id": "d", "text": { "tr": "record Num'u sınıfa (`class Num`) çevir", "en": "Turn record Num into a class (`class Num`)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Guard'lı bir case exhaustiveness'a katkı sağlamaz çünkü derleyici `v > 0`'ın her zaman doğru olacağını kanıtlayamaz; dolayısıyla bazı Num değerleri kapsanmamış sayılır. Guard'ı kaldırıp Num'u koşulsuz ele almak switch'i exhaustive yapar. Diğer seçenekler ya derlenmez ya tasarımı bozar.", "en": "A guarded case does not contribute to exhaustiveness because the compiler cannot prove `v > 0` always holds; some Num values are therefore considered uncovered. Removing the guard so Num is handled unconditionally makes the switch exhaustive. The other options either do not compile or break the design." }
+    },
+    {
+      "id": "l285-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir sealed arabirim ve record alt tipi bildirimini tamamla.", "en": "Complete the declaration of a sealed interface and a record subtype." },
+      "code": "{{0}} interface Shape {{1}} Circle {}\n{{2}} Circle(double r) {{3}} Shape {}",
+      "blanks": [
+        { "accepted": ["sealed"], "width": 8 },
+        { "accepted": ["permits"], "width": 9 },
+        { "accepted": ["record"], "width": 8 },
+        { "accepted": ["implements"], "width": 12 }
+      ],
+      "hint": { "tr": "Hiyerarşiyi kapatan anahtar kelime, izin verilenleri listeleyen cümle, değişmez taşıyıcı tipi ve arabirim uygulama anahtar kelimesi.", "en": "The keyword that closes the hierarchy, the clause listing what is allowed, the immutable carrier type, and the interface-implementation keyword." },
+      "explanation": { "tr": "`sealed interface Shape permits Circle {}` hiyerarşiyi Circle ile sınırlar; `record Circle(double r) implements Shape {}` izin verilen final record alt tipi tanımlar.", "en": "`sealed interface Shape permits Circle {}` limits the hierarchy to Circle; `record Circle(double r) implements Shape {}` defines the permitted final record subtype." }
+    },
+    {
+      "id": "l285-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir guard'lı pattern switch'i doğru sıraya koy: spesifik (guard'lı) case'ler genel case'lerden önce gelmelidir.", "en": "Order a guarded pattern switch correctly: specific (guarded) cases must come before general ones." },
+      "lines": [
+        { "id": "s1", "text": "return switch (s) {" },
+        { "id": "s2", "text": "    case Circle(double r) when r > 10 -> \"big\";" },
+        { "id": "s3", "text": "    case Circle(double r) -> \"small\";" },
+        { "id": "s4", "text": "    case Rectangle r -> \"rect\";" },
+        { "id": "s5", "text": "};" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Guard'lı Circle case'i, guard'sız Circle case'inden önce gelmelidir; aksi halde guard'sız case her Circle'ı yakalar ve guard'lı case'e ulaşılamaz (derleme hatası 'this case label is dominated by a preceding case label').", "en": "The guarded Circle case must precede the unguarded one; otherwise the unguarded case catches every Circle and the guarded case is unreachable (compile error 'this case label is dominated by a preceding case label')." }
+    },
+    {
+      "id": "l285-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Verilen sealed Expr ADT'si için `eval` metodunu, switch ve record desenleri kullanarak yaz. Num değerini döndür, Add toplamı hesaplasın, Neg işareti çevirsin. `default` KULLANMA — switch exhaustive olmalı.", "en": "Implement `eval` for the given sealed Expr ADT using a switch and record patterns. Return the Num value, Add should sum, Neg should negate. Do NOT use `default` — the switch must be exhaustive." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    sealed interface Expr permits Num, Add, Neg {}\n    record Num(int v) implements Expr {}\n    record Add(Expr l, Expr r) implements Expr {}\n    record Neg(Expr e) implements Expr {}\n\n    static int eval(Expr e) {\n        // TODO: switch + record patterns ile değerlendir / evaluate with switch + record patterns\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    sealed interface Expr permits Num, Add, Neg {}\n    record Num(int v) implements Expr {}\n    record Add(Expr l, Expr r) implements Expr {}\n    record Neg(Expr e) implements Expr {}\n\n    static int eval(Expr e) {\n        return switch (e) {\n            case Num(int v)        -> v;\n            case Add(Expr l, Expr r) -> eval(l) + eval(r);\n            case Neg(Expr inner)   -> -eval(inner);\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void evaluatesNum() {\n        assertEquals(7, Solution.eval(new Solution.Num(7)));\n    }\n\n    @Test\n    void evaluatesAdd() {\n        Solution.Expr e = new Solution.Add(new Solution.Num(3), new Solution.Num(4));\n        assertEquals(7, Solution.eval(e));\n    }\n\n    @Test\n    void evaluatesNeg() {\n        assertEquals(-5, Solution.eval(new Solution.Neg(new Solution.Num(5))));\n    }\n\n    @Test\n    void evaluatesNested() {\n        // -( (1+2) + -(4) ) = -(3 + -4) = -(-1) = 1\n        Solution.Expr e = new Solution.Neg(\n            new Solution.Add(\n                new Solution.Add(new Solution.Num(1), new Solution.Num(2)),\n                new Solution.Neg(new Solution.Num(4))));\n        assertEquals(1, Solution.eval(e));\n    }\n}\n",
+      "hint": { "tr": "Üç case yaz: Num(int v) -> v, Add(Expr l, Expr r) -> eval(l)+eval(r), Neg(Expr inner) -> -eval(inner). Hepsi ele alındığı için default'a gerek yok.", "en": "Write three cases: Num(int v) -> v, Add(Expr l, Expr r) -> eval(l)+eval(r), Neg(Expr inner) -> -eval(inner). Since all are handled, no default is needed." },
+      "explanation": { "tr": "Record desenleri her alt tipi tipine göre eşleştirip bileşenlerini çözer. Sealed Expr'in üç alt tipi de ele alındığından switch exhaustive'dir ve recursive eval iç içe ifadeleri doğru değerlendirir.", "en": "Record patterns match each subtype by type and deconstruct its components. Because all three subtypes of the sealed Expr are handled, the switch is exhaustive, and the recursive eval evaluates nested expressions correctly." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 5,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Java'nın 8 ilkel tipini ve değer aralıklarını tanımak", "en": "Recognize Java's 8 primitive types and their value ranges" },
+    { "tr": "Değişken bildirmeyi, başlatmayı ve literal yazmayı öğrenmek", "en": "Learn to declare and initialize variables and write literals" },
+    { "tr": "var ile tip çıkarımının nasıl çalıştığını anlamak", "en": "Understand how type inference works with var" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Değişken Nedir? Bildirim & Başlatma", "en": "What Is a Variable? Declaration & Initialization" },
+      "body": {
+        "tr": "Bir **değişken**, bellekte adlandırılmış bir kutudur: bir **tip**i ve bir **değer**i vardır. Java **statik tipli** bir dildir; yani her değişkenin tipi derleme anında bellidir ve değişmez.\n\nDeğişkeni kullanmak iki adımdan oluşur:\n\n1. **Bildirim (declaration)** — tip ve ad: `int age;`\n2. **Başlatma (initialization)** — bir değer atama: `age = 30;`\n\nİkisini tek satırda birleştirebilirsin:\n\n```java\nint age = 30;        // bildirim + başlatma\ndouble price = 9.99;\nboolean active = true;\nchar grade = 'A';\n```\n\nYerel bir değişkeni **başlatmadan okumak derleme hatasıdır**. Java seni hatalı varsayımlardan korur:\n\n```java\nint x;\nSystem.out.println(x);  // HATA: variable x might not have been initialized\n```\n\n> [!tip] Bir değişkene mümkün olan en geç noktada, ilk kullanıldığı yerde değer ver. Bu, yanlışlıkla başlatılmamış değişken kullanma riskini azaltır.",
+        "en": "A **variable** is a named box in memory: it has a **type** and a **value**. Java is a **statically typed** language, which means every variable's type is known at compile time and never changes.\n\nUsing a variable has two steps:\n\n1. **Declaration** — the type and a name: `int age;`\n2. **Initialization** — assigning a value: `age = 30;`\n\nYou can combine both on one line:\n\n```java\nint age = 30;        // declaration + initialization\ndouble price = 9.99;\nboolean active = true;\nchar grade = 'A';\n```\n\nReading a local variable **before initializing it is a compile error**. Java protects you from bad assumptions:\n\n```java\nint x;\nSystem.out.println(x);  // ERROR: variable x might not have been initialized\n```\n\n> [!tip] Give a variable a value as late as possible, right where it is first used. This reduces the risk of accidentally using an uninitialized variable."
+      }
+    },
+    {
+      "heading": { "tr": "8 İlkel Tip", "en": "The 8 Primitive Types" },
+      "body": {
+        "tr": "Java'da iki tür veri vardır: **ilkel tipler (primitives)** ham değeri doğrudan tutar; **referans tipler** (örneğin `String`) bir nesnenin adresini tutar. Tam olarak **8 ilkel tip** vardır:\n\n| Tip | Boyut | Aralık / Değer | Varsayılan |\n|---|---|---|---|\n| `byte` | 8 bit | -128 … 127 | `0` |\n| `short` | 16 bit | -32.768 … 32.767 | `0` |\n| `int` | 32 bit | ±2,1 milyar civarı | `0` |\n| `long` | 64 bit | çok büyük (±9,2×10¹⁸) | `0L` |\n| `float` | 32 bit | ~7 ondalık basamak | `0.0f` |\n| `double` | 64 bit | ~15 ondalık basamak | `0.0d` |\n| `char` | 16 bit | tek bir Unicode karakter (0 … 65535) | `'\\u0000'` |\n| `boolean` | (JVM'e bağlı) | `true` veya `false` | `false` |\n\nGünlük kodda en sık kullandıkların **`int`**, **`double`** ve **`boolean`**'dır.\n\n> [!note] Varsayılan değerler yalnızca **alanlar (fields)** ve dizi elemanları için geçerlidir. Yerel değişkenlerin varsayılan değeri yoktur; onları sen başlatmalısın.\n\n> [!warn] `boolean` bir sayı **değildir**. C dilinin aksine, Java'da `if (1)` derlenmez; koşul mutlaka bir `boolean` olmalıdır.",
+        "en": "Java has two kinds of data: **primitives** hold the raw value directly, while **reference types** (such as `String`) hold the address of an object. There are exactly **8 primitive types**:\n\n| Type | Size | Range / Value | Default |\n|---|---|---|---|\n| `byte` | 8 bits | -128 … 127 | `0` |\n| `short` | 16 bits | -32,768 … 32,767 | `0` |\n| `int` | 32 bits | about ±2.1 billion | `0` |\n| `long` | 64 bits | huge (±9.2×10¹⁸) | `0L` |\n| `float` | 32 bits | ~7 decimal digits | `0.0f` |\n| `double` | 64 bits | ~15 decimal digits | `0.0d` |\n| `char` | 16 bits | a single Unicode character (0 … 65535) | `'\\u0000'` |\n| `boolean` | (JVM-dependent) | `true` or `false` | `false` |\n\nThe ones you reach for daily are **`int`**, **`double`** and **`boolean`**.\n\n> [!note] Default values apply only to **fields** and array elements. Local variables have no default; you must initialize them yourself.\n\n> [!warn] A `boolean` is **not** a number. Unlike C, in Java `if (1)` does not compile; the condition must be a `boolean`."
+      }
+    },
+    {
+      "heading": { "tr": "Literal Yazmak & var ile Tip Çıkarımı", "en": "Writing Literals & Type Inference with var" },
+      "body": {
+        "tr": "**Literal**, kaynak kodda doğrudan yazdığın sabit bir değerdir. Java'nın literal kuralları tipe bağlıdır:\n\n```java\nint hex = 0xFF;          // 16'lık taban = 255\nint bin = 0b1010;        // 2'lik taban = 10\nint big = 1_000_000;     // alt çizgi okunabilirlik içindir\nlong population = 8_000_000_000L;  // long için L soneki ŞART\ndouble d = 3.14;         // ondalıklı = varsayılan double\nfloat f = 3.14f;         // float için f soneki ŞART\nchar c = 'J';            // char tek tırnak\nString s = \"Java\";       // String çift tırnak\n```\n\nBir tamsayı literali varsayılan olarak `int`'tir; `int` aralığını aşıyorsa `L` eklemelisin. Ondalıklı bir literal varsayılan olarak `double`'dır; `float` istiyorsan `f` eklemelisin.\n\nJava 10'dan beri yerel değişkenlerde tipi `var` ile derleyiciye çıkarttırabilirsin:\n\n```java\nvar count = 10;          // int olarak çıkarsanır\nvar name = \"Ada\";        // String\nvar list = new java.util.ArrayList<String>();\n```\n\nDikkat: `var` dinamik tip **değildir**. Tip yine de derleme anında sabittir; sadece yazmaktan tasarruf edersin. Ayrıca `var x;` (başlatma olmadan) ve `var v = null;` geçersizdir.\n\n> [!tip] `var`'ı yalnızca tip sağ taraftan açıkça anlaşılıyorsa kullan. `var result = service.process();` gibi belirsiz durumlarda açık tip daha okunabilirdir.",
+        "en": "A **literal** is a constant value you write directly in source code. Java's literal rules depend on the type:\n\n```java\nint hex = 0xFF;          // base 16 = 255\nint bin = 0b1010;        // base 2 = 10\nint big = 1_000_000;     // underscores are for readability\nlong population = 8_000_000_000L;  // the L suffix is REQUIRED for long\ndouble d = 3.14;         // a decimal is a double by default\nfloat f = 3.14f;         // the f suffix is REQUIRED for float\nchar c = 'J';            // a char uses single quotes\nString s = \"Java\";       // a String uses double quotes\n```\n\nAn integer literal is an `int` by default; if it exceeds the `int` range you must add `L`. A decimal literal is a `double` by default; if you want a `float` you must add `f`.\n\nSince Java 10 you can let the compiler infer a local variable's type with `var`:\n\n```java\nvar count = 10;          // inferred as int\nvar name = \"Ada\";        // String\nvar list = new java.util.ArrayList<String>();\n```\n\nBe careful: `var` is **not** dynamic typing. The type is still fixed at compile time; you only save keystrokes. Also `var x;` (without initialization) and `var v = null;` are invalid.\n\n> [!tip] Use `var` only when the type is obvious from the right-hand side. For ambiguous cases like `var result = service.process();`, an explicit type is more readable."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l5-mcq-count",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Java'da kaç tane ilkel (primitive) tip vardır?", "en": "How many primitive types does Java have?" },
+      "options": [
+        { "id": "a", "text": { "tr": "6", "en": "6" } },
+        { "id": "b", "text": { "tr": "8", "en": "8" } },
+        { "id": "c", "text": { "tr": "10", "en": "10" } },
+        { "id": "d", "text": { "tr": "Sınırsız", "en": "Unlimited" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Tam olarak 8 ilkel tip vardır: byte, short, int, long, float, double, char, boolean. String bir ilkel değil, referans tiptir.", "en": "There are exactly 8 primitives: byte, short, int, long, float, double, char, boolean. String is not a primitive; it is a reference type." }
+    },
+    {
+      "id": "l5-mcq-literal",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Bu bildirim neden derlenmez?", "en": "Why does this declaration fail to compile?" },
+      "code": "long population = 8000000000;",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "long değişkenler 64 bit değildir", "en": "long variables are not 64 bits" } },
+        { "id": "b", "text": { "tr": "Literal varsayılan int'tir ve int aralığını aşar; L soneki gerekir", "en": "The literal defaults to int and overflows int range; an L suffix is needed" } },
+        { "id": "c", "text": { "tr": "long'a sadece negatif değer atanabilir", "en": "long can only hold negative values" } },
+        { "id": "d", "text": { "tr": "Sayılarda alt çizgi zorunludur", "en": "Underscores are mandatory in numbers" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "8000000000 bir int literali olarak yorumlanır ve int'in üst sınırı (~2,1 milyar) aşıldığı için derleme hatası olur. Çözüm: 8000000000L yazmak.", "en": "8000000000 is read as an int literal, and since it exceeds int's max (~2.1 billion) it is a compile error. The fix is to write 8000000000L." }
+    },
+    {
+      "id": "l5-fill-literals",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Doğru literal eklerini/anahtar kelimeleri yaz: long ve float değişkenlerini başlat.", "en": "Write the correct literal suffixes/keywords: initialize a long and a float." },
+      "code": "long distance = 9_000_000_000{{0}};\nfloat ratio = 2.5{{1}};",
+      "blanks": [
+        { "accepted": ["L", "l"], "width": 4 },
+        { "accepted": ["f", "F"], "width": 4 }
+      ],
+      "hint": { "tr": "long için büyük L önerilir; float için f kullanılır.", "en": "Uppercase L is recommended for long; f is used for float." },
+      "explanation": { "tr": "long literalleri L (küçük l karışabilir, bu yüzden büyük L önerilir), float literalleri ise f soneki alır. Aksi halde literal int veya double olarak yorumlanır.", "en": "long literals take an L suffix (lowercase l can look like 1, so uppercase L is preferred), and float literals take an f suffix. Otherwise the literal is read as int or double." }
+    },
+    {
+      "id": "l5-predict-charmath",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        char letter = 'A';\n        int code = letter;\n        char next = (char) (letter + 1);\n        boolean flag = true;\n        System.out.println(code);\n        System.out.println(next);\n        System.out.println(flag);\n    }\n}",
+      "expected": "65\nB\ntrue",
+      "hint": { "tr": "char aslında bir sayıdır; 'A' Unicode değeri 65'tir. char + 1 aritmetik yapar.", "en": "A char is really a number; 'A' has Unicode value 65. char + 1 does arithmetic." },
+      "explanation": { "tr": "char bir int'e atanınca Unicode kod noktasına (65) genişler. 'A' + 1 = 66 olur ve (char)'a dönüştürülünce 'B' verir. boolean değeri true olduğu gibi yazılır.", "en": "A char widens to its Unicode code point (65) when assigned to an int. 'A' + 1 = 66, which cast to (char) gives 'B'. The boolean prints as true." }
+    },
+    {
+      "id": "l5-fix-var",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu satır derlenmiyor. Hangi düzeltme geçerlidir?", "en": "This line does not compile. Which fix is valid?" },
+      "code": "var amount;\namount = 100;",
+      "options": [
+        { "id": "a", "text": { "tr": "var amount = 100;", "en": "var amount = 100;" } },
+        { "id": "b", "text": { "tr": "var amount = null;", "en": "var amount = null;" } },
+        { "id": "c", "text": { "tr": "let amount = 100;", "en": "let amount = 100;" } },
+        { "id": "d", "text": { "tr": "var amount; amount = 100;", "en": "var amount; amount = 100;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "var, tipi sağ taraftaki başlangıç değerinden çıkarır; bu yüzden bildirimle başlatma aynı satırda olmalıdır. var amount = null; de geçersizdir (tip çıkarılamaz) ve let Java'da yoktur.", "en": "var infers the type from the initializer on the right, so declaration and initialization must be on the same line. var amount = null; is also invalid (the type cannot be inferred) and let does not exist in Java." }
+    },
+    {
+      "id": "l5-code-rectangle",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "area(int width, int height) metodunu, dikdörtgenin alanını (int) döndürecek şekilde tamamla.", "en": "Complete area(int width, int height) so it returns the rectangle's area as an int." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int area(int width, int height) {\n        // TODO: genişlik ve yüksekliğin çarpımını döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int area(int width, int height) {\n        int result = width * height;\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void computesArea() {\n        assertEquals(12, Solution.area(3, 4));\n        assertEquals(0, Solution.area(0, 5));\n        assertEquals(49, Solution.area(7, 7));\n    }\n}\n",
+      "hint": { "tr": "İki int değişkeni * operatörü ile çarp ve sonucu bir int değişkende tutup döndür.", "en": "Multiply the two int variables with the * operator, store it in an int, and return it." },
+      "explanation": { "tr": "int * int yine bir int üretir; bunu bir yerel değişkende saklayıp döndürebilir veya doğrudan return width * height; yazabilirsin.", "en": "int * int yields an int; you can store it in a local variable and return it, or just write return width * height; directly." }
+    }
+  ]
+}

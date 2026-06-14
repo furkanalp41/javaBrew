@@ -1,0 +1,114 @@
+{
+  "id": 203,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir ExecutorService'in yaşam döngüsünü (çalışıyor → kapatılıyor → sonlandı) açıklayabilmek", "en": "Explain the lifecycle of an ExecutorService (running → shutting down → terminated)" },
+    { "tr": "shutdown(), shutdownNow() ve awaitTermination() arasındaki farkı doğru kullanmak", "en": "Correctly use the difference between shutdown(), shutdownNow() and awaitTermination()" },
+    { "tr": "Kesinti (interruption) ile birlikte sağlam, düzgün bir kapatma deyimi yazmak", "en": "Write a robust, graceful shutdown idiom together with interruption" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Kapatma Önemli?", "en": "Why Shutdown Matters" },
+      "body": {
+        "tr": "Bir `ExecutorService` arka planda **kalıcı (non-daemon) thread'ler** tutan bir thread havuzunu yönetir. Bu thread'ler yeni iş beklerken canlı kalır. Eğer havuzu kapatmazsan, `main` metodun bitse bile JVM **sonlanmaz** — çünkü hâlâ canlı thread'ler vardır.\n\nDolayısıyla bir executor'ı bitirmek, bir dosyayı veya soketi kapatmak kadar önemlidir: kullandıktan sonra **kaynağı serbest bırakmalısın**.\n\n```java\nExecutorService pool = Executors.newFixedThreadPool(4);\npool.submit(() -> System.out.println(\"work\"));\n// pool.shutdown() çağrılmazsa JVM beklemeye devam eder!\n```\n\n> [!warn] `Executors.newFixedThreadPool` varsayılan olarak non-daemon thread'ler üretir. `shutdown()` çağırmayı unutmak, programın asla sonlanmamasının çok yaygın bir nedenidir.\n\n> [!ej 80] *Effective Java* Madde 80: thread'leri elle yönetmek yerine **executor'ları, görevleri (tasks) ve stream'leri tercih et.** Executor framework, görev gönderimini (`Runnable`/`Callable`) thread yönetiminden ayırır; ama bu soyutlamanın bedeli, havuzun ömrünü senin yönetmen gerektiğidir — yani onu düzgünce kapatmandır.",
+        "en": "An `ExecutorService` manages a thread pool that holds **non-daemon threads** in the background. These threads stay alive while waiting for new work. If you never shut the pool down, the JVM will **not exit** even after your `main` method finishes — because live threads still exist.\n\nSo finishing an executor is as important as closing a file or a socket: once you are done with it, you must **release the resource**.\n\n```java\nExecutorService pool = Executors.newFixedThreadPool(4);\npool.submit(() -> System.out.println(\"work\"));\n// If pool.shutdown() is never called, the JVM keeps waiting!\n```\n\n> [!warn] `Executors.newFixedThreadPool` produces non-daemon threads by default. Forgetting to call `shutdown()` is a very common reason a program never terminates.\n\n> [!ej 80] *Effective Java* Item 80: prefer **executors, tasks and streams to threads** instead of managing threads by hand. The executor framework separates task submission (`Runnable`/`Callable`) from thread management; but the price of that abstraction is that you own the pool's lifetime — meaning you must shut it down gracefully."
+      }
+    },
+    {
+      "heading": { "tr": "shutdown() vs shutdownNow()", "en": "shutdown() vs shutdownNow()" },
+      "body": {
+        "tr": "Bir `ExecutorService`'i durdurmanın iki yolu vardır. İkisi de **engellemez (non-blocking)** — yani hemen geri döner, görevlerin bitmesini beklemezler.\n\n| Metot | Yeni görev kabul eder mi? | Kuyruktaki bekleyen görevler | Çalışan görevler |\n|---|---|---|---|\n| `shutdown()` | Hayır | Çalıştırılır (drenaj edilir) | Bitene kadar çalışır |\n| `shutdownNow()` | Hayır | Çalıştırılmaz, **liste olarak döner** | **interrupt** edilmeye çalışılır |\n\n`shutdown()` **nazik** kapatmadır: \"yeni iş alma, ama elindekini bitir.\" `shutdownNow()` **agresif** kapatmadır: \"hemen dur, çalışan thread'leri `interrupt` et ve henüz başlamamış görevleri bana geri ver.\"\n\n```java\npool.shutdown();              // yeni görev kabul etmeyi durdur\nList<Runnable> notRun = pool2.shutdownNow(); // bekleyenleri geri al\n```\n\n> [!note] `shutdownNow()` çalışan görevleri **garanti edemez**. Sadece thread'leri `interrupt` eder; görevin gerçekten durması, görevin kesinti bayrağına (interrupt flag) saygı göstermesine bağlıdır. Sonsuz bir döngü `Thread.interrupted()`'ı hiç kontrol etmiyorsa, `shutdownNow()` onu durduramaz.\n\n> [!tip] Bir görevin durdurulabilir olması için ya `Thread.sleep`/`wait` gibi `InterruptedException` fırlatan bir metot çağırmalı ya da düzenli olarak `Thread.currentThread().isInterrupted()` kontrol etmelidir.",
+        "en": "There are two ways to stop an `ExecutorService`. Both are **non-blocking** — they return immediately and do not wait for tasks to finish.\n\n| Method | Accepts new tasks? | Queued pending tasks | Running tasks |\n|---|---|---|---|\n| `shutdown()` | No | Are run (drained) | Run until they finish |\n| `shutdownNow()` | No | Not run, **returned as a list** | Are attempted to be **interrupted** |\n\n`shutdown()` is a **gentle** shutdown: \"take no new work, but finish what you have.\" `shutdownNow()` is an **aggressive** shutdown: \"stop now, `interrupt` the running threads, and hand me back the tasks that never started.\"\n\n```java\npool.shutdown();              // stop accepting new tasks\nList<Runnable> notRun = pool2.shutdownNow(); // reclaim the pending ones\n```\n\n> [!note] `shutdownNow()` cannot **guarantee** stopping running tasks. It only `interrupt`s the threads; whether a task actually stops depends on it honoring the interrupt flag. An infinite loop that never checks `Thread.interrupted()` cannot be stopped by `shutdownNow()`.\n\n> [!tip] For a task to be stoppable it must either call a method that throws `InterruptedException` (like `Thread.sleep`/`wait`) or regularly check `Thread.currentThread().isInterrupted()`."
+      }
+    },
+    {
+      "heading": { "tr": "Kanonik Düzgün Kapatma Deyimi", "en": "The Canonical Graceful Shutdown Idiom" },
+      "body": {
+        "tr": "`shutdown()` engellemediği için, görevlerin **gerçekten bittiğini** bilmek istiyorsan `awaitTermination(timeout, unit)` ile beklemelisin. Bu metot `boolean` döner: havuz verilen süre içinde sonlandıysa `true`, süre dolduysa `false`.\n\nJava dokümanlarının da önerdiği standart, iki aşamalı deyim şudur:\n\n```java\nvoid shutdownAndAwait(ExecutorService pool) {\n    pool.shutdown(); // 1) yeni görevleri reddet, bekleyenleri bitir\n    try {\n        // 2) makul bir süre nazikçe bekle\n        if (!pool.awaitTermination(60, TimeUnit.SECONDS)) {\n            pool.shutdownNow(); // 3) zaman aşımı: zorla durdur\n            // 4) görevlerin kesintiye yanıt vermesini bekle\n            if (!pool.awaitTermination(60, TimeUnit.SECONDS)) {\n                System.err.println(\"Pool did not terminate\");\n            }\n        }\n    } catch (InterruptedException ie) {\n        // bekleyen thread'in kendisi kesilirse: hemen zorla kapat\n        pool.shutdownNow();\n        // 5) kesinti durumunu geri yükle (yut, görmezden gelme!)\n        Thread.currentThread().interrupt();\n    }\n}\n```\n\nMantık: önce nazikçe (`shutdown` + bekle), olmazsa zorla (`shutdownNow` + tekrar bekle). Bu, hem temiz biten hem de takılan görevler için doğru çalışır.\n\n> [!warn] `InterruptedException` yakaladığında onu **asla sessizce yutma**. Ya yukarı fırlat ya da bu örnekteki gibi `Thread.currentThread().interrupt()` ile kesinti bayrağını geri yükle; yoksa üst katmanlar thread'in kesildiğini asla öğrenemez.\n\n> [!tip] Java 19+ ile `ExecutorService` artık `AutoCloseable`'dır; `try (var pool = Executors.newFixedThreadPool(4)) { ... }` bloğundan çıkışta `close()` otomatik olarak `shutdown()` + `awaitTermination()` çağırır ve havuz sonlanana kadar bekler.",
+        "en": "Because `shutdown()` does not block, if you want to know the tasks have **actually finished** you must wait with `awaitTermination(timeout, unit)`. It returns a `boolean`: `true` if the pool terminated within the deadline, `false` if it timed out.\n\nThe standard two-phase idiom, also recommended by the Javadoc, is:\n\n```java\nvoid shutdownAndAwait(ExecutorService pool) {\n    pool.shutdown(); // 1) reject new tasks, let queued ones finish\n    try {\n        // 2) wait gracefully for a reasonable time\n        if (!pool.awaitTermination(60, TimeUnit.SECONDS)) {\n            pool.shutdownNow(); // 3) timed out: force a stop\n            // 4) wait for tasks to respond to interruption\n            if (!pool.awaitTermination(60, TimeUnit.SECONDS)) {\n                System.err.println(\"Pool did not terminate\");\n            }\n        }\n    } catch (InterruptedException ie) {\n        // the waiting thread itself was interrupted: force shutdown now\n        pool.shutdownNow();\n        // 5) restore the interrupt status (swallow nothing!)\n        Thread.currentThread().interrupt();\n    }\n}\n```\n\nThe logic: first be gentle (`shutdown` + wait), and if that fails, be forceful (`shutdownNow` + wait again). This works correctly both for tasks that finish cleanly and for ones that get stuck.\n\n> [!warn] When you catch `InterruptedException`, **never silently swallow it**. Either rethrow it or, as in this example, restore the interrupt flag with `Thread.currentThread().interrupt()`; otherwise upper layers will never learn the thread was interrupted.\n\n> [!tip] Since Java 19+, `ExecutorService` is `AutoCloseable`; exiting a `try (var pool = Executors.newFixedThreadPool(4)) { ... }` block automatically calls `close()`, which performs `shutdown()` + `awaitTermination()` and blocks until the pool terminates."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l203-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "shutdown() çağrıldıktan sonra kuyrukta bekleyen (henüz başlamamış) görevlere ne olur?", "en": "After shutdown() is called, what happens to tasks already queued but not yet started?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hemen iptal edilirler ve hiç çalışmazlar", "en": "They are cancelled immediately and never run" } },
+        { "id": "b", "text": { "tr": "Normal şekilde çalıştırılırlar; sadece YENİ görevler reddedilir", "en": "They run normally; only NEW tasks are rejected" } },
+        { "id": "c", "text": { "tr": "Çağırana bir liste olarak geri döndürülürler", "en": "They are returned to the caller as a list" } },
+        { "id": "d", "text": { "tr": "RejectedExecutionException fırlatırlar", "en": "They throw RejectedExecutionException" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "shutdown() nazik kapatmadır: yeni görev kabulünü durdurur ama daha önce gönderilmiş (kuyruktaki ve çalışan) görevlerin tamamlanmasına izin verir. Bekleyenleri liste olarak geri almak shutdownNow()'un işidir.", "en": "shutdown() is a graceful shutdown: it stops accepting new tasks but lets previously submitted tasks (queued and running) complete. Returning the pending ones as a list is what shutdownNow() does." }
+    },
+    {
+      "id": "l203-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki shutdownNow() ifadeleri hakkında hangisi DOĞRUDUR?", "en": "Which of the following statements about shutdownNow() is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çalışan tüm görevlerin durduğunu garanti eder", "en": "It guarantees that all running tasks stop" } },
+        { "id": "b", "text": { "tr": "Tüm görevler bitene kadar bloke olup bekler", "en": "It blocks and waits until all tasks finish" } },
+        { "id": "c", "text": { "tr": "Çalışan thread'leri interrupt etmeye çalışır ve başlamamış görevleri döndürür, ama hemen geri döner", "en": "It attempts to interrupt running threads and returns the never-started tasks, but returns immediately" } },
+        { "id": "d", "text": { "tr": "Havuzu tekrar kullanılabilir hale getirir", "en": "It makes the pool reusable again" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "shutdownNow() engellemez: hemen döner. Çalışan thread'leri interrupt EDER (durmalarını garanti etmez — görev kesintiye saygı göstermeli) ve henüz başlamamış görevleri bir List olarak döndürür. Sonlanmayı beklemek için ayrıca awaitTermination() gerekir.", "en": "shutdownNow() is non-blocking: it returns at once. It interrupts running threads (it does not guarantee they stop — the task must honor interruption) and returns the never-started tasks as a List. To wait for termination you still need awaitTermination()." }
+    },
+    {
+      "id": "l203-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? awaitTermination'ın dönüş değerine ve görevin sırasına dikkat et.", "en": "What does this program print? Pay attention to awaitTermination's return value and task ordering." },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        pool.submit(() -> System.out.println(\"task ran\"));\n        pool.shutdown();\n        boolean done = pool.awaitTermination(5, TimeUnit.SECONDS);\n        System.out.println(\"terminated=\" + done);\n        System.out.println(\"isShutdown=\" + pool.isShutdown());\n    }\n}\n",
+      "expected": "task ran\nterminated=true\nisShutdown=true",
+      "explanation": { "tr": "Tek thread'li havuz, gönderilen görevi çalıştırır ve \"task ran\" yazar. shutdown() yeni görevi engeller ama bu görev tamamlanır. Havuz 5 saniyelik süre dolmadan sonlandığı için awaitTermination true döner. shutdown() çağrıldığı için isShutdown() de true'dur.", "en": "The single-thread pool runs the submitted task and prints \"task ran\". shutdown() blocks new tasks but lets this one finish. Since the pool terminates well within the 5-second deadline, awaitTermination returns true. Because shutdown() was called, isShutdown() is true too." }
+    },
+    {
+      "id": "l203-order-1",
+      "type": "orderLines",
+      "xp": 25,
+      "prompt": { "tr": "Kanonik düzgün kapatma deyiminin adımlarını doğru sıraya koy.", "en": "Put the steps of the canonical graceful shutdown idiom in the correct order." },
+      "lines": [
+        { "id": "a", "text": "pool.shutdown();  // yeni görevleri reddet" },
+        { "id": "b", "text": "if (!pool.awaitTermination(60, SECONDS)) {  // nazikçe bekle" },
+        { "id": "c", "text": "    pool.shutdownNow();  // zaman aşımı: zorla durdur" },
+        { "id": "d", "text": "    pool.awaitTermination(60, SECONDS);  // kesintiye yanıtı bekle" },
+        { "id": "e", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e"],
+      "explanation": { "tr": "Önce shutdown() ile yeni görevleri reddedersin, sonra awaitTermination ile nazikçe beklersin. Süre dolarsa shutdownNow() ile zorla durdurur ve görevlerin kesintiye yanıt vermesi için tekrar beklersin.", "en": "First shutdown() rejects new tasks, then awaitTermination waits gracefully. If it times out, shutdownNow() forces a stop and you wait again so tasks can respond to interruption." }
+    },
+    {
+      "id": "l203-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod programın asla sonlanmamasına neden oluyor. Sorunu hangisi düzeltir?", "en": "This code causes the program to never terminate. Which option fixes it?" },
+      "code": "ExecutorService pool = Executors.newFixedThreadPool(2);\nfor (int i = 0; i < 5; i++) {\n    pool.submit(() -> doWork());\n}\n// program here keeps running forever",
+      "options": [
+        { "id": "a", "text": { "tr": "pool.shutdown();", "en": "pool.shutdown();" } },
+        { "id": "b", "text": { "tr": "pool.wait();", "en": "pool.wait();" } },
+        { "id": "c", "text": { "tr": "pool = null;", "en": "pool = null;" } },
+        { "id": "d", "text": { "tr": "System.gc();", "en": "System.gc();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "newFixedThreadPool non-daemon thread'ler oluşturur; bunlar yeni iş beklerken canlı kalır ve JVM'in sonlanmasını engeller. pool.shutdown() çağrılınca havuz mevcut görevleri bitirir ve thread'ler sonlanır. Referansı null yapmak (c) thread'leri sonlandırmaz; GC (d) çalışan thread'leri toplamaz.", "en": "newFixedThreadPool creates non-daemon threads; they stay alive waiting for work and keep the JVM from exiting. Calling pool.shutdown() lets the pool finish current tasks and the threads terminate. Nulling the reference (c) does not stop the threads; GC (d) won't collect running threads." }
+    },
+    {
+      "id": "l203-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "shutdownAndAwait(pool) metodunu tamamla: havuzu nazikçe kapat ve verilen saniye kadar sonlanmayı bekle. Sonlandıysa true, zaman aşımına uğradıysa false döndür. (Basitlik için awaitTermination'dan gelen InterruptedException'ı metot fırlatabilir.)", "en": "Complete shutdownAndAwait(pool): gracefully shut the pool down and wait the given seconds for termination. Return true if it terminated, false if it timed out. (For simplicity the method may declare the InterruptedException thrown by awaitTermination.)" },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.ExecutorService;\nimport java.util.concurrent.TimeUnit;\n\npublic class Solution {\n    public static boolean shutdownAndAwait(ExecutorService pool, long seconds)\n            throws InterruptedException {\n        // TODO: pool.shutdown() çağır, sonra awaitTermination ile bekle ve sonucu döndür\n        return false;\n    }\n}\n",
+      "solution": "import java.util.concurrent.ExecutorService;\nimport java.util.concurrent.TimeUnit;\n\npublic class Solution {\n    public static boolean shutdownAndAwait(ExecutorService pool, long seconds)\n            throws InterruptedException {\n        pool.shutdown();\n        return pool.awaitTermination(seconds, TimeUnit.SECONDS);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\n\nclass SolutionTest {\n    @Test\n    void fastTaskTerminatesInTime() throws InterruptedException {\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        pool.submit(() -> { /* quick task */ });\n        boolean done = Solution.shutdownAndAwait(pool, 5);\n        assertTrue(done, \"a quick task should let the pool terminate within 5s\");\n        assertTrue(pool.isShutdown());\n        assertTrue(pool.isTerminated());\n    }\n\n    @Test\n    void slowTaskTimesOut() throws InterruptedException {\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        pool.submit(() -> {\n            try { Thread.sleep(3000); } catch (InterruptedException e) { /* ignore */ }\n        });\n        boolean done = Solution.shutdownAndAwait(pool, 1);\n        assertFalse(done, \"a 3s task cannot finish within a 1s wait\");\n        assertTrue(pool.isShutdown());\n        pool.shutdownNow();\n    }\n}\n",
+      "hint": { "tr": "Önce pool.shutdown() çağır (engellemez), sonra pool.awaitTermination(seconds, TimeUnit.SECONDS) sonucunu döndür.", "en": "First call pool.shutdown() (non-blocking), then return the result of pool.awaitTermination(seconds, TimeUnit.SECONDS)." },
+      "explanation": { "tr": "shutdown() yeni görevleri reddeder ama engellemez; gerçek bekleme awaitTermination ile yapılır ve o, havuz süresinde sonlandıysa true, aksi halde false döner. İki adımı birleştirmek temel düzgün kapatma desenidir.", "en": "shutdown() rejects new tasks but does not block; the real waiting is done by awaitTermination, which returns true if the pool terminated within the deadline and false otherwise. Combining the two steps is the core graceful shutdown pattern." }
+    }
+  ]
+}

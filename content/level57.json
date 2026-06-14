@@ -1,0 +1,116 @@
+{
+  "id": 57,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Arayüz ve soyut sınıf arasındaki temel farkları açıklayabilmek", "en": "Explain the core differences between an interface and an abstract class" },
+    { "tr": "Çoklu tip uygulamak için neden arayüzlerin tercih edildiğini kavramak", "en": "Understand why interfaces are preferred for implementing multiple types" },
+    { "tr": "Soyut iskelet (skeletal) uygulama desenini tanımak ve uygulamak", "en": "Recognize and apply the skeletal (abstract skeletal) implementation pattern" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İki Soyutlama Aracı", "en": "Two Tools for Abstraction" },
+      "body": {
+        "tr": "Java'da bir tipin **ne yapacağını** tanımlamanın iki klasik yolu vardır: **arayüzler** (`interface`) ve **soyut sınıflar** (`abstract class`). İkisi de gövdesiz (soyut) metotlar tanımlayabilir, ama aralarındaki en kritik fark **kalıtım modelidir**.\n\nBir sınıf **yalnızca tek bir sınıftan** türeyebilir (`extends`), ama **birçok arayüzü** aynı anda uygulayabilir (`implements`). Yani soyut sınıflar tek kalıtımla sınırlıyken arayüzler çoklu tip kazandırır.\n\n```java\n// Bir soyut sınıf — gövde + durum içerebilir\npublic abstract class AbstractShape {\n    private final String name;            // durum (state)\n    protected AbstractShape(String name) { this.name = name; }\n    public String name() { return name; } // somut metot\n    public abstract double area();        // soyut metot\n}\n\n// Bir arayüz — sözleşme tanımlar\npublic interface Drawable {\n    void draw();                          // örtük public abstract\n}\n```\n\nMevcut bir sınıfa yeni bir arayüz eklemek çoğu zaman önemsizdir: `implements` listesine ekleyip metotları yazarsın. Oysa mevcut bir sınıfı bir soyut sınıfın altına yerleştirmek genellikle imkansızdır — çünkü o sınıfın zaten bir üst sınıfı olabilir.\n\n> [!ej 20] Soyut sınıflar yerine arayüzleri tercih et. Arayüzler mevcut sınıflara sonradan kolayca eklenebilir, isteğe bağlı (mixin) yetenekler tanımlamaya izin verir ve hiyerarşik olmayan tip çerçeveleri kurmayı mümkün kılar.",
+        "en": "In Java there are two classic ways to declare **what** a type can do: **interfaces** (`interface`) and **abstract classes** (`abstract class`). Both can declare methods without a body (abstract methods), but the most critical difference between them is their **inheritance model**.\n\nA class can extend **only one** class (`extends`), but it can implement **many interfaces** at once (`implements`). So abstract classes are limited to single inheritance, whereas interfaces grant a class multiple types.\n\n```java\n// An abstract class — can hold behavior + state\npublic abstract class AbstractShape {\n    private final String name;            // state\n    protected AbstractShape(String name) { this.name = name; }\n    public String name() { return name; } // concrete method\n    public abstract double area();        // abstract method\n}\n\n// An interface — defines a contract\npublic interface Drawable {\n    void draw();                          // implicitly public abstract\n}\n```\n\nAdding a new interface to an existing class is usually trivial: add it to the `implements` list and write the methods. But fitting an existing class under a new abstract class is often impossible — the class may already have a superclass.\n\n> [!ej 20] Prefer interfaces to abstract classes. Interfaces are easy to retrofit onto existing classes, let you define optional (mixin) capabilities, and allow the construction of nonhierarchical type frameworks."
+      }
+    },
+    {
+      "heading": { "tr": "Yan Yana Karşılaştırma", "en": "Side-by-Side Comparison" },
+      "body": {
+        "tr": "Modern Java (8+) ile arayüzler `default` ve `static` metotlar kazandı; bu yüzden \"arayüz davranış içeremez\" artık doğru değil. Yine de iki yapı arasında kalıcı farklar vardır:\n\n| Özellik | `interface` | `abstract class` |\n|---|---|---|\n| Çoklu kalıtım | **Evet** (çok arayüz uygulanır) | Hayır (tek `extends`) |\n| Örnek alanı (state) | Hayır (yalnız `public static final` sabitler) | **Evet** |\n| Yapıcı (constructor) | Hayır | **Evet** |\n| Metot gövdesi | `default` / `static` / `private` ile | Evet |\n| Mevcut sınıfa eklemek | Kolay (retrofit) | Genellikle zor |\n| Üye erişimi | Örtük `public` | Her seviye (`private`/`protected`...) |\n\nKaba bir kural: bir tip *\"... yapabilir\"* (capability) ise arayüz; bir tip *\"... bir türüdür\"* ve paylaşılan **durum/yapıcı** gerekiyorsa soyut sınıf düşün. `Comparable`, `Runnable`, `AutoCloseable` hep yetenek arayüzleridir.\n\n```java\npublic interface Swimmer { void swim(); }\npublic interface Flyer   { void fly(); }\n\n// Tek bir sınıf birden fazla yeteneği birleştirebilir\npublic class Duck implements Swimmer, Flyer {\n    public void swim() { System.out.println(\"paddle\"); }\n    public void fly()  { System.out.println(\"flap\"); }\n}\n```\n\n> [!warn] Bir arayüz örnek alanı (instance field) **tutamaz**. Arayüz gövdesinde yazdığın her alan örtük olarak `public static final` bir sabittir; nesneye özel değiştirilebilir durum gerekiyorsa soyut sınıf (veya somut sınıf) kullan.\n\n> [!note] Bir tipi hem soyut sınıf hem arayüz olarak sunmak zorunda değilsin; ama ikisini birleştirmek güçlü bir desendir — bir sonraki bölümde göreceğiz.",
+        "en": "Modern Java (8+) gave interfaces `default` and `static` methods, so \"interfaces can't contain behavior\" is no longer true. Even so, durable differences remain between the two constructs:\n\n| Feature | `interface` | `abstract class` |\n|---|---|---|\n| Multiple inheritance | **Yes** (implement many) | No (single `extends`) |\n| Instance fields (state) | No (only `public static final` constants) | **Yes** |\n| Constructor | No | **Yes** |\n| Method bodies | via `default` / `static` / `private` | Yes |\n| Retrofit to existing class | Easy | Usually hard |\n| Member access | implicitly `public` | any level (`private`/`protected`...) |\n\nA rough rule: if a type expresses *\"can do ...\"* (a capability), reach for an interface; if a type expresses *\"is a kind of ...\"* and needs shared **state/constructors**, consider an abstract class. `Comparable`, `Runnable`, and `AutoCloseable` are all capability interfaces.\n\n```java\npublic interface Swimmer { void swim(); }\npublic interface Flyer   { void fly(); }\n\n// A single class can combine multiple capabilities\npublic class Duck implements Swimmer, Flyer {\n    public void swim() { System.out.println(\"paddle\"); }\n    public void fly()  { System.out.println(\"flap\"); }\n}\n```\n\n> [!warn] An interface **cannot** hold instance fields. Any field you write in an interface body is implicitly a `public static final` constant; if you need per-object mutable state, use an abstract class (or a concrete class).\n\n> [!note] You don't have to expose a type as both an abstract class and an interface — but combining the two is a powerful pattern, which we'll see next."
+      }
+    },
+    {
+      "heading": { "tr": "İskelet (Skeletal) Uygulama Deseni", "en": "The Skeletal Implementation Pattern" },
+      "body": {
+        "tr": "Arayüzlerin tek dezavantajı, her uygulayan sınıfın tüm metotları sıfırdan yazması gerekmesidir. Bu yükü hafifletmek için **iskelet uygulama (skeletal implementation)** desenini kullanırız: bir arayüz **artı** ona eşlik eden soyut bir `AbstractXxx` sınıfı yayımlarsın. Arayüz tipi sağlar, soyut sınıf ise ortak işin çoğunu hazır verir.\n\nJava'nın Koleksiyon Çatısı bunu her yerde yapar: `List` + `AbstractList`, `Map` + `AbstractMap`, `Set` + `AbstractSet`. Sen sadece birkaç **ilkel (primitive)** metodu yazarsın; gerisini soyut sınıf bu ilkellerin üstüne kurar.\n\n```java\npublic interface Stack<E> {\n    void push(E e);\n    E pop();\n    boolean isEmpty();\n    int size();\n    default boolean isFull(int cap) { return size() >= cap; }\n}\n\n// İskelet uygulama: arayüzün üstüne ortak davranışı kurar\npublic abstract class AbstractStack<E> implements Stack<E> {\n    @Override public boolean isEmpty() { return size() == 0; }\n    // push, pop, size hâlâ soyut — alt sınıf doldurur\n    @Override public String toString() {\n        return \"Stack(size=\" + size() + \")\";\n    }\n}\n```\n\nKullanıcılar arayüze (`Stack<E>`) göre programlar; kolaylık isteyenler `AbstractStack`'i genişletir. Mevcut bir sınıf `AbstractStack`'i genişletemiyorsa (zaten bir üst sınıfı varsa), arayüzü doğrudan uygulayıp soyut sınıfa **delege** edebilir (simulated multiple inheritance).\n\n> [!tip] İskelet sınıfında, soyut sınıfın kendisi üzerine kurulan metotlara *ilkel (primitive)* metotlar denir. Onları iyi seç: ne kadar az ilkel, alt sınıfın işi o kadar az.\n\n> [!ej 20] Önemli bir arayüz tanımlarken, onunla birlikte bir iskelet uygulama sınıfı sağlamayı ciddi şekilde düşün. Böylece hem arayüzün esnekliğini hem de soyut sınıfın kod paylaşım kolaylığını sunarsın.",
+        "en": "The one drawback of interfaces is that every implementing class must write all the methods from scratch. To ease that burden we use the **skeletal implementation** pattern: you ship an interface **plus** a companion abstract `AbstractXxx` class. The interface provides the type, and the abstract class provides most of the shared work.\n\nJava's Collections Framework does this everywhere: `List` + `AbstractList`, `Map` + `AbstractMap`, `Set` + `AbstractSet`. You write only a few **primitive** methods; the abstract class builds the rest on top of those primitives.\n\n```java\npublic interface Stack<E> {\n    void push(E e);\n    E pop();\n    boolean isEmpty();\n    int size();\n    default boolean isFull(int cap) { return size() >= cap; }\n}\n\n// Skeletal implementation: builds shared behavior on top of the interface\npublic abstract class AbstractStack<E> implements Stack<E> {\n    @Override public boolean isEmpty() { return size() == 0; }\n    // push, pop, size are still abstract — the subclass fills them in\n    @Override public String toString() {\n        return \"Stack(size=\" + size() + \")\";\n    }\n}\n```\n\nClients program to the interface (`Stack<E>`); those who want convenience extend `AbstractStack`. If an existing class can't extend `AbstractStack` (it already has a superclass), it can implement the interface directly and **delegate** to the abstract class (simulated multiple inheritance).\n\n> [!tip] In the skeletal class, the methods that everything else is built upon are called the *primitive* methods. Choose them well: the fewer the primitives, the less work the subclass has.\n\n> [!ej 20] When you define a significant interface, strongly consider providing a skeletal implementation class to go with it. This gives you both the flexibility of an interface and the code-sharing convenience of an abstract class."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l57-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi yalnızca soyut sınıflarda (interface'lerde değil) mümkündür?", "en": "Which of the following is possible only with abstract classes (not interfaces)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "default metot tanımlamak", "en": "Declaring a default method" } },
+        { "id": "b", "text": { "tr": "Değiştirilebilir örnek alanı (instance field) tutmak", "en": "Holding a mutable instance field" } },
+        { "id": "c", "text": { "tr": "static metot tanımlamak", "en": "Declaring a static method" } },
+        { "id": "d", "text": { "tr": "Birden çok tip tarafından uygulanmak", "en": "Being implemented by multiple types" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Arayüzler `default` ve `static` metotlar tanımlayabilir, ama yalnızca `public static final` sabitler tutabilir — değiştirilebilir örnek durumu (instance state) yalnızca soyut (veya somut) sınıflara özgüdür.", "en": "Interfaces can declare `default` and `static` methods, but they can only hold `public static final` constants — mutable instance state belongs only to abstract (or concrete) classes." }
+    },
+    {
+      "id": "l57-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Item 20'ye göre, soyut sınıflar yerine arayüzleri tercih etmenin en büyük avantajı nedir?", "en": "Per Effective Java Item 20, what is the biggest advantage of preferring interfaces to abstract classes?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Arayüzler çalışma anında daha hızlıdır", "en": "Interfaces are faster at runtime" } },
+        { "id": "b", "text": { "tr": "Arayüzler mevcut sınıflara kolayca sonradan eklenebilir ve bir sınıf birçok arayüz uygulayabilir", "en": "Interfaces can be easily retrofitted onto existing classes, and a class can implement many of them" } },
+        { "id": "c", "text": { "tr": "Arayüzler yapıcı (constructor) tanımlayabilir", "en": "Interfaces can declare constructors" } },
+        { "id": "d", "text": { "tr": "Arayüzler örnek alanları tutabilir", "en": "Interfaces can hold instance fields" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Tek kalıtım nedeniyle soyut sınıflar kısıtlayıcıdır. Arayüzler ise hem var olan bir tipe sonradan eklenebilir hem de çoklu tip kazandırır; bu yüzden Item 20 onları tercih etmemizi söyler.", "en": "Because of single inheritance, abstract classes are restrictive. Interfaces can both be added to an existing type later and grant multiple types, which is why Item 20 tells us to prefer them." }
+    },
+    {
+      "id": "l57-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    interface Greeter {\n        String name();\n        default String greet() { return \"Hi, \" + name() + \"!\"; }\n    }\n    static abstract class AbstractGreeter implements Greeter {\n        public String greet() { return \"Hello, \" + name() + \".\"; }\n    }\n    static class Bob extends AbstractGreeter {\n        public String name() { return \"Bob\"; }\n    }\n    public static void main(String[] args) {\n        Greeter g = new Bob();\n        System.out.println(g.greet());\n        System.out.println(g.name());\n    }\n}",
+      "expected": "Hello, Bob.\nBob",
+      "hint": { "tr": "Soyut sınıf, arayüzün `default greet()` metodunu geçersiz kılıyor. Hangisi kazanır?", "en": "The abstract class overrides the interface's `default greet()`. Which one wins?" },
+      "explanation": { "tr": "Sınıf hiyerarşisindeki bir metot (`AbstractGreeter.greet`), arayüzdeki `default` metoda göre önceliklidir (\"class always wins\" kuralı). Bu yüzden `greet()` \"Hello, Bob.\" döndürür; `name()` ise Bob'da tanımlıdır.", "en": "A method in the class hierarchy (`AbstractGreeter.greet`) takes precedence over a `default` method from an interface (the \"class always wins\" rule). So `greet()` returns \"Hello, Bob.\", and `name()` is defined in Bob." }
+    },
+    {
+      "id": "l57-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu arayüz derlenmiyor. Her örnek için ayrı bir sayaç (count) tutmak isteniyor. Hatayı düzelten seçeneği bul.", "en": "This interface does not compile. We want a per-instance counter. Pick the option that fixes it." },
+      "code": "public interface Counter {\n    private int count = 0;   // hata: arayüz örnek alanı tutamaz\n    void increment();\n    int value();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Counter'ı `interface` yerine `abstract class` yapıp `private int count = 0;` alanını koru", "en": "Make Counter an `abstract class` instead of an `interface`, keeping `private int count = 0;`" } },
+        { "id": "b", "text": { "tr": "`private int count = 0;` satırına `static` ekle", "en": "Add `static` to `private int count = 0;`" } },
+        { "id": "c", "text": { "tr": "`private` yerine `public` yaz", "en": "Replace `private` with `public`" } },
+        { "id": "d", "text": { "tr": "increment() metodunu `default` yap", "en": "Make increment() a `default` method" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Her örneğe özel, değiştirilebilir bir alan (per-instance mutable state) arayüzde imkansızdır — arayüz alanları örtük `public static final` sabittir. Bu yüzden doğru çözüm Counter'ı soyut sınıfa dönüştürmektir. (b)'deki `static` alanı tüm örnekler paylaşır; sayaç örneğe özel olmaz.", "en": "Per-instance mutable state is impossible in an interface — interface fields are implicitly `public static final` constants. The correct fix is to turn Counter into an abstract class. The `static` field in (b) is shared by all instances, so the counter would not be per-instance." }
+    },
+    {
+      "id": "l57-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir arayüz ve onun iskelet (skeletal) uygulamasını oluşturmak için satırları doğru sıraya koy.", "en": "Order the lines to build an interface and its skeletal implementation." },
+      "lines": [
+        { "id": "a", "text": "public interface Shape {" },
+        { "id": "b", "text": "    double area();" },
+        { "id": "c", "text": "}" },
+        { "id": "d", "text": "public abstract class AbstractShape implements Shape {" },
+        { "id": "e", "text": "    @Override public String toString() { return \"area=\" + area(); }" },
+        { "id": "f", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e", "f"],
+      "explanation": { "tr": "Önce arayüz tipi (`Shape`) tanımlanır ve kapatılır; sonra iskelet soyut sınıf (`AbstractShape`) arayüzü uygulayıp soyut `area()` üzerine ortak davranış (`toString`) kurar.", "en": "First the interface type (`Shape`) is defined and closed; then the skeletal abstract class (`AbstractShape`) implements it and builds shared behavior (`toString`) on top of the abstract `area()`." }
+    },
+    {
+      "id": "l57-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İskelet uygulama desenini tamamla. `Sized` arayüzü `size()` döndürür ve `default boolean isEmpty()` sağlar (size == 0 ise true). `AbstractList3` soyut sınıfı `size()`'ı henüz soyut bırakır ama `describe()` metodunu \"size=N, empty=B\" biçiminde döndürecek şekilde uygular. `Solution.makeEmpty()`, boş (size 0) bir somut alt sınıf örneği döndürsün.", "en": "Complete the skeletal implementation. The `Sized` interface returns `size()` and provides a `default boolean isEmpty()` (true when size == 0). The abstract class `AbstractList3` leaves `size()` abstract but implements `describe()` returning \"size=N, empty=B\". `Solution.makeEmpty()` must return a concrete subclass instance whose size is 0." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    interface Sized {\n        int size();\n        // TODO: default isEmpty() ekle\n    }\n\n    static abstract class AbstractList3 implements Sized {\n        // TODO: describe() -> \"size=\" + size() + \", empty=\" + isEmpty()\n        String describe() {\n            return \"\";\n        }\n    }\n\n    // TODO: size() == 0 olan somut bir alt sınıf döndür\n    static AbstractList3 makeEmpty() {\n        return null;\n    }\n}\n",
+      "solution": "public class Solution {\n    interface Sized {\n        int size();\n        default boolean isEmpty() { return size() == 0; }\n    }\n\n    static abstract class AbstractList3 implements Sized {\n        String describe() {\n            return \"size=\" + size() + \", empty=\" + isEmpty();\n        }\n    }\n\n    static class EmptyList extends AbstractList3 {\n        public int size() { return 0; }\n    }\n\n    static AbstractList3 makeEmpty() {\n        return new EmptyList();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void emptyHasSizeZero() {\n        Solution.AbstractList3 list = Solution.makeEmpty();\n        assertEquals(0, list.size());\n    }\n\n    @Test\n    void isEmptyDefaultWorks() {\n        Solution.AbstractList3 list = Solution.makeEmpty();\n        assertTrue(list.isEmpty());\n    }\n\n    @Test\n    void describeCombinesSizeAndEmpty() {\n        Solution.AbstractList3 list = Solution.makeEmpty();\n        assertEquals(\"size=0, empty=true\", list.describe());\n    }\n}\n",
+      "hint": { "tr": "`default boolean isEmpty()` gövdesinde `return size() == 0;` yaz. `describe()` içinde string birleştirme kullan. Alt sınıf yalnızca `size()`'ı (0 döndürerek) uygulamalı.", "en": "Write `return size() == 0;` in the `default boolean isEmpty()` body. Use string concatenation in `describe()`. The subclass only needs to implement `size()` (returning 0)." },
+      "explanation": { "tr": "Arayüz `default isEmpty()` ile ortak davranışı verir; soyut sınıf `describe()`'ı `size()` ve `isEmpty()` ilkelleri üzerine kurar; somut alt sınıf yalnızca tek ilkeli (`size()`) doldurur. İskelet uygulama deseninin özü budur.", "en": "The interface supplies shared behavior via `default isEmpty()`; the abstract class builds `describe()` on the `size()` and `isEmpty()` primitives; the concrete subclass fills in only the single primitive (`size()`). That is the essence of the skeletal implementation pattern." }
+    }
+  ]
+}

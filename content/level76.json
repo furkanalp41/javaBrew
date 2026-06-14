@@ -1,0 +1,115 @@
+{
+  "id": 76,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Tip silmenin (type erasure) ne olduğunu ve derleyicinin generic tip bilgisini neden sildiğini açıklamak", "en": "Explain what type erasure is and why the compiler discards generic type information" },
+    { "tr": "Çalışma anında List<String> ile List<Integer>'ın aynı sınıf olduğunu ve hangi işlemlerin imkânsız olduğunu kavramak", "en": "Grasp that at runtime List<String> and List<Integer> are the same class, and which operations become impossible" },
+    { "tr": "Erasure'ın getirdiği kısıtlamaları (new T[], instanceof, static alanlar) ve güvenli geçici çözümleri uygulamak", "en": "Apply the restrictions erasure imposes (new T[], instanceof, static fields) and their safe workarounds" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Erasure Nedir?", "en": "What Is Erasure?" },
+      "body": {
+        "tr": "Java generics'i **derleme zamanı** bir özelliktir. Derleyici tip parametrelerini (`<T>`, `<String>`) kontrol için kullanır, sonra bytecode üretirken bu bilgiyi **siler**. Buna **tip silme (type erasure)** denir.\n\nSilme şöyle çalışır:\n\n- Sınırsız bir tip parametresi (`T`) `Object` ile değiştirilir.\n- Sınırlı bir tip parametresi (`<T extends Number>`) sınırının ilk tipiyle (`Number`) değiştirilir.\n- Gerektiğinde derleyici görünmez **cast**'ler ekler.\n- Tip güvenliği korunsun diye gerektiğinde **bridge metotları** üretir.\n\nÖrneğin şu generic sınıf:\n\n```java\nclass Box<T> {\n    private T value;\n    void set(T value) { this.value = value; }\n    T get() { return value; }\n}\n```\n\nBytecode düzeyinde aşağıdaki gibi *görünür* (kavramsal olarak):\n\n```java\nclass Box {\n    private Object value;\n    void set(Object value) { this.value = value; }\n    Object get() { return value; }\n}\n```\n\nÇağırdığın yerde `String s = box.get();` yazdığında, derleyici senin için gizli bir `(String)` cast'i ekler.\n\n> [!note] Erasure'ın tarihsel nedeni **geriye dönük uyumluluktur**: Java 5'te generics eklendiğinde, generic olmayan eski koleksiyon kodu hiç değiştirilmeden çalışmaya devam edebilsin diye tip bilgisi çalışma anına taşınmadı.",
+        "en": "Java generics are a **compile-time** feature. The compiler uses type parameters (`<T>`, `<String>`) to check your code, then **erases** that information when it emits bytecode. This is called **type erasure**.\n\nErasure works like this:\n\n- An unbounded type parameter (`T`) is replaced with `Object`.\n- A bounded type parameter (`<T extends Number>`) is replaced with its first bound (`Number`).\n- The compiler inserts invisible **casts** where needed.\n- It generates **bridge methods** where needed to preserve type safety.\n\nFor example, this generic class:\n\n```java\nclass Box<T> {\n    private T value;\n    void set(T value) { this.value = value; }\n    T get() { return value; }\n}\n```\n\n*looks* like the following at the bytecode level (conceptually):\n\n```java\nclass Box {\n    private Object value;\n    void set(Object value) { this.value = value; }\n    Object get() { return value; }\n}\n```\n\nAt the call site, when you write `String s = box.get();`, the compiler inserts a hidden `(String)` cast for you.\n\n> [!note] The historical reason for erasure is **backward compatibility**: when generics were added in Java 5, the type information was not carried to runtime so that old, non-generic collection code could keep working completely unchanged."
+      }
+    },
+    {
+      "heading": { "tr": "Çalışma Anında Tek Sınıf", "en": "One Class at Runtime" },
+      "body": {
+        "tr": "Erasure'ın en şaşırtıcı sonucu: **çalışma anında generic tipler yoktur**. `List<String>` ve `List<Integer>` derleme zamanında farklıdır, ama çalışma anında tamamen aynı sınıftır: `java.util.ArrayList`.\n\n```java\nList<String> strings = new ArrayList<>();\nList<Integer> integers = new ArrayList<>();\nSystem.out.println(strings.getClass() == integers.getClass()); // true\nSystem.out.println(strings.getClass().getName());              // java.util.ArrayList\n```\n\nBu yüzden tip parametresiyle çalışma anına bağlı işlemler **derlenmez**:\n\n```java\nList<String> list = ...;\nif (list instanceof List<String>) { ... }   // DERLENMEZ: generic instanceof\nif (obj instanceof List<?>) { ... }          // OK: joker karakter izinli\nT t = new T();                                // DERLENMEZ: T'nin tipi bilinmez\nT[] arr = new T[10];                          // DERLENMEZ: generic dizi yaratılamaz\n```\n\nÖnemli ayrımlar:\n\n| İşlem | Durum | Neden |\n|---|---|---|\n| `obj instanceof List<String>` | Hata | Tip bilgisi silinmiş |\n| `obj instanceof List<?>` | OK | Joker; çalışma anında `List` kontrolü |\n| `obj instanceof List` (ham tip) | OK | Ham tip; ama uyarı verir |\n| `new T()` | Hata | `T`'nin yapıcısı bilinmez |\n| `new ArrayList<String>()` | OK | Tip argümanı silinir, `ArrayList` kalır |\n\n> [!tip] Çalışma anında bir generic koleksiyonun *eleman tipini* öğrenemezsin. Boş bir `List<?>`'in String mi Integer mı tuttuğunu söylemek imkânsızdır — bu bilgi artık yoktur.",
+        "en": "The most surprising consequence of erasure: **there are no generic types at runtime**. `List<String>` and `List<Integer>` differ at compile time, but at runtime they are exactly the same class: `java.util.ArrayList`.\n\n```java\nList<String> strings = new ArrayList<>();\nList<Integer> integers = new ArrayList<>();\nSystem.out.println(strings.getClass() == integers.getClass()); // true\nSystem.out.println(strings.getClass().getName());              // java.util.ArrayList\n```\n\nThat is why operations that depend on the type parameter at runtime **do not compile**:\n\n```java\nList<String> list = ...;\nif (list instanceof List<String>) { ... }   // DOES NOT COMPILE: generic instanceof\nif (obj instanceof List<?>) { ... }          // OK: wildcard is allowed\nT t = new T();                                // DOES NOT COMPILE: T's type is unknown\nT[] arr = new T[10];                          // DOES NOT COMPILE: cannot create generic array\n```\n\nKey distinctions:\n\n| Operation | Status | Why |\n|---|---|---|\n| `obj instanceof List<String>` | Error | Type info is erased |\n| `obj instanceof List<?>` | OK | Wildcard; checks `List` at runtime |\n| `obj instanceof List` (raw type) | OK | Raw type; but emits a warning |\n| `new T()` | Error | `T`'s constructor is unknown |\n| `new ArrayList<String>()` | OK | The type argument is erased, `ArrayList` remains |\n\n> [!tip] At runtime you cannot discover the *element type* of a generic collection. It is impossible to tell whether an empty `List<?>` holds Strings or Integers — that information is simply gone."
+      }
+    },
+    {
+      "heading": { "tr": "Geçici Çözümler ve Köprü Metotlar", "en": "Workarounds and Bridge Methods" },
+      "body": {
+        "tr": "Erasure'ın kısıtlamalarını aşmanın yaygın yolu, çalışma anında tip bilgisini **manuel olarak taşımaktır**: bir `Class<T>` token'ı geçirmek. JDK bunu `Collection.toArray(T[])` ve `Class.cast` gibi yerlerde yapar.\n\n```java\nclass Box<T> {\n    private final Class<T> type;\n    Box(Class<T> type) { this.type = type; }\n\n    // new T() yerine: yansıma ile örnek üret\n    T newInstance() throws Exception {\n        return type.getDeclaredConstructor().newInstance();\n    }\n\n    // new T[n] yerine: yansıma ile tip güvenli dizi üret\n    @SuppressWarnings(\"unchecked\")\n    T[] newArray(int n) {\n        return (T[]) java.lang.reflect.Array.newInstance(type, n);\n    }\n}\n```\n\nGenerics + diziler kötü karışır çünkü diziler **reified**'tir (tip bilgilerini çalışma anında taşırlar), generics ise değildir. Bu uyumsuzluk yüzünden `new T[]` ve `new List<String>[]` yasaktır; bu da \"diziler yerine listeleri tercih et\" tavsiyesinin köküdür.\n\n**Köprü metotları (bridge methods):** Bir generic tipi genişletip metot geçersiz kıldığında, derleyici imzaları eşleştirmek için görünmez köprü metotları üretir.\n\n```java\nclass StringBox extends Box<String> {\n    @Override void set(String value) { /* ... */ }\n}\n```\n\nBurada `Box`'ın silinmiş imzası `set(Object)`'tir, ama `StringBox.set` `set(String)`'tir. Çok biçimliliğin çalışması için derleyici, `set(Object)`'i alıp `set(String)`'e cast edip yönlendiren bir **köprü metodu** ekler. Bunu normalde göremezsin ama bir stack trace'te veya yansımada karşına çıkabilir.\n\n> [!warn] Erasure yüzünden **aşırı yükleme çakışması** oluşabilir: `void f(List<String>)` ve `void f(List<Integer>)` aynı sınıfta TANIMLANAMAZ — ikisi de `f(List)`'e silinir, yani aynı imzaya sahip olurlar.\n\n> [!warn] Static alanlar tip parametresini paylaşamaz: `static T value;` derlenmez, çünkü `T` her örnek için farklıyken static alan tüm örnekler arasında ortaktır.",
+        "en": "The common way to get around erasure's restrictions is to carry the type information **manually** at runtime: pass a `Class<T>` token. The JDK does this in places like `Collection.toArray(T[])` and `Class.cast`.\n\n```java\nclass Box<T> {\n    private final Class<T> type;\n    Box(Class<T> type) { this.type = type; }\n\n    // instead of new T(): create an instance via reflection\n    T newInstance() throws Exception {\n        return type.getDeclaredConstructor().newInstance();\n    }\n\n    // instead of new T[n]: create a typesafe array via reflection\n    @SuppressWarnings(\"unchecked\")\n    T[] newArray(int n) {\n        return (T[]) java.lang.reflect.Array.newInstance(type, n);\n    }\n}\n```\n\nGenerics and arrays mix badly because arrays are **reified** (they carry their type at runtime) while generics are not. This mismatch is why `new T[]` and `new List<String>[]` are forbidden, and it is the root of the advice \"prefer lists to arrays.\"\n\n**Bridge methods:** When you extend a generic type and override a method, the compiler generates invisible bridge methods to line the signatures up.\n\n```java\nclass StringBox extends Box<String> {\n    @Override void set(String value) { /* ... */ }\n}\n```\n\nHere `Box`'s erased signature is `set(Object)`, but `StringBox.set` is `set(String)`. For polymorphism to work, the compiler inserts a **bridge method** that takes `set(Object)`, casts to `String`, and delegates to `set(String)`. You normally never see it, but it can show up in a stack trace or via reflection.\n\n> [!warn] Erasure can cause an **overload clash**: `void f(List<String>)` and `void f(List<Integer>)` CANNOT be declared in the same class — both erase to `f(List)`, so they would have the same signature.\n\n> [!warn] A static field cannot use the type parameter: `static T value;` does not compile, because `T` differs per instance while a static field is shared across all instances."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l76-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sınırsız bir tip parametresi `T` silme sonrası neye dönüşür?", "en": "What does an unbounded type parameter `T` become after erasure?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Aynı kalır: T", "en": "It stays the same: T" } },
+        { "id": "b", "text": { "tr": "Object", "en": "Object" } },
+        { "id": "c", "text": { "tr": "Comparable", "en": "Comparable" } },
+        { "id": "d", "text": { "tr": "Çalışma anında saklanan gerçek tip", "en": "The actual type stored at runtime" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sınırsız bir `T`, derleme sırasında `Object` ile değiştirilir. (Sınırlı `<T extends Number>` ise `Number`'a dönüşürdü.)", "en": "An unbounded `T` is replaced with `Object` during compilation. (A bounded `<T extends Number>` would erase to `Number`.)" }
+    },
+    {
+      "id": "l76-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> strings = new ArrayList<>();\n        List<Integer> integers = new ArrayList<>();\n        System.out.println(strings.getClass() == integers.getClass());\n        System.out.println(strings.getClass().getSimpleName());\n    }\n}\n",
+      "expected": "true\nArrayList",
+      "hint": { "tr": "Çalışma anında her iki listenin de gerçek sınıfı aynıdır; tip argümanı silinmiştir.", "en": "At runtime both lists have the same actual class; the type argument has been erased." },
+      "explanation": { "tr": "Erasure nedeniyle `List<String>` ve `List<Integer>` çalışma anında aynı sınıftır (`ArrayList`), bu yüzden `getClass()` karşılaştırması `true` döndürür.", "en": "Because of erasure, `List<String>` and `List<Integer>` are the same class at runtime (`ArrayList`), so the `getClass()` comparison returns `true`." }
+    },
+    {
+      "id": "l76-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki ifadelerden hangisi DERLENMEZ?", "en": "Which of the following statements does NOT compile?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "if (obj instanceof List<?>) { }", "en": "if (obj instanceof List<?>) { }" } },
+        { "id": "b", "text": { "tr": "if (obj instanceof List) { }", "en": "if (obj instanceof List) { }" } },
+        { "id": "c", "text": { "tr": "if (obj instanceof List<String>) { }", "en": "if (obj instanceof List<String>) { }" } },
+        { "id": "d", "text": { "tr": "List<String> list = new ArrayList<>();", "en": "List<String> list = new ArrayList<>();" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "`instanceof List<String>` derlenmez çünkü tip argümanı çalışma anında silinmiştir; JVM `List` ile `List<String>`'i ayırt edemez. Joker (`List<?>`) ve ham tip (`List`) izinlidir.", "en": "`instanceof List<String>` does not compile because the type argument is erased at runtime; the JVM cannot distinguish `List` from `List<String>`. The wildcard (`List<?>`) and the raw type (`List`) are allowed." }
+    },
+    {
+      "id": "l76-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot `new T[size]` kullandığı için derlenmiyor. Tip güvenli, derlenen sürümü seç.", "en": "This method does not compile because it uses `new T[size]`. Pick the typesafe version that compiles." },
+      "code": "static <T> T[] makeArray(Class<T> type, int size) {\n    return new T[size]; // generic dizi yaratılamaz\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "@SuppressWarnings(\"unchecked\")\nstatic <T> T[] makeArray(Class<T> type, int size) {\n    return (T[]) java.lang.reflect.Array.newInstance(type, size);\n}", "en": "@SuppressWarnings(\"unchecked\")\nstatic <T> T[] makeArray(Class<T> type, int size) {\n    return (T[]) java.lang.reflect.Array.newInstance(type, size);\n}" } },
+        { "id": "b", "text": { "tr": "static <T> T[] makeArray(Class<T> type, int size) {\n    return (T[]) new T[size];\n}", "en": "static <T> T[] makeArray(Class<T> type, int size) {\n    return (T[]) new T[size];\n}" } },
+        { "id": "c", "text": { "tr": "static <T> T[] makeArray(Class<T> type, int size) {\n    return new T[]{};\n}", "en": "static <T> T[] makeArray(Class<T> type, int size) {\n    return new T[]{};\n}" } },
+        { "id": "d", "text": { "tr": "static <T> T[] makeArray(Class<T> type, int size) {\n    return (T[]) new Object[size];\n}", "en": "static <T> T[] makeArray(Class<T> type, int size) {\n    return (T[]) new Object[size];\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`new T[]` her biçimde yasaktır çünkü `T` silinir. Doğru çözüm bir `Class<T>` token'ı taşıyıp `Array.newInstance(type, size)` ile gerçek bileşen tipinde bir dizi üretmektir. `(T[]) new Object[size]` derlenir ama döndürülen dizinin gerçek tipi `Object[]` olduğu için çağıran tarafta `ClassCastException` riski vardır.", "en": "`new T[]` is forbidden in every form because `T` is erased. The correct fix carries a `Class<T>` token and uses `Array.newInstance(type, size)` to create an array of the real component type. `(T[]) new Object[size]` compiles but the returned array's actual type is `Object[]`, risking a `ClassCastException` at the call site." }
+    },
+    {
+      "id": "l76-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: sınırlı bir tip parametresi sınırına, sınırsızı ise Object'e silinir.", "en": "Fill in the blanks: a bounded type parameter erases to its bound, an unbounded one to Object." },
+      "code": "// <T extends Number> silindiğinde T yerine {{0}} gelir.\n// <T> (sınırsız) silindiğinde T yerine {{1}} gelir.",
+      "blanks": [
+        { "accepted": ["Number"], "width": 8 },
+        { "accepted": ["Object"], "width": 8 }
+      ],
+      "hint": { "tr": "Sınırlı tip ilk sınırına, sınırsız tip evrensel üst sınıfa dönüşür.", "en": "A bounded type erases to its first bound; an unbounded type erases to the universal superclass." },
+      "explanation": { "tr": "`<T extends Number>` derlemede `Number`'a, sınırsız `<T>` ise `Object`'e silinir. Derleyici bu sayede tek bir bytecode üretip her tip argümanıyla kullanabilir.", "en": "`<T extends Number>` erases to `Number`, and unbounded `<T>` erases to `Object`. This lets the compiler emit a single bytecode usable with every type argument." }
+    },
+    {
+      "id": "l76-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Erasure yüzünden `new T[]` yasaktır. `Class<T>` token'ı kullanarak gerçek bileşen tipinde, tip güvenli bir dizi üreten `newArray` metodunu tamamla.", "en": "Because of erasure, `new T[]` is forbidden. Using a `Class<T>` token, complete `newArray` to produce a typesafe array whose actual component type is correct." },
+      "entryClass": "Solution",
+      "starter": "import java.lang.reflect.Array;\n\npublic class Solution {\n    // Verilen tip ve uzunlukta bir T[] döndür (gerçek bileşen tipi 'type' olmalı).\n    @SuppressWarnings(\"unchecked\")\n    public static <T> T[] newArray(Class<T> type, int length) {\n        // TODO: yansıma ile diziyi üret\n        return null;\n    }\n}\n",
+      "solution": "import java.lang.reflect.Array;\n\npublic class Solution {\n    @SuppressWarnings(\"unchecked\")\n    public static <T> T[] newArray(Class<T> type, int length) {\n        return (T[]) Array.newInstance(type, length);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void createsArrayOfRequestedLength() {\n        String[] arr = Solution.newArray(String.class, 3);\n        assertEquals(3, arr.length);\n    }\n\n    @Test\n    void actualComponentTypeIsCorrect() {\n        String[] arr = Solution.newArray(String.class, 1);\n        assertEquals(String.class, arr.getClass().getComponentType());\n        arr[0] = \"ok\"; // no ArrayStoreException because the real type is String[]\n        assertEquals(\"ok\", arr[0]);\n    }\n\n    @Test\n    void worksForIntegerToo() {\n        Integer[] arr = Solution.newArray(Integer.class, 2);\n        assertEquals(Integer.class, arr.getClass().getComponentType());\n        assertEquals(2, arr.length);\n    }\n}\n",
+      "hint": { "tr": "`java.lang.reflect.Array.newInstance(type, length)` çalışma anında doğru bileşen tipinde bir dizi üretir; sonucu `(T[])`'ye cast et.", "en": "`java.lang.reflect.Array.newInstance(type, length)` builds an array with the correct component type at runtime; cast the result to `(T[])`." },
+      "explanation": { "tr": "`Class<T>` token'ı silinen tip bilgisini çalışma anına taşır. `Array.newInstance` gerçek bileşen tipinde bir dizi (örn. `String[]`) üretir, böylece dönen dizi tip güvenlidir ve `ArrayStoreException` riski yoktur — `(T[]) new Object[n]`'ın aksine.", "en": "The `Class<T>` token carries the erased type information into runtime. `Array.newInstance` creates an array with the true component type (e.g. `String[]`), so the returned array is typesafe with no `ArrayStoreException` risk — unlike `(T[]) new Object[n]`." }
+    }
+  ]
+}

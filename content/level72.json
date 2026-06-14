@@ -1,0 +1,116 @@
+{
+  "id": 72,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Tip parametresi (`<T>`) ile generic bir sınıf tanımlayabilmek", "en": "Define a generic class using a type parameter (`<T>`)" },
+    { "tr": "Generic sınıfları örneklerken tip güvenliğinin nasıl sağlandığını anlamak", "en": "Understand how type safety is enforced when instantiating generic classes" },
+    { "tr": "Var olan bir sınıfı, Object yerine generic tipe dönüştürmeyi öğrenmek", "en": "Learn to convert an Object-based class into a generic type" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Tip Parametresi Nedir?", "en": "What Is a Type Parameter?" },
+      "body": {
+        "tr": "Bir önceki seviyede ham tiplerden (raw types) neden kaçınmamız gerektiğini gördük. Şimdi sıra **kendi generic sınıfımızı yazmaya** geldi.\n\nGeneric bir sınıf, sınıf adının hemen ardından köşeli parantezler içinde bir veya daha fazla **tip parametresi** bildirir:\n\n```java\npublic class Box<T> {\n    private T value;\n\n    public Box(T value) { this.value = value; }\n\n    public T get() { return value; }\n    public void set(T value) { this.value = value; }\n}\n```\n\nBuradaki `T`, gerçek bir tip değil, bir **yer tutucudur** (placeholder). `Box`'ı kullanırken `T` yerine somut bir tip koyarsın:\n\n```java\nBox<String> b = new Box<>(\"hello\");\nString s = b.get();   // cast YOK — derleyici tipi bilir\nb.set(\"world\");       // sadece String kabul eder\n// b.set(42);          // DERLEME HATASI\n```\n\nGeleneksel tip parametresi isimleri tek harftir: `T` (Type), `E` (Element), `K`/`V` (Key/Value), `R` (Return), `N` (Number).\n\n> [!tip] `new Box<>(\"hello\")` ifadesindeki boş `<>` **diamond operatörüdür**; derleyici tip argümanını soldaki bildirimden çıkarır, böylece tekrar yazmana gerek kalmaz.",
+        "en": "In the previous level we saw why we must avoid raw types. Now it is time to **write our own generic class**.\n\nA generic class declares one or more **type parameters** in angle brackets right after the class name:\n\n```java\npublic class Box<T> {\n    private T value;\n\n    public Box(T value) { this.value = value; }\n\n    public T get() { return value; }\n    public void set(T value) { this.value = value; }\n}\n```\n\nHere `T` is not a real type but a **placeholder**. When you use `Box`, you substitute a concrete type for `T`:\n\n```java\nBox<String> b = new Box<>(\"hello\");\nString s = b.get();   // NO cast — the compiler knows the type\nb.set(\"world\");       // accepts only String\n// b.set(42);          // COMPILE ERROR\n```\n\nConventional type-parameter names are single letters: `T` (Type), `E` (Element), `K`/`V` (Key/Value), `R` (Return), `N` (Number).\n\n> [!tip] The empty `<>` in `new Box<>(\"hello\")` is the **diamond operator**; the compiler infers the type argument from the declaration on the left, so you don't have to repeat it."
+      }
+    },
+    {
+      "heading": { "tr": "Object'ten Generic'e", "en": "From Object to Generic" },
+      "body": {
+        "tr": "Generic'ler dile Java 5'te eklendi. Ondan önce esnek bir konteyner yazmanın tek yolu `Object` kullanmaktı. Bu yaklaşım hem tehlikeli hem zahmetlidir:\n\n```java\npublic class Box {           // generic DEĞİL\n    private Object value;\n    public Object get() { return value; }\n    public void set(Object value) { this.value = value; }\n}\n\nBox b = new Box();\nb.set(\"hello\");\nInteger n = (Integer) b.get();  // derlenir... ama çalışınca ClassCastException!\n```\n\nDerleyici `Integer n = (Integer) b.get()` satırını kabul eder, çünkü `get()` bir `Object` döndürür. Hata ancak **çalışma anında** patlar. Generic'ler bu hatayı **derleme anına** taşır — yani çok daha erken yakalarsın.\n\nVar olan bir `Object` tabanlı sınıfı generic'e çevirmek genellikle birkaç adımdır:\n1. Sınıf adının yanına bir tip parametresi ekle: `Box<T>`.\n2. İçerideki her `Object` kullanımını `T` ile değiştir.\n3. Gereksiz cast'leri ve `@SuppressWarnings` notlarını kaldır.\n\nSonuç: API'yi kullanan kişiden gelen **bütün cast'ler kaybolur** ve tüm tip uyumsuzlukları derleyici tarafından yakalanır.\n\n> [!ej 29] Generic tipleri tercih et. İçinde `Object` tutan, kullanıcıdan cast bekleyen sınıflar yazmak yerine sınıfı generic yap. Generic tipler, istemci kodundaki cast'leri ortadan kaldırır ve daha güvenli, daha kullanımı kolay bir API sunar. Var olan tipleri de geriye dönük uyumlu kalacak şekilde generic'leştirmek genellikle mümkündür.",
+        "en": "Generics were added to the language in Java 5. Before that, the only way to write a flexible container was to use `Object`. That approach is both dangerous and tedious:\n\n```java\npublic class Box {           // NOT generic\n    private Object value;\n    public Object get() { return value; }\n    public void set(Object value) { this.value = value; }\n}\n\nBox b = new Box();\nb.set(\"hello\");\nInteger n = (Integer) b.get();  // compiles... but ClassCastException at runtime!\n```\n\nThe compiler accepts the line `Integer n = (Integer) b.get()` because `get()` returns an `Object`. The error only blows up **at runtime**. Generics move that error to **compile time** — so you catch it far earlier.\n\nConverting an existing `Object`-based class to a generic one is usually a few steps:\n1. Add a type parameter next to the class name: `Box<T>`.\n2. Replace every use of `Object` inside with `T`.\n3. Remove the now-unnecessary casts and `@SuppressWarnings` annotations.\n\nThe result: **all casts disappear** from client code, and any type mismatch is caught by the compiler.\n\n> [!ej 29] Favor generic types. Instead of writing classes that hold `Object` and force the user to cast, make the class generic. Generic types eliminate casts in client code and provide a safer, easier-to-use API. It is usually possible to generify existing types while staying backward compatible."
+      }
+    },
+    {
+      "heading": { "tr": "Birden Fazla Tip Parametresi", "en": "Multiple Type Parameters" },
+      "body": {
+        "tr": "Bir generic sınıf birden fazla tip parametresi alabilir. Klasik örnek bir anahtar-değer çiftidir:\n\n```java\npublic class Pair<K, V> {\n    private final K key;\n    private final V value;\n\n    public Pair(K key, V value) {\n        this.key = key;\n        this.value = value;\n    }\n\n    public K key()   { return key; }\n    public V value() { return value; }\n}\n\nPair<String, Integer> age = new Pair<>(\"Ada\", 36);\nString name = age.key();     // \"Ada\"\nint years = age.value();     // 36 (otomatik unboxing)\n```\n\nBurada `K` ve `V` birbirinden bağımsızdır; aynı veya farklı tipler olabilirler.\n\n> [!warn] Tip parametreleri yalnızca **referans tipleri** olabilir; ilkel tipler kullanılamaz. `Pair<int, int>` geçersizdir — `Pair<Integer, Integer>` yazman gerekir. Java derleyicisi otomatik boxing/unboxing ile sayıları sarmal nesnelere çevirir.\n\n> [!note] Modern Java'da iki değer döndüren basit bir sınıf için genellikle `record` kullanmak daha pratiktir: `record Pair<K, V>(K key, V value) {}`. Record'lar da generic olabilir ve constructor, erişimciler, `equals`/`hashCode` otomatik gelir.",
+        "en": "A generic class can take more than one type parameter. The classic example is a key-value pair:\n\n```java\npublic class Pair<K, V> {\n    private final K key;\n    private final V value;\n\n    public Pair(K key, V value) {\n        this.key = key;\n        this.value = value;\n    }\n\n    public K key()   { return key; }\n    public V value() { return value; }\n}\n\nPair<String, Integer> age = new Pair<>(\"Ada\", 36);\nString name = age.key();     // \"Ada\"\nint years = age.value();     // 36 (auto-unboxing)\n```\n\nHere `K` and `V` are independent of each other; they can be the same or different types.\n\n> [!warn] Type parameters can only be **reference types**; primitives are not allowed. `Pair<int, int>` is invalid — you must write `Pair<Integer, Integer>`. The Java compiler turns numbers into wrapper objects via auto-boxing/unboxing.\n\n> [!note] In modern Java, for a simple class that just carries two values, a `record` is usually more practical: `record Pair<K, V>(K key, V value) {}`. Records can be generic too, and you get the constructor, accessors, `equals`/`hashCode` for free."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l72-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`Box<T>` sınıfındaki `T` nedir?", "en": "What is `T` in the class `Box<T>`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yeni bir anahtar kelime (keyword)", "en": "A new keyword" } },
+        { "id": "b", "text": { "tr": "Örnekleme sırasında somut bir tiple değiştirilen bir tip parametresi", "en": "A type parameter replaced by a concrete type at instantiation" } },
+        { "id": "c", "text": { "tr": "Her zaman String anlamına gelen bir takma ad", "en": "An alias that always means String" } },
+        { "id": "d", "text": { "tr": "Çalışma anında saklanan gerçek bir nesne", "en": "A real object stored at runtime" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`T` bir yer tutucudur. `Box<String>` yazdığında derleyici `T` yerine `String` koyar ve tip güvenliğini sağlar.", "en": "`T` is a placeholder. When you write `Box<String>`, the compiler substitutes `String` for `T` and enforces type safety." }
+    },
+    {
+      "id": "l72-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Box<T> {\n        private T value;\n        Box(T value) { this.value = value; }\n        T get() { return value; }\n        void set(T value) { this.value = value; }\n    }\n\n    public static void main(String[] args) {\n        Box<String> b = new Box<>(\"hi\");\n        System.out.println(b.get());\n        b.set(\"bye\");\n        System.out.println(b.get().length());\n    }\n}",
+      "expected": "hi\n3",
+      "hint": { "tr": "`get()` doğrudan bir String döndürür, bu yüzden cast'e gerek yok. \"bye\" kaç harf?", "en": "`get()` returns a String directly, so no cast is needed. How many letters in \"bye\"?" },
+      "explanation": { "tr": "İlk satır \"hi\" yazar. Sonra değer \"bye\" olur ve `length()` 3 döndürür. `T` `String` olduğu için `get()` doğrudan String verir.", "en": "The first line prints \"hi\". Then the value becomes \"bye\" and `length()` returns 3. Since `T` is `String`, `get()` yields a String directly." }
+    },
+    {
+      "id": "l72-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu generic sınıf derlenmiyor. `set` metodu, alanın tipiyle uyuşmuyor. Doğru düzeltmeyi seç.", "en": "This generic class does not compile. The `set` method does not match the field's type. Pick the correct fix." },
+      "code": "public class Holder<T> {\n    private T value;\n    public T get() { return value; }\n    public void set(Object value) { this.value = value; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public void set(T value) { this.value = value; }", "en": "public void set(T value) { this.value = value; }" } },
+        { "id": "b", "text": { "tr": "public void set(Object value) { this.value = (T) value; }", "en": "public void set(Object value) { this.value = (T) value; }" } },
+        { "id": "c", "text": { "tr": "private Object value; (alanın tipini değiştir)", "en": "private Object value; (change the field type)" } },
+        { "id": "d", "text": { "tr": "public void set<T>(T value) { this.value = value; }", "en": "public void set<T>(T value) { this.value = value; }" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "Sınıf zaten `T` ile parametrelendiği için metot da `T` almalıdır. Böylece cast'e gerek kalmaz ve tip güvenliği korunur. `(T) value` cast'i denetlenmeyen uyarı üretir; alanı `Object` yapmak generic faydasını yok eder.", "en": "Since the class is already parameterized by `T`, the method should take `T`. That removes the need for a cast and keeps type safety. The `(T) value` cast produces an unchecked warning; making the field `Object` defeats the purpose of being generic." }
+    },
+    {
+      "id": "l72-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İki tip parametreli bir `Pair` sınıfı bildirimini tamamla ve onu `String`/`Integer` ile örnekle.", "en": "Complete the declaration of a two-type-parameter `Pair` class and instantiate it with `String`/`Integer`." },
+      "code": "public class Pair<{{0}}, {{1}}> {\n    private final K key;\n    private final V value;\n    public Pair(K key, V value) { this.key = key; this.value = value; }\n}\n\nPair<String, Integer> p = new Pair<{{2}}>(\"x\", 1);",
+      "blanks": [
+        { "accepted": ["K"], "width": 3 },
+        { "accepted": ["V"], "width": 3 },
+        { "accepted": [""], "width": 3 }
+      ],
+      "hint": { "tr": "Anahtar için K, değer için V geleneksel isimlerdir. Örneklerken diamond operatörü boş bırakılır.", "en": "K for key, V for value are the conventional names. When instantiating, the diamond operator is left empty." },
+      "explanation": { "tr": "`Pair<K, V>` iki bağımsız tip parametresi bildirir. `new Pair<>(...)` ifadesindeki boş diamond, tip argümanlarını soldaki `Pair<String, Integer>` bildiriminden çıkarır.", "en": "`Pair<K, V>` declares two independent type parameters. The empty diamond in `new Pair<>(...)` infers the type arguments from the `Pair<String, Integer>` declaration on the left." }
+    },
+    {
+      "id": "l72-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir generic `Box<T>` sınıfının satırlarını geçerli bir Java sınıfı oluşturacak şekilde sırala.", "en": "Order the lines of a generic `Box<T>` class so they form a valid Java class." },
+      "lines": [
+        { "id": "a", "text": "public class Box<T> {" },
+        { "id": "b", "text": "    private T value;" },
+        { "id": "c", "text": "    public Box(T value) { this.value = value; }" },
+        { "id": "d", "text": "    public T get() { return value; }" },
+        { "id": "e", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e"],
+      "explanation": { "tr": "Önce sınıf başlığı (`<T>` ile), sonra `T` tipli alan, ardından `T` alan constructor ve `T` döndüren erişimci, son olarak kapanış parantezi gelir.", "en": "First the class header (with `<T>`), then the field of type `T`, then the constructor taking `T` and the accessor returning `T`, finally the closing brace." }
+    },
+    {
+      "id": "l72-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Generic bir `Box<T>` sınıfı yaz: bir değeri tutan constructor, değeri döndüren `get()` ve değeri değiştiren `set(T)` metotları olsun. Alan ve metotlar `Object` değil `T` kullanmalı.", "en": "Write a generic `Box<T>` class: a constructor that holds a value, a `get()` that returns it, and a `set(T)` that replaces it. The field and methods must use `T`, not `Object`." },
+      "entryClass": "Box",
+      "starter": "public class Box<T> {\n    // TODO: T tipinde bir alan, constructor, get() ve set(T) ekle\n}\n",
+      "solution": "public class Box<T> {\n    private T value;\n\n    public Box(T value) {\n        this.value = value;\n    }\n\n    public T get() {\n        return value;\n    }\n\n    public void set(T value) {\n        this.value = value;\n    }\n}\n",
+      "testClass": "BoxTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass BoxTest {\n    @Test\n    void holdsAndReturnsValue() {\n        Box<String> b = new Box<>(\"hello\");\n        assertEquals(\"hello\", b.get());\n    }\n\n    @Test\n    void setReplacesValue() {\n        Box<Integer> b = new Box<>(1);\n        b.set(42);\n        assertEquals(42, b.get());\n    }\n\n    @Test\n    void worksWithDifferentType() {\n        Box<Boolean> b = new Box<>(true);\n        assertTrue(b.get());\n        b.set(false);\n        assertFalse(b.get());\n    }\n}\n",
+      "hint": { "tr": "Tip parametresi `T`'yi alan tipi, constructor parametresi, get() dönüş tipi ve set() parametresi olarak kullan. Hiçbir yerde cast'e ihtiyaç yok.", "en": "Use the type parameter `T` as the field type, the constructor parameter, the return type of get(), and the parameter of set(). No casts needed anywhere." },
+      "explanation": { "tr": "Sınıfı `Box<T>` olarak bildirip her yerde `T` kullanınca, derleyici `Box<String>`, `Box<Integer>`, `Box<Boolean>` gibi her kullanımda tip güvenliğini sağlar ve istemci kodunda hiç cast gerekmez.", "en": "By declaring the class as `Box<T>` and using `T` everywhere, the compiler enforces type safety for each use such as `Box<String>`, `Box<Integer>`, `Box<Boolean>`, and no cast is ever needed in client code." }
+    }
+  ]
+}

@@ -1,0 +1,289 @@
+{
+  "id": 269,
+  "xpReward": 70,
+  "objectives": [
+    {
+      "tr": "TCP soketlerini (Socket ve ServerSocket) ve istemci-sunucu akisini aciklamak",
+      "en": "Explain TCP sockets (Socket and ServerSocket) and the client-server flow"
+    },
+    {
+      "tr": "Soket akislarini dogru kodlama ve flush ile okuyup yazmak",
+      "en": "Read from and write to socket streams with the correct encoding and flushing"
+    },
+    {
+      "tr": "try-with-resources ve geri dongu (loopback) ile basit bir TCP alisverisi kurmak",
+      "en": "Build a simple TCP exchange over loopback using try-with-resources"
+    }
+  ],
+  "sections": [
+    {
+      "heading": {
+        "tr": "Soketler ve TCP: Buyuk Resim",
+        "en": "Sockets and TCP: The Big Picture"
+      },
+      "body": {
+        "tr": "Ag programlamanin temelinde **soket** (socket) kavrami yatar: bir soket, ag uzerindeki bir iletisim ucunu temsil eder ve bir **IP adresi + port numarasi** ciftiyle adreslenir. Java'da klasik, **engelleyici (blocking)** TCP soketleri `java.net` paketinde bulunur.\n\n**TCP (Transmission Control Protocol)** baglanti-yonelimli ve guvenilir bir protokoldur: gonderdigin baytlar **sirayla**, **eksiksiz** ve **tekrarsiz** karsi tarafa ulasir. Bu garantiler, TCP'yi HTTP, veritabani baglantilari ve cogu istemci-sunucu uygulamasi icin varsayilan secim yapar. (Hiz icin guvenilirligi feda eden UDP ise farkli bir hikayedir.)\n\nIki ana sinif vardir:\n\n| Sinif | Rolu |\n|---|---|\n| `ServerSocket` | Sunucu tarafi: bir portu **dinler** ve gelen baglantilari kabul eder |\n| `Socket` | Tek bir TCP baglantisinin iki ucundan biri (istemci veya kabul edilmis baglanti) |\n\nTipik akis sudur: sunucu bir `ServerSocket` ile bir portu dinler, istemci o adrese bir `Socket` ile baglanir, sunucu `accept()` ile baglantiyi kabul eder ve elinde yine bir `Socket` olur. Artik her iki taraf da kendi `Socket` nesnesi uzerinden **akislar** (streams) ile bayt alip verir.\n\n```java\nimport java.net.InetSocketAddress;\nimport java.net.Socket;\n\n// Istemci: bir sunucuya baglan\nSocket socket = new Socket(\"127.0.0.1\", 8080);   // host + port\nSystem.out.println(socket.isConnected());        // true\nSystem.out.println(socket.getRemoteSocketAddress());\nsocket.close();                                  // kaynagi serbest birak\n```\n\n> [!note] `127.0.0.1` (veya `localhost`) **geri donguyu** (loopback) ifade eder: makinenin kendi kendine konustugu sanal ag arayuzu. Ag kartina dokunmadigi icin testler ve ornekler icin idealdir.",
+        "en": "At the heart of network programming lies the **socket**: a socket represents one endpoint of a communication channel on a network, addressed by an **IP address + port number** pair. In Java, the classic **blocking** TCP sockets live in the `java.net` package.\n\n**TCP (Transmission Control Protocol)** is connection-oriented and reliable: the bytes you send arrive at the other side **in order**, **complete**, and **without duplicates**. These guarantees make TCP the default choice for HTTP, database connections, and most client-server applications. (UDP, which trades reliability for speed, is a different story.)\n\nThere are two main classes:\n\n| Class | Role |\n|---|---|\n| `ServerSocket` | Server side: **listens** on a port and accepts incoming connections |\n| `Socket` | One of the two ends of a single TCP connection (a client, or an accepted connection) |\n\nThe typical flow is this: the server listens on a port with a `ServerSocket`, a client connects to that address with a `Socket`, the server accepts the connection with `accept()` and gets back a `Socket` of its own. From then on, each side exchanges bytes through **streams** on its own `Socket` object.\n\n```java\nimport java.net.InetSocketAddress;\nimport java.net.Socket;\n\n// Client: connect to a server\nSocket socket = new Socket(\"127.0.0.1\", 8080);   // host + port\nSystem.out.println(socket.isConnected());        // true\nSystem.out.println(socket.getRemoteSocketAddress());\nsocket.close();                                  // release the resource\n```\n\n> [!note] `127.0.0.1` (or `localhost`) means the **loopback**: the virtual network interface where a machine talks to itself. Because it never touches the network card, it is ideal for tests and examples."
+      }
+    },
+    {
+      "heading": {
+        "tr": "Soket Akislari: Okuma ve Yazma",
+        "en": "Socket Streams: Reading and Writing"
+      },
+      "body": {
+        "tr": "Bir soket actiktan sonra is, onun **akislari** uzerinden gerceklesir. `socket.getInputStream()` karsi taraftan gelen baytlari okur, `socket.getOutputStream()` ise karsi tarafa bayt yazar. Bu ham bayt akislarini, satir-bazli metin protokolleri icin genellikle `BufferedReader` ve `PrintWriter` ile sararsin.\n\n```java\nimport java.io.*;\nimport java.net.Socket;\nimport java.nio.charset.StandardCharsets;\n\ntry (Socket socket = new Socket(\"127.0.0.1\", port)) {\n    var out = new PrintWriter(\n            new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);\n    var in = new BufferedReader(\n            new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));\n\n    out.println(\"ping\");              // bir satir gonder (\\n ile biter)\n    String reply = in.readLine();     // bir satir oku (\\n'a kadar bloklar)\n    System.out.println(reply);\n}\n```\n\nBurada uc kritik nokta var:\n\n1. **Karakter kodlamasini acikca belirt.** `new InputStreamReader(in)` platform varsayilanini kullanir ve makineden makineye degisebilir; bu da bozuk Turkce karakterler demektir. Daima `StandardCharsets.UTF_8` gibi acik bir kodlama ver.\n2. **`PrintWriter`'i `autoFlush = true` ile kur** (ikinci arguman). Aksi halde `println` ile yazdigin veri tamponda bekler, karsi tarafa hic gitmez ve iki taraf da birbirini beklerken **kilitlenir** (deadlock).\n3. **Engelleyici okuma.** `readLine()`, bir satir gelene **veya** baglanti kapanana kadar o thread'i bloklar. Akisin sonuna gelindiyse (peer baglantiyi kapattiysa) `readLine()` **`null`** dondurur.\n\n> [!tip] Engelleyici soketlerde bir baglantiyi bir thread'e atamak en basit modeldir, ama her baglanti bir thread tuketir. Binlerce es zamanli baglanti icin NIO kanallari (`SocketChannel` + `Selector`) veya sanal thread'ler daha olceklenebilirdir.\n\n> [!warn] Sonsuz beklemeyi onlemek icin **zaman asimi** ayarla: `socket.setSoTimeout(ms)` okuma islemlerine bir sinir koyar; sure dolarsa `SocketTimeoutException` firlatilir ve thread sonsuza dek asili kalmaz.",
+        "en": "Once you have a socket, the work happens through its **streams**. `socket.getInputStream()` reads bytes coming from the other side, and `socket.getOutputStream()` writes bytes to the other side. For line-based text protocols you usually wrap these raw byte streams in a `BufferedReader` and a `PrintWriter`.\n\n```java\nimport java.io.*;\nimport java.net.Socket;\nimport java.nio.charset.StandardCharsets;\n\ntry (Socket socket = new Socket(\"127.0.0.1\", port)) {\n    var out = new PrintWriter(\n            new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);\n    var in = new BufferedReader(\n            new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));\n\n    out.println(\"ping\");              // send one line (terminated with \\n)\n    String reply = in.readLine();     // read one line (blocks until \\n)\n    System.out.println(reply);\n}\n```\n\nThree points are critical here:\n\n1. **State the character encoding explicitly.** `new InputStreamReader(in)` uses the platform default, which can differ from machine to machine, leading to mangled non-ASCII characters. Always pass an explicit charset such as `StandardCharsets.UTF_8`.\n2. **Construct the `PrintWriter` with `autoFlush = true`** (the second argument). Otherwise the data you write with `println` sits in a buffer, never reaches the peer, and both sides **deadlock** waiting for each other.\n3. **Blocking reads.** `readLine()` blocks the thread until a line arrives **or** the connection closes. When the stream reaches end-of-input (the peer closed the connection), `readLine()` returns **`null`**.\n\n> [!tip] On blocking sockets, dedicating one thread per connection is the simplest model, but each connection costs a thread. For thousands of concurrent connections, NIO channels (`SocketChannel` + `Selector`) or virtual threads scale much better.\n\n> [!warn] To avoid hanging forever, set a **timeout**: `socket.setSoTimeout(ms)` puts a limit on read operations; when it expires a `SocketTimeoutException` is thrown so the thread is not stuck indefinitely."
+      }
+    },
+    {
+      "heading": {
+        "tr": "ServerSocket, accept ve Kaynak Yonetimi",
+        "en": "ServerSocket, accept and Resource Management"
+      },
+      "body": {
+        "tr": "Simdi iki tarafi birlestirelim. Bir sunucu, dinlemek istedigi portu `ServerSocket`'e verir; **port 0** verirsen isletim sistemi **bos bir efemeral port** secer ve sen `getLocalPort()` ile ogrenirsin — testler icin cakismasiz, harika bir hile.\n\n```java\nimport java.io.*;\nimport java.net.*;\nimport java.nio.charset.StandardCharsets;\n\ntry (ServerSocket server = new ServerSocket(0)) {     // OS bos port secer\n    int port = server.getLocalPort();\n    System.out.println(\"Dinleniyor: \" + port);\n\n    try (Socket client = server.accept()) {           // baglanti gelene kadar bloklar\n        var in = new BufferedReader(\n                new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));\n        var out = new PrintWriter(\n                new OutputStreamWriter(client.getOutputStream(), StandardCharsets.UTF_8), true);\n\n        String line;\n        while ((line = in.readLine()) != null) {      // null => istemci kapatti\n            out.println(line.toUpperCase());          // ECHO (buyuk harf)\n        }\n    }\n}\n```\n\n`accept()` metodu, bir istemci baglanana kadar **bloklar** ve kabul edilen baglanti icin yeni bir `Socket` dondurur. Dikkat: `ServerSocket`'in portu (dinleme portu) ile kabul edilen `Socket`'in karsi tarafi farkli seylerdir; her kabul edilen baglanti ayri bir `Socket`'tir.\n\n**Kaynak yonetimi** burada kritiktir. Hem `ServerSocket` hem `Socket` `Closeable`'dir; sizdirmamak icin **try-with-resources** kullan. Soketi kapatmak, altindaki giris/cikis akislarini da kapatir ve TCP baglantisini sonlandirir.\n\n> [!warn] Bir akisi sararken (`BufferedReader`, `PrintWriter`) en dis sarmalayiciyi kapatmak alttaki soketi kapatir. Ama soketin kendisini try-with-resources'a koymak en net ve guvenli yoldur — sarmalayicilari ayrica kapatmaya calismak cift-kapatma karmasasi yaratabilir.\n\n> [!tip] Gercek bir sunucuda `accept()` bir donguden cagrilir ve her baglanti ayri bir thread'e (veya sanal thread'e) devredilir; boylece sunucu yeni baglantilari kabul etmeye devam ederken mevcut baglantilar islenir.",
+        "en": "Now let us put both sides together. A server hands the port it wants to listen on to a `ServerSocket`; if you pass **port 0**, the operating system picks **a free ephemeral port** that you read back with `getLocalPort()` — a great trick for collision-free tests.\n\n```java\nimport java.io.*;\nimport java.net.*;\nimport java.nio.charset.StandardCharsets;\n\ntry (ServerSocket server = new ServerSocket(0)) {     // OS picks a free port\n    int port = server.getLocalPort();\n    System.out.println(\"Listening on: \" + port);\n\n    try (Socket client = server.accept()) {           // blocks until a connection arrives\n        var in = new BufferedReader(\n                new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));\n        var out = new PrintWriter(\n                new OutputStreamWriter(client.getOutputStream(), StandardCharsets.UTF_8), true);\n\n        String line;\n        while ((line = in.readLine()) != null) {      // null => the client closed\n            out.println(line.toUpperCase());          // ECHO (upper-cased)\n        }\n    }\n}\n```\n\nThe `accept()` method **blocks** until a client connects, then returns a brand-new `Socket` for the accepted connection. Note the distinction: the `ServerSocket`'s port (the listening port) and the accepted `Socket`'s peer are different things; every accepted connection is its own `Socket`.\n\n**Resource management** is critical here. Both `ServerSocket` and `Socket` are `Closeable`; use **try-with-resources** so nothing leaks. Closing a socket also closes its underlying input/output streams and tears down the TCP connection.\n\n> [!warn] When you wrap a stream (`BufferedReader`, `PrintWriter`), closing the outermost wrapper closes the underlying socket. But putting the socket itself in try-with-resources is the clearest and safest approach — trying to also close the wrappers separately can create a double-close mess.\n\n> [!tip] In a real server, `accept()` is called from a loop and each connection is handed off to its own thread (or virtual thread), so the server keeps accepting new connections while existing ones are being handled."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l269-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": {
+        "tr": "Bir sunucu uygulamasinda gelen TCP baglantilarini dinleyip kabul etmek icin hangi sinifi kullanirsin?",
+        "en": "Which class do you use in a server to listen for and accept incoming TCP connections?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "tr": "Socket",
+            "en": "Socket"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "tr": "ServerSocket",
+            "en": "ServerSocket"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "tr": "DatagramSocket",
+            "en": "DatagramSocket"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "tr": "InetAddress",
+            "en": "InetAddress"
+          }
+        }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": {
+        "tr": "ServerSocket bir portu dinler ve accept() ile gelen her baglanti icin yeni bir Socket dondurur. Socket tek bir baglantinin bir ucudur; DatagramSocket UDP icindir; InetAddress sadece bir IP adresini temsil eder.",
+        "en": "ServerSocket listens on a port and returns a new Socket for each incoming connection via accept(). Socket is one end of a single connection; DatagramSocket is for UDP; InetAddress merely represents an IP address."
+      }
+    },
+    {
+      "id": "l269-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": {
+        "tr": "Bir BufferedReader uzerinde readLine() cagrisi null donduruyor. Bu ne anlama gelir?",
+        "en": "A call to readLine() on a BufferedReader returns null. What does that mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "tr": "Bos bir satir (sadece \\n) okundu",
+            "en": "An empty line (just \\n) was read"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "tr": "Akisin sonuna gelindi; karsi taraf baglantiyi kapatti",
+            "en": "End of stream was reached; the peer closed the connection"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "tr": "Bir zaman asimi olustu",
+            "en": "A timeout occurred"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "tr": "Veri henuz hazir degil, tekrar denemelisin",
+            "en": "Data is not ready yet, you should retry"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "tr": "readLine() akisin sonuna ulasildiginda (peer baglantiyi kapattiginda) null dondurur. Bos bir satir ise \"\" (uzunlugu 0 string) olarak okunur, null degil. Zaman asimi durumunda SocketTimeoutException firlatilir.",
+        "en": "readLine() returns null when the end of the stream is reached (the peer closed the connection). An empty line is read as \"\" (a zero-length string), not null. A timeout instead throws SocketTimeoutException."
+      }
+    },
+    {
+      "id": "l269-predict-uri",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": {
+        "tr": "Bu program ne yazdirir?",
+        "en": "What does this program print?"
+      },
+      "code": "import java.net.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        URI uri = URI.create(\"http://example.com:8080/path?q=1\");\n        System.out.println(uri.getScheme());\n        System.out.println(uri.getHost());\n        System.out.println(uri.getPort());\n        System.out.println(uri.getPath());\n    }\n}\n",
+      "expected": "http\nexample.com\n8080\n/path",
+      "hint": {
+        "tr": "URI bir adresi parcalarina ayirir: scheme, host, port, path. Port acikca verilmis.",
+        "en": "URI splits an address into parts: scheme, host, port, path. The port is given explicitly."
+      },
+      "explanation": {
+        "tr": "URI.create bir URI'yi ayristirir; getScheme http, getHost example.com, getPort 8080 ve getPath /path dondurur. Sorgu kismi (?q=1) path'e dahil degildir.",
+        "en": "URI.create parses a URI; getScheme returns http, getHost example.com, getPort 8080, and getPath /path. The query part (?q=1) is not part of the path."
+      }
+    },
+    {
+      "id": "l269-predict-echo",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": {
+        "tr": "Bir geri-dongu (loopback) yankı sunucusu calistiriliyor. Bu program ne yazdirir?",
+        "en": "A loopback echo server is started. What does this program print?"
+      },
+      "code": "import java.io.*;\nimport java.net.*;\nimport java.nio.charset.StandardCharsets;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        try (ServerSocket server = new ServerSocket(0)) {\n            int port = server.getLocalPort();\n            Thread t = new Thread(() -> {\n                try (Socket s = server.accept()) {\n                    var in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));\n                    var out = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8), true);\n                    out.println(\"ECHO:\" + in.readLine());\n                } catch (IOException e) { throw new RuntimeException(e); }\n            });\n            t.start();\n            try (Socket c = new Socket(\"127.0.0.1\", port)) {\n                var out = new PrintWriter(new OutputStreamWriter(c.getOutputStream(), StandardCharsets.UTF_8), true);\n                var in = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));\n                out.println(\"ping\");\n                System.out.println(in.readLine());\n            }\n            t.join();\n        }\n    }\n}\n",
+      "expected": "ECHO:ping",
+      "hint": {
+        "tr": "Sunucu thread'i istemcinin gonderdigi satiri okur ve onune ECHO: ekleyerek geri yazar.",
+        "en": "The server thread reads the line the client sent and writes it back prefixed with ECHO:."
+      },
+      "explanation": {
+        "tr": "Istemci \"ping\" satirini gonderir (autoFlush=true sayesinde aninda gider). Sunucu thread'i bu satiri okur ve \"ECHO:\" + \"ping\" = \"ECHO:ping\" yazar; istemci bu yaniti okuyup ekrana basar. Port 0 ile OS bos bir port sectigi icin sonuc her zaman aynidir.",
+        "en": "The client sends the line \"ping\" (it goes out immediately thanks to autoFlush=true). The server thread reads it and writes \"ECHO:\" + \"ping\" = \"ECHO:ping\"; the client reads that reply and prints it. Because port 0 lets the OS pick a free port, the result is always the same."
+      }
+    },
+    {
+      "id": "l269-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": {
+        "tr": "Bu istemci kodu sunucuya bir komut gonderip yanit bekliyor ama sonsuza dek kilitleniyor (deadlock). Hatayi duzelten secenek hangisi?",
+        "en": "This client code sends a command and waits for a reply, but it deadlocks forever. Which option fixes the bug?"
+      },
+      "code": "var out = new PrintWriter(socket.getOutputStream());\nvar in = new BufferedReader(\n        new InputStreamReader(socket.getInputStream()));\nout.println(\"GET\");\nString reply = in.readLine();   // sonsuza dek bekler",
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "tr": "var out = new PrintWriter(socket.getOutputStream(), true);",
+            "en": "var out = new PrintWriter(socket.getOutputStream(), true);"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "tr": "String reply = in.read();",
+            "en": "String reply = in.read();"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "tr": "out.write(\"GET\");",
+            "en": "out.write(\"GET\");"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "tr": "in.mark(1000);",
+            "en": "in.mark(1000);"
+          }
+        }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": {
+        "tr": "PrintWriter varsayilan olarak autoFlush yapmaz; \"GET\" tamponda kalir ve sunucuya hic gitmez, bu yuzden readLine() gelmeyecek bir yaniti bekler. Ikinci argumani true vererek (autoFlush) println'in veriyi aninda gondermesini saglariz. read() char (int) okur ve String'e atanamaz; out.write satir sonu eklemez; mark deadlock ile ilgisizdir.",
+        "en": "PrintWriter does not autoflush by default; \"GET\" stays in the buffer and never reaches the server, so readLine() waits for a reply that will never come. Passing true as the second argument (autoFlush) makes println send the data immediately. read() reads a char (int) and cannot be assigned to a String; out.write adds no line terminator; mark is unrelated to the deadlock."
+      }
+    },
+    {
+      "id": "l269-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": {
+        "tr": "Bir TCP istemci-sunucu baglantisinin kurulus adimlarini dogru sıraya koy.",
+        "en": "Put the steps of establishing a TCP client-server connection in the correct order."
+      },
+      "lines": [
+        {
+          "id": "s1",
+          "text": "Server: new ServerSocket(port) — bir portu dinlemeye basla"
+        },
+        {
+          "id": "s2",
+          "text": "Client: new Socket(host, port) — sunucuya baglan"
+        },
+        {
+          "id": "s3",
+          "text": "Server: serverSocket.accept() — baglantiyi kabul et, bir Socket al"
+        },
+        {
+          "id": "s4",
+          "text": "Iki taraf getInputStream/getOutputStream ile bayt alip verir"
+        },
+        {
+          "id": "s5",
+          "text": "Her iki taraf da soketini close() ile kapatir"
+        }
+      ],
+      "correctOrder": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "explanation": {
+        "tr": "Once sunucu portu dinler, sonra istemci baglanir, sunucu accept ile baglantiyi kabul eder, taraflar akislar uzerinden veri degisir ve en sonunda soketler kapatilir.",
+        "en": "First the server listens on the port, then the client connects, the server accepts the connection, the two sides exchange data over streams, and finally the sockets are closed."
+      }
+    },
+    {
+      "id": "l269-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": {
+        "tr": "127.0.0.1:port adresindeki bir sunucuya baglanan echoRoundTrip(port, message) metodunu yaz: mesaji bir satir olarak gonder, sunucudan donen tek satiri oku ve dondur. UTF-8 kodlamasi kullan, PrintWriter'i autoFlush ile kur ve soketi try-with-resources ile kapat.",
+        "en": "Write echoRoundTrip(port, message) that connects to a server at 127.0.0.1:port: send the message as one line, read the single line the server returns, and return it. Use UTF-8 encoding, build the PrintWriter with autoFlush, and close the socket with try-with-resources."
+      },
+      "entryClass": "Solution",
+      "starter": "import java.io.*;\nimport java.net.*;\nimport java.nio.charset.StandardCharsets;\n\npublic class Solution {\n    public static String echoRoundTrip(int port, String message) throws IOException {\n        // TODO: 127.0.0.1:port adresine baglan, message'i bir satir olarak gonder,\n        //       sunucudan donen tek satiri oku ve dondur. try-with-resources kullan.\n        return null;\n    }\n}\n",
+      "solution": "import java.io.*;\nimport java.net.*;\nimport java.nio.charset.StandardCharsets;\n\npublic class Solution {\n    public static String echoRoundTrip(int port, String message) throws IOException {\n        try (Socket socket = new Socket(\"127.0.0.1\", port)) {\n            var out = new PrintWriter(\n                    new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);\n            var in = new BufferedReader(\n                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));\n            out.println(message);\n            return in.readLine();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import java.io.*;\nimport java.net.*;\nimport java.nio.charset.StandardCharsets;\nimport org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n\n    private static Thread startUppercaseServer(ServerSocket server) {\n        Thread t = new Thread(() -> {\n            try (Socket client = server.accept()) {\n                var in = new BufferedReader(\n                        new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));\n                var out = new PrintWriter(\n                        new OutputStreamWriter(client.getOutputStream(), StandardCharsets.UTF_8), true);\n                String line = in.readLine();\n                out.println(line.toUpperCase());\n            } catch (IOException e) {\n                throw new RuntimeException(e);\n            }\n        });\n        t.setDaemon(true);\n        t.start();\n        return t;\n    }\n\n    @Test\n    void echoesUppercasedLine() throws Exception {\n        try (ServerSocket server = new ServerSocket(0)) {\n            Thread t = startUppercaseServer(server);\n            assertEquals(\"HELLO\", Solution.echoRoundTrip(server.getLocalPort(), \"hello\"));\n            t.join(2000);\n        }\n    }\n\n    @Test\n    void worksForAnotherWord() throws Exception {\n        try (ServerSocket server = new ServerSocket(0)) {\n            Thread t = startUppercaseServer(server);\n            assertEquals(\"SOCKETS\", Solution.echoRoundTrip(server.getLocalPort(), \"sockets\"));\n            t.join(2000);\n        }\n    }\n}\n",
+      "hint": {
+        "tr": "new Socket(\"127.0.0.1\", port) ile baglan; cikis icin PrintWriter(new OutputStreamWriter(..., StandardCharsets.UTF_8), true), giris icin BufferedReader(new InputStreamReader(..., StandardCharsets.UTF_8)). out.println(message) sonra return in.readLine().",
+        "en": "Connect with new Socket(\"127.0.0.1\", port); wrap output in PrintWriter(new OutputStreamWriter(..., StandardCharsets.UTF_8), true) and input in BufferedReader(new InputStreamReader(..., StandardCharsets.UTF_8)). Then out.println(message) and return in.readLine()."
+      },
+      "explanation": {
+        "tr": "Soketi try-with-resources icinde acariz, boylece otomatik kapanir. Cikis akisini autoFlush=true olan bir PrintWriter ile sararak println'in veriyi aninda gondermesini garantileriz; aksi halde sunucu satiri hic gormez ve readLine() kilitlenirdi. UTF-8'i acikca vermek kodlama hatalarini onler. in.readLine() sunucunun dondurdugu tek satiri okur.",
+        "en": "We open the socket in try-with-resources so it closes automatically. Wrapping the output in a PrintWriter with autoFlush=true guarantees println sends the data immediately; otherwise the server would never see the line and readLine() would deadlock. Passing UTF-8 explicitly avoids encoding bugs. in.readLine() reads the single line the server returns."
+      }
+    }
+  ]
+}

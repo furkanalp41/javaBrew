@@ -1,0 +1,115 @@
+{
+  "id": 100,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Sınırlı joker karakterlerle (bounded wildcards) esnek API imzaları tasarlamak", "en": "Design flexible API signatures with bounded wildcards" },
+    { "tr": "PECS kuralını (Producer-extends, Consumer-super) uygulamak", "en": "Apply the PECS rule (Producer-extends, Consumer-super)" },
+    { "tr": "Joker karakterleri ne zaman kullanıp ne zaman kullanmayacağına karar vermek", "en": "Decide when to use wildcards and when to avoid them" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Joker Karakterler? Değişmezlik (Invariance)", "en": "Why Wildcards? Invariance" },
+      "body": {
+        "tr": "Generic tipler **değişmezdir (invariant)**: `List<Integer>`, `List<Number>`'ın bir alt tipi **değildir** — `Integer` `Number`'ın alt tipi olsa bile. Bu, generic bir metodun aşırı katı bir imzaya sahip olmasına yol açar.\n\nGüvenli olduğu halde aşağıdaki `pushAll` yalnızca tam olarak `Iterable<E>` kabul eder:\n\n```java\npublic class Stack<E> {\n    public void pushAll(Iterable<E> src) {\n        for (E e : src) push(e);\n    }\n}\n```\n\nElimizde bir `Stack<Number>` ve bir `Iterable<Integer>` varsa, `Integer` bir `Number` olmasına rağmen `pushAll` derlenmez:\n\n```java\nStack<Number> s = new Stack<>();\nIterable<Integer> integers = List.of(1, 2, 3);\ns.pushAll(integers); // DERLENMEZ: Iterable<Integer> != Iterable<Number>\n```\n\nÇözüm, üreten (producer) parametreyi **sınırlı joker karakterle** gevşetmektir: `Iterable<? extends E>`.\n\n> [!note] Joker karakter `?` \"bilinmeyen bir tip\" anlamına gelir. `? extends E`, \"E veya E'nin herhangi bir alt tipi\" demektir; `? super E` ise \"E veya E'nin herhangi bir üst tipi\" demektir.",
+        "en": "Generic types are **invariant**: `List<Integer>` is **not** a subtype of `List<Number>` — even though `Integer` is a subtype of `Number`. This forces generic methods into overly rigid signatures.\n\nThe `pushAll` below is safe, yet it only accepts exactly `Iterable<E>`:\n\n```java\npublic class Stack<E> {\n    public void pushAll(Iterable<E> src) {\n        for (E e : src) push(e);\n    }\n}\n```\n\nGiven a `Stack<Number>` and an `Iterable<Integer>`, `pushAll` won't compile even though every `Integer` is a `Number`:\n\n```java\nStack<Number> s = new Stack<>();\nIterable<Integer> integers = List.of(1, 2, 3);\ns.pushAll(integers); // WON'T COMPILE: Iterable<Integer> != Iterable<Number>\n```\n\nThe fix is to loosen the producer parameter with a **bounded wildcard**: `Iterable<? extends E>`.\n\n> [!note] The wildcard `?` means \"some unknown type\". `? extends E` means \"E or any subtype of E\"; `? super E` means \"E or any supertype of E\"."
+      }
+    },
+    {
+      "heading": { "tr": "PECS: Producer-extends, Consumer-super", "en": "PECS: Producer-extends, Consumer-super" },
+      "body": {
+        "tr": "Hangi joker karakteri seçeceğini hatırlamak için **PECS** kuralını kullan: bir parametre veri **üretiyorsa** (producer) `? extends T`, veri **tüketiyorsa** (consumer) `? super T`.\n\n`pushAll`, `src`'den okur (üretici) → `? extends E`. `popAll` ise sonuçları `dst`'ye yazar (tüketici) → `? super E`:\n\n```java\n// Üretici: src bize E'leri ÜRETİR\npublic void pushAll(Iterable<? extends E> src) {\n    for (E e : src) push(e);\n}\n\n// Tüketici: dst bizden E'leri TÜKETİR\npublic void popAll(Collection<? super E> dst) {\n    while (!isEmpty()) dst.add(pop());\n}\n```\n\nArtık her ikisi de esnektir:\n\n```java\nStack<Number> s = new Stack<>();\ns.pushAll(List.of(1, 2, 3));       // Iterable<Integer> ✔ (producer)\nCollection<Object> objs = new ArrayList<>();\ns.popAll(objs);                    // Collection<Object> ✔ (consumer)\n```\n\nJDK'nin kendisi PECS ile doludur. Örneğin `Collections.copy`:\n\n```java\npublic static <T> void copy(List<? super T> dest, List<? extends T> src)\n```\n\n`src` üretir (`extends`), `dest` tüketir (`super`).\n\n> [!ej 31] Esnekliği en üst düzeye çıkarmak için girdi parametrelerinde sınırlı joker karakterler kullan. PECS'i ezberle: producer ise `extends`, consumer ise `super`. Bir parametre hem üretiyor hem tüketiyorsa joker karakter işe yaramaz; tam tip eşleşmesi gerekir.\n\n> [!warn] `? super` ile tanımlanmış bir koleksiyondan eleman okuduğunda, geri alabileceğin tek garanti tip `Object`'tir — çünkü gerçek tip parametresinin E'nin hangi üst tipi olduğu bilinmez.",
+        "en": "To remember which wildcard to pick, use the **PECS** rule: if a parameter **produces** data (is a producer) use `? extends T`; if it **consumes** data (is a consumer) use `? super T`.\n\n`pushAll` reads from `src` (a producer) → `? extends E`. `popAll` writes results into `dst` (a consumer) → `? super E`:\n\n```java\n// Producer: src PRODUCES E's for us\npublic void pushAll(Iterable<? extends E> src) {\n    for (E e : src) push(e);\n}\n\n// Consumer: dst CONSUMES E's from us\npublic void popAll(Collection<? super E> dst) {\n    while (!isEmpty()) dst.add(pop());\n}\n```\n\nNow both are flexible:\n\n```java\nStack<Number> s = new Stack<>();\ns.pushAll(List.of(1, 2, 3));       // Iterable<Integer> ✔ (producer)\nCollection<Object> objs = new ArrayList<>();\ns.popAll(objs);                    // Collection<Object> ✔ (consumer)\n```\n\nThe JDK itself is full of PECS. For example `Collections.copy`:\n\n```java\npublic static <T> void copy(List<? super T> dest, List<? extends T> src)\n```\n\n`src` produces (`extends`), `dest` consumes (`super`).\n\n> [!ej 31] Use bounded wildcards on input parameters to maximize flexibility. Memorize PECS: producer-extends, consumer-super. If a parameter is both a producer and a consumer, a wildcard won't help — you need an exact type match.\n\n> [!warn] When you read an element out of a `? super`-typed collection, the only type you are guaranteed to get back is `Object` — because the actual type argument could be any supertype of E."
+      }
+    },
+    {
+      "heading": { "tr": "Pratik Kurallar: Dönüş Tipleri ve Yardımcılar", "en": "Practical Rules: Return Types and Helpers" },
+      "body": {
+        "tr": "Bazı uygulama kuralları, joker karakterleri günlük API tasarımında doğru kullanmana yardımcı olur:\n\n- **Dönüş tiplerinde joker karakter kullanma.** Esneklik sağlamak yerine, sınıfını kullananları kendi kodlarında joker karakter kullanmaya zorlar. Joker karakterler girdiler içindir.\n- **Karşılaştırıcılar (Comparator) ve karşılaştırılabilirler (Comparable) tüketicidir.** `Comparable<? super T>` ve `Comparator<? super T>` neredeyse her zaman doğru imzadır.\n- **Tip parametresi metotta yalnızca bir kez geçiyorsa**, onu açıkça bir joker karakterle değiştir. Örneğin `static void swap(List<?> list, int i, int j)`.\n- **Tüketici hem üretiyor hem tüketiyorsa**, joker karakter çalışmaz — gerçek tipi gizlemek için bir özel **yardımcı (helper)** metot kullan:\n\n```java\npublic static void swap(List<?> list, int i, int j) {\n    swapHelper(list, i, j);\n}\n\n// list.set(i, ...) hem okur hem yazar; joker karakter yetmez,\n// bu yüzden gerçek tipi yakalayan generic bir yardımcı kullanırız.\nprivate static <E> void swapHelper(List<E> list, int i, int j) {\n    list.set(i, list.set(j, list.get(i)));\n}\n```\n\nGenel kuralı şöyle özetleyebilirsin:\n\n| Parametrenin rolü | Joker karakter |\n|---|---|\n| Yalnızca üretir (okunur) | `? extends T` |\n| Yalnızca tüketir (yazılır) | `? super T` |\n| Hem üretir hem tüketir | joker karakter yok (tam tip `T`) |\n| Dönüş tipi | joker karakter yok |\n\n> [!tip] `Comparable<T>` her zaman bir tüketicidir, bu yüzden `Comparable<? super T>` tercih edilir. Bu sayede örneğin `T`, `Comparable<S>` uygulayan bir üst sınıftan miras alan bir alt tip olduğunda bile metodun çalışır.",
+        "en": "A few implementation rules help you apply wildcards correctly in everyday API design:\n\n- **Do not use wildcards in return types.** Instead of giving flexibility, it forces callers to use wildcards in their own code. Wildcards are for inputs.\n- **Comparators and Comparables are consumers.** `Comparable<? super T>` and `Comparator<? super T>` are almost always the right signature.\n- **If a type parameter appears only once in a method**, replace it with an explicit wildcard. For example `static void swap(List<?> list, int i, int j)`.\n- **If a parameter both produces and consumes**, a wildcard won't work — use a private **helper** method to capture the real type:\n\n```java\npublic static void swap(List<?> list, int i, int j) {\n    swapHelper(list, i, j);\n}\n\n// list.set(i, ...) both reads and writes; a wildcard isn't enough,\n// so we use a generic helper that captures the actual type.\nprivate static <E> void swapHelper(List<E> list, int i, int j) {\n    list.set(i, list.set(j, list.get(i)));\n}\n```\n\nYou can summarize the general rule like this:\n\n| Role of the parameter | Wildcard |\n|---|---|\n| Only produces (is read) | `? extends T` |\n| Only consumes (is written) | `? super T` |\n| Both produces and consumes | no wildcard (exact type `T`) |\n| Return type | no wildcard |\n\n> [!tip] `Comparable<T>` is always a consumer, so prefer `Comparable<? super T>`. This makes the method work even when, say, `T` is a subtype that inherits `Comparable<S>` from a supertype."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l100-mcq-pecs",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "PECS kuralına göre, bir parametre yalnızca veri ÜRETİYORSA (kendisinden okuyoruz) hangi joker karakteri kullanmalısın?", "en": "By the PECS rule, if a parameter only PRODUCES data (we read from it), which wildcard should you use?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "? super T", "en": "? super T" } },
+        { "id": "b", "text": { "tr": "? extends T", "en": "? extends T" } },
+        { "id": "c", "text": { "tr": "joker karakter yok, sadece T", "en": "no wildcard, just T" } },
+        { "id": "d", "text": { "tr": "?", "en": "?" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Producer-Extends: bir parametre veri üretiyorsa (kendisinden okuyorsak) `? extends T` kullanırız. Tüketici olsaydı `? super T` olurdu.", "en": "Producer-Extends: if a parameter produces data (we read from it), use `? extends T`. A consumer would use `? super T`." }
+    },
+    {
+      "id": "l100-mcq-return",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir public metodun DÖNÜŞ tipinde sınırlı joker karakter (örn. `List<? extends Number>`) kullanmak neden önerilmez?", "en": "Why is using a bounded wildcard in a public method's RETURN type discouraged (e.g. `List<? extends Number>`)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Derleme hatasına yol açar", "en": "It causes a compile error" } },
+        { "id": "b", "text": { "tr": "Metodu kullananları kendi kodlarında da joker karakter kullanmaya zorlar", "en": "It forces callers to use wildcards in their own code too" } },
+        { "id": "c", "text": { "tr": "Çalışma zamanında daha yavaştır", "en": "It is slower at runtime" } },
+        { "id": "d", "text": { "tr": "Generics ile birlikte kullanılamaz", "en": "It cannot be combined with generics" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Joker karakterler girdi parametreleri içindir. Dönüş tipinde joker karakter, esneklik sağlamak yerine çağıranların değişkenlerinde de joker karakter taşımasına neden olur. Doğru kullanılan joker karakterler kullanıcı için neredeyse görünmez olmalıdır.", "en": "Wildcards are for input parameters. A wildcard return type, rather than giving flexibility, leaks the wildcard into callers' variables. Properly used wildcards should be nearly invisible to users." }
+    },
+    {
+      "id": "l100-predict-pushall",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? `addAll` PECS'in producer tarafını kullanır.", "en": "What does this program print? `addAll` uses the producer side of PECS." },
+      "code": "import java.util.*;\n\npublic class Main {\n    static double sum(Collection<? extends Number> nums) {\n        double total = 0;\n        for (Number n : nums) total += n.doubleValue();\n        return total;\n    }\n\n    public static void main(String[] args) {\n        List<Integer> ints = List.of(1, 2, 3);\n        List<Double> dbls = List.of(0.5, 1.5);\n        System.out.println(sum(ints));\n        System.out.println(sum(dbls));\n    }\n}\n",
+      "expected": "6.0\n2.0",
+      "hint": { "tr": "`? extends Number` hem `List<Integer>` hem de `List<Double>` kabul eder. doubleValue() sonuçları double olarak toplanır.", "en": "`? extends Number` accepts both `List<Integer>` and `List<Double>`. The doubleValue() results are summed as double." },
+      "explanation": { "tr": "`Collection<? extends Number>` bir üreticidir, bu yüzden `List<Integer>` (1+2+3=6.0) ve `List<Double>` (0.5+1.5=2.0) gibi Number alt tiplerinin listelerini kabul eder. Toplamlar double olduğundan çıktı `6.0` ve `2.0` olur.", "en": "`Collection<? extends Number>` is a producer, so it accepts lists of any Number subtype: `List<Integer>` (1+2+3=6.0) and `List<Double>` (0.5+1.5=2.0). The totals are doubles, so the output is `6.0` and `2.0`." }
+    },
+    {
+      "id": "l100-fix-popall",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "`popAll` sonuçları `dst`'ye YAZAR (tüketici). Bu imza `Stack<Number>` için `Collection<Object>` kabul etmiyor. İmzayı PECS'e uygun olacak şekilde düzelt.", "en": "`popAll` WRITES results into `dst` (a consumer). This signature won't accept a `Collection<Object>` for a `Stack<Number>`. Fix the signature to follow PECS." },
+      "code": "public void popAll(Collection<E> dst) {\n    while (!isEmpty()) dst.add(pop());\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "public void popAll(Collection<? extends E> dst) {\n    while (!isEmpty()) dst.add(pop());\n}", "en": "public void popAll(Collection<? extends E> dst) {\n    while (!isEmpty()) dst.add(pop());\n}" } },
+        { "id": "b", "text": { "tr": "public void popAll(Collection<? super E> dst) {\n    while (!isEmpty()) dst.add(pop());\n}", "en": "public void popAll(Collection<? super E> dst) {\n    while (!isEmpty()) dst.add(pop());\n}" } },
+        { "id": "c", "text": { "tr": "public void popAll(Collection<?> dst) {\n    while (!isEmpty()) dst.add(pop());\n}", "en": "public void popAll(Collection<?> dst) {\n    while (!isEmpty()) dst.add(pop());\n}" } },
+        { "id": "d", "text": { "tr": "public void popAll(Collection<E super ?> dst) {\n    while (!isEmpty()) dst.add(pop());\n}", "en": "public void popAll(Collection<E super ?> dst) {\n    while (!isEmpty()) dst.add(pop());\n}" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`dst` bir tüketicidir (ona E ekliyoruz), bu yüzden Consumer-Super kuralı gereği `Collection<? super E>` doğru imzadır. Bu sayede `Stack<Number>`'ın elemanları bir `Collection<Object>`'e dökülebilir. `? extends E` üretici içindir ve `add` etmemize izin vermez; `Collection<?>` de `add(pop())`'a izin vermez; `E super ?` ise geçersiz sözdizimidir.", "en": "`dst` is a consumer (we add E's to it), so by Consumer-Super the correct signature is `Collection<? super E>`. This lets the elements of a `Stack<Number>` be poured into a `Collection<Object>`. `? extends E` is for producers and forbids `add`; `Collection<?>` also forbids `add(pop())`; and `E super ?` is invalid syntax." }
+    },
+    {
+      "id": "l100-fill-copy",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "JDK'nin `Collections.copy` imzasını PECS'e göre tamamla: `src` üretir, `dest` tüketir.", "en": "Complete the JDK signature of `Collections.copy` per PECS: `src` produces, `dest` consumes." },
+      "code": "public static <T> void copy(List<? {{0}} T> dest, List<? {{1}} T> src)",
+      "blanks": [
+        { "accepted": ["super"], "width": 7 },
+        { "accepted": ["extends"], "width": 8 }
+      ],
+      "hint": { "tr": "dest, kopyalanan elemanları TÜKETİR (consumer-super). src, elemanları ÜRETİR (producer-extends).", "en": "dest CONSUMES the copied elements (consumer-super). src PRODUCES the elements (producer-extends)." },
+      "explanation": { "tr": "`dest` tüketicidir → `? super T`; `src` üreticidir → `? extends T`. Gerçek imza tam olarak budur: `copy(List<? super T> dest, List<? extends T> src)`.", "en": "`dest` is a consumer → `? super T`; `src` is a producer → `? extends T`. That is exactly the real signature: `copy(List<? super T> dest, List<? extends T> src)`." }
+    },
+    {
+      "id": "l100-code-maxin",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Esnek bir `max` metodu yaz. İmzası, üretici bir koleksiyon (`? extends T`) ve Comparable bir sınır (`Comparable<? super T>`) kullanmalıdır. Koleksiyondaki en büyük elemanı döndür.", "en": "Write a flexible `max` method. Its signature must use a producer collection (`? extends T`) and a Comparable bound (`Comparable<? super T>`). Return the greatest element of the collection." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    // PECS: c bir üreticidir; T, Comparable<? super T> uygulamalıdır.\n    public static <T extends Comparable<? super T>> T max(Collection<? extends T> c) {\n        // TODO: c'deki en büyük elemanı döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static <T extends Comparable<? super T>> T max(Collection<? extends T> c) {\n        Iterator<? extends T> it = c.iterator();\n        T result = it.next();\n        while (it.hasNext()) {\n            T next = it.next();\n            if (next.compareTo(result) > 0) {\n                result = next;\n            }\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void maxOfIntegers() {\n        assertEquals(Integer.valueOf(9), Solution.max(List.of(3, 9, 1, 7, 2)));\n    }\n\n    @Test\n    void maxOfStrings() {\n        assertEquals(\"pear\", Solution.max(List.of(\"apple\", \"pear\", \"kiwi\")));\n    }\n\n    @Test\n    void singleElement() {\n        assertEquals(Integer.valueOf(42), Solution.max(List.of(42)));\n    }\n}\n",
+      "hint": { "tr": "Bir iterator al, ilk elemanı sonuç olarak başlat, kalanları compareTo ile karşılaştırarak daha büyüklerini sonuca ata.", "en": "Get an iterator, seed the result with the first element, then compareTo the rest and keep the larger ones." },
+      "explanation": { "tr": "`Collection<? extends T>` üretici taraftır (yalnızca okuruz), `Comparable<? super T>` ise T'nin kendisini veya bir üst tipini karşılaştırmasına izin verir. İlk elemanı başlangıç değeri yapıp `compareTo > 0` olanları sonuca atayarak en büyüğü buluruz. Bu, `Collections.max`'in gerçek imzasının basitleştirilmiş halidir.", "en": "`Collection<? extends T>` is the producer side (we only read), and `Comparable<? super T>` lets T compare itself against itself or a supertype. We seed with the first element and keep any element where `compareTo > 0`, finding the max. This mirrors the real signature of `Collections.max`." }
+    }
+  ]
+}

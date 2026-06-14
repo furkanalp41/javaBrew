@@ -1,0 +1,116 @@
+{
+  "id": 73,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Generic bir metot yazmayı ve tip parametresini metoda nasıl bildireceğini öğrenmek", "en": "Learn to write a generic method and where to declare its type parameter" },
+    { "tr": "Tip çıkarımı (type inference) sayesinde tip argümanlarını çoğu zaman yazmadan çağrı yapmak", "en": "Call generic methods without writing type arguments thanks to type inference" },
+    { "tr": "Generic tekil (singleton) fabrikaları ve özyinelemeli tip sınırlarını (recursive type bounds) tanımak", "en": "Recognize generic singleton factories and recursive type bounds" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Generic Metot Nedir?", "en": "What Is a Generic Method?" },
+      "body": {
+        "tr": "Bir önceki seviyede **generic sınıflar** (örneğin `Box<T>`) yazdık; tip parametresi tüm sınıf için tanımlıydı. Ama bazen tek bir **metodun** kendi tip parametresine ihtiyacı olur — sınıfın generic olması gerekmez. İşte buna **generic metot** denir.\n\nKural basittir: tip parametresini, metodun **dönüş tipinden hemen önce**, köşeli parantez içinde bildirirsin.\n\n```java\n// <E> dönüş tipinden ÖNCE gelir\nstatic <E> List<E> singletonList(E element) {\n    List<E> list = new ArrayList<>();\n    list.add(element);\n    return list;\n}\n```\n\nBuradaki `<E>`, derleyiciye \"bu metot `E` adında bir tip parametresi tanımlar\" der. `E` hem parametrede (`E element`) hem de dönüş tipinde (`List<E>`) kullanılabilir; böylece girdi ve çıktı tipleri birbirine bağlanır.\n\n> [!tip] Statik yardımcı (utility) metotlar generic metotların en yaygın yeridir. `Collections.sort`, `Arrays.asList`, `List.of` hepsi generic metottur.\n\n> [!ej 30] Generic metotları tercih et. Tıpkı sınıflar gibi metotlar da generic olabilir. Ham (raw) tiplerle çalışan, `Object` alıp `Object` döndüren bir metot yerine, tip parametresi kullanan generic bir metot yaz; bu hem tip güvenliği sağlar hem de çağıran tarafın cast yapmasını gereksiz kılar.",
+        "en": "In the previous level we wrote **generic classes** (e.g. `Box<T>`), where the type parameter belonged to the whole class. But sometimes a single **method** needs its own type parameter — the class need not be generic at all. That is a **generic method**.\n\nThe rule is simple: you declare the type parameter, inside angle brackets, **right before the method's return type**.\n\n```java\n// <E> comes BEFORE the return type\nstatic <E> List<E> singletonList(E element) {\n    List<E> list = new ArrayList<>();\n    list.add(element);\n    return list;\n}\n```\n\nHere `<E>` tells the compiler \"this method introduces a type parameter named `E`\". `E` can then appear in the parameters (`E element`) and in the return type (`List<E>`), tying the input and output types together.\n\n> [!tip] Static utility methods are the most common home for generic methods. `Collections.sort`, `Arrays.asList`, and `List.of` are all generic methods.\n\n> [!ej 30] Favor generic methods. Just like classes, methods can be generic. Instead of a method that operates on raw types — taking `Object` and returning `Object` — write a generic method with a type parameter; this gives type safety and frees callers from having to cast the result."
+      }
+    },
+    {
+      "heading": { "tr": "Tip Çıkarımı: Tip Argümanını Yazmana Gerek Yok", "en": "Type Inference: You Rarely Write the Type Argument" },
+      "body": {
+        "tr": "Generic metodu çağırırken çoğu zaman tip argümanını **belirtmen gerekmez**; derleyici bunu argümanlardan çıkarır. Buna **tip çıkarımı (type inference)** denir.\n\n```java\nstatic <E> Set<E> union(Set<E> a, Set<E> b) {\n    Set<E> result = new HashSet<>(a);\n    result.addAll(b);\n    return result;\n}\n\nSet<String> names = union(Set.of(\"a\"), Set.of(\"b\")); // E = String, çıkarıldı\n```\n\nDerleyici argümanların tipine bakarak `E`'nin `String` olduğunu anlar. Yine de nadiren — örneğin çıkarım belirsiz kaldığında — tip argümanını açıkça verebilirsin. Buna **açık tip tanığı (explicit type witness)** denir ve nokta ile metot adı arasına yazılır:\n\n```java\nList<String> empty = Collections.<String>emptyList();\n```\n\n> [!warn] Ham (raw) tipler çıkarımı bozar. `union(rawSetA, rawSetB)` yazarsan `E` `Object`'e düşer ve derleyici tip güvenliği uyarısı verir. Her zaman parametreli tiplerle çağır.\n\nGeneric metotlar **sınırlı (bounded)** da olabilir. Aşağıdaki `max` metodu, elemanların karşılaştırılabilir olmasını şart koşar:\n\n```java\nstatic <E extends Comparable<E>> E max(List<E> list) {\n    E best = list.get(0);\n    for (E e : list)\n        if (e.compareTo(best) > 0) best = e;\n    return best;\n}\n```\n\n`<E extends Comparable<E>>` der ki: \"`E`, kendisiyle karşılaştırılabilen bir tip olmalı\". Bu, `compareTo` çağrısını derleme anında güvenli kılar.",
+        "en": "When calling a generic method you usually **do not need to specify** the type argument; the compiler infers it from the arguments. This is **type inference**.\n\n```java\nstatic <E> Set<E> union(Set<E> a, Set<E> b) {\n    Set<E> result = new HashSet<>(a);\n    result.addAll(b);\n    return result;\n}\n\nSet<String> names = union(Set.of(\"a\"), Set.of(\"b\")); // E = String, inferred\n```\n\nThe compiler looks at the argument types and figures out that `E` is `String`. Rarely — for instance when inference is ambiguous — you can supply the type argument explicitly. This is called an **explicit type witness**, written between the dot and the method name:\n\n```java\nList<String> empty = Collections.<String>emptyList();\n```\n\n> [!warn] Raw types break inference. If you write `union(rawSetA, rawSetB)`, `E` collapses to `Object` and the compiler issues an unchecked warning. Always call with parameterized types.\n\nGeneric methods can also be **bounded**. The `max` method below requires its elements to be comparable:\n\n```java\nstatic <E extends Comparable<E>> E max(List<E> list) {\n    E best = list.get(0);\n    for (E e : list)\n        if (e.compareTo(best) > 0) best = e;\n    return best;\n}\n```\n\n`<E extends Comparable<E>>` says: \"`E` must be a type comparable to itself\". That makes the `compareTo` call safe at compile time."
+      }
+    },
+    {
+      "heading": { "tr": "İleri Desenler: Generic Singleton Fabrika & Özyinelemeli Sınır", "en": "Advanced Patterns: Generic Singleton Factory & Recursive Bound" },
+      "body": {
+        "tr": "Bazı nesneler **durumsuzdur (stateless)** ve istenen her tip için aynı tekil örnek kullanılabilir. Tip silme (type erasure) sayesinde tek bir nesneyi farklı tiplere uyarlayabilirsin; buna **generic singleton fabrika** deseni denir. Standart kütüphanedeki `Collections.emptyList()` ve `Function.identity()` bunun örnekleridir.\n\n```java\nprivate static final Function<Object, Object> IDENTITY = o -> o;\n\n@SuppressWarnings(\"unchecked\")\nstatic <T> Function<T, T> identityFunction() {\n    return (Function<T, T>) IDENTITY;\n}\n```\n\nFonksiyon girdiyi olduğu gibi döndürdüğünden, `T` ne olursa olsun aynı nesne güvenle yeniden kullanılabilir; bu yüzden denetlenmeyen dönüşüm (`unchecked cast`) güvenlidir ve `@SuppressWarnings(\"unchecked\")` ile bastırılır.\n\nNadir ama güçlü bir desen de **özyinelemeli tip sınırıdır (recursive type bound)**: tip parametresinin sınırı kendisini içerir. En tipik örnek `Comparable` ile sıralanabilir tiplerdir:\n\n```java\nstatic <T extends Comparable<T>> T min(Collection<T> c) {\n    T result = null;\n    for (T e : c)\n        if (result == null || e.compareTo(result) < 0)\n            result = e;\n    return result;\n}\n```\n\nBuradaki `<T extends Comparable<T>>` ifadesinde `T`, tanımının içinde tekrar geçer — işte özyineleme budur. \"Karşılaştırılabilir öğeler\" fikrini neredeyse her durumda bu kalıpla ifade edersin.\n\n> [!note] Generic metot mu, generic sınıf mı? Eğer tip ilişkisi yalnızca bir metodun girdi ve çıktısı arasındaysa, sınıfı generic yapma — sadece o metodu generic yap. Bu, API'ni daha sade tutar.",
+        "en": "Some objects are **stateless** and the same single instance can serve every requested type. Thanks to type erasure you can adapt one object to different types; this is the **generic singleton factory** pattern. `Collections.emptyList()` and `Function.identity()` in the standard library are examples.\n\n```java\nprivate static final Function<Object, Object> IDENTITY = o -> o;\n\n@SuppressWarnings(\"unchecked\")\nstatic <T> Function<T, T> identityFunction() {\n    return (Function<T, T>) IDENTITY;\n}\n```\n\nBecause the function returns its input unchanged, the same object can be reused safely whatever `T` is; that is why the unchecked cast is safe and is suppressed with `@SuppressWarnings(\"unchecked\")`.\n\nA rarer but powerful pattern is the **recursive type bound**: the type parameter's bound mentions the parameter itself. The classic example is sortable types via `Comparable`:\n\n```java\nstatic <T extends Comparable<T>> T min(Collection<T> c) {\n    T result = null;\n    for (T e : c)\n        if (result == null || e.compareTo(result) < 0)\n            result = e;\n    return result;\n}\n```\n\nIn `<T extends Comparable<T>>`, `T` appears again inside its own definition — that is the recursion. You will express the idea of \"comparable elements\" with this idiom almost every time.\n\n> [!note] Generic method or generic class? If the type relationship only exists between one method's inputs and output, do not make the class generic — make just that method generic. It keeps your API simpler."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l73-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Generic bir metotta tip parametresi (`<E>`) nereye yazılır?", "en": "Where is a generic method's type parameter (`<E>`) declared?" },
+      "code": "static ___ List<E> first(List<E> list) { return list.get(0); }",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Metot adından sonra", "en": "After the method name" } },
+        { "id": "b", "text": { "tr": "Dönüş tipinden hemen önce", "en": "Right before the return type" } },
+        { "id": "c", "text": { "tr": "Parametre listesinin içinde", "en": "Inside the parameter list" } },
+        { "id": "d", "text": { "tr": "Sınıf adının yanında", "en": "Next to the class name" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Generic metotlarda tip parametresi listesi (`<E>`), erişim/`static` belirteçlerinden sonra ama dönüş tipinden hemen önce gelir: `static <E> List<E> first(...)`.", "en": "In generic methods the type parameter list (`<E>`) comes after the access/`static` modifiers but immediately before the return type: `static <E> List<E> first(...)`." }
+    },
+    {
+      "id": "l73-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    static <E> List<E> pair(E a, E b) {\n        List<E> list = new ArrayList<>();\n        list.add(a);\n        list.add(b);\n        return list;\n    }\n\n    public static void main(String[] args) {\n        List<String> words = pair(\"hi\", \"there\");\n        List<Integer> nums = pair(3, 4);\n        System.out.println(words.size() + \" \" + words.get(0));\n        System.out.println(nums.get(0) + nums.get(1));\n    }\n}\n",
+      "expected": "2 hi\n7",
+      "hint": { "tr": "İlk satır liste boyutu ve ilk elemanı; ikinci satır iki int'in toplamı.", "en": "First line is the list size and first element; second line is the sum of two ints." },
+      "explanation": { "tr": "`pair` generic bir metottur: ilk çağrıda `E = String`, ikincide `E = Integer` olarak çıkarılır. `words.size()` 2, `words.get(0)` \"hi\"; `nums.get(0) + nums.get(1)` ise 3 + 4 = 7 verir (Integer'lar int'e açılıp toplanır).", "en": "`pair` is a generic method: `E` is inferred as `String` in the first call and `Integer` in the second. `words.size()` is 2, `words.get(0)` is \"hi\"; `nums.get(0) + nums.get(1)` is 3 + 4 = 7 (the Integers unbox to int and add)." }
+    },
+    {
+      "id": "l73-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Karşılaştırılabilir öğelerin en büyüğünü döndüren generic metodun imzasını tamamla.", "en": "Complete the signature of a generic method that returns the largest of comparable elements." },
+      "code": "static {{0}} E max(List<E> list) {\n    E best = list.get(0);\n    for (E e : list)\n        if (e.compareTo(best) {{1}} 0) best = e;\n    return best;\n}",
+      "blanks": [
+        { "accepted": ["<E extends Comparable<E>>"], "width": 26 },
+        { "accepted": [">"], "width": 3 }
+      ],
+      "hint": { "tr": "İlk boşluk özyinelemeli sınırlı tip parametresi; ikinci boşluk \"daha büyük\" demek için bir karşılaştırma operatörü.", "en": "The first blank is a recursive bounded type parameter; the second is a comparison operator meaning \"greater\"." },
+      "explanation": { "tr": "`<E extends Comparable<E>>` özyinelemeli tip sınırıdır ve `compareTo` çağrısını güvenli kılar. `compareTo` pozitif dönerse `e`, `best`'ten büyüktür, bu yüzden `> 0` kullanılır.", "en": "`<E extends Comparable<E>>` is a recursive type bound that makes the `compareTo` call safe. `compareTo` returns positive when `e` is greater than `best`, so we use `> 0`." }
+    },
+    {
+      "id": "l73-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu metot derlenmiyor: `E` bilinmeyen bir sembol olarak hata veriyor. Doğru düzeltme hangisi?", "en": "This method does not compile: `E` is reported as an unknown symbol. Which fix is correct?" },
+      "code": "static List<E> wrap(E value) {\n    return List.of(value);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static <E> List<E> wrap(E value) {", "en": "static <E> List<E> wrap(E value) {" } },
+        { "id": "b", "text": { "tr": "static List<E> <E> wrap(E value) {", "en": "static List<E> <E> wrap(E value) {" } },
+        { "id": "c", "text": { "tr": "static List wrap<E>(E value) {", "en": "static List wrap<E>(E value) {" } },
+        { "id": "d", "text": { "tr": "static List<E> wrap(Object value) {", "en": "static List<E> wrap(Object value) {" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`E` kullanılmadan önce bildirilmeli. Generic metotlarda tip parametresi listesi `static` ile dönüş tipi arasına yazılır: `static <E> List<E> wrap(E value)`. Diğer seçenekler geçerli Java sözdizimi değildir veya `E`'yi hâlâ tanımlamaz.", "en": "`E` must be declared before it is used. In a generic method the type parameter list goes between `static` and the return type: `static <E> List<E> wrap(E value)`. The other options are not valid Java syntax or still leave `E` undeclared." }
+    },
+    {
+      "id": "l73-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir generic `swap` metodunun satırlarını doğru sıraya koy (dizinin iki elemanını yer değiştirir).", "en": "Order the lines of a generic `swap` method (it exchanges two array elements)." },
+      "lines": [
+        { "id": "h", "text": "static <T> void swap(T[] arr, int i, int j) {" },
+        { "id": "t", "text": "    T temp = arr[i];" },
+        { "id": "a", "text": "    arr[i] = arr[j];" },
+        { "id": "b", "text": "    arr[j] = temp;" },
+        { "id": "c", "text": "}" }
+      ],
+      "correctOrder": ["h", "t", "a", "b", "c"],
+      "explanation": { "tr": "Önce imza (`<T>` dönüş tipinden önce), sonra klasik üç adımlı takas: `temp`'e kaydet, `arr[i]`'ye `arr[j]`'yi koy, `arr[j]`'ye `temp`'i koy; en sonda kapanış parantezi.", "en": "First the signature (`<T>` before the return type), then the classic three-step swap: save into `temp`, copy `arr[j]` into `arr[i]`, put `temp` into `arr[j]`; finally the closing brace." }
+    },
+    {
+      "id": "l73-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "İki `Set`'in birleşimini (union) döndüren generic bir metot yaz. Sınıf generic olmamalı; yalnızca metot generic olmalı.", "en": "Write a generic method that returns the union of two `Set`s. The class must not be generic; only the method should be." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    // TODO: make this a generic method <E> returning the union of a and b\n    static Set union(Set a, Set b) {\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    static <E> Set<E> union(Set<E> a, Set<E> b) {\n        Set<E> result = new HashSet<>(a);\n        result.addAll(b);\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.*;\n\nclass SolutionTest {\n    @Test\n    void unionsTwoSets() {\n        Set<String> a = new HashSet<>(Arrays.asList(\"x\", \"y\"));\n        Set<String> b = new HashSet<>(Arrays.asList(\"y\", \"z\"));\n        Set<String> u = Solution.union(a, b);\n        assertEquals(new HashSet<>(Arrays.asList(\"x\", \"y\", \"z\")), u);\n    }\n\n    @Test\n    void doesNotMutateInputs() {\n        Set<Integer> a = new HashSet<>(Arrays.asList(1, 2));\n        Set<Integer> b = new HashSet<>(Arrays.asList(3));\n        Set<Integer> u = Solution.union(a, b);\n        assertEquals(new HashSet<>(Arrays.asList(1, 2, 3)), u);\n        assertEquals(new HashSet<>(Arrays.asList(1, 2)), a);\n        assertEquals(new HashSet<>(Arrays.asList(3)), b);\n    }\n}\n",
+      "hint": { "tr": "Tip parametresini `static` ile dönüş tipi arasına yaz: `static <E> Set<E> union(Set<E> a, Set<E> b)`. Sonucu `a`'nın kopyasıyla başlat ve `b`'yi ekle.", "en": "Declare the type parameter between `static` and the return type: `static <E> Set<E> union(Set<E> a, Set<E> b)`. Start the result as a copy of `a` and add all of `b`." },
+      "explanation": { "tr": "Tip parametresi `<E>`'yi dönüş tipinden önce bildirip parametre ve dönüş tiplerinde kullanırsın. Girdileri değiştirmemek için yeni bir `HashSet`'i `a`'nın kopyasıyla oluşturup `b`'nin elemanlarını `addAll` ile ekleriz.", "en": "You declare the type parameter `<E>` before the return type and use it in the parameters and the return type. To avoid mutating the inputs, build a new `HashSet` from a copy of `a` and add all of `b` with `addAll`." }
+    }
+  ]
+}

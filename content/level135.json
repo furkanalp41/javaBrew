@@ -1,0 +1,110 @@
+{
+  "id": 135,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Akış terminal işlemlerinin neden Optional döndürdüğünü açıklamak", "en": "Explain why stream terminal operations return Optional" },
+    { "tr": "findFirst, findAny, min, max ve tek argümanlı reduce'u doğru kullanmak", "en": "Use findFirst, findAny, min, max and the one-arg reduce correctly" },
+    { "tr": "Boş sonuçları get() yerine orElse/orElseGet/orElseThrow ile ele almak", "en": "Handle empty results with orElse/orElseGet/orElseThrow instead of get()" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Akışlar Neden Optional Döndürür?", "en": "Why Do Streams Return Optional?" },
+      "body": {
+        "tr": "Bir akış (stream) boş olabilir. `findFirst()` ile ilk elemanı istediğinde ya da `max()` ile en büyüğünü aradığında, akışta hiç eleman yoksa **dönecek bir değer yoktur**. Java burada `null` döndürmek yerine **`Optional<T>`** döndürür: ya bir değer içerir ya da boştur. Böylece çağıran tarafı \"sonuç olmayabilir\" gerçeğini göz ardı edemez.\n\nOptional döndüren başlıca terminal işlemleri:\n\n| İşlem | Döndürür | Anlamı |\n|---|---|---|\n| `findFirst()` | `Optional<T>` | Karşılaşma sırasındaki ilk eleman |\n| `findAny()` | `Optional<T>` | Herhangi bir eleman (paralelde daha hızlı) |\n| `min(cmp)` | `Optional<T>` | Comparator'a göre en küçük |\n| `max(cmp)` | `Optional<T>` | Comparator'a göre en büyük |\n| `reduce(acc)` | `Optional<T>` | Kimlik değeri olmayan katlama |\n\n```java\nList<String> names = List.of(\"Ada\", \"Bora\", \"Cem\");\nOptional<String> first = names.stream()\n    .filter(n -> n.length() > 3)\n    .findFirst();        // Optional[Bora]\n\nOptional<String> none = names.stream()\n    .filter(n -> n.length() > 9)\n    .findFirst();        // Optional.empty\n```\n\n> [!note] `IntStream`/`LongStream`/`DoubleStream` ilkel akışlarında karşılığı `OptionalInt`, `OptionalLong`, `OptionalDouble`'dır; bunlar değeri kutulamaz ama aynı boş/dolu mantığını taşır.",
+        "en": "A stream may be empty. When you ask for the first element with `findFirst()`, or the largest with `max()`, and the stream has no elements, there is simply **no value to return**. Instead of returning `null`, Java returns an **`Optional<T>`**: it either holds a value or is empty. This way the caller cannot ignore the fact that \"there might be no result.\"\n\nThe main terminal operations that return Optional:\n\n| Operation | Returns | Meaning |\n|---|---|---|\n| `findFirst()` | `Optional<T>` | The first element in encounter order |\n| `findAny()` | `Optional<T>` | Any element (faster in parallel) |\n| `min(cmp)` | `Optional<T>` | The smallest by the comparator |\n| `max(cmp)` | `Optional<T>` | The largest by the comparator |\n| `reduce(acc)` | `Optional<T>` | A fold without an identity value |\n\n```java\nList<String> names = List.of(\"Ada\", \"Bora\", \"Cem\");\nOptional<String> first = names.stream()\n    .filter(n -> n.length() > 3)\n    .findFirst();        // Optional[Bora]\n\nOptional<String> none = names.stream()\n    .filter(n -> n.length() > 9)\n    .findFirst();        // Optional.empty\n```\n\n> [!note] On the primitive streams `IntStream`/`LongStream`/`DoubleStream` the counterparts are `OptionalInt`, `OptionalLong`, `OptionalDouble`; these avoid boxing the value but carry the same empty/present logic."
+      }
+    },
+    {
+      "heading": { "tr": "reduce ve Optional", "en": "reduce and Optional" },
+      "body": {
+        "tr": "`reduce` bir akışı tek bir değere katlar. İki ana biçimi vardır ve **dönüş tipi** kimlik (identity) değeri verip vermediğine bağlıdır:\n\n```java\n// Tek argümanlı: kimlik değeri YOK → Optional<T>\nOptional<Integer> sum = Stream.of(1, 2, 3, 4)\n    .reduce((a, b) -> a + b);   // Optional[10]\n\nOptional<Integer> empty = Stream.<Integer>of()\n    .reduce((a, b) -> a + b);   // Optional.empty\n\n// İki argümanlı: kimlik değeri VAR → T (asla Optional değil)\nint total = Stream.of(1, 2, 3, 4)\n    .reduce(0, (a, b) -> a + b); // 10\n\nint zero = Stream.<Integer>of()\n    .reduce(0, (a, b) -> a + b); // 0  (boş akışta kimlik değeri döner)\n```\n\nMantık şu: kimlik değeri yoksa, boş akış için anlamlı bir başlangıç da yoktur; bu yüzden sonuç `Optional.empty()` olur. Kimlik değeri verirsen, boş akış o değeri döndürür ve Optional'a gerek kalmaz.\n\n> [!tip] \"Toplam/çarpım gibi doğal bir başlangıç değeri var mı?\" diye sor. Varsa iki argümanlı `reduce` (veya `sum()`) daha temizdir; yoksa tek argümanlı reduce'un Optional'ı boşluğu dürüstçe ifade eder.",
+        "en": "`reduce` folds a stream down to a single value. It has two main forms, and the **return type** depends on whether you supply an identity value:\n\n```java\n// One-arg: NO identity → Optional<T>\nOptional<Integer> sum = Stream.of(1, 2, 3, 4)\n    .reduce((a, b) -> a + b);   // Optional[10]\n\nOptional<Integer> empty = Stream.<Integer>of()\n    .reduce((a, b) -> a + b);   // Optional.empty\n\n// Two-arg: HAS identity → T (never Optional)\nint total = Stream.of(1, 2, 3, 4)\n    .reduce(0, (a, b) -> a + b); // 10\n\nint zero = Stream.<Integer>of()\n    .reduce(0, (a, b) -> a + b); // 0  (an empty stream returns the identity)\n```\n\nThe reasoning: without an identity value there is no meaningful starting point for an empty stream, so the result is `Optional.empty()`. If you provide an identity, an empty stream returns that value and there is no need for an Optional.\n\n> [!tip] Ask: \"Is there a natural starting value, like for a sum or product?\" If so, the two-arg `reduce` (or `sum()`) is cleaner; if not, the one-arg reduce's Optional expresses emptiness honestly."
+      }
+    },
+    {
+      "heading": { "tr": "Optional'ı Güvenli Açmak", "en": "Unwrapping Optional Safely" },
+      "body": {
+        "tr": "Bir akıştan Optional aldığında, içindeki değere ulaşmak için **doğru çıkış yöntemini** seçmelisin. `get()` çağırmak cazip görünse de, boşken `NoSuchElementException` fırlatır ve null kontrolünden farkı kalmaz.\n\n```java\nOptional<String> result = stream.filter(...).findFirst();\n\nString a = result.orElse(\"varsayilan\");        // boşsa sabit değer\nString b = result.orElseGet(() -> compute());  // boşsa tembel hesapla\nString c = result.orElseThrow();               // boşsa NoSuchElementException\nString d = result.orElseThrow(() ->            // boşsa özel istisna\n    new IllegalStateException(\"bulunamadi\"));\n\nresult.ifPresent(System.out::println);         // varsa kullan\nint len = result.map(String::length).orElse(0); // dönüştür + savun\n```\n\n`orElse` ile `orElseGet` arasındaki fark önemlidir: `orElse(x)` argümanını Optional dolu olsa bile **her zaman** hesaplar; `orElseGet(supplier)` ise supplier'ı yalnızca boşken çağırır. Pahalı varsayılanlar için `orElseGet` kullan.\n\n> [!ej 55] Optional'ı bilinçli döndür. Bir metot bazen sonuç üretemiyorsa, dönüş tipini `Optional<T>` yap; `get()` ile körlemesine açmak yerine `orElse`/`orElseGet`/`ifPresent` ile boş durumu açıkça ele al. Optional'ı koleksiyonlara koymaktan veya kutulanmış `Optional<Integer>` yerine `OptionalInt` varken onu kullanmaktan kaçın.\n\n> [!warn] `Optional` bir alan tipi veya metot parametresi olarak iyi bir seçim değildir; öncelikle metotların **dönüş** değerlerinde, \"sonuç olmayabilir\" durumunu ifade etmek için tasarlanmıştır.",
+        "en": "When you get an Optional from a stream, you must choose the **right exit method** to reach the value inside. Calling `get()` looks tempting, but it throws `NoSuchElementException` when empty, leaving you no better off than a null check.\n\n```java\nOptional<String> result = stream.filter(...).findFirst();\n\nString a = result.orElse(\"default\");           // a fixed value if empty\nString b = result.orElseGet(() -> compute());  // lazily compute if empty\nString c = result.orElseThrow();               // NoSuchElementException if empty\nString d = result.orElseThrow(() ->            // a custom exception if empty\n    new IllegalStateException(\"not found\"));\n\nresult.ifPresent(System.out::println);         // use it if present\nint len = result.map(String::length).orElse(0); // transform + defend\n```\n\nThe difference between `orElse` and `orElseGet` matters: `orElse(x)` evaluates its argument **always**, even when the Optional is present; `orElseGet(supplier)` calls the supplier only when empty. Use `orElseGet` for expensive defaults.\n\n> [!ej 55] Return Optionals judiciously. If a method sometimes cannot produce a result, make its return type `Optional<T>`; rather than blindly unwrapping with `get()`, handle the empty case explicitly with `orElse`/`orElseGet`/`ifPresent`. Avoid putting Optionals into collections, and prefer `OptionalInt` over a boxed `Optional<Integer>` when one exists.\n\n> [!warn] `Optional` is a poor choice as a field type or a method parameter; it is designed primarily for method **return** values, to express the \"there might be no result\" case."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l135-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki çağrıların dönüş tipi nedir?", "en": "What is the return type of the calls below?" },
+      "code": "Stream.of(3, 1, 2).max(Comparator.naturalOrder())",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Integer", "en": "Integer" } },
+        { "id": "b", "text": { "tr": "Optional<Integer>", "en": "Optional<Integer>" } },
+        { "id": "c", "text": { "tr": "int", "en": "int" } },
+        { "id": "d", "text": { "tr": "OptionalInt", "en": "OptionalInt" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bir Stream<Integer> üzerinde max(Comparator) çağrısı Optional<Integer> döndürür; çünkü akış boş olabilir. OptionalInt yalnızca IntStream gibi ilkel akışlarda döner.", "en": "Calling max(Comparator) on a Stream<Integer> returns Optional<Integer> because the stream may be empty. OptionalInt is returned only on primitive streams such as IntStream." }
+    },
+    {
+      "id": "l135-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.Optional;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"sky\", \"earth\", \"sea\", \"forest\");\n        Optional<String> found = words.stream()\n                .filter(w -> w.length() > 4)\n                .findFirst();\n        System.out.println(found.orElse(\"none\"));\n\n        Optional<String> missing = words.stream()\n                .filter(w -> w.length() > 9)\n                .findFirst();\n        System.out.println(missing.orElse(\"none\"));\n    }\n}\n",
+      "expected": "earth\nnone",
+      "explanation": { "tr": "findFirst karşılaşma sırasındaki ilk eşleşeni döndürür: 4'ten uzun ilk kelime \"earth\"tir. İkinci akışta 9'dan uzun kelime yoktur, bu yüzden Optional boştur ve orElse(\"none\") devreye girer.", "en": "findFirst returns the first match in encounter order: the first word longer than 4 is \"earth\". The second stream has no word longer than 9, so the Optional is empty and orElse(\"none\") kicks in." }
+    },
+    {
+      "id": "l135-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.Optional;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(4, 8, 15, 16);\n        Optional<Integer> product = nums.stream().reduce((a, b) -> a * b);\n        System.out.println(product.get());\n\n        Optional<Integer> empty = List.<Integer>of().stream().reduce((a, b) -> a * b);\n        System.out.println(empty.isPresent());\n        System.out.println(empty.orElse(-1));\n    }\n}\n",
+      "expected": "7680\nfalse\n-1",
+      "explanation": { "tr": "Tek argümanlı reduce kimlik değeri almaz, bu yüzden Optional döndürür. 4*8*15*16 = 7680. Boş akışta reduce hiçbir eleman bulamaz; Optional boştur (isPresent() false) ve orElse(-1) -1 döndürür.", "en": "The one-arg reduce takes no identity, so it returns an Optional. 4*8*15*16 = 7680. On an empty stream reduce finds no elements; the Optional is empty (isPresent() is false) and orElse(-1) returns -1." }
+    },
+    {
+      "id": "l135-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, boş bir sonuç olduğunda NoSuchElementException ile çöküyor. Çağrıyı güvenli hale getir.", "en": "This code crashes with NoSuchElementException when there is no result. Make the call safe." },
+      "code": "String first = names.stream()\n        .filter(n -> n.startsWith(\"Z\"))\n        .findFirst()\n        .get();",
+      "options": [
+        { "id": "a", "text": { "tr": ".findFirst().orElse(\"unknown\");", "en": ".findFirst().orElse(\"unknown\");" } },
+        { "id": "b", "text": { "tr": ".findFirst().toString();", "en": ".findFirst().toString();" } },
+        { "id": "c", "text": { "tr": ".findFirst().isPresent();", "en": ".findFirst().isPresent();" } },
+        { "id": "d", "text": { "tr": ".findFirst() + \"unknown\";", "en": ".findFirst() + \"unknown\";" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Optional boşsa get() istisna fırlatır. Boş durumda bir varsayılan döndürecek bir yöntem seç.", "en": "get() throws when the Optional is empty. Pick a method that returns a default in the empty case." },
+      "explanation": { "tr": "orElse(\"unknown\") boş Optional'da varsayılan değeri döndürür ve String tipini korur; get() ise boşken NoSuchElementException fırlatır. toString() ve isPresent() yanlış tipte sonuç verir.", "en": "orElse(\"unknown\") returns a default for an empty Optional and keeps the String type; get() throws NoSuchElementException when empty. toString() and isPresent() produce the wrong type." }
+    },
+    {
+      "id": "l135-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Akıştan bir Optional alıp, boşsa tembel olarak bir varsayılan hesaplayan kodu tamamla.", "en": "Complete the code that takes an Optional from a stream and lazily computes a default if empty." },
+      "code": "Optional<User> u = users.stream()\n        .filter(User::isActive)\n        .{{0}}();\nUser chosen = u.{{1}}(() -> createGuest());",
+      "blanks": [
+        { "accepted": ["findFirst", "findAny"], "width": 10 },
+        { "accepted": ["orElseGet"], "width": 10 }
+      ],
+      "hint": { "tr": "İlk boşluk akıştan tek bir eleman bulur; ikincisi boşken bir Supplier'ı tembel çağırır.", "en": "The first blank finds a single element from the stream; the second lazily calls a Supplier when empty." },
+      "explanation": { "tr": "findFirst() (veya findAny()) Optional<User> döndürür. orElseGet bir Supplier alır ve onu yalnızca Optional boşken çağırır; bu sayede createGuest() gereksiz yere çalışmaz. orElse(createGuest()) ise her durumda createGuest()'i çağırırdı.", "en": "findFirst() (or findAny()) returns Optional<User>. orElseGet takes a Supplier and calls it only when the Optional is empty, so createGuest() does not run needlessly. orElse(createGuest()) would have called createGuest() in every case." }
+    },
+    {
+      "id": "l135-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "longest(List<String>) metodunu yaz: en uzun string'i bir Optional<String> içinde döndürsün. Liste boşsa Optional.empty() döndür. Eşit uzunlukta birden fazla varsa, ilk karşılaşılanı döndür.", "en": "Write longest(List<String>): return the longest string inside an Optional<String>. If the list is empty, return Optional.empty(). If several share the max length, return the first one encountered." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Optional;\n\npublic class Solution {\n    public static Optional<String> longest(List<String> words) {\n        // TODO: max(...) ile en uzun string'i Optional olarak döndür\n        return Optional.empty();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Optional;\nimport java.util.Comparator;\n\npublic class Solution {\n    public static Optional<String> longest(List<String> words) {\n        return words.stream()\n                .reduce((a, b) -> b.length() > a.length() ? b : a);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.Optional;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void picksLongest() {\n        assertEquals(Optional.of(\"forest\"), Solution.longest(List.of(\"sky\", \"forest\", \"sea\")));\n    }\n\n    @Test\n    void emptyListGivesEmpty() {\n        assertEquals(Optional.empty(), Solution.longest(List.of()));\n    }\n\n    @Test\n    void firstOnTie() {\n        assertEquals(Optional.of(\"cat\"), Solution.longest(List.of(\"cat\", \"dog\", \"owl\")));\n    }\n}\n",
+      "hint": { "tr": "Boş akışta otomatik Optional.empty() almak için tek argümanlı reduce kullanabilir veya max(Comparator.comparingInt(String::length)) çağırabilirsin. Eşitlikte ilk elemanı korumaya dikkat et.", "en": "To get Optional.empty() automatically on an empty stream, you can use the one-arg reduce or call max(Comparator.comparingInt(String::length)). Be careful to keep the first element on a tie." },
+      "explanation": { "tr": "Hem tek argümanlı reduce hem de max(Comparator) Optional döndürür ve boş akışta Optional.empty() verir. reduce'ta yalnızca yeni eleman kesinlikle daha uzunsa değiştirerek (b.length() > a.length()) eşitlikte ilk elemanı koruruz.", "en": "Both the one-arg reduce and max(Comparator) return an Optional and yield Optional.empty() on an empty stream. In reduce, by switching only when the new element is strictly longer (b.length() > a.length()) we keep the first element on a tie." }
+    }
+  ]
+}

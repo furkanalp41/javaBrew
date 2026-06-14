@@ -1,0 +1,118 @@
+{
+  "id": 222,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Bir stack frame'in yerel değişken dizisini (local variable array) ve slot kavramını açıklamak", "en": "Explain a stack frame's local variable array and the concept of a slot" },
+    { "tr": "Slotların parametrelere, this'e ve yerel değişkenlere nasıl atandığını çözümlemek", "en": "Work out how slots are assigned to parameters, this, and locals" },
+    { "tr": "iload/istore/aload gibi komutların operand yığını ile yerel diziyi nasıl bağladığını izlemek", "en": "Trace how iload/istore/aload connect the operand stack to the local array" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Frame İçindeki İki Alan", "en": "Two Areas Inside a Frame" },
+      "body": {
+        "tr": "Her metot çağrısında JVM yeni bir **stack frame** (yığın çerçevesi) oluşturur. Bir frame'in iki ana çalışma alanı vardır:\n\n- **Yerel değişken dizisi** (local variable array): parametreleri ve yerel değişkenleri tutan, sıfırdan başlayarak indekslenen sabit boyutlu bir dizi. Her hücreye **slot** denir.\n- **Operand yığını** (operand stack): hesaplamaların yapıldığı LIFO çalışma alanı (önceki seviyede gördük).\n\nKabaca söylersek: değerler **yerel dizide** saklanır, işlemler **operand yığınında** yapılır. Komutlar bu ikisi arasında köprü kurar:\n\n- `iload n` → `n` numaralı slot'taki `int`'i okuyup operand yığınına **iter** (push).\n- `istore n` → yığının tepesindeki `int`'i çekip `n` numaralı slot'a **yazar** (pop + store).\n- `aload n` / `astore n` → aynısının referans (`a` = address) sürümü.\n\nHer frame'in slot sayısı **derleme anında sabittir**; `javac` bunu hesaplayıp `.class` dosyasındaki `Code` özniteliğine `max_locals` olarak yazar.\n\n> [!note] Slot ile operand yığını ayrı şeylerdir. Slotlar adlandırılmış \"depo gözleri\", operand yığını ise geçici \"tezgah\" gibidir.",
+        "en": "On every method call the JVM creates a new **stack frame**. A frame has two main working areas:\n\n- The **local variable array**: a fixed-size, zero-indexed array that holds the parameters and local variables. Each cell is called a **slot**.\n- The **operand stack**: the LIFO scratch area where computation happens (we saw it in the previous level).\n\nRoughly: values are *stored* in the **local array**, and operations are *performed* on the **operand stack**. Instructions bridge the two:\n\n- `iload n` → reads the `int` in slot `n` and **pushes** it onto the operand stack.\n- `istore n` → pops the top `int` off the stack and **stores** it into slot `n`.\n- `aload n` / `astore n` → the reference version of the same (`a` = address).\n\nA frame's slot count is **fixed at compile time**; `javac` computes it and records it in the `Code` attribute of the `.class` file as `max_locals`.\n\n> [!note] Slots and the operand stack are different things. Slots are named \"storage lockers\", while the operand stack is a temporary \"workbench\"."
+      }
+    },
+    {
+      "heading": { "tr": "Slotlar Nasıl Numaralanır?", "en": "How Slots Are Numbered" },
+      "body": {
+        "tr": "Slot atama kuralları nettir:\n\n1. **Örnek (instance) metotlarda** slot 0 her zaman `this`'tir.\n2. **static metotlarda** `this` yoktur; parametreler slot 0'dan başlar.\n3. Parametrelerden sonra yerel değişkenler sırayla devam eder.\n4. **`long` ve `double` İKİ slot kaplar**; diğer tüm tipler (referanslar dahil) bir slot kaplar.\n\nŞu örneği derleyip `javap -c -p` ile sökelim:\n\n```java\nint add(int a, int b) {\n    int sum = a + b;\n    return sum;\n}\n```\n\nÜrettiği bytecode ve slot tablosu:\n\n```text\n0: iload_1     // a  (slot 1)\n1: iload_2     // b  (slot 2)\n2: iadd        // operand yiginda topla\n3: istore_3    // sum (slot 3)\n4: iload_3\n5: ireturn\n// slot 0 = this, 1 = a, 2 = b, 3 = sum\n```\n\n`iload_1` aslında `iload 1`'in kısayoludur; JVM 0–3 slotları için tek baytlık `iload_0`..`iload_3` formlarını sunar (kod boyutunu küçültür).\n\nŞimdi `long`/`double` örneği — static bir metot:\n\n```java\nstatic long bigCalc(long x) {\n    long y = x * 2L;\n    double d = 3.0;\n    return y;\n}\n```\n\n```text\n// x  -> slots 0,1   (long, iki slot)\n// y  -> slots 2,3   (long)\n// d  -> slot  4     (double, iki slot: 4,5)\nlload_0  ; ldc2_w 2l ; lmul ; lstore_2 ; ... ; lload_2 ; lreturn\n```\n\n> [!tip] Bir slot 32 bit genişliğindedir; bu yüzden 64 bitlik `long`/`double` iki bitişik slot kullanır. İkinci slot \"dolu\" sayılır ve ayrıca kullanılamaz.\n\n> [!warn] `long`/`double`'ın iki slot kapladığını unutmak, slot indekslerini elle sayarken en sık yapılan hatadır.",
+        "en": "The slot-assignment rules are crisp:\n\n1. In **instance methods**, slot 0 is always `this`.\n2. In **static methods** there is no `this`; parameters start at slot 0.\n3. After the parameters, locals continue in order.\n4. **`long` and `double` occupy TWO slots**; every other type (references included) occupies one slot.\n\nLet's compile this and disassemble with `javap -c -p`:\n\n```java\nint add(int a, int b) {\n    int sum = a + b;\n    return sum;\n}\n```\n\nThe bytecode and slot table it produces:\n\n```text\n0: iload_1     // a  (slot 1)\n1: iload_2     // b  (slot 2)\n2: iadd        // add on the operand stack\n3: istore_3    // sum (slot 3)\n4: iload_3\n5: ireturn\n// slot 0 = this, 1 = a, 2 = b, 3 = sum\n```\n\n`iload_1` is really shorthand for `iload 1`; the JVM offers single-byte `iload_0`..`iload_3` forms for slots 0–3 (it shrinks the code size).\n\nNow a `long`/`double` example — a static method:\n\n```java\nstatic long bigCalc(long x) {\n    long y = x * 2L;\n    double d = 3.0;\n    return y;\n}\n```\n\n```text\n// x  -> slots 0,1   (long, two slots)\n// y  -> slots 2,3   (long)\n// d  -> slot  4     (double, two slots: 4,5)\nlload_0  ; ldc2_w 2l ; lmul ; lstore_2 ; ... ; lload_2 ; lreturn\n```\n\n> [!tip] A slot is 32 bits wide, so a 64-bit `long`/`double` uses two adjacent slots. The second slot counts as \"occupied\" and can't be used separately.\n\n> [!warn] Forgetting that `long`/`double` take two slots is the most common mistake when counting slot indices by hand."
+      }
+    },
+    {
+      "heading": { "tr": "Slot Yeniden Kullanımı ve iinc", "en": "Slot Reuse and iinc" },
+      "body": {
+        "tr": "Slotlar yalnızca derleme anında tahsis edilmekle kalmaz, **kapsamı biten yerel değişkenlerin slotları yeniden kullanılabilir**. İç içe iki bağımsız blokta tanımlanan iki `int`, aynı slot numarasını paylaşabilir; çünkü ömürleri çakışmaz. Bu, `max_locals` değerini küçük tutar.\n\nBazı işlemler operand yığınına hiç uğramaz. En güzel örnek `iinc`:\n\n```java\nfor (int i = 0; i < n; i++) {\n    total += i;\n}\n```\n\n```text\niinc 2, 1   // slot 2'deki (i) int'i 1 artir — yer yerinde, yiginsiz\n```\n\n`iinc slot, const` komutu, bir int slot'unu doğrudan yerinde artırır; `iload`/`iconst`/`iadd`/`istore` dörtlüsüne gerek kalmaz. Bu, `i++` gibi yaygın bir deseni tek komuta indirir.\n\nReferanslar için `aload_0` özellikle önemlidir: örnek metotlarda `this`'i (slot 0) operand yığınına iter; alan erişimi ve metot çağrılarının çoğu buradan başlar:\n\n```text\naload_0                 // this'i it\ninvokevirtual ...       // veya getfield ...\n```\n\n> [!tip] `javap -c -p -l Foo.class` çıktısındaki `LocalVariableTable`, her slot'un adını, tipini (Signature) ve geçerli olduğu kod aralığını gösterir — slot haritasını gözlemlemenin en kolay yolu. `-l` için sınıfın `-g` (debug bilgisi) ile derlenmiş olması gerekir.",
+        "en": "Slots aren't just allocated at compile time — **slots of locals whose scope has ended can be reused**. Two `int`s declared in two separate, non-overlapping blocks may share the same slot number because their lifetimes don't overlap. This keeps `max_locals` small.\n\nSome operations never touch the operand stack at all. The nicest example is `iinc`:\n\n```java\nfor (int i = 0; i < n; i++) {\n    total += i;\n}\n```\n\n```text\niinc 2, 1   // increment the int in slot 2 (i) by 1 — in place, no stack\n```\n\nThe `iinc slot, const` instruction increments an int slot directly in place; no need for the `iload`/`iconst`/`iadd`/`istore` quartet. This collapses a common pattern like `i++` into a single instruction.\n\nFor references, `aload_0` is especially important: in instance methods it pushes `this` (slot 0) onto the operand stack; most field accesses and method calls start here:\n\n```text\naload_0                 // push this\ninvokevirtual ...       // or getfield ...\n```\n\n> [!tip] The `LocalVariableTable` in `javap -c -p -l Foo.class` shows each slot's name, type (Signature), and the code range where it's valid — the easiest way to observe the slot map. For `-l` to work, the class must have been compiled with `-g` (debug info)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l222-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki örnek (instance) metotta, `name` yerel değişkenine hangi slot atanır?", "en": "In the following instance method, which slot is assigned to the local variable `name`?" },
+      "code": "void greet(int count, long id) {\n    String name = \"Ada\";\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "slot 2", "en": "slot 2" } },
+        { "id": "b", "text": { "tr": "slot 3", "en": "slot 3" } },
+        { "id": "c", "text": { "tr": "slot 4", "en": "slot 4" } },
+        { "id": "d", "text": { "tr": "slot 5", "en": "slot 5" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Örnek metot olduğu için slot 0 = this. count (int) slot 1. id (long) iki slot kaplar: slot 2 ve 3. Sıradaki yerel değişken name (referans) slot 4'e düşer.", "en": "It's an instance method, so slot 0 = this. count (int) is slot 1. id (long) takes two slots: 2 and 3. The next local, name (a reference), lands in slot 4." }
+    },
+    {
+      "id": "l222-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Yerel değişkenlerin slotlarda nasıl saklandığını ve long'un kaç slot tuttuğunu düşün.", "en": "What does this program print? Think about how locals live in slots and how many slots a long takes." },
+      "code": "public class Main {\n    static long doubled(int a, int b) {\n        long product = (long) a * b;\n        return product;\n    }\n    public static void main(String[] args) {\n        int x = 7;\n        int y = 6;\n        long r = doubled(x, y);\n        System.out.println(\"x=\" + x + \" y=\" + y);\n        System.out.println(\"r=\" + r);\n        int slots = 2 + 2;\n        System.out.println(\"locals use \" + slots + \" slots\");\n    }\n}",
+      "expected": "x=7 y=6\nr=42\nlocals use 4 slots",
+      "hint": { "tr": "doubled, x ve y'yi yığına kopyalar; çağrı sonrası x ve y değişmez. r = 7 * 6.", "en": "doubled copies x and y onto the stack; x and y are unchanged after the call. r = 7 * 6." },
+      "explanation": { "tr": "Java değer (call-by-value) kopyalar: doubled içindeki slotlar main'in slotlarından bağımsızdır, bu yüzden x=7, y=6 kalır. r = 42. Son satır basitçe 2+2=4 yazdırır.", "en": "Java copies values (call-by-value): doubled's slots are independent of main's slots, so x stays 7 and y stays 6. r = 42. The last line simply prints 2+2=4." }
+    },
+    {
+      "id": "l222-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "`int add(int a, int b) { int sum = a + b; return sum; }` için boşlukları doldur. slot 0=this, 1=a, 2=b, 3=sum.", "en": "Fill the blanks for `int add(int a, int b) { int sum = a + b; return sum; }`. slot 0=this, 1=a, 2=b, 3=sum." },
+      "code": "{{0}}     // push a (slot 1)\niload_2     // push b (slot 2)\niadd\n{{1}}    // pop into sum (slot 3)\niload_3\nireturn",
+      "blanks": [
+        { "accepted": ["iload_1"], "width": 9 },
+        { "accepted": ["istore_3"], "width": 9 }
+      ],
+      "hint": { "tr": "Slot 1'i okumak için iload_<n>; tepedeki değeri slot 3'e yazmak için istore_<n>.", "en": "Reading slot 1 uses iload_<n>; storing the top into slot 3 uses istore_<n>." },
+      "explanation": { "tr": "iload_1 a'yı operand yığınına iter, iload_2 b'yi iter, iadd toplar, istore_3 sonucu sum slot'una (3) yazar. iload_0..iload_3 küçük slotlar için kısayollardır.", "en": "iload_1 pushes a, iload_2 pushes b, iadd adds, istore_3 stores the result into sum's slot (3). iload_0..iload_3 are shorthands for small slots." }
+    },
+    {
+      "id": "l222-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bir öğrenci `static void f(double d, int n)` metodunda `n`'in slot 1'de olduğunu iddia ediyor. Doğru slot numarasını içeren ifadeyi seç.", "en": "A student claims that in `static void f(double d, int n)` the parameter `n` lives in slot 1. Pick the statement with the correct slot number." },
+      "code": "// static method: no 'this'\n// d : double parameter\n// n : int parameter\n// WRONG claim: n is in slot 1",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "n slot 1'dedir (double tek slot kaplar)", "en": "n is in slot 1 (a double takes one slot)" } },
+        { "id": "b", "text": { "tr": "n slot 2'dedir (double slot 0 ve 1'i kaplar)", "en": "n is in slot 2 (the double occupies slots 0 and 1)" } },
+        { "id": "c", "text": { "tr": "n slot 3'tedir (static metotta slot 0 this'tir)", "en": "n is in slot 3 (slot 0 is this in a static method)" } },
+        { "id": "d", "text": { "tr": "n slot 0'dadır (int her zaman ilk slottadır)", "en": "n is in slot 0 (int is always the first slot)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "static metotta this yoktur, yani parametreler slot 0'dan başlar. double d iki slot kaplar (0 ve 1), bu yüzden int n slot 2'ye düşer.", "en": "A static method has no this, so parameters start at slot 0. The double d takes two slots (0 and 1), so int n lands in slot 2." }
+    },
+    {
+      "id": "l222-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "`int x = 5; x = x + 1;` ifadesi için bytecode komutlarını doğru sıraya koy (slot 1 = x).", "en": "Order the bytecode for `int x = 5; x = x + 1;` correctly (slot 1 = x)." },
+      "lines": [
+        { "id": "a", "text": "iconst_5      ; push 5" },
+        { "id": "b", "text": "istore_1      ; store into x (slot 1)" },
+        { "id": "c", "text": "iload_1       ; push x" },
+        { "id": "d", "text": "iconst_1      ; push 1" },
+        { "id": "e", "text": "iadd          ; x + 1" },
+        { "id": "f", "text": "istore_1      ; store back into x" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e", "f"],
+      "explanation": { "tr": "Önce 5 yığına itilip x'e yazılır (iconst_5, istore_1). Sonra x okunur, 1 itilir, toplanır ve sonuç tekrar x'e yazılır. (javac aslında bunu iinc 1, 1 ile optimize edebilir; burada uzun biçimi gösteriyoruz.)", "en": "First 5 is pushed and stored into x (iconst_5, istore_1). Then x is read, 1 is pushed, they are added, and the result is stored back into x. (javac may actually optimize this to iinc 1, 1; here we show the long form.)" }
+    },
+    {
+      "id": "l222-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir metodun yerel değişken dizisinde parametreler için gereken toplam slot sayısını hesaplayan paramSlots metodunu tamamla. Kurallar: örnek metotlar this için 1 slot ekler; long ve double 2 slot, diğer tüm tipler 1 slot kaplar.", "en": "Complete paramSlots, which computes how many local-array slots a method's parameters need. Rules: instance methods add 1 slot for this; long and double take 2 slots, every other type takes 1." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // isStatic: metot static mi?  paramTypes: parametre tip adlari, sirayla\n    public static int paramSlots(boolean isStatic, String[] paramTypes) {\n        // TODO: this + parametreleri sayarak toplam slot sayisini dondur\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int paramSlots(boolean isStatic, String[] paramTypes) {\n        int slots = isStatic ? 0 : 1;\n        for (String t : paramTypes) {\n            if (t.equals(\"long\") || t.equals(\"double\")) {\n                slots += 2;\n            } else {\n                slots += 1;\n            }\n        }\n        return slots;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void instanceWithMixedParams() {\n        assertEquals(4, Solution.paramSlots(false, new String[]{\"int\", \"long\"}));\n    }\n    @Test\n    void staticAllSingleSlot() {\n        assertEquals(2, Solution.paramSlots(true, new String[]{\"int\", \"Object\"}));\n    }\n    @Test\n    void noParamsInstance() {\n        assertEquals(1, Solution.paramSlots(false, new String[]{}));\n    }\n    @Test\n    void doubleAndLongStatic() {\n        assertEquals(4, Solution.paramSlots(true, new String[]{\"double\", \"long\"}));\n    }\n}\n",
+      "hint": { "tr": "isStatic ise 0, değilse 1 ile başla (this). Sonra her parametre için long/double'a 2, diğerlerine 1 ekle.", "en": "Start at 0 if isStatic, else 1 (for this). Then add 2 for each long/double parameter and 1 for everything else." },
+      "explanation": { "tr": "Örnek metotlarda slot 0 this'tir, bu yüzden +1 ile başlarız. long ve double iki slot kapladığından onlara 2, kalan her tipe (referanslar dahil) 1 ekleriz. Bu, javac'ın max_locals'a koyduğu parametre payını taklit eder.", "en": "In instance methods slot 0 is this, so we start at +1. Since long and double take two slots we add 2 for them, and 1 for every other type (references included). This mirrors the parameter portion of max_locals that javac records." }
+    }
+  ]
+}

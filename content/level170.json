@@ -1,0 +1,114 @@
+{
+  "id": 170,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir değerin yokluğunu bildirmek için Optional ile istisna arasında ne zaman seçim yapacağını bilmek", "en": "Know when to choose Optional vs an exception to signal an absent value" },
+    { "tr": "Optional'ın bir dönüş tipi olarak amacını ve sınırlarını kavramak", "en": "Understand the purpose and limits of Optional as a return type" },
+    { "tr": "Gereksiz kontrol edilen istisnalardan kaçınıp daha temiz API'lar tasarlamak", "en": "Avoid unnecessary checked exceptions and design cleaner APIs" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İki Farklı \"Değer Yok\" Sinyali", "en": "Two Different \"No Value\" Signals" },
+      "body": {
+        "tr": "Bir metot her zaman anlamlı bir sonuç döndüremez. Örneğin bir listede aranan eleman bulunamayabilir. Bu durumu bildirmenin üç klasik yolu vardır:\n\n1. **`null` döndürmek** — çağıran tarafı `NullPointerException` riskine açar ve kontrolü unutturur.\n2. **İstisna fırlatmak** — durumu zorla ele aldırır ama \"sonuç yok\" gerçekten istisnai bir durum değilse pahalı ve abartılıdır.\n3. **`Optional<T>` döndürmek** — \"değer olabilir de olmayabilir de\" durumunu tip imzasında açıkça gösterir.\n\nTemel kural: **\"değer yok\" normal ve beklenen bir sonuçsa `Optional` kullan; gerçekten anormal, kurtarılması zor bir durumsa istisna fırlat.**\n\n```java\n// Beklenen yokluk → Optional\nOptional<User> findById(long id);\n\n// Anormal durum → istisna\nUser getRequired(long id); // bulunamazsa NoSuchElementException\n```\n\n> [!tip] `Optional` bir değerin yokluğunu *temsil etmek* içindir, her şeyi sarmak için değil. Asla bir koleksiyonu, dizi ya da `Map`'i `Optional` ile sarma; bunlar zaten boş olabilir.\n\n> [!ej 55] Bir metot bazen değer döndüremiyorsa ve çağıranın bunu özel olarak ele alması gerekiyorsa, `null` döndürmek veya istisna fırlatmak yerine `Optional<T>` döndürmeyi düşün. Optional, denetlenen istisnalara benzer şekilde \"sonuç yok olabilir\" gerçeğini API'da görünür kılar.",
+        "en": "A method cannot always return a meaningful result. For example, the element you search for in a list might not be found. There are three classic ways to signal this:\n\n1. **Return `null`** — exposes the caller to `NullPointerException` and is easy to forget to check.\n2. **Throw an exception** — forces the caller to handle the case, but if \"no result\" is not truly exceptional it is expensive and overblown.\n3. **Return `Optional<T>`** — makes the \"a value may or may not be present\" case explicit in the type signature.\n\nThe core rule: **use `Optional` when \"no value\" is a normal, expected outcome; throw an exception when the situation is genuinely abnormal and hard to recover from.**\n\n```java\n// Expected absence → Optional\nOptional<User> findById(long id);\n\n// Abnormal condition → exception\nUser getRequired(long id); // throws NoSuchElementException if missing\n```\n\n> [!tip] `Optional` exists to *represent* the absence of a value, not to wrap everything. Never wrap a collection, array or `Map` in an `Optional`; those can already be empty.\n\n> [!ej 55] If a method sometimes cannot return a value and the caller must handle that specially, consider returning `Optional<T>` instead of returning `null` or throwing an exception. Like checked exceptions, an Optional makes the fact that \"there may be no result\" visible in the API."
+      }
+    },
+    {
+      "heading": { "tr": "Optional'ı Doğru Tüketmek", "en": "Consuming an Optional Correctly" },
+      "body": {
+        "tr": "Bir `Optional` aldığında, içindeki değere doğrudan `get()` ile uzanmak çoğu zaman yanlıştır; boşsa `NoSuchElementException` alırsın — `null` kontrolünü unutmaktan farkı kalmaz. Bunun yerine niyetini ifade eden metotları kullan:\n\n| Metot | Ne yapar |\n|---|---|\n| `orElse(v)` | Boşsa hazır bir varsayılan döndürür |\n| `orElseGet(supplier)` | Boşsa varsayılanı *tembel* üretir (pahalıysa tercih et) |\n| `orElseThrow()` | Boşsa `NoSuchElementException` fırlatır |\n| `orElseThrow(supplier)` | Boşsa istediğin istisnayı fırlatır |\n| `map` / `filter` | Değer varsa dönüştürür / süzer |\n| `ifPresent(consumer)` | Değer varsa bir eylem yapar |\n| `isPresent()` / `isEmpty()` | Varlığı sorgular (son çare) |\n\n```java\nString name = findById(42)\n        .map(User::name)\n        .orElse(\"anonymous\");\n\n// Beklenen yokluğu zorunlu bir hataya çevirmek:\nUser u = findById(42)\n        .orElseThrow(() -> new UserNotFoundException(42));\n```\n\n> [!warn] `orElse(buildDefault())` her zaman `buildDefault()`'u *çağırır* — Optional dolu olsa bile! Varsayılanı üretmek pahalıysa ya da yan etkisi varsa `orElseGet(() -> buildDefault())` kullan.\n\n> [!note] İlkel tipler için kutulamadan kaçınmak adına `OptionalInt`, `OptionalLong` ve `OptionalDouble` vardır. `Optional<Integer>` yerine bunları tercih et.",
+        "en": "When you receive an `Optional`, reaching for the value directly with `get()` is usually wrong; if it is empty you get a `NoSuchElementException` — no better than forgetting a `null` check. Instead use the methods that express your intent:\n\n| Method | What it does |\n|---|---|\n| `orElse(v)` | Returns a ready default if empty |\n| `orElseGet(supplier)` | Produces the default *lazily* if empty (prefer when costly) |\n| `orElseThrow()` | Throws `NoSuchElementException` if empty |\n| `orElseThrow(supplier)` | Throws the exception you choose if empty |\n| `map` / `filter` | Transforms / filters when a value is present |\n| `ifPresent(consumer)` | Performs an action when a value is present |\n| `isPresent()` / `isEmpty()` | Queries presence (last resort) |\n\n```java\nString name = findById(42)\n        .map(User::name)\n        .orElse(\"anonymous\");\n\n// Turning an expected absence into a forced error:\nUser u = findById(42)\n        .orElseThrow(() -> new UserNotFoundException(42));\n```\n\n> [!warn] `orElse(buildDefault())` always *calls* `buildDefault()` — even when the Optional is non-empty! If producing the default is expensive or has side effects, use `orElseGet(() -> buildDefault())`.\n\n> [!note] To avoid boxing for primitives there are `OptionalInt`, `OptionalLong` and `OptionalDouble`. Prefer these over `Optional<Integer>`."
+      }
+    },
+    {
+      "heading": { "tr": "Gereksiz Kontrol Edilen İstisnalardan Kaçın", "en": "Avoid Unnecessary Checked Exceptions" },
+      "body": {
+        "tr": "Kontrol edilen (checked) istisnalar çağıranı `try/catch` ya da `throws` ile durumu ele almaya *zorlar*. Tek bir istisna fırlatan ve çağıranın mantıklı bir kurtarma yapamayacağı bir metotsa, kontrol edilen istisna API'yı kullanımı zorlaştırır; üstelik stream'lerle ve lambda'larla uyumsuzdur.\n\nİki temiz alternatif vardır:\n\n```java\n// 1) Kontrol edilen istisna yerine Optional (durum çağıran için beklenen ise)\nOptional<ParsedDate> parse(String text);\n\n// 2) Önce sorgu, sonra eylem (state-testing): istisnasız bir \"deneyebilir miyim?\"\nif (parser.canParse(text)) {\n    var d = parser.parse(text); // artık güvenli\n}\n```\n\n`Optional` deseni özellikle güçlüdür: çağıran tek bir başarısızlık türünü `orElse`/`orElseGet` ile zarifçe ele alır, hiç `try/catch` yazmadan.\n\n> [!ej 71] Kontrol edilen istisnaları yalnızca çağıranın anlamlı bir şekilde kurtarabileceği durumlar için ve idareli kullan. Tek bir kontrol edilen istisna fırlatan bir metodu, ya değeri `Optional` olarak döndürerek ya da önce bir durum-test metodu (`canX`) sunarak kontrol edilen istisnadan kurtarabilirsin — bu, API'yı stream'lerle de uyumlu hale getirir.\n\n> [!tip] Programlama hatalarını (geçersiz argüman, null) gösteren durumlar için **kontrol edilmeyen** (unchecked) istisnalar (örn. `IllegalArgumentException`) kullan; bunlar `Optional`'ın yerini almaz, tamamlar.",
+        "en": "Checked exceptions *force* the caller to handle the situation with `try/catch` or `throws`. If a method throws a single exception and the caller cannot meaningfully recover, a checked exception makes the API harder to use; it is also awkward with streams and lambdas.\n\nThere are two clean alternatives:\n\n```java\n// 1) Optional instead of a checked exception (when the case is expected by the caller)\nOptional<ParsedDate> parse(String text);\n\n// 2) State-testing first, then act: an exception-free \"can I?\"\nif (parser.canParse(text)) {\n    var d = parser.parse(text); // now safe\n}\n```\n\nThe `Optional` pattern is especially powerful: the caller handles a single failure mode gracefully with `orElse`/`orElseGet`, without writing any `try/catch`.\n\n> [!ej 71] Use checked exceptions sparingly, only for conditions the caller can reasonably recover from. A method that throws a single checked exception can often be refactored to remove it — either by returning the value as an `Optional` or by offering a state-testing method (`canX`) first — which also makes the API stream-friendly.\n\n> [!tip] For conditions that indicate programming errors (invalid arguments, null) use **unchecked** exceptions (e.g. `IllegalArgumentException`); these complement `Optional` rather than replacing it."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l170-mcq-when",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir arama metodunda \"sonuç bulunamadı\" beklenen, normal bir durumsa en uygun seçenek hangisidir?", "en": "In a lookup method, when \"no result found\" is an expected, normal outcome, what is the best choice?" },
+      "options": [
+        { "id": "a", "text": { "tr": "null döndürmek", "en": "Return null" } },
+        { "id": "b", "text": { "tr": "Kontrol edilen bir istisna fırlatmak", "en": "Throw a checked exception" } },
+        { "id": "c", "text": { "tr": "Optional<T> döndürmek", "en": "Return Optional<T>" } },
+        { "id": "d", "text": { "tr": "System.exit(1) çağırmak", "en": "Call System.exit(1)" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Yokluk normal ve beklenen bir sonuçsa Optional<T> bunu tip imzasında açıkça gösterir; null NPE riski taşır, istisna ise abartılı olur.", "en": "When absence is a normal, expected result, Optional<T> makes it explicit in the type; null risks NPE and an exception would be overblown." }
+    },
+    {
+      "id": "l170-predict-orelse",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? orElse ve orElseGet'in tembellik farkına dikkat et.", "en": "What does this program print? Watch the laziness difference between orElse and orElseGet." },
+      "code": "import java.util.Optional;\n\npublic class Main {\n    static String build(String label) {\n        System.out.println(\"build:\" + label);\n        return label;\n    }\n\n    public static void main(String[] args) {\n        Optional<String> present = Optional.of(\"X\");\n        String a = present.orElse(build(\"eager\"));\n        String b = present.orElseGet(() -> build(\"lazy\"));\n        System.out.println(a + \",\" + b);\n    }\n}\n",
+      "expected": "build:eager\nX,X",
+      "hint": { "tr": "orElse'in argümanı her zaman değerlendirilir; orElseGet'in supplier'ı sadece Optional boşsa çağrılır.", "en": "The argument to orElse is always evaluated; orElseGet's supplier is only called if the Optional is empty." },
+      "explanation": { "tr": "Optional dolu olduğu için hiçbir varsayılana ihtiyaç yoktur. Yine de orElse(build(\"eager\")) argüman olarak build'i çağırır (\"build:eager\" yazılır). orElseGet'in lambda'sı çağrılmaz. Sonuç her ikisinde de \"X\" olduğu için son satır \"X,X\" yazar.", "en": "Because the Optional is present, no default is needed. Still, orElse(build(\"eager\")) calls build as an argument (prints \"build:eager\"). orElseGet's lambda is never invoked. Both results are \"X\", so the last line prints \"X,X\"." }
+    },
+    {
+      "id": "l170-fix-get",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot boş bir Optional gelince NoSuchElementException ile çöküyor. Beklenen yokluğu güvenli bir varsayılana çevirecek düzeltme hangisi?", "en": "This method crashes with NoSuchElementException on an empty Optional. Which fix turns the expected absence into a safe default?" },
+      "code": "String displayName(Optional<String> name) {\n    return name.get().toUpperCase();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return name.orElse(\"GUEST\").toUpperCase();", "en": "return name.orElse(\"GUEST\").toUpperCase();" } },
+        { "id": "b", "text": { "tr": "return name.get() != null ? name.get().toUpperCase() : \"GUEST\";", "en": "return name.get() != null ? name.get().toUpperCase() : \"GUEST\";" } },
+        { "id": "c", "text": { "tr": "return name.toString().toUpperCase();", "en": "return name.toString().toUpperCase();" } },
+        { "id": "d", "text": { "tr": "return name.isPresent().toUpperCase();", "en": "return name.isPresent().toUpperCase();" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Boşken çağrılan get() patlar. Boşluk için bir varsayılan sağlayan metodu kullan.", "en": "Calling get() while empty blows up. Use the method that supplies a default for the empty case." },
+      "explanation": { "tr": "name.orElse(\"GUEST\") boş Optional için güvenli bir varsayılan verir; sonra büyük harfe çevrilir. (b) hâlâ boşken get() çağırır ve patlar; (c) Optional.toString'i biçimlendirir (Optional[..]); (d) boolean üzerinde toUpperCase derlenmez.", "en": "name.orElse(\"GUEST\") provides a safe default for the empty Optional, then it is uppercased. (b) still calls get() while empty and crashes; (c) formats Optional.toString (Optional[..]); (d) toUpperCase on a boolean does not compile." }
+    },
+    {
+      "id": "l170-fill-orelsethrow",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Beklenen yokluğu, çağıranın istediği bir istisnaya çeviren ifadeyi tamamla.", "en": "Complete the expression that converts an expected absence into a caller-chosen exception." },
+      "code": "User u = findById(id)\n        .{{0}}(() -> new {{1}}(id));",
+      "blanks": [
+        { "accepted": ["orElseThrow"], "width": 14 },
+        { "accepted": ["UserNotFoundException"], "width": 24 }
+      ],
+      "hint": { "tr": "Bir Supplier alıp boşsa istisna fırlatan Optional metodu; ikinci boşluk fırlatılacak istisna sınıfı.", "en": "The Optional method that takes a Supplier and throws if empty; the second blank is the exception class to throw." },
+      "explanation": { "tr": "orElseThrow(supplier), Optional boşsa supplier'ın ürettiği istisnayı fırlatır; burada new UserNotFoundException(id). Böylece yokluk açık bir hata sinyaline dönüşür.", "en": "orElseThrow(supplier) throws the exception produced by the supplier when the Optional is empty; here new UserNotFoundException(id). The absence becomes an explicit error signal." }
+    },
+    {
+      "id": "l170-order-refactor",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Kontrol edilen istisna fırlatan bir metodu, Optional döndüren bir metoda dönüştürme adımlarını mantıksal sıraya koy.", "en": "Put the steps for refactoring a method that throws a checked exception into one returning Optional in logical order." },
+      "lines": [
+        { "id": "s1", "text": "Dönüş tipini T'den Optional<T>'ye değiştir" },
+        { "id": "s2", "text": "Değer bulunduğunda Optional.of(value) döndür" },
+        { "id": "s3", "text": "Eski istisna yerine boş durumda Optional.empty() döndür" },
+        { "id": "s4", "text": "Çağıran kodu orElse/orElseThrow ile güncelle" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce imzayı (dönüş tipini) değiştirirsin, sonra başarı yolunda of(value) ile değeri sararsın, başarısızlık yolunda istisna yerine empty() döndürürsün, en son çağıranları yeni API'ya uyarlarsın.", "en": "First change the signature (return type), then wrap the value with of(value) on the success path, return empty() instead of the exception on the failure path, and finally adapt callers to the new API." }
+    },
+    {
+      "id": "l170-code-firstmatch",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "firstLongerThan metodunu tamamla: verilen listede uzunluğu minLength'ten BÜYÜK ilk String'i Optional olarak döndürsün; yoksa Optional.empty() döndürsün.", "en": "Complete firstLongerThan: return the first String in the list whose length is GREATER than minLength as an Optional; otherwise return Optional.empty()." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Optional;\n\npublic class Solution {\n    public static Optional<String> firstLongerThan(List<String> words, int minLength) {\n        // TODO: uzunluğu minLength'ten büyük ilk String'i Optional olarak döndür\n        return Optional.empty();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Optional;\n\npublic class Solution {\n    public static Optional<String> firstLongerThan(List<String> words, int minLength) {\n        for (String w : words) {\n            if (w.length() > minLength) {\n                return Optional.of(w);\n            }\n        }\n        return Optional.empty();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.Optional;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void findsFirstMatch() {\n        assertEquals(Optional.of(\"alpha\"), Solution.firstLongerThan(List.of(\"a\", \"bb\", \"alpha\", \"beta\"), 3));\n    }\n\n    @Test\n    void emptyWhenNoneMatch() {\n        assertEquals(Optional.empty(), Solution.firstLongerThan(List.of(\"a\", \"bb\", \"ccc\"), 5));\n    }\n\n    @Test\n    void emptyOnEmptyList() {\n        assertTrue(Solution.firstLongerThan(List.of(), 0).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "Listeyi gez; ilk eşleşmede Optional.of(w) döndür. Döngü biterse Optional.empty() döndür.", "en": "Loop through the list; return Optional.of(w) on the first match. If the loop ends, return Optional.empty()." },
+      "explanation": { "tr": "Eşleşen ilk değeri Optional.of ile sararak döndürmek, yokluğu da Optional.empty ile temsil etmek bu deseni özetler: null yok, istisna yok, sadece açık bir 'değer olabilir' imzası.", "en": "Wrapping the first matching value with Optional.of and representing absence with Optional.empty captures the pattern: no null, no exception, just an explicit 'a value may be present' signature." }
+    }
+  ]
+}

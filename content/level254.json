@@ -1,0 +1,114 @@
+{
+  "id": 254,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Tamponlamanın neden G/Ç performansını dramatik biçimde artırdığını açıklayabilmek", "en": "Explain why buffering dramatically improves I/O performance" },
+    { "tr": "BufferedReader, BufferedWriter, BufferedInputStream ve BufferedOutputStream'i doğru sarmak", "en": "Correctly wrap BufferedReader, BufferedWriter, BufferedInputStream and BufferedOutputStream" },
+    { "tr": "flush() ve close() davranışını ve try-with-resources ile kaynak yönetimini kavramak", "en": "Understand flush() and close() behavior plus resource management with try-with-resources" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Tamponlama Neden Hızlandırır?", "en": "Why Does Buffering Speed Things Up?" },
+      "body": {
+        "tr": "Çıplak (unbuffered) akışlar her okuma/yazma çağrısını **doğrudan** işletim sistemine iletir. Tek tek bayt okumak demek, her bayt için pahalı bir sistem çağrısı (system call) yapmak demektir. Disk veya ağ söz konusuysa bu felakettir.\n\n**Tamponlu (buffered)** akışlar arada bellekte bir dizi (genellikle 8 KB'lik bir `byte[]` veya `char[]`) tutar. Okurken bir seferde büyük bir blok çeker, sonra senin küçük isteklerini bu bellekten karşılar. Yazarken küçük yazıları biriktirir ve tampon dolunca tek seferde diske gönderir.\n\nKısacası: **az sayıda büyük sistem çağrısı**, çok sayıda küçük çağrıdan kat kat hızlıdır.\n\n```java\n// Yavaş: her read() bir sistem çağrısı olabilir\nInputStream raw = new FileInputStream(\"data.bin\");\n\n// Hızlı: araya 8 KB'lik bir tampon girer\nInputStream in = new BufferedInputStream(raw);\n```\n\n> [!tip] Buffered sınıfları bir **decorator**'dır: var olan bir akışı sarmalar, aynı arayüzü sunar ama performans ekler. Bu, Decorator tasarım deseninin klasik bir örneğidir.",
+        "en": "Bare (unbuffered) streams send every read/write call **straight** to the operating system. Reading one byte at a time means making an expensive system call per byte. With a disk or network involved, that is a disaster.\n\n**Buffered** streams keep an in-memory array in between (typically an 8 KB `byte[]` or `char[]`). When reading, they pull one large block at a time, then serve your small requests from that memory. When writing, they accumulate small writes and flush them to disk in one shot once the buffer fills.\n\nIn short: **a few large system calls** are far faster than many small ones.\n\n```java\n// Slow: each read() may be a system call\nInputStream raw = new FileInputStream(\"data.bin\");\n\n// Fast: an 8 KB buffer sits in between\nInputStream in = new BufferedInputStream(raw);\n```\n\n> [!tip] Buffered classes are **decorators**: they wrap an existing stream, expose the same interface, but add performance. This is a textbook example of the Decorator design pattern."
+      }
+    },
+    {
+      "heading": { "tr": "Karakter Akışları: BufferedReader & BufferedWriter", "en": "Character Streams: BufferedReader & BufferedWriter" },
+      "body": {
+        "tr": "Metin işlerken `BufferedReader` ve `BufferedWriter` kullanırsın. En büyük katkıları sadece hız değil; ekledikleri **kolaylık metotlarıdır**:\n\n- `BufferedReader.readLine()` — bir satırı (satır sonu olmadan) okur, dosya sonunda `null` döndürür.\n- `BufferedWriter.newLine()` — platforma uygun satır ayıracını yazar.\n\n```java\ntry (BufferedReader br = new BufferedReader(new FileReader(\"notes.txt\"))) {\n    String line;\n    while ((line = br.readLine()) != null) {\n        System.out.println(line);\n    }\n}\n```\n\nJava 8+ ile `BufferedReader.lines()` bir `Stream<String>` döndürür, ama daha da modern yol `Files.newBufferedReader(path)` veya doğrudan `Files.readAllLines(path)` / `Files.lines(path)`'tir.\n\n| Sınıf | Sardığı | Tipik kolaylık |\n|---|---|---|\n| `BufferedReader` | `Reader` | `readLine()`, `lines()` |\n| `BufferedWriter` | `Writer` | `newLine()` |\n| `BufferedInputStream` | `InputStream` | blok okuma |\n| `BufferedOutputStream` | `OutputStream` | blok yazma |\n\n> [!note] `System.out` zaten bir `PrintStream`'dir ve satır temelli çıktıda otomatik flush yapabilir; bu yüzden konsola yazarken genelde manuel tampona ihtiyaç duymazsın.",
+        "en": "For text you use `BufferedReader` and `BufferedWriter`. Their biggest contribution is not just speed; it is the **convenience methods** they add:\n\n- `BufferedReader.readLine()` — reads a line (without the line terminator) and returns `null` at end of file.\n- `BufferedWriter.newLine()` — writes a platform-appropriate line separator.\n\n```java\ntry (BufferedReader br = new BufferedReader(new FileReader(\"notes.txt\"))) {\n    String line;\n    while ((line = br.readLine()) != null) {\n        System.out.println(line);\n    }\n}\n```\n\nSince Java 8, `BufferedReader.lines()` returns a `Stream<String>`, but the more modern path is `Files.newBufferedReader(path)` or directly `Files.readAllLines(path)` / `Files.lines(path)`.\n\n| Class | Wraps | Typical convenience |\n|---|---|---|\n| `BufferedReader` | `Reader` | `readLine()`, `lines()` |\n| `BufferedWriter` | `Writer` | `newLine()` |\n| `BufferedInputStream` | `InputStream` | block reads |\n| `BufferedOutputStream` | `OutputStream` | block writes |\n\n> [!note] `System.out` is already a `PrintStream` and can auto-flush on line-based output, so you usually do not need a manual buffer when writing to the console."
+      }
+    },
+    {
+      "heading": { "tr": "flush(), close() ve Kaynak Yönetimi", "en": "flush(), close() and Resource Management" },
+      "body": {
+        "tr": "Tampon, performansın yanında bir **tuzak** da getirir: yazdığın veriler tampon dolana kadar diske gitmeyebilir. Tampondaki veriyi zorla göndermek için `flush()` çağrılır.\n\nİyi haber: `close()` her zaman önce `flush()` yapar. **try-with-resources** kullanırsan blok bittiğinde akış otomatik kapanır ve tampon güvenle boşaltılır:\n\n```java\ntry (BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"))) {\n    bw.write(\"satır 1\");\n    bw.newLine();\n    bw.write(\"satır 2\");\n} // blok biter: otomatik flush + close\n```\n\nDış akışı **ayrıca** kapatmana gerek yoktur: bir decorator akışı kapatıldığında sardığı akışı da kapatır. Yani sadece en dıştaki `BufferedWriter`'ı kapatmak yeterlidir.\n\n> [!warn] try-with-resources kullanmaz ve `close()`/`flush()` çağırmayı unutursan, tampondaki son veriler **kaybolur** — dosyanın sonu eksik kalır. Bu, yeni başlayanların en sık düştüğü hatadır.\n\n> [!tip] Birden fazla kaynağı tek `try (...)` içinde noktalı virgülle ayırarak bildirebilirsin; kapatma, açılışın **tersi** sırada yapılır.",
+        "en": "Buffering brings a **trap** alongside performance: the data you write may not reach the disk until the buffer fills. To force the buffered data out you call `flush()`.\n\nGood news: `close()` always calls `flush()` first. If you use **try-with-resources**, the stream is closed automatically when the block ends and the buffer is flushed safely:\n\n```java\ntry (BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"))) {\n    bw.write(\"line 1\");\n    bw.newLine();\n    bw.write(\"line 2\");\n} // block ends: auto flush + close\n```\n\nYou do **not** need to separately close the underlying stream: closing a decorator stream also closes the stream it wraps. So closing just the outermost `BufferedWriter` is enough.\n\n> [!warn] If you do not use try-with-resources and forget to call `close()`/`flush()`, the last data in the buffer is **lost** — the end of the file is left incomplete. This is the single most common mistake beginners make.\n\n> [!tip] You can declare several resources in one `try (...)` separated by semicolons; they are closed in the **reverse** order of their declaration."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l254-mcq-why",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "BufferedInputStream'i çıplak FileInputStream'in üzerine sarmak performansı neden artırır?", "en": "Why does wrapping a bare FileInputStream in a BufferedInputStream improve performance?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Veriyi diskte sıkıştırarak boyutu küçültür", "en": "It compresses data on disk to shrink its size" } },
+        { "id": "b", "text": { "tr": "Verileri çok iş parçacıklı olarak paralel okur", "en": "It reads data in parallel across multiple threads" } },
+        { "id": "c", "text": { "tr": "Büyük bloklar okuyup bellekte tutarak sistem çağrısı sayısını azaltır", "en": "It reads large blocks into memory, reducing the number of system calls" } },
+        { "id": "d", "text": { "tr": "Veriyi şifreleyerek güvenli hale getirir", "en": "It encrypts the data to make it secure" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Tampon, OS'tan tek seferde büyük bir blok çeker ve senin küçük read() çağrılarını bellekten karşılar. Böylece pahalı sistem çağrısı sayısı düşer; sıkıştırma, paralellik veya şifreleme yapmaz.", "en": "The buffer pulls one large block from the OS and serves your small read() calls from memory. This cuts down expensive system calls; it does no compression, parallelism, or encryption." }
+    },
+    {
+      "id": "l254-predict-flush",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        StringWriter sink = new StringWriter();\n        try (BufferedWriter bw = new BufferedWriter(sink)) {\n            bw.write(\"alpha\");\n            bw.newLine();\n            bw.write(\"beta\");\n        }\n        String result = sink.toString();\n        System.out.println(result.lines().count());\n        System.out.print(result.startsWith(\"alpha\"));\n    }\n}\n",
+      "expected": "2\ntrue",
+      "hint": { "tr": "try-with-resources blok bittiğinde otomatik flush + close yapar; newLine() bir satır ayıracı yazar.", "en": "try-with-resources auto flushes + closes when the block ends; newLine() writes a line separator." },
+      "explanation": { "tr": "BufferedWriter, StringWriter'ı sarar. Blok bitince otomatik kapanır ve tampon boşalır, böylece \"alpha\\nbeta\" yazılır. lines().count() iki satır sayar ve metin \"alpha\" ile başlar.", "en": "The BufferedWriter wraps the StringWriter. When the block ends it auto-closes and flushes, so \"alpha\\nbeta\" is written. lines().count() counts two lines and the text starts with \"alpha\"." }
+    },
+    {
+      "id": "l254-fix-noflush",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod bazen dosyanın sonunu eksik bırakıyor. Veriyi güvenle dosyaya yazacak doğru düzeltmeyi seç.", "en": "This code sometimes leaves the end of the file incomplete. Pick the correct fix that safely writes the data to the file." },
+      "code": "BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"));\nbw.write(\"important data\");\n// program devam ediyor ama bw hiç kapatılmıyor",
+      "options": [
+        { "id": "a", "text": { "tr": "try (BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"))) {\n    bw.write(\"important data\");\n}", "en": "try (BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"))) {\n    bw.write(\"important data\");\n}" } },
+        { "id": "b", "text": { "tr": "BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"));\nbw.write(\"important data\");\nbw = null;", "en": "BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"));\nbw.write(\"important data\");\nbw = null;" } },
+        { "id": "c", "text": { "tr": "BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"));\nbw.write(\"important data\");\nSystem.gc();", "en": "BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"));\nbw.write(\"important data\");\nSystem.gc();" } },
+        { "id": "d", "text": { "tr": "BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"));\nbw.read();\nbw.write(\"important data\");", "en": "BufferedWriter bw = new BufferedWriter(new FileWriter(\"out.txt\"));\nbw.read();\nbw.write(\"important data\");" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sorun tamponun hiç boşaltılmamasıdır. try-with-resources blok bitince close() çağırır, close() de önce flush() yaparak veriyi diske yazar. null atamak veya System.gc() çağırmak flush'ı garanti etmez; BufferedWriter'da read() metodu da yoktur.", "en": "The problem is that the buffer is never flushed. try-with-resources calls close() at the end of the block, and close() flushes first, writing the data to disk. Assigning null or calling System.gc() does not guarantee a flush; BufferedWriter has no read() method either." }
+    },
+    {
+      "id": "l254-fill-readline",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir metin dosyasını satır satır okuyan döngüyü tamamla.", "en": "Complete the loop that reads a text file line by line." },
+      "code": "try ({{0}} br = new BufferedReader(new FileReader(\"notes.txt\"))) {\n    String line;\n    while ((line = br.{{1}}()) != {{2}}) {\n        System.out.println(line);\n    }\n}",
+      "blanks": [
+        { "accepted": ["BufferedReader"], "width": 16 },
+        { "accepted": ["readLine"], "width": 10 },
+        { "accepted": ["null"], "width": 6 }
+      ],
+      "hint": { "tr": "readLine() bir satır döndürür ve dosya bitince null verir.", "en": "readLine() returns a line and gives null at end of file." },
+      "explanation": { "tr": "BufferedReader.readLine() her çağrıda bir satır döndürür ve akış sonunda null verir; bu yüzden döngü koşulu null karşılaştırmasıdır.", "en": "BufferedReader.readLine() returns one line per call and yields null at the end of the stream; that is why the loop condition compares against null." }
+    },
+    {
+      "id": "l254-order-pipeline",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir dosyaya tamponlu olarak yazmak için satırları doğru sıraya koy.", "en": "Put the lines in the correct order to write to a file with buffering." },
+      "lines": [
+        { "id": "p1", "text": "FileWriter fw = new FileWriter(\"out.txt\");" },
+        { "id": "p2", "text": "BufferedWriter bw = new BufferedWriter(fw);" },
+        { "id": "p3", "text": "bw.write(\"hello\");" },
+        { "id": "p4", "text": "bw.close(); // flush + alttaki akışı da kapatır" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4"],
+      "explanation": { "tr": "Önce ham FileWriter oluşturulur, sonra BufferedWriter ile sarılır, veri yazılır ve en sonda en dıştaki bw kapatılır; close() önce flush yapar ve alttaki FileWriter'ı da kapatır.", "en": "First the raw FileWriter is created, then wrapped in a BufferedWriter, data is written, and finally the outermost bw is closed; close() flushes first and also closes the underlying FileWriter." }
+    },
+    {
+      "id": "l254-code-countlines",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "BufferedReader kullanarak verilen metindeki boş olmayan satır sayısını döndüren countNonEmptyLines(String text) metodunu tamamla. Boş ya da yalnızca boşluk içeren satırlar sayılmaz.", "en": "Using a BufferedReader, complete countNonEmptyLines(String text) which returns the number of non-empty lines in the given text. Blank or whitespace-only lines do not count." },
+      "entryClass": "Solution",
+      "starter": "import java.io.*;\n\npublic class Solution {\n    public static int countNonEmptyLines(String text) throws IOException {\n        // TODO: BufferedReader ile satır satır oku ve boş olmayanları say\n        return 0;\n    }\n}\n",
+      "solution": "import java.io.*;\n\npublic class Solution {\n    public static int countNonEmptyLines(String text) throws IOException {\n        int count = 0;\n        try (BufferedReader br = new BufferedReader(new StringReader(text))) {\n            String line;\n            while ((line = br.readLine()) != null) {\n                if (!line.isBlank()) {\n                    count++;\n                }\n            }\n        }\n        return count;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsNonEmptyLines() throws Exception {\n        assertEquals(2, Solution.countNonEmptyLines(\"alpha\\n\\nbeta\\n\"));\n    }\n\n    @Test\n    void ignoresWhitespaceOnly() throws Exception {\n        assertEquals(1, Solution.countNonEmptyLines(\"   \\nhello\\n   \"));\n    }\n\n    @Test\n    void emptyTextIsZero() throws Exception {\n        assertEquals(0, Solution.countNonEmptyLines(\"\"));\n    }\n}\n",
+      "hint": { "tr": "StringReader'ı BufferedReader ile sar, readLine() null dönene kadar oku ve line.isBlank() ile boşları ele.", "en": "Wrap a StringReader in a BufferedReader, read with readLine() until null, and skip blanks via line.isBlank()." },
+      "explanation": { "tr": "BufferedReader bir StringReader'ı sarar; readLine() ile her satırı okur ve isBlank() boş veya yalnızca boşluk içeren satırları eler. try-with-resources akışı otomatik kapatır.", "en": "The BufferedReader wraps a StringReader; readLine() reads each line and isBlank() filters out empty or whitespace-only lines. try-with-resources closes the stream automatically." }
+    }
+  ]
+}

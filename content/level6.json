@@ -1,0 +1,118 @@
+{
+  "id": 6,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "int ve long tiplerinin değer aralıklarını ve ne zaman hangisini seçeceğini bilmek", "en": "Know the value ranges of int and long and when to choose each" },
+    { "tr": "Tamsayı taşmasının (overflow) nasıl ve neden sessizce gerçekleştiğini anlamak", "en": "Understand how and why integer overflow happens silently" },
+    { "tr": "Math.addExact ve long literal son ekleriyle taşma tuzaklarından kaçınmak", "en": "Avoid overflow traps with Math.addExact and the long literal suffix" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "int ve long: Aralıklar ve Seçim", "en": "int and long: Ranges and Choice" },
+      "body": {
+        "tr": "Java'da tam sayılar için en çok kullanılan iki ilkel tip **`int`** ve **`long`**'dur. Java'daki tam sayı tipleri **işaretlidir** (signed): hem pozitif hem negatif değer tutarlar ve sabit bir bit genişliğine sahiptirler.\n\n| Tip | Bit | En küçük | En büyük |\n|---|---|---|---|\n| `byte` | 8 | -128 | 127 |\n| `short` | 16 | -32.768 | 32.767 |\n| `int` | 32 | -2.147.483.648 | 2.147.483.647 |\n| `long` | 64 | -9.223.372.036.854.775.808 | 9.223.372.036.854.775.807 |\n\nBu sınırları sihirli sayı olarak ezberlemene gerek yok; standart sabitler hazır:\n\n```java\nSystem.out.println(Integer.MAX_VALUE); // 2147483647\nSystem.out.println(Integer.MIN_VALUE); // -2147483648\nSystem.out.println(Long.MAX_VALUE);    // 9223372036854775807\n```\n\nKabaca: `int` yaklaşık ±2,1 milyara kadar gider. Para kuruşları, dosya boyutları (byte cinsinden), zaman damgaları (milisaniye) veya büyük sayaçlar gibi bu sınırı aşabilecek değerler için **`long`** kullan.\n\n> [!tip] Varsayılan olarak `int` kullan; ancak değerin 2,1 milyarı aşabileceğinden şüpheleniyorsan baştan `long` seç. Sonradan tipi büyütmek, taşma hatasını ayıklamaktan daha zordur.",
+        "en": "The two most commonly used primitive types for whole numbers in Java are **`int`** and **`long`**. Integer types in Java are **signed**: they hold both positive and negative values and have a fixed bit width.\n\n| Type | Bits | Minimum | Maximum |\n|---|---|---|---|\n| `byte` | 8 | -128 | 127 |\n| `short` | 16 | -32,768 | 32,767 |\n| `int` | 32 | -2,147,483,648 | 2,147,483,647 |\n| `long` | 64 | -9,223,372,036,854,775,808 | 9,223,372,036,854,775,807 |\n\nYou don't need to memorize these limits as magic numbers; standard constants are ready for you:\n\n```java\nSystem.out.println(Integer.MAX_VALUE); // 2147483647\nSystem.out.println(Integer.MIN_VALUE); // -2147483648\nSystem.out.println(Long.MAX_VALUE);    // 9223372036854775807\n```\n\nRoughly: `int` reaches about ±2.1 billion. Use **`long`** for values that may exceed that limit, such as money in cents, file sizes (in bytes), timestamps (in milliseconds) or large counters.\n\n> [!tip] Default to `int`, but if you suspect the value could exceed 2.1 billion, choose `long` from the start. Widening the type later is harder than debugging the overflow it causes."
+      }
+    },
+    {
+      "heading": { "tr": "Taşma: Sessiz ve Tehlikeli", "en": "Overflow: Silent and Dangerous" },
+      "body": {
+        "tr": "**Taşma (overflow)**, bir tam sayı işleminin sonucu o tipin tutabileceği aralığın dışına çıktığında olur. Java burada **istisna fırlatmaz** — değer sessizce sarmalanır (wrap around). En büyük değere 1 eklersen en küçük değere geçersin:\n\n```java\nint max = Integer.MAX_VALUE; // 2147483647\nSystem.out.println(max + 1); // -2147483648  (en küçük değere sarar!)\n```\n\nKlasik bir tuzak: iki `int`'i çarparken sonucun `long`'a sığacağını sanmak. Hesap **`int` aritmetiğiyle** yapılır ve sonuç `long`'a *atanmadan önce* taşar:\n\n```java\nint a = 100_000;\nint b = 100_000;\nlong wrong = a * b;        // int * int = int -> taşar -> 1410065408\nlong right = (long) a * b;  // bir operandı long yap -> 10000000000\n```\n\nİlk satırda `a * b` hâlâ `int`'tir; `long`'a yükseltme çarpımdan *sonra* olur, bu yüzden zarar çoktan verilmiştir. İkinci satırda bir operandı `long`'a çevirince tüm ifade `long` aritmetiğiyle yürür.\n\nGüvenli olmak istersen `Math.addExact`, `Math.multiplyExact` gibi metotlar taşma durumunda sessizce sarmak yerine `ArithmeticException` fırlatır:\n\n```java\ntry {\n    Math.addExact(Integer.MAX_VALUE, 1); // ArithmeticException: integer overflow\n} catch (ArithmeticException e) {\n    System.out.println(\"Yakalandı: \" + e.getMessage());\n}\n```\n\n> [!warn] Taşma derleme veya çalışma anında hata vermez; yanlış ama \"makul görünen\" sayılar üretir. Bu yüzden parasal ve güvenlik açısından kritik hesaplarda `Math.*Exact` metotlarını veya `long`/`BigInteger` kullanmayı düşün.",
+        "en": "**Overflow** happens when the result of an integer operation falls outside the range the type can hold. Java does **not throw an exception** here — the value silently wraps around. Add 1 to the maximum value and you land on the minimum:\n\n```java\nint max = Integer.MAX_VALUE; // 2147483647\nSystem.out.println(max + 1); // -2147483648  (wraps to the minimum!)\n```\n\nA classic trap: multiplying two `int`s and assuming the result will fit in a `long`. The computation is done with **`int` arithmetic** and overflows *before* it is assigned to the `long`:\n\n```java\nint a = 100_000;\nint b = 100_000;\nlong wrong = a * b;        // int * int = int -> overflows -> 1410065408\nlong right = (long) a * b;  // make one operand long -> 10000000000\n```\n\nOn the first line `a * b` is still an `int`; the promotion to `long` happens *after* the multiply, so the damage is already done. On the second line, casting one operand to `long` makes the whole expression run with `long` arithmetic.\n\nIf you want to be safe, methods like `Math.addExact` and `Math.multiplyExact` throw an `ArithmeticException` on overflow instead of silently wrapping:\n\n```java\ntry {\n    Math.addExact(Integer.MAX_VALUE, 1); // ArithmeticException: integer overflow\n} catch (ArithmeticException e) {\n    System.out.println(\"Caught: \" + e.getMessage());\n}\n```\n\n> [!warn] Overflow gives no compile-time or runtime error; it produces wrong but \"reasonable-looking\" numbers. So for monetary and security-critical calculations, consider using `Math.*Exact` methods or `long`/`BigInteger`."
+      }
+    },
+    {
+      "heading": { "tr": "Literaller, Son Ekler ve Kutulu Tipler", "en": "Literals, Suffixes and Boxed Types" },
+      "body": {
+        "tr": "Bir tam sayı literali varsayılan olarak `int`'tir. `int` aralığını aşan bir literali doğrudan yazarsan derleyici **hata verir** — sonuna `L` son ekini eklemen gerekir:\n\n```java\nlong big = 10000000000;   // DERLEME HATASI: int'e sığmaz\nlong ok  = 10000000000L;  // doğru: long literali\n```\n\nOkunabilirlik için rakamların arasına alt çizgi (`_`) koyabilirsin; derleyici bunları yok sayar:\n\n```java\nint million = 1_000_000;          // 1000000 ile aynı\nlong card = 1234_5678_9012_3456L; // gruplara ayrılmış\n```\n\nHer ilkel tipin bir **kutulu (boxed)** karşılığı vardır: `int` ↔ `Integer`, `long` ↔ `Long`. Kutulu tipler nesnedir; `null` olabilir ve koleksiyonlarda saklanabilir. Ancak gereksiz yere kullanmak performans kaybına ve ince hatalara yol açar.\n\nEn kötü tuzak, kutulu tipleri `==` ile karşılaştırmaktır. `==` nesne **kimliğini** (referans) karşılaştırır, değeri değil:\n\n```java\nInteger x = 1000;\nInteger y = 1000;\nSystem.out.println(x == y);      // false (farklı nesneler!)\nSystem.out.println(x.equals(y)); // true  (değer eşit)\n```\n\n> [!ej 61] **İlkel tipleri kutulu tiplere tercih et.** `int`, `long` gibi ilkel tipler daha hızlıdır, `null` olamaz ve `==` ile güvenle karşılaştırılır. Kutulu tipleri yalnızca gerçekten gerektiğinde (koleksiyon eleman tipleri, generic tip parametreleri, `null` olabilen değerler) kullan. İki kutulu tipi `==` ile karşılaştırmak neredeyse her zaman bir hatadır.",
+        "en": "An integer literal is an `int` by default. If you write a literal that exceeds the `int` range directly, the compiler **errors** — you must add the `L` suffix:\n\n```java\nlong big = 10000000000;   // COMPILE ERROR: doesn't fit in int\nlong ok  = 10000000000L;  // correct: a long literal\n```\n\nFor readability you can put underscores (`_`) between digits; the compiler ignores them:\n\n```java\nint million = 1_000_000;          // same as 1000000\nlong card = 1234_5678_9012_3456L; // grouped for clarity\n```\n\nEvery primitive type has a **boxed** counterpart: `int` ↔ `Integer`, `long` ↔ `Long`. Boxed types are objects; they can be `null` and can be stored in collections. But using them needlessly costs performance and introduces subtle bugs.\n\nThe worst trap is comparing boxed types with `==`. `==` compares object **identity** (reference), not value:\n\n```java\nInteger x = 1000;\nInteger y = 1000;\nSystem.out.println(x == y);      // false (different objects!)\nSystem.out.println(x.equals(y)); // true  (values are equal)\n```\n\n> [!ej 61] **Prefer primitive types to boxed primitives.** Primitives like `int` and `long` are faster, can't be `null`, and compare safely with `==`. Use boxed types only when you truly must (collection element types, generic type parameters, nullable values). Comparing two boxed types with `==` is almost always a bug."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l6-mcq-range",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir değerin yaklaşık 5 milyara ulaşabileceğini biliyorsun. Hangi tipi seçmelisin?", "en": "You know a value can reach about 5 billion. Which type should you choose?" },
+      "options": [
+        { "id": "a", "text": { "tr": "int — 32 bit yeterli", "en": "int — 32 bits is enough" } },
+        { "id": "b", "text": { "tr": "short — bellekten tasarruf için", "en": "short — to save memory" } },
+        { "id": "c", "text": { "tr": "long — int'in maksimumu ~2,1 milyar", "en": "long — int's maximum is ~2.1 billion" } },
+        { "id": "d", "text": { "tr": "byte — en hızlısı", "en": "byte — it is the fastest" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "int en fazla 2.147.483.647'ye (~2,1 milyar) kadar gider, bu yüzden 5 milyar taşmaya yol açar. 64 bitlik long bu değeri rahatça tutar.", "en": "int reaches at most 2,147,483,647 (~2.1 billion), so 5 billion would overflow. The 64-bit long holds this value comfortably." }
+    },
+    {
+      "id": "l6-predict-overflow",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int max = Integer.MAX_VALUE;\n        System.out.println(max);\n        System.out.println(max + 1);\n    }\n}\n",
+      "expected": "2147483647\n-2147483648",
+      "hint": { "tr": "Integer.MAX_VALUE'ya 1 eklenince ne olur? Java sessizce sarmalar.", "en": "What happens when you add 1 to Integer.MAX_VALUE? Java wraps around silently." },
+      "explanation": { "tr": "int 32 bittir ve en büyük değeri 2147483647'dir. Ona 1 eklemek taşmaya neden olur ve değer en küçük int olan -2147483648'e sarmalanır.", "en": "An int is 32 bits with a maximum of 2147483647. Adding 1 overflows it, wrapping the value to the smallest int, -2147483648." }
+    },
+    {
+      "id": "l6-fixbug-mul",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod iki int'i çarpıp long'a atıyor ama sonuç taşıyor. Doğru düzeltmeyi seç.", "en": "This code multiplies two ints into a long but the result overflows. Pick the correct fix." },
+      "code": "int a = 100_000;\nint b = 100_000;\nlong result = a * b; // beklenen: 10000000000, gerçek: 1410065408",
+      "options": [
+        { "id": "a", "text": { "tr": "long result = (long) (a * b);", "en": "long result = (long) (a * b);" } },
+        { "id": "b", "text": { "tr": "long result = (long) a * b;", "en": "long result = (long) a * b;" } },
+        { "id": "c", "text": { "tr": "long result = a * b * 1;", "en": "long result = a * b * 1;" } },
+        { "id": "d", "text": { "tr": "long result = (int) a * b;", "en": "long result = (int) a * b;" } }
+      ],
+      "correctOptionId": "b",
+      "optionsMono": true,
+      "hint": { "tr": "Çarpımın taşmaması için en az bir operand çarpma yapılmadan ÖNCE long olmalı.", "en": "To stop the multiply from overflowing, at least one operand must be long BEFORE the multiplication." },
+      "explanation": { "tr": "(long) a * b ifadesinde a önce long'a çevrilir, böylece çarpma long aritmetiğiyle yapılır ve taşmaz. (long)(a * b) ise çarpma int'te taşımdan SONRA çevirir, bu yüzden yanlıştır.", "en": "In (long) a * b, a is converted to long first, so the multiplication runs in long arithmetic and does not overflow. (long)(a * b) casts AFTER the int multiplication has already overflowed, so it is wrong." }
+    },
+    {
+      "id": "l6-fill-literal",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "int aralığını aşan bir literali long değişkene atayan satırı tamamla. Önce alt çizgili literali, sonra long son ekini yaz.", "en": "Complete the line assigning a literal beyond the int range to a long. Write the underscore-grouped literal first, then the long suffix." },
+      "code": "long population = 8_000_000_000{{0}};\nint readable = 1{{1}}000_000;",
+      "blanks": [
+        { "accepted": ["L", "l"], "width": 3 },
+        { "accepted": ["_"], "width": 3 }
+      ],
+      "hint": { "tr": "long literalleri için son ek bir harftir; okunabilirlik için rakamları gruplamak başka bir karakterdir.", "en": "The suffix for long literals is a single letter; grouping digits for readability uses a different character." },
+      "explanation": { "tr": "8 milyar int aralığını aşar, bu yüzden literalin sonuna L gerekir. Alt çizgi (_) rakam grupları arasına konularak okunabilirliği artırır ve derleyici tarafından yok sayılır.", "en": "8 billion exceeds the int range, so the literal needs an L suffix. The underscore (_) goes between digit groups to improve readability and is ignored by the compiler." }
+    },
+    {
+      "id": "l6-mcq-boxed",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod ne yazar ve neden?", "en": "What does the code below print and why?" },
+      "code": "Integer x = 1000;\nInteger y = 1000;\nSystem.out.println(x == y);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "true — değerler eşit", "en": "true — the values are equal" } },
+        { "id": "b", "text": { "tr": "false — == referansları karşılaştırır, ayrı nesneler", "en": "false — == compares references, separate objects" } },
+        { "id": "c", "text": { "tr": "1000 yazar", "en": "it prints 1000" } },
+        { "id": "d", "text": { "tr": "Derleme hatası verir", "en": "it gives a compile error" } }
+      ],
+      "correctOptionId": "b",
+      "hint": { "tr": "Kutulu tipler nesnedir. == operatörü iki kutulu Integer için neyi karşılaştırır?", "en": "Boxed types are objects. What does the == operator compare for two boxed Integers?" },
+      "explanation": { "tr": "1000, Integer önbellek aralığı olan -128..127 dışındadır, bu yüzden iki ayrı Integer nesnesi oluşur. == referansları karşılaştırdığından sonuç false olur. Değer karşılaştırması için x.equals(y) kullan. EJ 61: ilkel tipleri tercih et.", "en": "1000 is outside the Integer cache range of -128..127, so two distinct Integer objects are created. Since == compares references, the result is false. Use x.equals(y) for value comparison. EJ 61: prefer primitives." }
+    },
+    {
+      "id": "l6-code-safeadd",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki int'in toplamını taşmaya karşı güvenli şekilde long olarak döndüren safeSum(int a, int b) metodunu yaz. Taşmayı önlemek için long aritmetiği kullan.", "en": "Write safeSum(int a, int b) that returns the sum of two ints as a long, safe from overflow. Use long arithmetic to avoid overflow." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static long safeSum(int a, int b) {\n        // TODO: a + b toplamını taşmadan long olarak döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static long safeSum(int a, int b) {\n        return (long) a + b;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void smallValues() {\n        assertEquals(5L, Solution.safeSum(2, 3));\n    }\n\n    @Test\n    void noOverflowAtMax() {\n        assertEquals(4294967294L, Solution.safeSum(Integer.MAX_VALUE, Integer.MAX_VALUE));\n    }\n\n    @Test\n    void handlesNegative() {\n        assertEquals(-3L, Solution.safeSum(-1, -2));\n    }\n}\n",
+      "hint": { "tr": "Toplama int aritmetiğinde taşar. En az bir operandı toplamadan önce (long) ile çevir.", "en": "The addition overflows in int arithmetic. Cast at least one operand to (long) before the addition." },
+      "explanation": { "tr": "(long) a + b ifadesinde a önce long'a çevrilir, böylece toplama long aritmetiğiyle yapılır ve int aralığını aşan sonuçlar bile (örneğin iki MAX_VALUE toplamı) doğru hesaplanır.", "en": "In (long) a + b, a is converted to long first, so the addition runs in long arithmetic and even results beyond the int range (e.g. the sum of two MAX_VALUEs) are computed correctly." }
+    }
+  ]
+}

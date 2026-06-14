@@ -1,0 +1,110 @@
+{
+  "id": 244,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Class nesnesini elde etmenin yollarını ve Reflection API'nin temel girişlerini (Field, Method, Constructor) açıklayabilmek", "en": "Explain how to obtain a Class object and the core entry points of the Reflection API (Field, Method, Constructor)" },
+    { "tr": "Çalışma zamanında nesne oluşturup metot çağırmak ve setAccessible ile erişim denetimini esnetmenin sonuçlarını kavramak", "en": "Instantiate objects and invoke methods at runtime, and grasp the consequences of relaxing access checks with setAccessible" },
+    { "tr": "Reflection'ın maliyetlerini bilmek ve EJ Item 65 doğrultusunda arayüzleri tercih etmek", "en": "Know the costs of reflection and prefer interfaces in line with EJ Item 65" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Reflection Nedir, Class Nesnesi Nereden Gelir?", "en": "What Is Reflection, and Where Does the Class Object Come From?" },
+      "body": {
+        "tr": "**Reflection (yansıma)**, bir programın çalışma zamanında *kendi yapısını* inceleyip değiştirebilmesidir: hangi sınıflar var, bir sınıfın hangi alanları, metotları, yapıcıları (constructor) var, bunları derleme zamanında tip bilgisi olmadan çağırabilir miyiz? Her şey `java.lang.Class` nesnesiyle başlar; bu nesne JVM'in o tür hakkındaki tüm meta verisinin kapısıdır.\n\nBir `Class<?>` nesnesini üç yolla elde edersin:\n\n```java\n// 1) Sınıf değişmezi (class literal) — derleme zamanında bilinir, en hızlısı\nClass<String> a = String.class;\n\n// 2) Bir örnekten — dinamik gerçek tip\nObject o = \"hello\";\nClass<?> b = o.getClass();          // java.lang.String\n\n// 3) İsimden — tam nitelikli ad ile, sınıfı yükler\nClass<?> c = Class.forName(\"java.util.ArrayList\");\n```\n\n`getClass()` nesnenin **çalışma zamanı** tipini verir; bildirilen (declared) tipini değil. Bu yüzden `Object o = \"hi\"; o.getClass()` her zaman `String` döndürür.\n\n> [!note] `Class.forName(name)` sınıfı yükler ve **statik başlatıcılarını çalıştırır**. `Class.forName(name, false, loader)` ile başlatmayı erteleyebilirsin. Eski JDBC sürücüleri bu yan etkiyle kendilerini kaydederdi.",
+        "en": "**Reflection** is a program's ability to inspect and modify *its own structure* at runtime: which classes exist, what fields, methods and constructors a class has, and whether we can call them without compile-time type knowledge. Everything starts with a `java.lang.Class` object — the gateway to all of the JVM's metadata about a type.\n\nYou obtain a `Class<?>` object in three ways:\n\n```java\n// 1) Class literal — known at compile time, the fastest\nClass<String> a = String.class;\n\n// 2) From an instance — the dynamic, runtime type\nObject o = \"hello\";\nClass<?> b = o.getClass();          // java.lang.String\n\n// 3) From a name — by fully-qualified name, loads the class\nClass<?> c = Class.forName(\"java.util.ArrayList\");\n```\n\n`getClass()` returns the object's **runtime** type, not its declared type. That is why `Object o = \"hi\"; o.getClass()` always returns `String`.\n\n> [!note] `Class.forName(name)` loads the class and **runs its static initializers**. Use `Class.forName(name, false, loader)` to defer initialization. Old JDBC drivers used to register themselves through this side effect."
+      }
+    },
+    {
+      "heading": { "tr": "Üyeleri Keşfetmek: Field, Method, Constructor", "en": "Discovering Members: Field, Method, Constructor" },
+      "body": {
+        "tr": "Bir `Class` elindeyken üyelerini sorgulayabilirsin. Burada kritik bir ayrım var:\n\n| Çağrı | Kapsam | Görünürlük |\n|---|---|---|\n| `getFields()` / `getMethods()` | **public** üyeler + miras alınanlar | atalar dahil |\n| `getDeclaredFields()` / `getDeclaredMethods()` | sınıfın **kendi** tüm üyeleri | private dahil, ama miras hariç |\n\nÇalışma zamanında bir nesne oluşturmak için yapıcıyı bul ve `newInstance` çağır (Java 9+ ile `clazz.newInstance()` artık önerilmez, **`getDeclaredConstructor().newInstance()`** kullan):\n\n```java\nClass<?> clazz = Class.forName(\"java.util.ArrayList\");\nConstructor<?> ctor = clazz.getDeclaredConstructor();   // no-arg\nObject list = ctor.newInstance();                       // new ArrayList()\n\nMethod add = clazz.getMethod(\"add\", Object.class);\nadd.invoke(list, \"x\");                                   // list.add(\"x\")\nSystem.out.println(list);                               // [x]\n```\n\nMetot ararken **parametre tiplerinin Class nesnelerini** vermen gerekir: `getMethod(\"add\", Object.class)`. İlkel tipler için `int.class`, `boolean.class` gibi değişmezleri kullan — `Integer.class` ile karıştırma.\n\n> [!warn] `Method.invoke` ve `Constructor.newInstance`, hedef kod bir istisna fırlatırsa bunu **`InvocationTargetException`** içine sarar. Asıl sebebe `getCause()` ile ulaşırsın. Ayrıca bu çağrılar `checked` istisnaları derleme zamanı kontrolünden kaçırır.",
+        "en": "Once you hold a `Class`, you can query its members. There is a critical distinction:\n\n| Call | Scope | Visibility |\n|---|---|---|\n| `getFields()` / `getMethods()` | **public** members + inherited ones | including ancestors |\n| `getDeclaredFields()` / `getDeclaredMethods()` | **all** of the class's own members | including private, but not inherited |\n\nTo create an object at runtime, find the constructor and call `newInstance` (since Java 9 `clazz.newInstance()` is deprecated — use **`getDeclaredConstructor().newInstance()`**):\n\n```java\nClass<?> clazz = Class.forName(\"java.util.ArrayList\");\nConstructor<?> ctor = clazz.getDeclaredConstructor();   // no-arg\nObject list = ctor.newInstance();                       // new ArrayList()\n\nMethod add = clazz.getMethod(\"add\", Object.class);\nadd.invoke(list, \"x\");                                   // list.add(\"x\")\nSystem.out.println(list);                               // [x]\n```\n\nWhen looking up a method you must pass the **Class objects of the parameter types**: `getMethod(\"add\", Object.class)`. For primitives use literals like `int.class`, `boolean.class` — do not confuse them with `Integer.class`.\n\n> [!warn] If the target code throws, `Method.invoke` and `Constructor.newInstance` wrap it in an **`InvocationTargetException`**. Reach the real cause via `getCause()`. These calls also bypass compile-time checking of checked exceptions."
+      }
+    },
+    {
+      "heading": { "tr": "setAccessible, Maliyetler ve EJ Item 65", "en": "setAccessible, Costs, and EJ Item 65" },
+      "body": {
+        "tr": "`getDeclared*` ile private üyelere *referans* alabilirsin, ama onlara dokunmadan önce erişim denetimini esnetmen gerekir:\n\n```java\nField f = Point.class.getDeclaredField(\"x\");\nf.setAccessible(true);          // private alanı okunur/yazılır yap\nf.setInt(point, 42);\n```\n\n`setAccessible(true)` derleyicinin koruduğu kapsülleme duvarını delip geçer. Frameworkler (Spring, Hibernate, Jackson) bunu bağımlılık enjeksiyonu ve serileştirme için kullanır — ama bedeli vardır:\n\n- **Tip güvenliği yok:** Hatalar derleme zamanında değil, çalışma zamanında `NoSuchMethodException`, `ClassCastException` olarak patlar.\n- **Performans:** Reflection çağrıları doğrudan çağrılardan yavaştır (gerçi modern JIT bunu büyük ölçüde kapatır).\n- **Kapsülleme ihlali & JPMS:** Java 9+ modül sisteminde `setAccessible`, modül `opens` etmedikçe `InaccessibleObjectException` ile reddedilebilir.\n- **Okunabilirlik:** \"sihirli\" string tabanlı kod refactor'larda sessizce bozulur.\n\n> [!ej 65] **Reflection yerine arayüzleri tercih et.** Reflection güçlüdür ama tip güvenliğini, performansı ve okunabilirliği feda eder. Pratik tarif: nesneyi reflection ile **oluştur** (örneğin eklenti sınıfını `Class.forName` + `getDeclaredConstructor().newInstance()` ile yükle), sonra ona derleme zamanında bilinen bir **arayüz veya üst sınıf** üzerinden eriş. Böylece reflection'ı yalnızca yaratım anına hapseder, geri kalan kodu normal, tip güvenli çağrılarla yazarsın.\n\n> [!tip] Çoğu modern ihtiyaç için reflection'a hiç gerek yok: tip güvenli alternatifler `MethodHandles`, `VarHandle`, kayıt bileşenleri (`record` accessor'ları) ve servis yükleyici (`ServiceLoader`) ile arayüz tabanlı eklentilerdir.",
+        "en": "With `getDeclared*` you can get a *reference* to private members, but before touching them you must relax the access check:\n\n```java\nField f = Point.class.getDeclaredField(\"x\");\nf.setAccessible(true);          // make a private field readable/writable\nf.setInt(point, 42);\n```\n\n`setAccessible(true)` punches through the encapsulation wall the compiler protects. Frameworks (Spring, Hibernate, Jackson) use it for dependency injection and serialization — but it has a price:\n\n- **No type safety:** Errors surface at runtime as `NoSuchMethodException`, `ClassCastException`, not at compile time.\n- **Performance:** Reflective calls are slower than direct ones (though a modern JIT closes much of the gap).\n- **Broken encapsulation & JPMS:** In the Java 9+ module system, `setAccessible` can be rejected with `InaccessibleObjectException` unless the module `opens` the package.\n- **Readability:** \"Magic\", string-based code breaks silently under refactoring.\n\n> [!ej 65] **Prefer interfaces to reflection.** Reflection is powerful but sacrifices type safety, performance, and readability. The practical recipe: **create** the object reflectively (e.g. load a plugin class via `Class.forName` + `getDeclaredConstructor().newInstance()`), then access it through an **interface or superclass** known at compile time. This confines reflection to the moment of instantiation while the rest of your code uses normal, type-safe calls.\n\n> [!tip] For most modern needs you do not need reflection at all: type-safe alternatives are `MethodHandles`, `VarHandle`, record components (`record` accessors), and interface-based plugins via the service loader (`ServiceLoader`)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l244-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir nesnenin çalışma zamanı (gerçek) tipini veren `Class` nesnesini hangisi döndürür?", "en": "Which one returns the `Class` object for an object's runtime (actual) type?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "obj.getClass()", "en": "obj.getClass()" } },
+        { "id": "b", "text": { "tr": "Object.class", "en": "Object.class" } },
+        { "id": "c", "text": { "tr": "obj.getDeclaredType()", "en": "obj.getDeclaredType()" } },
+        { "id": "d", "text": { "tr": "Class.of(obj)", "en": "Class.of(obj)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`getClass()` her zaman örneğin gerçek çalışma zamanı tipini verir, bildirilen tipini değil. `Object.class` yalnızca Object türünün değişmezidir; `getDeclaredType` ve `Class.of` diye API'ler yoktur.", "en": "`getClass()` always returns the instance's actual runtime type, not its declared type. `Object.class` is just the literal for the Object type; `getDeclaredType` and `Class.of` are not real APIs." }
+    },
+    {
+      "id": "l244-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        Object o = \"hi\";\n        Number n = 7;\n        System.out.println(o.getClass().getName());\n        System.out.println(n.getClass().getSimpleName());\n        System.out.println(int.class.getName());\n        System.out.println(o instanceof String);\n    }\n}",
+      "expected": "java.lang.String\nInteger\nint\ntrue",
+      "hint": { "tr": "getClass() bildirilen tipi değil, gerçek tipi verir. 7 otomatik olarak Integer'a kutulanır.", "en": "getClass() returns the actual type, not the declared one. 7 is autoboxed to Integer." },
+      "explanation": { "tr": "`o` bildirimi Object olsa da gerçek tip String'dir; `getName()` tam nitelikli adı (java.lang.String) verir. `7` Integer'a kutulanır, `getSimpleName()` kısa adı (Integer) verir. İlkel `int.class` için ad sadece `int`'tir. `o` bir String olduğundan instanceof true döner.", "en": "Although `o` is declared as Object, the actual type is String; `getName()` gives the fully-qualified name (java.lang.String). `7` is boxed to Integer, and `getSimpleName()` gives the short name (Integer). For the primitive `int.class` the name is simply `int`. Since `o` is a String, instanceof is true." }
+    },
+    {
+      "id": "l244-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Reflection ile no-arg yapıcıyı bulup bir ArrayList örneği oluşturan satırları tamamla.", "en": "Complete the lines that find the no-arg constructor and create an ArrayList instance via reflection." },
+      "code": "Class<?> clazz = Class.forName(\"java.util.ArrayList\");\nConstructor<?> ctor = clazz.{{0}}();\nObject list = ctor.{{1}}();",
+      "blanks": [
+        { "accepted": ["getDeclaredConstructor", "getConstructor"], "width": 22 },
+        { "accepted": ["newInstance"], "width": 14 }
+      ],
+      "hint": { "tr": "Java 9+ ile clazz.newInstance() önerilmez; önce yapıcıyı al, sonra onun newInstance'ını çağır.", "en": "Since Java 9 clazz.newInstance() is deprecated; get the constructor first, then call its newInstance." },
+      "explanation": { "tr": "`getDeclaredConstructor()` (argümansız) no-arg yapıcıyı verir; `Constructor.newInstance()` onu çağırıp yeni bir nesne döndürür. Bu, deprecate edilmiş `Class.newInstance()` yerine önerilen modern yoldur.", "en": "`getDeclaredConstructor()` (no args) returns the no-arg constructor; `Constructor.newInstance()` invokes it and returns a new object. This is the modern, recommended path over the deprecated `Class.newInstance()`." }
+    },
+    {
+      "id": "l244-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod private alana erişmeye çalışıyor ama çalışma zamanında IllegalAccessException fırlatıyor. Hatayı düzelten seçeneği seç.", "en": "This code tries to read a private field but throws IllegalAccessException at runtime. Pick the fix." },
+      "code": "Field f = obj.getClass().getDeclaredField(\"secret\");\nObject value = f.get(obj);   // throws IllegalAccessException",
+      "options": [
+        { "id": "a", "text": { "tr": "Field f = obj.getClass().getDeclaredField(\"secret\");\nf.setAccessible(true);\nObject value = f.get(obj);", "en": "Field f = obj.getClass().getDeclaredField(\"secret\");\nf.setAccessible(true);\nObject value = f.get(obj);" } },
+        { "id": "b", "text": { "tr": "Field f = obj.getClass().getField(\"secret\");\nObject value = f.get(obj);", "en": "Field f = obj.getClass().getField(\"secret\");\nObject value = f.get(obj);" } },
+        { "id": "c", "text": { "tr": "Field f = obj.getClass().getDeclaredField(\"secret\");\nObject value = f.getValue(obj);", "en": "Field f = obj.getClass().getDeclaredField(\"secret\");\nObject value = f.getValue(obj);" } },
+        { "id": "d", "text": { "tr": "Field f = obj.getClass().getDeclaredField(\"secret\");\nObject value = (Object) f;", "en": "Field f = obj.getClass().getDeclaredField(\"secret\");\nObject value = (Object) f;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "private bir alanı okumadan önce `f.setAccessible(true)` ile erişim denetimini esnetmen gerekir. `getField` yalnızca public alanları bulur (b yanlış), `getValue` diye bir metot yoktur (c yanlış) ve Field'ı Object'e cast etmek alanın değerini vermez (d yanlış).", "en": "Before reading a private field you must relax the access check with `f.setAccessible(true)`. `getField` only finds public fields (b is wrong), there is no `getValue` method (c is wrong), and casting the Field to Object does not yield the field's value (d is wrong)." }
+    },
+    {
+      "id": "l244-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Method.invoke hedef kodu bir istisna fırlatınca ne olur? Bu program ne yazdırır?", "en": "What happens when the target of Method.invoke throws? What does this program print?" },
+      "code": "import java.lang.reflect.*;\n\npublic class Main {\n    public static int boom() {\n        throw new IllegalStateException(\"nope\");\n    }\n    public static void main(String[] args) throws Exception {\n        Method m = Main.class.getMethod(\"boom\");\n        try {\n            m.invoke(null);\n        } catch (InvocationTargetException e) {\n            System.out.println(\"caught: \" + e.getClass().getSimpleName());\n            System.out.println(\"cause: \" + e.getCause().getClass().getSimpleName());\n            System.out.println(\"msg: \" + e.getCause().getMessage());\n        }\n    }\n}",
+      "expected": "caught: InvocationTargetException\ncause: IllegalStateException\nmsg: nope",
+      "hint": { "tr": "invoke, hedefin fırlattığı her istisnayı InvocationTargetException içine sarar; asıl istisnaya getCause() ile ulaşırsın.", "en": "invoke wraps any exception the target throws in an InvocationTargetException; reach the real exception via getCause()." },
+      "explanation": { "tr": "`boom()` bir IllegalStateException fırlatır. `invoke` bunu doğrudan iletmek yerine bir `InvocationTargetException` içine sarar; bu yüzden catch bloğu onu yakalar. Gerçek istisnaya `getCause()` ile (IllegalStateException, mesajı \"nope\") ulaşırsın.", "en": "`boom()` throws an IllegalStateException. Instead of propagating it directly, `invoke` wraps it in an `InvocationTargetException`, which the catch block catches. You reach the real exception (IllegalStateException with message \"nope\") via `getCause()`." }
+    },
+    {
+      "id": "l244-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "EJ Item 65 tarifini uygula: `createInstance(String className)` metodunu, verilen tam nitelikli sınıf adını reflection ile yükleyip no-arg yapıcısıyla bir örnek oluşturacak ve onu döndürecek şekilde tamamla. Test, java.util.ArrayList için boş bir liste beklediğini doğrular.", "en": "Apply the EJ Item 65 recipe: complete `createInstance(String className)` so it loads the given fully-qualified class name via reflection, creates an instance with its no-arg constructor, and returns it. The test verifies it yields an empty list for java.util.ArrayList." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    /**\n     * Loads className by reflection and returns a new instance built with\n     * its no-arg constructor. Then callers use it through an interface (EJ 65).\n     */\n    public static Object createInstance(String className) throws Exception {\n        // TODO: Class.forName, then getDeclaredConstructor().newInstance()\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static Object createInstance(String className) throws Exception {\n        Class<?> clazz = Class.forName(className);\n        return clazz.getDeclaredConstructor().newInstance();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.*;\n\nclass SolutionTest {\n    @Test\n    void createsArrayListInstance() throws Exception {\n        Object o = Solution.createInstance(\"java.util.ArrayList\");\n        assertNotNull(o);\n        assertTrue(o instanceof List, \"should implement List\");\n        // EJ 65: use it through the interface, not reflection\n        List<String> list = (List<String>) o;\n        assertTrue(list.isEmpty());\n        list.add(\"x\");\n        assertEquals(1, list.size());\n        assertEquals(\"x\", list.get(0));\n    }\n\n    @Test\n    void createsLinkedListInstance() throws Exception {\n        Object o = Solution.createInstance(\"java.util.LinkedList\");\n        assertTrue(o instanceof List);\n        assertTrue(((List<?>) o).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "Class.forName(className) sınıfı yükler; getDeclaredConstructor() (argümansız) no-arg yapıcıyı verir; .newInstance() onu çağırır.", "en": "Class.forName(className) loads the class; getDeclaredConstructor() (no args) gets the no-arg constructor; .newInstance() invokes it." },
+      "explanation": { "tr": "`Class.forName` ile sınıfı yükler, `getDeclaredConstructor().newInstance()` ile bir örnek oluşturursun. Bu, EJ Item 65'in özüdür: nesneyi reflection ile yarat, ama sonra ona List gibi bir arayüz üzerinden tip güvenli biçimde eriş. Böylece reflection sadece yaratım anına hapsolur.", "en": "You load the class with `Class.forName` and create an instance with `getDeclaredConstructor().newInstance()`. This is the essence of EJ Item 65: create the object reflectively, then access it through an interface like List in a type-safe way. Reflection is thus confined to the moment of creation." }
+    }
+  ]
+}

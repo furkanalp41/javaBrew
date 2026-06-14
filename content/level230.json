@@ -1,0 +1,112 @@
+{
+  "id": 230,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir nesnenin bellekteki yerleşimini açıklamak: nesne başlığı, alanlar ve dolgu (padding)", "en": "Explain an object's memory layout: object header, fields and padding" },
+    { "tr": "Mark word, klass pointer ve compressed oops kavramlarını anlamak", "en": "Understand the mark word, klass pointer and compressed oops" },
+    { "tr": "Alan hizalaması ve 8 baytlık nesne hizalamasının boyutu nasıl etkilediğini hesaplamak", "en": "Reason about field alignment and how 8-byte object alignment affects size" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bir Nesne Bellekte Neye Benzer?", "en": "What Does an Object Look Like in Memory?" },
+      "body": {
+        "tr": "Java'da `new` ile yarattığın her nesne heap üzerinde üç parçadan oluşan bir blok kaplar:\n\n1. **Object header (nesne başlığı)** — JVM'in nesneyi yönetmek için ihtiyaç duyduğu meta veri.\n2. **Instance fields (örnek alanları)** — nesnenin asıl verisi.\n3. **Padding (dolgu)** — toplam boyutu 8 baytın katına yuvarlamak için eklenen boş baytlar.\n\nBaşlığın kendisi iki kısımdan oluşur:\n\n| Parça | Boyut (64-bit, compressed oops açık) | Ne tutar |\n|---|---|---|\n| **mark word** | 8 bayt | identity hash, GC yaş bitleri, kilit (lock) durumu |\n| **klass pointer** | 4 bayt | nesnenin sınıfının (metadata) adresi |\n\nYani sıradan (array olmayan) bir nesnede başlık tipik olarak **12 bayttır**. Dizilerde ayrıca 4 baytlık bir **length** alanı da bulunur, bu da başlığı **16 bayta** çıkarır.\n\n> [!note] HotSpot'ta varsayılan olarak nesneler 8 baytlık sınırlara hizalanır (`-XX:ObjectAlignmentInBytes=8`). Bu yüzden her nesnenin toplam boyutu 8'in katıdır.\n\nBoş bir nesne bile sıfırdan büyüktür:\n\n```java\nclass Empty {} // alan yok ama yine de heap'te yer kaplar\n```\n\nDüzen şöyledir: 12 baytlık başlık + 0 bayt alan = 12 bayt, sonra 8'e yuvarlanmak için **+4 bayt padding** = **16 bayt**.",
+        "en": "Every object you create with `new` occupies a block on the heap made of three parts:\n\n1. **Object header** — metadata the JVM needs to manage the object.\n2. **Instance fields** — the object's actual data.\n3. **Padding** — empty bytes added to round the total size up to a multiple of 8.\n\nThe header itself has two parts:\n\n| Part | Size (64-bit, compressed oops on) | What it holds |\n|---|---|---|\n| **mark word** | 8 bytes | identity hash, GC age bits, lock state |\n| **klass pointer** | 4 bytes | address of the object's class (metadata) |\n\nSo for an ordinary (non-array) object the header is typically **12 bytes**. Arrays also carry a 4-byte **length** field, which pushes the header to **16 bytes**.\n\n> [!note] On HotSpot, objects are aligned to 8-byte boundaries by default (`-XX:ObjectAlignmentInBytes=8`). That is why every object's total size is a multiple of 8.\n\nEven an empty object is larger than zero:\n\n```java\nclass Empty {} // no fields, yet still takes space on the heap\n```\n\nThe layout is: 12-byte header + 0 bytes of fields = 12 bytes, then **+4 bytes padding** to round to 8 = **16 bytes**."
+      }
+    },
+    {
+      "heading": { "tr": "Mark Word, Klass Pointer ve Compressed Oops", "en": "Mark Word, Klass Pointer and Compressed Oops" },
+      "body": {
+        "tr": "**mark word**, çalışma zamanında değişen tek başlık parçasıdır. İçeriği nesnenin durumuna göre yeniden yorumlanır (bit-stuffing):\n\n- Kilitsiz durumda: identity hash code (lazy hesaplanır), GC yaş bitleri.\n- Kilitlendiğinde: stack-lock veya monitor (heavyweight lock) işaretçisi.\n- GC sırasında: forwarding pointer.\n\nBu yüzden `System.identityHashCode(o)` ilk kez çağrıldığında değer mark word'e yazılır ve nesne ömrü boyunca sabit kalır.\n\n**klass pointer** nesnenin hangi sınıfa ait olduğunu söyler; metot çağrılarında ve `instanceof`'ta kullanılır.\n\n**Compressed oops** (ordinary object pointers), 64-bit JVM'lerde referansları 8 bayt yerine 4 bayt olarak saklama optimizasyonudur. ~32 GB heap'e kadar varsayılan olarak açıktır. Bunun layout'a etkisi büyüktür:\n\n```java\nclass Node {\n    int value;     // 4 bayt\n    Node next;     // referans: compressed ise 4 bayt, değilse 8 bayt\n}\n```\n\n> [!tip] Heap'i 32 GB'ın hemen altında tutmak, çoğu zaman 40 GB heap'ten daha fazla \"kullanılabilir\" bellek verir; çünkü 32 GB'ı geçince compressed oops kapanır ve tüm referanslar iki katına çıkar.\n\nBaşlık ve referans boyutları derleme zamanında değil, JVM'i nasıl çalıştırdığına bağlıdır. Gerçek düzeni görmek için **JOL (Java Object Layout)** aracını kullanırız:\n\n```java\nSystem.out.println(\n    org.openjdk.jol.info.ClassLayout.parseClass(Node.class).toPrintable());\n```",
+        "en": "The **mark word** is the only header part that changes at runtime. Its contents are reinterpreted (bit-stuffing) according to the object's state:\n\n- Unlocked: identity hash code (computed lazily), GC age bits.\n- Locked: a pointer to a stack-lock or a monitor (heavyweight lock).\n- During GC: a forwarding pointer.\n\nThat is why the first call to `System.identityHashCode(o)` writes the value into the mark word, after which it stays fixed for the object's lifetime.\n\nThe **klass pointer** tells which class the object belongs to; it is used in method dispatch and `instanceof`.\n\n**Compressed oops** (ordinary object pointers) is a 64-bit JVM optimization that stores references as 4 bytes instead of 8. It is on by default for heaps up to ~32 GB. Its impact on layout is large:\n\n```java\nclass Node {\n    int value;     // 4 bytes\n    Node next;     // reference: 4 bytes if compressed, 8 bytes otherwise\n}\n```\n\n> [!tip] Keeping the heap just under 32 GB often gives you more *usable* memory than a 40 GB heap, because crossing 32 GB disables compressed oops and every reference doubles in size.\n\nHeader and reference sizes depend not on compile time but on how you run the JVM. To see the real layout we use the **JOL (Java Object Layout)** tool:\n\n```java\nSystem.out.println(\n    org.openjdk.jol.info.ClassLayout.parseClass(Node.class).toPrintable());\n```"
+      }
+    },
+    {
+      "heading": { "tr": "Hizalama, Alan Yeniden Sıralama ve Dolgu", "en": "Alignment, Field Reordering and Padding" },
+      "body": {
+        "tr": "JVM, her ilkel (primitive) alanı kendi boyutuna hizalamayı sever: `long`/`double` 8'e, `int`/`float` 4'e, `short`/`char` 2'ye, `byte`/`boolean` 1'e. Hizalama boşluklarını azaltmak için HotSpot, alanları kaynaktaki sırayla değil, **boyuta göre azalan** bir sırayla yerleştirir (field reordering): önce `long`/`double`, sonra `int`/`float`, sonra `short`/`char`, sonra `byte`/`boolean`, en sona referanslar.\n\nİki örneği karşılaştır (12 baytlık başlık + compressed oops varsayalım):\n\n```java\nclass Bad  { byte b; long x; byte c; }\nclass Good { long x; byte b; byte c; }\n```\n\nKaynak sırayı koruyan saf bir düzen `Bad` için boşluklar (alignment gap) oluşturur. Ama HotSpot alanları yeniden sıralar, bu yüzden ikisi de aynı verimli düzene ulaşır:\n\n- başlık 12 bayt\n- `long x` 8 bayt → ama önce 4 bayta hizalama boşluğu... aslında JVM `int`/küçük alanları o boşluğa yerleştirir.\n\nNet sonuç: `Bad` ve `Good` aynı boyutta olur. **Yeniden sıralama sayesinde alan sırası boyutu etkilemez** — bu yaygın bir yanılgıdır.\n\n> [!warn] \"Alanları büyükten küçüğe yazarsam bellek kazanırım\" efsanesi HotSpot için doğru değildir; JVM zaten yeniden sıralar. Ancak başka JVM'ler veya `-XX:-CompactFields` gibi bayraklarla davranış değişebilir.\n\nİki nesne arasındaki **false sharing**'i önlemek için sık güncellenen alanları ayrı cache hattına itmek istersek `@jdk.internal.vm.annotation.Contended` (veya JOL ile ölçüm) kullanılır; bu kasıtlı dolgu ekler.\n\nÖzet kurallar:\n\n- Toplam nesne boyutu daima 8'in katıdır (varsayılan hizalama).\n- Başlık: 12 bayt (nesne), 16 bayt (dizi).\n- Referans: compressed oops açıkken 4 bayt.\n- Son padding = 8'e yuvarlamak için eklenen baytlar.",
+        "en": "The JVM likes to align each primitive field to its own size: `long`/`double` to 8, `int`/`float` to 4, `short`/`char` to 2, `byte`/`boolean` to 1. To reduce alignment gaps, HotSpot places fields not in source order but in **descending size** order (field reordering): `long`/`double` first, then `int`/`float`, then `short`/`char`, then `byte`/`boolean`, and references last.\n\nCompare two examples (assume a 12-byte header + compressed oops):\n\n```java\nclass Bad  { byte b; long x; byte c; }\nclass Good { long x; byte b; byte c; }\n```\n\nA naive layout that preserved source order would create alignment gaps for `Bad`. But HotSpot reorders the fields, so both reach the same efficient layout:\n\n- header 12 bytes\n- `long x` 8 bytes → which would need a 4-byte gap to align... so the JVM packs the small fields into that gap instead.\n\nNet result: `Bad` and `Good` end up the same size. **Thanks to reordering, field order does not affect size** — a common misconception.\n\n> [!warn] The myth \"declaring fields largest-to-smallest saves memory\" is not true on HotSpot; the JVM already reorders. Behavior can differ on other JVMs or with flags like `-XX:-CompactFields`.\n\nTo avoid **false sharing** between two objects, when we want to push a frequently-updated field onto its own cache line we use `@jdk.internal.vm.annotation.Contended` (or measure with JOL); it adds deliberate padding.\n\nSummary rules:\n\n- Total object size is always a multiple of 8 (default alignment).\n- Header: 12 bytes (object), 16 bytes (array).\n- Reference: 4 bytes with compressed oops on.\n- Trailing padding = bytes added to round up to 8."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l230-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "64-bit HotSpot'ta, compressed oops açıkken, alan içermeyen sıradan bir nesnenin başlığı kaç bayttır?", "en": "On 64-bit HotSpot with compressed oops on, how many bytes is the header of an ordinary object that has no fields?" },
+      "options": [
+        { "id": "a", "text": { "tr": "8 bayt", "en": "8 bytes" } },
+        { "id": "b", "text": { "tr": "12 bayt", "en": "12 bytes" } },
+        { "id": "c", "text": { "tr": "16 bayt", "en": "16 bytes" } },
+        { "id": "d", "text": { "tr": "4 bayt", "en": "4 bytes" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Başlık = 8 baytlık mark word + 4 baytlık klass pointer = 12 bayt. (Dizilerde ayrıca 4 baytlık length alanı vardır, 16 bayt yapar.) Nesnenin toplam boyutu ise 8'e yuvarlandığı için 16 bayttır, ama başlığın kendisi 12 bayttır.", "en": "Header = 8-byte mark word + 4-byte klass pointer = 12 bytes. (Arrays add a 4-byte length field, making 16.) The object's total size rounds up to 16 due to alignment, but the header itself is 12 bytes." }
+    },
+    {
+      "id": "l230-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Compressed oops yaklaşık hangi heap boyutunun altında varsayılan olarak etkindir ve aşıldığında ne olur?", "en": "Below roughly what heap size are compressed oops enabled by default, and what happens when it is exceeded?" },
+      "options": [
+        { "id": "a", "text": { "tr": "~4 GB; aşılınca başlık 8 bayt olur", "en": "~4 GB; above it the header becomes 8 bytes" } },
+        { "id": "b", "text": { "tr": "~32 GB; aşılınca referanslar 4 bayttan 8 bayta çıkar", "en": "~32 GB; above it references grow from 4 to 8 bytes" } },
+        { "id": "c", "text": { "tr": "~64 GB; aşılınca GC devre dışı kalır", "en": "~64 GB; above it GC is disabled" } },
+        { "id": "d", "text": { "tr": "~32 GB; aşılınca tüm ilkel alanlar küçülür", "en": "~32 GB; above it all primitive fields shrink" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Compressed oops ~32 GB heap'e kadar varsayılan olarak açıktır. Bu sınırı geçince kapanır ve nesne referansları (ve sıkıştırılmış klass pointer) tam 8 bayta döner, böylece bellek tüketimi belirgin biçimde artar.", "en": "Compressed oops are on by default up to ~32 GB of heap. Crossing that limit disables them, so object references (and the compressed klass pointer) go back to full 8 bytes, noticeably increasing memory use." }
+    },
+    {
+      "id": "l230-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (İpucu: nesne boyutu 8 baytın katıdır ve başlık 12 bayttır.)", "en": "What does this program print? (Hint: object size is a multiple of 8 and the header is 12 bytes.)" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        // 12-byte header + fields, then round total up to a multiple of 8\n        int header = 12;\n        int fields = 4;            // a single int field\n        int raw = header + fields; // 16\n        int aligned = ((raw + 7) / 8) * 8;\n        System.out.println(\"raw=\" + raw + \" aligned=\" + aligned);\n\n        int fields2 = 1;           // a single byte field\n        int raw2 = header + fields2; // 13\n        int aligned2 = ((raw2 + 7) / 8) * 8;\n        System.out.println(\"raw=\" + raw2 + \" aligned=\" + aligned2);\n    }\n}",
+      "expected": "raw=16 aligned=16\nraw=13 aligned=16",
+      "explanation": { "tr": "12 + 4 = 16 zaten 8'in katı olduğu için aynı kalır. 12 + 1 = 13 ise 8'e yuvarlanarak 16 olur (3 bayt padding eklenir). Formül `((raw + 7) / 8) * 8` tam sayı bölmesiyle yukarı yuvarlamadır.", "en": "12 + 4 = 16 is already a multiple of 8, so it stays. 12 + 1 = 13 rounds up to 16 (3 bytes of padding). The formula `((raw + 7) / 8) * 8` is integer-division round-up." }
+    },
+    {
+      "id": "l230-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir nesnenin bellek bloğunu baştan sona (düşük adresten yükseğe) doğru sıraya koy.", "en": "Order the regions of an object's memory block from start to end (low to high address)." },
+      "lines": [
+        { "id": "mw", "text": "mark word (8 bytes)" },
+        { "id": "kp", "text": "klass pointer (4 bytes)" },
+        { "id": "fl", "text": "instance fields" },
+        { "id": "pd", "text": "padding (to align to 8 bytes)" }
+      ],
+      "correctOrder": ["mw", "kp", "fl", "pd"],
+      "explanation": { "tr": "Düzen: önce başlık (mark word, sonra klass pointer), ardından örnek alanları, en sonda toplam boyutu 8'in katına çıkaran dolgu gelir.", "en": "Layout order: the header first (mark word, then klass pointer), then the instance fields, and finally the padding that rounds the total to a multiple of 8." }
+    },
+    {
+      "id": "l230-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: nesne başlığının iki parçası ve referans sıkıştırma optimizasyonu.", "en": "Fill in the blanks: the two parts of the object header and the reference-compression optimization." },
+      "code": "header part 1 = {{0}} word\nheader part 2 = {{1}} pointer\nreference compression = compressed {{2}}",
+      "blanks": [
+        { "accepted": ["mark"], "width": 8 },
+        { "accepted": ["klass"], "width": 8 },
+        { "accepted": ["oops"], "width": 8 }
+      ],
+      "hint": { "tr": "Birincisi kilit/hash bilgisini tutar; ikincisi sınıfı gösterir; üçüncüsü \"ordinary object pointers\" kısaltmasıdır.", "en": "The first holds lock/hash info; the second points to the class; the third is short for \"ordinary object pointers\"." },
+      "explanation": { "tr": "Başlık = mark word + klass pointer. Compressed oops, 64-bit JVM'de referansları 8 yerine 4 baytta saklayan optimizasyondur.", "en": "Header = mark word + klass pointer. Compressed oops is the optimization that stores references in 4 bytes instead of 8 on a 64-bit JVM." }
+    },
+    {
+      "id": "l230-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "alignedSize(headerBytes, fieldBytes) metodunu yaz: ham boyutu (header + fields) hesapla ve 8 baytlık nesne hizalamasına yukarı yuvarla.", "en": "Write alignedSize(headerBytes, fieldBytes): compute the raw size (header + fields) and round it up to 8-byte object alignment." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // Round (headerBytes + fieldBytes) up to the next multiple of 8.\n    public static int alignedSize(int headerBytes, int fieldBytes) {\n        // TODO: implement 8-byte alignment round-up\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int alignedSize(int headerBytes, int fieldBytes) {\n        int raw = headerBytes + fieldBytes;\n        return ((raw + 7) / 8) * 8;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void emptyObjectRoundsTo16() {\n        // 12-byte header, 0 fields -> 16\n        assertEquals(16, Solution.alignedSize(12, 0));\n    }\n\n    @Test\n    void intFieldStaysAt16() {\n        // 12 + 4 = 16 already aligned\n        assertEquals(16, Solution.alignedSize(12, 4));\n    }\n\n    @Test\n    void byteFieldPadsTo16() {\n        // 12 + 1 = 13 -> 16\n        assertEquals(16, Solution.alignedSize(12, 1));\n    }\n\n    @Test\n    void exactMultipleIsUnchanged() {\n        assertEquals(24, Solution.alignedSize(16, 8));\n    }\n}\n",
+      "hint": { "tr": "Yukarı yuvarlama için tam sayı aritmetiği: ((raw + 7) / 8) * 8.", "en": "Integer round-up trick: ((raw + 7) / 8) * 8." },
+      "explanation": { "tr": "Ham boyut header + fields'tir. `((raw + 7) / 8) * 8` ifadesi tam sayı bölmesiyle bir sonraki 8 katına yuvarlar; raw zaten 8'in katıysa değişmez.", "en": "Raw size is header + fields. The expression `((raw + 7) / 8) * 8` uses integer division to round up to the next multiple of 8; if raw is already a multiple of 8 it stays unchanged." }
+    }
+  ]
+}

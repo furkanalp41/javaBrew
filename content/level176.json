@@ -1,0 +1,111 @@
+{
+  "id": 176,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir süreç (process) ile bir iş parçacığı (thread) arasındaki farkı açıklayabilmek", "en": "Explain the difference between a process and a thread" },
+    { "tr": "Eşzamanlılık (concurrency) ile paralelliği (parallelism) ayırt edebilmek", "en": "Distinguish concurrency from parallelism" },
+    { "tr": "Her Java programının bir main thread ile başladığını ve thread'lerin belleği paylaştığını anlamak", "en": "Understand that every Java program starts with a main thread and that threads share memory" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Süreç mi, İş Parçacığı mı?", "en": "Process or Thread?" },
+      "body": {
+        "tr": "İşletim sistemi çalışan her programı bir **süreç (process)** olarak yönetir. Bir süreç, kendi yalıtılmış (isolated) bellek alanına, açık dosyalarına ve kaynaklarına sahiptir. İki ayrı süreç birbirinin belleğini doğrudan göremez; haberleşmek için ağ, boru (pipe) ya da dosya gibi bir köprüye ihtiyaç duyarlar.\n\nBir **iş parçacığı (thread)** ise bir sürecin *içindeki* bir yürütme akışıdır. Aynı sürecin tüm thread'leri **aynı heap belleğini ve aynı nesneleri paylaşır**; ama her thread'in kendi **çağrı yığını (call stack)** ve program sayacı (program counter) vardır.\n\n| Özellik | Süreç (Process) | İş parçacığı (Thread) |\n|---|---|---|\n| Bellek | Yalıtılmış, kendine ait | Süreç içinde paylaşılan heap |\n| Oluşturma maliyeti | Yüksek (ağır) | Düşük (hafif) |\n| İletişim | IPC: pipe, soket, dosya | Paylaşılan nesneler |\n| Çökme etkisi | Diğer süreçleri etkilemez | Süreci ve tüm thread'leri etkileyebilir |\n\nJava'nın klasik modelinde bir JVM örneği **tek bir işletim sistemi sürecidir**; eşzamanlılığı bu sürecin içinde **birden çok thread** çalıştırarak elde ederiz.\n\n> [!tip] Pratik kural: kaynakları yalıtmak istiyorsan ayrı süreçler, hızlı ve ucuz paralel iş istiyorsan thread'ler düşün. Çoğu Java uygulaması ikinci yolu seçer.",
+        "en": "The operating system runs every program as a **process**. A process has its own isolated memory space, open files, and resources. Two separate processes cannot directly see each other's memory; to communicate they need a bridge such as a network socket, a pipe, or a file.\n\nA **thread** is a flow of execution *inside* a process. All threads of the same process **share the same heap memory and the same objects**, but each thread has its own **call stack** and program counter.\n\n| Aspect | Process | Thread |\n|---|---|---|\n| Memory | Isolated, its own | Shared heap within the process |\n| Creation cost | High (heavyweight) | Low (lightweight) |\n| Communication | IPC: pipe, socket, file | Shared objects |\n| Crash impact | Does not affect other processes | Can affect the process and all its threads |\n\nIn Java's classic model a single JVM instance is **one operating-system process**; we achieve concurrency by running **multiple threads** inside that one process.\n\n> [!tip] Rule of thumb: reach for separate processes when you want resource isolation, and for threads when you want cheap, fast parallel work. Most Java applications take the second route."
+      }
+    },
+    {
+      "heading": { "tr": "Eşzamanlılık ≠ Paralellik", "en": "Concurrency ≠ Parallelism" },
+      "body": {
+        "tr": "Bu iki kavram sık karıştırılır ama aynı şey değildir:\n\n- **Eşzamanlılık (concurrency):** Birden çok görevi *yönetme* yeteneği — görevler örtüşen zaman aralıklarında ilerler. Tek çekirdekli bir CPU bile, görevler arasında hızlıca geçiş yaparak (time-slicing) eşzamanlı görünebilir.\n- **Paralellik (parallelism):** Birden çok görevin *gerçekten aynı anda* yürütülmesi — bu, fiziksel olarak birden fazla CPU çekirdeği gerektirir.\n\nKısacası eşzamanlılık bir **yapı/tasarım** meselesidir; paralellik bir **yürütme** meselesidir. Eşzamanlı bir program, üzerinde çalıştığı donanım izin verdiğinde paralel de çalışabilir.\n\n```java\n// Bir görevi farklı bir thread'de çalıştırmaya \"zemin hazırlamak\"\nRunnable task = () -> System.out.println(\"merhaba\");\nThread worker = new Thread(task);\n// worker.start() çağrıldığında JVM yeni bir thread'de task'ı çalıştırır.\n```\n\n> [!note] Bir thread'i `start()` ile başlatmayı bir sonraki seviyede ele alacağız; burada amaç sadece zihinsel modeli kurmak.\n\n> [!warn] \"Daha çok thread = her zaman daha hızlı\" yanlış bir inanıştır. Çekirdek sayısından fazla CPU-yoğun thread, bağlam değiştirme (context switch) maliyeti yüzünden işleri *yavaşlatabilir*.",
+        "en": "These two ideas are often confused, but they are not the same:\n\n- **Concurrency:** the ability to *deal with* many tasks at once — tasks make progress over overlapping time periods. Even a single-core CPU can appear concurrent by rapidly switching between tasks (time-slicing).\n- **Parallelism:** *actually executing* multiple tasks at the very same instant — this physically requires more than one CPU core.\n\nIn short, concurrency is about **structure/design**; parallelism is about **execution**. A concurrent program can also run in parallel when the hardware it runs on allows it.\n\n```java\n// \"Setting the stage\" to run a task on a different thread\nRunnable task = () -> System.out.println(\"hello\");\nThread worker = new Thread(task);\n// When worker.start() is called, the JVM runs task on a new thread.\n```\n\n> [!note] We will cover actually starting a thread with `start()` in the next level; here the goal is just to build the mental model.\n\n> [!warn] \"More threads = always faster\" is a myth. Having more CPU-bound threads than cores can *slow things down* because of context-switching cost."
+      }
+    },
+    {
+      "heading": { "tr": "main Thread ve Paylaşılan Bellek", "en": "The main Thread and Shared Memory" },
+      "body": {
+        "tr": "Hiç `Thread` yazmasan bile her Java programı zaten bir thread'in içinde çalışır: JVM, `main` metodunu çalıştırmak için **main thread** adında bir thread başlatır. Hangi thread'in içinde olduğunu çalışma anında sorabilirsin:\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        Thread current = Thread.currentThread();\n        System.out.println(current.getName());\n    }\n}\n```\n\nBu program `main` yazar — çünkü main thread'in adı varsayılan olarak `\"main\"`tir.\n\nAynı süreç içindeki thread'ler heap'i paylaştığı için **aynı nesneye birlikte erişebilirler**. Bu, thread'leri güçlü kılan şeydir ama aynı zamanda en büyük tehlikenin de kaynağıdır: iki thread aynı paylaşılan veriyi senkronizasyonsuz değiştirirse **yarış durumu (race condition)** ortaya çıkar. Bunu ileride detaylıca göreceğiz; şimdilik sadece şunu aklında tut:\n\n- Her thread'in **kendi stack'i** vardır → yerel değişkenler thread'e özeldir, paylaşılmaz.\n- Tüm thread'ler **heap'i paylaşır** → nesneler ve onların alanları paylaşılır.\n\n> [!tip] Bir hatayı incelerken `Thread.currentThread().getName()` yazdırmak, kodunun hangi thread üzerinde çalıştığını anlamanın en hızlı yoludur.",
+        "en": "Even if you never write the word `Thread`, every Java program already runs inside a thread: to run your `main` method the JVM starts a thread called the **main thread**. You can ask which thread you are on at runtime:\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        Thread current = Thread.currentThread();\n        System.out.println(current.getName());\n    }\n}\n```\n\nThis program prints `main` — because the main thread is named `\"main\"` by default.\n\nBecause threads in the same process share the heap, they **can reach the same object together**. That is what makes threads powerful, but it is also the source of the biggest danger: if two threads modify the same shared data without synchronization, a **race condition** appears. We will study that in depth later; for now just remember:\n\n- Each thread has its **own stack** → local variables are private to a thread and not shared.\n- All threads **share the heap** → objects and their fields are shared.\n\n> [!tip] When investigating a bug, printing `Thread.currentThread().getName()` is the fastest way to learn which thread your code is running on."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l176-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aynı sürecin iki thread'i hakkında hangisi DOĞRUDUR?", "en": "Which statement about two threads of the same process is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Tamamen yalıtılmış, ayrı heap belleklerine sahiptirler", "en": "They have completely isolated, separate heap memories" } },
+        { "id": "b", "text": { "tr": "Aynı heap'i paylaşırlar ama her birinin kendi çağrı yığını (stack) vardır", "en": "They share the same heap but each has its own call stack" } },
+        { "id": "c", "text": { "tr": "Haberleşmek için yalnızca ağ soketi kullanabilirler", "en": "They can only communicate through a network socket" } },
+        { "id": "d", "text": { "tr": "Birbirinin yerel değişkenlerini doğrudan paylaşırlar", "en": "They directly share each other's local variables" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Aynı süreçteki thread'ler heap'i (nesneleri) paylaşır; ancak yerel değişkenler her thread'in kendi stack'inde tutulduğundan paylaşılmaz.", "en": "Threads in the same process share the heap (objects), but local variables live on each thread's own stack and are not shared." }
+    },
+    {
+      "id": "l176-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Eşzamanlılık (concurrency) ile paralellik (parallelism) arasındaki en doğru ayrım nedir?", "en": "What is the most accurate distinction between concurrency and parallelism?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İkisi de aynı şeydir, sadece farklı isimlerdir", "en": "They are the same thing, just different names" } },
+        { "id": "b", "text": { "tr": "Eşzamanlılık birden çok görevi yönetmeyle, paralellik gerçekten aynı anda yürütmeyle ilgilidir", "en": "Concurrency is about dealing with many tasks; parallelism is about actually executing them at the same instant" } },
+        { "id": "c", "text": { "tr": "Paralellik tek çekirdekte mümkündür, eşzamanlılık birden çok çekirdek gerektirir", "en": "Parallelism is possible on one core; concurrency requires multiple cores" } },
+        { "id": "d", "text": { "tr": "Eşzamanlılık yalnızca ayrı süreçlerle, paralellik yalnızca thread'lerle elde edilir", "en": "Concurrency is only achieved with separate processes; parallelism only with threads" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Eşzamanlılık bir tasarım/yapı meselesidir (görevleri örtüşen zaman aralıklarında yönetmek); paralellik ise gerçekten aynı anda yürütmedir ve fiziksel olarak birden çok çekirdek gerektirir.", "en": "Concurrency is a matter of design/structure (managing tasks over overlapping periods); parallelism is truly simultaneous execution and physically needs multiple cores." }
+    },
+    {
+      "id": "l176-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        Thread current = Thread.currentThread();\n        System.out.println(current.getName());\n    }\n}",
+      "expected": "main",
+      "hint": { "tr": "Hiç yeni thread başlatılmadı; kod main metodunu çalıştıran thread üzerinde çalışıyor.", "en": "No new thread was started; the code runs on the thread that executes main." },
+      "explanation": { "tr": "JVM, main metodunu çalıştırmak için varsayılan olarak \"main\" adlı bir thread başlatır. getName() bu adı döndürür.", "en": "The JVM starts a thread named \"main\" by default to run the main method, so getName() returns that name." }
+    },
+    {
+      "id": "l176-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: bellek paylaşımı kuralları.", "en": "Fill in the blanks: the memory-sharing rules." },
+      "code": "// Her thread'in kendi {{0}} alanı vardır (yerel değişkenler).\n// Tüm thread'ler ortak {{1}} belleğini paylaşır (nesneler).",
+      "blanks": [
+        { "accepted": ["stack", "call stack", "çağrı yığını", "yığın"], "width": 12 },
+        { "accepted": ["heap"], "width": 12 }
+      ],
+      "hint": { "tr": "Yerel değişkenler bir veri yapısında, nesneler başka birinde tutulur.", "en": "Local variables live in one structure, objects in another." },
+      "explanation": { "tr": "Yerel değişkenler thread'e özel olan stack'te tutulur; nesneler ise tüm thread'lerin paylaştığı heap'te yer alır.", "en": "Local variables live on the per-thread stack; objects live on the heap that all threads share." }
+    },
+    {
+      "id": "l176-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "\"Daha az yalıtım, daha düşük oluşturma maliyeti\" sırasına göre düz: en yalıtılmıştan en hafife.", "en": "Order from most isolated / heaviest to least isolated / lightest." },
+      "lines": [
+        { "id": "p", "text": "Process: kendi yalıtılmış belleği, oluşturması pahalı" },
+        { "id": "t", "text": "Thread: süreç içinde paylaşılan heap, hafif" },
+        { "id": "s", "text": "Stack frame: tek bir metot çağrısı, en küçük birim" }
+      ],
+      "correctOrder": ["p", "t", "s"],
+      "explanation": { "tr": "Süreç en ağır ve en yalıtılmış birimdir; içinde hafif thread'ler bulunur; her thread de metot çağrıları için stack frame'ler üretir.", "en": "A process is the heaviest, most isolated unit; it contains lightweight threads; each thread in turn produces stack frames for method calls." }
+    },
+    {
+      "id": "l176-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "currentThreadName() metodunu, kodun üzerinde çalıştığı thread'in adını döndürecek şekilde tamamla.", "en": "Complete currentThreadName() so it returns the name of the thread the code runs on." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String currentThreadName() {\n        // TODO: geçerli thread'in adını döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String currentThreadName() {\n        return Thread.currentThread().getName();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsMainOnMainThread() {\n        assertEquals(\"main\", Solution.currentThreadName());\n    }\n}\n",
+      "hint": { "tr": "Thread.currentThread() o anki thread'i verir; adını getName() ile alırsın.", "en": "Thread.currentThread() gives the current thread; get its name with getName()." },
+      "explanation": { "tr": "Thread.currentThread() çalışan thread nesnesini döndürür; getName() ise onun adını verir. Test main thread'de çalıştığı için sonuç \"main\" olur.", "en": "Thread.currentThread() returns the running thread object, and getName() yields its name. Because the test runs on the main thread, the result is \"main\"." }
+    }
+  ]
+}

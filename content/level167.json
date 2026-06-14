@@ -1,0 +1,117 @@
+{
+  "id": 167,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Boş bir catch bloğunun neden tehlikeli olduğunu ve hataları nasıl gizlediğini açıklamak", "en": "Explain why an empty catch block is dangerous and how it hides failures" },
+    { "tr": "Bir istisnayı yutmak yerine en azından kaydetmek ya da yeniden fırlatmak", "en": "At minimum log or rethrow an exception instead of swallowing it" },
+    { "tr": "Bir istisnayı kasıtlı olarak yok saymanın ne zaman uygun olduğunu ve bunu nasıl belgeleyeceğini bilmek", "en": "Know when ignoring an exception is intentional and how to document it" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Boş catch: Sessiz Tehlike", "en": "The Empty catch: A Silent Hazard" },
+      "body": {
+        "tr": "Bir API tasarımcısı bir metodu istisna fırlatacak şekilde tasarladığında, sana bir şey söylemeye çalışıyordur: *\"Burada bir şeyler ters gidebilir.\"* Bu istisnayı boş bir `catch` bloğuyla yok saymak, çalışan bir yangın alarmının üzerine bant yapıştırmak gibidir.\n\n```java\n// KÖTÜ: istisnayı sessizce yutar\ntry {\n    int n = Integer.parseInt(userInput);\n    total += n;\n} catch (NumberFormatException e) {\n}\n```\n\nBu blok çalıştığında program çökmeyebilir ama **yanlış davranır**: `userInput` geçersizse `total`'a hiçbir şey eklenmez ve kimse bunu fark etmez. Program, görünüşte sorunsuz şekilde **sessizce hatalı** sonuçlar üretmeye devam eder.\n\nBoş catch bloğunun amacı (bir istisna fırlatmak) sıfırlanır; oysa istisnaların tüm noktası, hata koşullarının görmezden gelinmesini **zorlamaktır**. Bir istisnayı yutmak, alarmı susturup binayı yanmaya bırakmaya benzer.\n\n> [!warn] Boş bir catch bloğu hatayı yok etmez; yalnızca onu **görünmez** kılar. Hata daha sonra, tamamen ilgisiz bir yerde ve çok daha kafa karıştırıcı bir biçimde tekrar ortaya çıkar.",
+        "en": "When an API designer makes a method throw an exception, they are trying to tell you something: *\"Something can go wrong here.\"* Ignoring that exception with an empty `catch` block is like putting tape over a screaming fire alarm.\n\n```java\n// BAD: silently swallows the exception\ntry {\n    int n = Integer.parseInt(userInput);\n    total += n;\n} catch (NumberFormatException e) {\n}\n```\n\nWhen this block runs the program may not crash, but it **misbehaves**: if `userInput` is invalid, nothing is added to `total` and nobody notices. The program keeps producing **silently wrong** results while appearing to work fine.\n\nThe whole purpose of the exception (to be thrown) is defeated, even though the entire point of exceptions is to **force** error conditions to be dealt with. Swallowing an exception is like silencing the alarm and letting the building burn.\n\n> [!warn] An empty catch block does not get rid of the failure; it merely makes it **invisible**. The bug resurfaces later, somewhere completely unrelated, in a far more confusing form."
+      }
+    },
+    {
+      "heading": { "tr": "En Az Yapman Gereken", "en": "The Minimum You Must Do" },
+      "body": {
+        "tr": "Bir istisnayı yakalarsan, onunla **bir şey** yapmalısın. Genellikle iki makul seçenekten biri:\n\n1. **Yeniden fırlat (rethrow)** — yakaladığın istisnayı, çağıranın anlayabileceği bir soyutlama düzeyine taşıyarak ilet (genellikle zincirleme ile).\n2. **Kaydet (log)** — istisnayı uygun bir günlükleyiciyle kaydet ki sorun sonradan teşhis edilebilsin.\n\n```java\n// İYİ: en azından kaydet\ntry {\n    int n = Integer.parseInt(userInput);\n    total += n;\n} catch (NumberFormatException e) {\n    log.warn(\"Skipping invalid number: {}\", userInput, e);\n}\n```\n\nİstisnayı kasıtlı olarak **yok saymak** bazen gerçekten doğru karardır. Örneğin bir `FileInputStream` kapatılırken oluşan istisna, dosyadan zaten okuduktan sonra önemsiz olabilir. Ama bunu yaptığında niyetini **açıkça** belgelemelisin:\n\n```java\nFuture<Integer> f = exec.submit(task);\nint numColors = 4; // varsayılan\ntry {\n    numColors = f.get(1L, TimeUnit.SECONDS);\n} catch (TimeoutException | ExecutionException ignored) {\n    // Varsayılan 4 renk kullan; bu kabul edilebilir.\n}\n```\n\nİki anahtar uygulama: istisna değişkenini `ignored` olarak adlandır ve catch bloğuna **neden** güvenli olduğunu açıklayan bir yorum koy. Böylece bir sonraki okuyucu bunun bir hata değil, bilinçli bir karar olduğunu anlar.\n\n> [!ej 77] İstisnaları yok sayma. Boş bir catch bloğu, istisnaların tüm amacını boşa çıkarır. İstisnayı yutman gerçekten doğruysa, catch bloğunda **neden** uygun olduğunu açıklayan bir yorum bırak ve istisna değişkenini `ignored` olarak adlandır.",
+        "en": "If you catch an exception, you must do **something** with it. Usually one of two reasonable options:\n\n1. **Rethrow** — propagate the caught exception, translated to an abstraction the caller can understand (often with chaining).\n2. **Log** — record the exception with an appropriate logger so the problem can be diagnosed later.\n\n```java\n// GOOD: at least log it\ntry {\n    int n = Integer.parseInt(userInput);\n    total += n;\n} catch (NumberFormatException e) {\n    log.warn(\"Skipping invalid number: {}\", userInput, e);\n}\n```\n\nIntentionally **ignoring** an exception is sometimes genuinely the right call. For instance, an exception while closing a `FileInputStream` may be irrelevant once you have already read what you needed. But when you do this, you must document your intent **explicitly**:\n\n```java\nFuture<Integer> f = exec.submit(task);\nint numColors = 4; // default\ntry {\n    numColors = f.get(1L, TimeUnit.SECONDS);\n} catch (TimeoutException | ExecutionException ignored) {\n    // Use the default of 4 colors; this is acceptable.\n}\n```\n\nTwo key practices: name the exception variable `ignored`, and add a comment explaining **why** it is safe to ignore. That way the next reader understands this is a deliberate decision, not a bug.\n\n> [!ej 77] Don't ignore exceptions. An empty catch block defeats the purpose of exceptions. If it really is correct to swallow the exception, leave a comment in the catch block explaining **why** it is appropriate, and name the exception variable `ignored`."
+      }
+    },
+    {
+      "heading": { "tr": "Catch'i Daraltmak ve Genelleme", "en": "Narrowing the Catch and Generalizing" },
+      "body": {
+        "tr": "Bir başka gizli tuzak: çok geniş bir tür yakalamak. `catch (Exception e)` ile yakalayıp sonra hiçbir şey yapmamak, yalnızca beklediğin hatayı değil, fark etmediğin tüm hataları da (örneğin `NullPointerException`) yutar.\n\n```java\n// KÖTÜ: çok geniş yakalar VE yutar\ntry {\n    doRiskyThing();\n} catch (Exception e) { /* whatever */ }\n```\n\nBu kural hem **checked** hem **unchecked** istisnalar için geçerlidir. Boş bir catch ister `IOException` ister `RuntimeException` yutuyor olsun, sonuç aynıdır: hata gözden kaybolur.\n\nİyi alışkanlıklar:\n\n| Durum | Doğru davranış |\n|---|---|\n| Hatayı gerçekten ele alabiliyorsun | İşle ve devam et |\n| Burada ele alamıyorsun | Yeniden fırlat (gerekiyorsa çevirerek) |\n| Hata önemli ama akışı durdurmamalı | Kaydet (log) |\n| Yutmak gerçekten doğru | `ignored` + açıklayıcı yorum |\n\n> [!tip] Bir istisna değişkenini hâlâ kullanmıyorsan bile, en azından `e.printStackTrace()` (geliştirme aşamasında) veya bir günlükleme çağrısı koy. Üretim kodunda `printStackTrace` yerine gerçek bir günlükleyici kullan; ama hiçbir şey, hiçbir şeyden iyidir.",
+        "en": "Another hidden trap: catching too broad a type. Catching `catch (Exception e)` and then doing nothing swallows not only the error you expected but also every error you did not anticipate (such as a `NullPointerException`).\n\n```java\n// BAD: catches too broadly AND swallows\ntry {\n    doRiskyThing();\n} catch (Exception e) { /* whatever */ }\n```\n\nThis rule applies to both **checked** and **unchecked** exceptions. Whether an empty catch swallows an `IOException` or a `RuntimeException`, the result is the same: the failure vanishes.\n\nGood habits:\n\n| Situation | Correct behavior |\n|---|---|\n| You can genuinely handle the error | Handle it and continue |\n| You cannot handle it here | Rethrow (translate if needed) |\n| The error matters but must not stop the flow | Log it |\n| Ignoring really is correct | `ignored` + an explanatory comment |\n\n> [!tip] Even if you still won't use the exception variable, at minimum add an `e.printStackTrace()` (during development) or a logging call. In production code, use a real logger instead of `printStackTrace`; but anything beats nothing."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l167-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Boş bir catch bloğunun temel sorunu nedir?", "en": "What is the core problem with an empty catch block?" },
+      "code": "try {\n    riskyOperation();\n} catch (IOException e) {\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Derleme hatasına yol açar", "en": "It causes a compile error" } },
+        { "id": "b", "text": { "tr": "İstisnaların amacını boşa çıkarır ve hatayı sessizce gizler", "en": "It defeats the purpose of exceptions and silently hides the failure" } },
+        { "id": "c", "text": { "tr": "Programı her zaman anında çökertir", "en": "It always crashes the program immediately" } },
+        { "id": "d", "text": { "tr": "İstisnayı otomatik olarak yeniden fırlatır", "en": "It automatically rethrows the exception" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Effective Java Item 77: Boş bir catch bloğu, hata koşulunun ele alınmasını zorlama amacını boşa çıkarır. Program çökmez ama sessizce hatalı çalışır; hata daha sonra ilgisiz bir yerde ortaya çıkar.", "en": "Effective Java Item 77: an empty catch block defeats the purpose of forcing an error condition to be handled. The program does not crash but runs silently wrong; the bug resurfaces later in an unrelated place." }
+    },
+    {
+      "id": "l167-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir istisnayı yutmanın gerçekten doğru olduğu nadir durumda hangi iki uygulamayı izlemelisin?", "en": "In the rare case where swallowing an exception really is correct, which two practices should you follow?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Değişkeni ignored olarak adlandır ve neden güvenli olduğunu açıklayan bir yorum yaz", "en": "Name the variable ignored and add a comment explaining why it is safe" } },
+        { "id": "b", "text": { "tr": "catch türünü Throwable yap ve bloğu boş bırak", "en": "Make the catch type Throwable and leave the block empty" } },
+        { "id": "c", "text": { "tr": "İstisnayı System.exit(0) ile sustur", "en": "Silence the exception with System.exit(0)" } },
+        { "id": "d", "text": { "tr": "try bloğunu tamamen kaldır", "en": "Remove the try block entirely" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Yok saymak bilinçli bir karar ise, değişkeni ignored olarak adlandırmak ve nedeni açıklayan bir yorum bırakmak, sonraki okuyuculara bunun bir hata değil kasıtlı olduğunu gösterir.", "en": "If ignoring is a deliberate decision, naming the variable ignored and leaving a comment explaining why shows future readers it is intentional, not a bug." }
+    },
+    {
+      "id": "l167-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Boş catch'in yanlış sonucu nasıl gizlediğine dikkat et.)", "en": "What does this program print? (Notice how the empty catch hides a wrong result.)" },
+      "code": "public class Main {\n    static int sumValid(String[] inputs) {\n        int total = 0;\n        for (String s : inputs) {\n            try {\n                total += Integer.parseInt(s);\n            } catch (NumberFormatException e) {\n            }\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        String[] data = {\"10\", \"oops\", \"20\", \"5x\"};\n        System.out.println(sumValid(data));\n        System.out.println(\"done\");\n    }\n}",
+      "expected": "30\ndone",
+      "explanation": { "tr": "\"oops\" ve \"5x\" parse edilemez ve NumberFormatException fırlatır; boş catch bunları sessizce yutar, böylece yalnızca 10 + 20 = 30 toplanır. Program çökmez ama geçersiz girdileri kimseye bildirmeden atlar. \"done\" satırı normal şekilde yazılır.", "en": "\"oops\" and \"5x\" cannot be parsed and throw NumberFormatException; the empty catch swallows them silently, so only 10 + 20 = 30 is summed. The program does not crash but skips the invalid inputs without telling anyone. The \"done\" line prints normally." }
+    },
+    {
+      "id": "l167-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir istisnayı kasıtlı ve güvenli şekilde yok sayan bir catch bloğunu doğru sıraya koy.", "en": "Order the lines of a catch block that intentionally and safely ignores an exception." },
+      "lines": [
+        { "id": "s1", "text": "int numColors = 4; // default" },
+        { "id": "s2", "text": "try {" },
+        { "id": "s3", "text": "    numColors = f.get(1L, TimeUnit.SECONDS);" },
+        { "id": "s4", "text": "} catch (TimeoutException | ExecutionException ignored) {" },
+        { "id": "s5", "text": "    // Use the default of 4 colors; this is acceptable." },
+        { "id": "s6", "text": "}" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5", "s6"],
+      "explanation": { "tr": "Önce güvenli bir varsayılan değer (4) atanır; sonra try içinde değer alınmaya çalışılır. İstisna oluşursa, ignored adlı değişken ve açıklayıcı yorum ile bilinçli olarak varsayılanda kalınır. Bu, boş ve adsız bir catch'ten çok daha güvenlidir.", "en": "First a safe default (4) is assigned; then the try attempts to fetch the value. If an exception occurs, the ignored variable and explanatory comment make it deliberate to fall back to the default. This is far safer than an empty, unnamed catch." }
+    },
+    {
+      "id": "l167-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod istisnayı sessizce yutuyor. En makul düzeltmeyi seç.", "en": "This code silently swallows the exception. Pick the most reasonable fix." },
+      "code": "try {\n    config = loadConfig(path);\n} catch (IOException e) {\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "try {\n    config = loadConfig(path);\n} catch (IOException e) {\n    throw new ConfigException(\"Failed to load config: \" + path, e);\n}", "en": "try {\n    config = loadConfig(path);\n} catch (IOException e) {\n    throw new ConfigException(\"Failed to load config: \" + path, e);\n}" } },
+        { "id": "b", "text": { "tr": "try {\n    config = loadConfig(path);\n} catch (IOException e) {\n    // ignore\n}", "en": "try {\n    config = loadConfig(path);\n} catch (IOException e) {\n    // ignore\n}" } },
+        { "id": "c", "text": { "tr": "try {\n    config = loadConfig(path);\n} catch (Throwable t) {\n}", "en": "try {\n    config = loadConfig(path);\n} catch (Throwable t) {\n}" } },
+        { "id": "d", "text": { "tr": "try {\n    config = loadConfig(path);\n} catch (IOException e) {\n    System.exit(0);\n}", "en": "try {\n    config = loadConfig(path);\n} catch (IOException e) {\n    System.exit(0);\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "config yüklenemediğinde devam etmek anlamsızdır; bu yüzden istisnayı zincirleyerek (e'yi cause olarak vererek) çağırana anlamlı bir istisna olarak yeniden fırlatmak doğrudur. b yalnızca yutmaya yorum eklemekle kalır (hâlâ yutar), c daha da geniş yakalayıp yutar, d ise kütüphane kodunda asla kabul edilemez bir biçimde tüm JVM'i kapatır.", "en": "Continuing when config cannot be loaded is meaningless, so rethrowing a meaningful exception to the caller while chaining the cause (passing e) is correct. Option b just adds a comment to the swallow (still swallows), c catches even more broadly and swallows, and d shuts down the entire JVM, which is never acceptable in library code." }
+    },
+    {
+      "id": "l167-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "parseOrDefault(s, def) metodunu yaz: s bir int'e ayrıştırılabiliyorsa o değeri döndür; NumberFormatException oluşursa istisnayı YUTMA değil, kasıtlı olarak ele alıp def varsayılanını döndür.", "en": "Write parseOrDefault(s, def): if s parses to an int, return it; if a NumberFormatException occurs, do NOT swallow it blindly but handle it intentionally and return the default def." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int parseOrDefault(String s, int def) {\n        // TODO: s'i parse etmeyi dene; NumberFormatException olursa def döndür\n        return def;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int parseOrDefault(String s, int def) {\n        try {\n            return Integer.parseInt(s);\n        } catch (NumberFormatException ignored) {\n            // Input is not a valid integer; fall back to the default.\n            return def;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void parsesValidInteger() {\n        assertEquals(42, Solution.parseOrDefault(\"42\", -1));\n    }\n\n    @Test\n    void parsesNegativeInteger() {\n        assertEquals(-7, Solution.parseOrDefault(\"-7\", 0));\n    }\n\n    @Test\n    void returnsDefaultOnGarbage() {\n        assertEquals(99, Solution.parseOrDefault(\"oops\", 99));\n    }\n\n    @Test\n    void returnsDefaultOnEmpty() {\n        assertEquals(5, Solution.parseOrDefault(\"\", 5));\n    }\n}\n",
+      "hint": { "tr": "try içinde Integer.parseInt(s) döndür. catch (NumberFormatException ignored) içinde, neden güvenli olduğunu açıklayan bir yorumla def döndür.", "en": "Return Integer.parseInt(s) inside try. In catch (NumberFormatException ignored), return def with a comment explaining why it is safe." },
+      "explanation": { "tr": "Bu, istisnayı yutmanın doğru olduğu nadir bir durumdur: niyet bilinçlidir (geçersiz girdide varsayılana düş). Bunu güvenli yapan iki şey: değişkeni ignored olarak adlandırmak ve catch bloğunda nedeni açıklayan bir yorum bırakmak. Blok boş değildir; anlamlı bir varsayılan döndürür.", "en": "This is the rare case where swallowing the exception is correct: the intent is deliberate (fall back to a default on invalid input). Two things make it safe: naming the variable ignored, and leaving a comment in the catch block explaining why. The block is not empty; it returns a meaningful default." }
+    }
+  ]
+}

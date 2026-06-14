@@ -1,0 +1,117 @@
+{
+  "id": 119,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "ClassName::new yapıcı referans sözdizimini tanımak ve okuyabilmek", "en": "Recognize and read the ClassName::new constructor reference syntax" },
+    { "tr": "Yapıcı referanslarını Supplier, Function ve BiFunction gibi fonksiyonel arabirimlere bağlamak", "en": "Bind constructor references to functional interfaces such as Supplier, Function and BiFunction" },
+    { "tr": "Yapıcı referanslarını koleksiyon ve dizi (T[]::new) üretiminde pratik olarak kullanmak", "en": "Use constructor references practically for collection and array (T[]::new) creation" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Yapıcı Referansı Nedir?", "en": "What Is a Constructor Reference?" },
+      "body": {
+        "tr": "Bir lambda yalnızca `new` çağırıp bir nesne üretiyorsa, onu daha kısa bir **yapıcı referansı** (constructor reference) ile değiştirebilirsin. Sözdizimi `ClassName::new` şeklindedir.\n\n```java\n// Lambda: argümanı alıp yeni nesne üretir\nFunction<String, StringBuilder> f1 = s -> new StringBuilder(s);\n// Yapıcı referansı: aynı şey, daha kısa\nFunction<String, StringBuilder> f2 = StringBuilder::new;\n\nStringBuilder sb = f2.apply(\"merhaba\"); // new StringBuilder(\"merhaba\")\n```\n\nDerleyici, hedef fonksiyonel arabirimin **şekline** (parametre sayısı ve tipleri) bakarak hangi yapıcının çağrılacağını seçer. `StringBuilder::new` tek bir `String` parametresi beklendiği için `StringBuilder(String)` yapıcısına; parametresiz beklenirse `StringBuilder()` yapıcısına bağlanır.\n\n> [!tip] Yapıcı referansı bir **factory** (fabrika) gibidir: çağrılana kadar nesneyi üretmez, sadece \"nasıl üretileceğinin\" tarifini taşır.",
+        "en": "When a lambda does nothing but call `new` to produce an object, you can replace it with a shorter **constructor reference**. The syntax is `ClassName::new`.\n\n```java\n// Lambda: takes the argument and produces a new object\nFunction<String, StringBuilder> f1 = s -> new StringBuilder(s);\n// Constructor reference: same thing, shorter\nFunction<String, StringBuilder> f2 = StringBuilder::new;\n\nStringBuilder sb = f2.apply(\"hello\"); // new StringBuilder(\"hello\")\n```\n\nThe compiler picks which constructor to call by looking at the **shape** (parameter count and types) of the target functional interface. Because a single `String` parameter is expected, `StringBuilder::new` binds to the `StringBuilder(String)` constructor; if no parameter is expected it binds to `StringBuilder()`.\n\n> [!tip] A constructor reference behaves like a **factory**: it does not create the object until invoked — it only carries the recipe for \"how to create it\"."
+      }
+    },
+    {
+      "heading": { "tr": "Arity'ye Göre Doğru Fonksiyonel Arabirim", "en": "Choosing the Right Functional Interface by Arity" },
+      "body": {
+        "tr": "Hangi fonksiyonel arabirimi kullanacağın, yapıcının kaç parametre aldığına (arity) bağlıdır.\n\n| Yapıcı | Arity | Uygun arabirim | Çağrı |\n|---|---|---|---|\n| `new ArrayList<>()` | 0 | `Supplier<List<T>>` | `get()` |\n| `new Point(x)` | 1 | `Function<Integer, Point>` | `apply(x)` |\n| `new Point(x, y)` | 2 | `BiFunction<Integer, Integer, Point>` | `apply(x, y)` |\n\n```java\nrecord Point(int x, int y) {}\n\nSupplier<List<Point>>            box  = ArrayList::new;\nBiFunction<Integer, Integer, Point> mk = Point::new;\n\nList<Point> list = box.get();          // new ArrayList<>()\nPoint p = mk.apply(3, 4);              // new Point(3, 4)\n```\n\nÜçten fazla parametre için JDK'da hazır arabirim yoktur; ya kendi fonksiyonel arabirimini tanımlarsın ya da lambdaya geri dönersin.\n\n> [!ej 43] Effective Java Öğe 43: *Lambdalara tercihen metot referanslarını kullan.* Bir lambda sadece bir yapıcıyı çağırıyorsa, `Point::new` lambdadan hem daha kısa hem de **niyeti** daha açık ifade eder. Yine de metot referansı daha okunaksızsa (örn. çok jenerik isimler), lambda kalmak serbesttir.",
+        "en": "Which functional interface you use depends on how many parameters the constructor takes (its arity).\n\n| Constructor | Arity | Matching interface | Call |\n|---|---|---|---|\n| `new ArrayList<>()` | 0 | `Supplier<List<T>>` | `get()` |\n| `new Point(x)` | 1 | `Function<Integer, Point>` | `apply(x)` |\n| `new Point(x, y)` | 2 | `BiFunction<Integer, Integer, Point>` | `apply(x, y)` |\n\n```java\nrecord Point(int x, int y) {}\n\nSupplier<List<Point>>            box  = ArrayList::new;\nBiFunction<Integer, Integer, Point> mk = Point::new;\n\nList<Point> list = box.get();          // new ArrayList<>()\nPoint p = mk.apply(3, 4);              // new Point(3, 4)\n```\n\nFor more than three parameters the JDK has no ready-made interface; you either define your own functional interface or fall back to a lambda.\n\n> [!ej 43] Effective Java Item 43: *Prefer method references to lambdas.* When a lambda merely calls a constructor, `Point::new` is both shorter than the lambda and expresses the **intent** more clearly. Still, if the method reference is harder to read (e.g. very generic names), keeping the lambda is fine."
+      }
+    },
+    {
+      "heading": { "tr": "Dizi Yapıcı Referansları ve Akışlar", "en": "Array Constructor References and Streams" },
+      "body": {
+        "tr": "Diziler için özel bir biçim vardır: `T[]::new`. Bu, `int length` alıp `new T[length]` döndüren bir `IntFunction<T[]>`'tir. En yaygın kullanımı `Stream.toArray`:\n\n```java\nStream<String> s = Stream.of(\"a\", \"b\", \"c\");\nString[] arr = s.toArray(String[]::new);  // size -> new String[size]\n```\n\n`toArray()` (parametresiz) `Object[]` döndürür; doğru tipte dizi istiyorsan `String[]::new` vermelisin. Yapıcı referansları akış boru hatlarında fabrika olarak da çok kullanışlıdır:\n\n```java\nList<Point> pts = Stream.of(1, 2, 3)\n    .map(n -> new Point(n, n))   // burada lambda zorunlu (iki kez n)\n    .collect(Collectors.toCollection(ArrayList::new));\n```\n\n> [!warn] `Point::new` yalnızca akıştaki **tek** elemanı yapıcının **tek** argümanı olarak geçirir. `map(Point::new)` örneğin `Point(int x, int y)` ile derlenmez; çünkü `map` tek argüman sağlar. Birden çok argüman türetmen gerekiyorsa lambda kullan.\n\n> [!note] `ArrayList::new` hem `Supplier` (parametresiz yapıcı) hem de `IntFunction` (başlangıç kapasitesi alan `ArrayList(int)` yapıcısı) olarak bağlanabilir. Derleyici hangi yapıcıyı seçeceğine yine hedef tipe bakarak karar verir.",
+        "en": "Arrays have a special form: `T[]::new`. It is an `IntFunction<T[]>` that takes an `int length` and returns `new T[length]`. Its most common use is `Stream.toArray`:\n\n```java\nStream<String> s = Stream.of(\"a\", \"b\", \"c\");\nString[] arr = s.toArray(String[]::new);  // size -> new String[size]\n```\n\nThe no-arg `toArray()` returns `Object[]`; if you want an array of the correct type you must pass `String[]::new`. Constructor references are also very handy as factories inside stream pipelines:\n\n```java\nList<Point> pts = Stream.of(1, 2, 3)\n    .map(n -> new Point(n, n))   // a lambda is required here (n used twice)\n    .collect(Collectors.toCollection(ArrayList::new));\n```\n\n> [!warn] `Point::new` would pass the **single** stream element as the constructor's **single** argument. For example `map(Point::new)` will not compile against `Point(int x, int y)`, because `map` supplies only one argument. When you need to derive several arguments, use a lambda.\n\n> [!note] `ArrayList::new` can bind to either `Supplier` (the no-arg constructor) or `IntFunction` (the `ArrayList(int)` constructor that takes an initial capacity). The compiler again decides which constructor to pick by looking at the target type."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l119-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki lambda hangi yapıcı referansıyla değiştirilebilir?", "en": "Which constructor reference can replace the lambda below?" },
+      "code": "Supplier<List<String>> s = () -> new ArrayList<>();",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "ArrayList::new", "en": "ArrayList::new" } },
+        { "id": "b", "text": { "tr": "ArrayList::get", "en": "ArrayList::get" } },
+        { "id": "c", "text": { "tr": "new ArrayList<>::()", "en": "new ArrayList<>::()" } },
+        { "id": "d", "text": { "tr": "ArrayList<>::new()", "en": "ArrayList<>::new()" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Parametresiz yapıcıyı çağıran bir lambda, `ArrayList::new` ile bir Supplier'a bağlanır. Yapıcı referansı parantezsiz `Tip::new` biçiminde yazılır.", "en": "A lambda that calls the no-arg constructor binds to a Supplier via `ArrayList::new`. A constructor reference is written `Type::new` without parentheses." }
+    },
+    {
+      "id": "l119-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İki argümanlı `Point(int, int)` yapıcısını taşıyan bir yapıcı referansı hangi arabirime atanmalıdır?", "en": "Which interface should a constructor reference carrying the two-arg `Point(int, int)` be assigned to?" },
+      "code": "record Point(int x, int y) {}\n____ mk = Point::new;\nPoint p = mk.apply(3, 4);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Supplier<Point>", "en": "Supplier<Point>" } },
+        { "id": "b", "text": { "tr": "Function<Integer, Point>", "en": "Function<Integer, Point>" } },
+        { "id": "c", "text": { "tr": "BiFunction<Integer, Integer, Point>", "en": "BiFunction<Integer, Integer, Point>" } },
+        { "id": "d", "text": { "tr": "Consumer<Point>", "en": "Consumer<Point>" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "İki giriş alıp bir sonuç üreten yapıcı `BiFunction<Integer, Integer, Point>` ile eşleşir ve `apply(3, 4)` ile çağrılır. Supplier sıfır, Function bir argüman alır.", "en": "A constructor taking two inputs and producing one result matches `BiFunction<Integer, Integer, Point>` and is invoked with `apply(3, 4)`. Supplier takes zero, Function takes one argument." }
+    },
+    {
+      "id": "l119-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.BiFunction;\n\npublic class Main {\n    record Point(int x, int y) {\n        int sum() { return x + y; }\n    }\n    public static void main(String[] args) {\n        BiFunction<Integer, Integer, Point> mk = Point::new;\n        Point p = mk.apply(3, 4);\n        System.out.println(p.x() + \",\" + p.y() + \"=\" + p.sum());\n    }\n}",
+      "expected": "3,4=7",
+      "hint": { "tr": "mk.apply(3, 4) çağrısı new Point(3, 4) ile aynıdır.", "en": "Calling mk.apply(3, 4) is the same as new Point(3, 4)." },
+      "explanation": { "tr": "`Point::new` yapıcı referansı bir BiFunction'a bağlanır; `apply(3, 4)`, `new Point(3, 4)` üretir. x()=3, y()=4, sum()=7 olur.", "en": "The `Point::new` constructor reference binds to a BiFunction; `apply(3, 4)` produces `new Point(3, 4)`. So x()=3, y()=4, sum()=7." }
+    },
+    {
+      "id": "l119-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu satır derlenmiyor. Stream'i String dizisine çeviren doğru biçim hangisidir?", "en": "This line does not compile. Which is the correct way to turn the stream into a String array?" },
+      "code": "Stream<String> s = Stream.of(\"a\", \"b\", \"c\");\nString[] arr = s.toArray(new String[]::new);",
+      "options": [
+        { "id": "a", "text": { "tr": "String[] arr = s.toArray(String[]::new);", "en": "String[] arr = s.toArray(String[]::new);" } },
+        { "id": "b", "text": { "tr": "String[] arr = s.toArray(String::new);", "en": "String[] arr = s.toArray(String::new);" } },
+        { "id": "c", "text": { "tr": "String[] arr = s.toArray(new String[3]);", "en": "String[] arr = s.toArray(new String[3]);" } },
+        { "id": "d", "text": { "tr": "String[] arr = s.toArray(() -> new String[]);", "en": "String[] arr = s.toArray(() -> new String[]);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Dizi yapıcı referansı `String[]::new` biçimindedir (`new` anahtar sözcüğü öne yazılmaz). Bu, `int size -> new String[size]` anlamına gelen bir IntFunction'dır ve `toArray`'in beklediği şeydir.", "en": "An array constructor reference is written `String[]::new` (no leading `new`). It is an IntFunction meaning `int size -> new String[size]`, exactly what `toArray` expects." }
+    },
+    {
+      "id": "l119-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldurarak yapıcı referanslarını tamamla: parametresiz bir Supplier ve bir dizi fabrikası.", "en": "Fill in the blanks to complete the constructor references: a no-arg Supplier and an array factory." },
+      "code": "Supplier<StringBuilder> sup = {{0}};\nString[] arr = stream.toArray({{1}});",
+      "blanks": [
+        { "accepted": ["StringBuilder::new"], "width": 20 },
+        { "accepted": ["String[]::new"], "width": 16 }
+      ],
+      "hint": { "tr": "Sıfır parametreli yapıcı için Tip::new; dizi için Tip[]::new.", "en": "For a no-arg constructor use Type::new; for an array use Type[]::new." },
+      "explanation": { "tr": "`StringBuilder::new` parametresiz yapıcıyı Supplier olarak verir. `String[]::new` ise `toArray`'in istediği dizi fabrikasıdır (IntFunction<String[]>).", "en": "`StringBuilder::new` provides the no-arg constructor as a Supplier. `String[]::new` is the array factory (IntFunction<String[]>) that `toArray` needs." }
+    },
+    {
+      "id": "l119-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İsim listesini, bir yapıcı referansı (User::new) kullanarak User listesine dönüştüren toUsers metodunu tamamla. User sınıfı verilmiştir; lambda yerine yapıcı referansını map içinde kullan.", "en": "Complete toUsers, which converts a list of names into a list of User objects using a constructor reference (User::new). The User class is given; use the constructor reference inside map instead of a lambda." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public record User(String name) {}\n\n    public static List<User> toUsers(List<String> names) {\n        // TODO: User::new yapici referansini map icinde kullan\n        return null;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public record User(String name) {}\n\n    public static List<User> toUsers(List<String> names) {\n        return names.stream()\n                .map(User::new)\n                .collect(Collectors.toList());\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void mapsNamesToUsers() {\n        List<Solution.User> users = Solution.toUsers(List.of(\"Ada\", \"Linus\"));\n        assertEquals(2, users.size());\n        assertEquals(\"Ada\", users.get(0).name());\n        assertEquals(\"Linus\", users.get(1).name());\n    }\n\n    @Test\n    void emptyStaysEmpty() {\n        assertTrue(Solution.toUsers(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "names.stream().map(User::new) her ismi new User(name) ile sarar; sonra collect ile listele.", "en": "names.stream().map(User::new) wraps each name with new User(name); then collect into a list." },
+      "explanation": { "tr": "Tek argümanlı `User(String)` yapıcısı, `map`'in sağladığı tek elemanla tam eşleşir; bu yüzden `map(User::new)` doğru çalışır ve lambdadan daha temizdir.", "en": "The single-arg `User(String)` constructor matches the single element supplied by `map`, so `map(User::new)` works and is cleaner than a lambda." }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": 111,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Lambda ifadesinin sözdizimini ve ne zaman kullanılacağını anlamak", "en": "Understand lambda expression syntax and when to use it" },
+    { "tr": "Lambda'ların fonksiyonel arayüzlerle nasıl çalıştığını kavramak", "en": "Grasp how lambdas work with functional interfaces" },
+    { "tr": "Anonim sınıf yerine lambda kullanmanın faydalarını ve sınırlarını bilmek", "en": "Know the benefits and limits of lambdas over anonymous classes" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Lambda Nedir?", "en": "What Is a Lambda?" },
+      "body": {
+        "tr": "Java 8'den önce \"bir parça davranışı\" bir metoda geçirmenin tek yolu bir nesne oluşturmaktı; genellikle de kısa, tek seferlik bir **anonim sınıf** ile. Bu çok fazla şablon koda (boilerplate) yol açıyordu. **Lambda ifadesi**, tek bir soyut metodu olan bir arayüzün (bir *fonksiyonel arayüz*) örneğini çok kısa şekilde yazmanın yoludur.\n\nKlasik örnek bir `Runnable`:\n\n```java\n// Anonim sınıf — gürültülü\nRunnable r1 = new Runnable() {\n    @Override\n    public void run() {\n        System.out.println(\"run!\");\n    }\n};\n\n// Lambda — özlü\nRunnable r2 = () -> System.out.println(\"run!\");\n```\n\nHer iki satır da `Runnable` arayüzünü uygulayan bir nesne üretir. Lambda'da sınıf adı, metot adı, parametre tipleri ve süslü parantezlerin çoğu **derleyici tarafından bağlamdan çıkarılır**. Geriye sadece önemli olan kalır: parametreler ve gövde.\n\n> [!tip] Lambda, kodu *ne yaptığına* odaklar; gürültüyü kaldırır. Niyet ifadeden ortaya çıkar.\n\n> [!ej 42] Anonim sınıflar yerine lambda'ları tercih edin. Lambda'lar küçük fonksiyon nesnelerini ifade etmenin çok daha özlü yoludur; eski stil anonim sınıfları yalnızca fonksiyonel olmayan tipler (birden fazla soyut metodu olan) için saklayın.",
+        "en": "Before Java 8, the only way to pass \"a piece of behavior\" to a method was to create an object, usually with a short, one-off **anonymous class**. This produced a lot of boilerplate. A **lambda expression** is a very concise way to write an instance of an interface with a single abstract method (a *functional interface*).\n\nThe classic example is a `Runnable`:\n\n```java\n// Anonymous class — noisy\nRunnable r1 = new Runnable() {\n    @Override\n    public void run() {\n        System.out.println(\"run!\");\n    }\n};\n\n// Lambda — concise\nRunnable r2 = () -> System.out.println(\"run!\");\n```\n\nBoth lines create an object implementing `Runnable`. In the lambda, the class name, method name, parameter types and most of the braces are **inferred by the compiler from context**. Only what matters is left: the parameters and the body.\n\n> [!tip] A lambda focuses the code on *what it does* and removes the noise. The intent emerges from the expression.\n\n> [!ej 42] Prefer lambdas to anonymous classes. Lambdas are a far more succinct way to express small function objects; reserve old-style anonymous classes only for non-functional types (those with more than one abstract method)."
+      }
+    },
+    {
+      "heading": { "tr": "Sözdizimi ve Tip Çıkarımı", "en": "Syntax and Type Inference" },
+      "body": {
+        "tr": "Bir lambda üç biçimden birini alır: `(parametreler) -> ifade` ya da `(parametreler) -> { ifadeler; }`. Derleyici, parametre tiplerini **hedef tipten** (atandığı fonksiyonel arayüzden) çıkarır.\n\n```java\n// Parametre tipleri açıkça yazılabilir\nComparator<String> c1 = (String a, String b) -> a.length() - b.length();\n\n// Çoğunlukla tipler atlanır (çıkarılır)\nComparator<String> c2 = (a, b) -> a.length() - b.length();\n\n// Tek parametrede parantez isteğe bağlı\nConsumer<String> printer = s -> System.out.println(s);\n\n// Parametresiz lambda için boş parantez\nSupplier<String> greet = () -> \"hi\";\n\n// Çok satırlı gövde: blok ve return gerekir\nComparator<String> c3 = (a, b) -> {\n    int byLen = Integer.compare(a.length(), b.length());\n    return byLen != 0 ? byLen : a.compareTo(b);\n};\n```\n\nÖnemli kurallar:\n\n- Gövde tek bir **ifade** ise süslü parantez ve `return` yazmazsın; değer örtük olarak döner.\n- Gövde bir **blok** (`{ }`) ise, değer döndüren bir arayüzde `return` zorunludur.\n- Tek parametrede parantezi atlayabilirsin (`s ->`), ama tip yazıyorsan parantez şarttır (`(String s) ->`).\n\n> [!note] Lambda'nın *kendi başına* bir tipi yoktur; tipi her zaman atandığı hedef bağlamdan gelir. Bu yüzden `var f = () -> 42;` derlenmez — hedef tip yoktur.\n\n> [!warn] Lambda gövdesindeki `return` yalnızca **lambdadan** döner, lambdayı içeren metottan değil. Lambda'yı kapsayan metodun akışını değiştirmez.",
+        "en": "A lambda takes one of three forms: `(params) -> expression` or `(params) -> { statements; }`. The compiler infers the parameter types from the **target type** (the functional interface it is assigned to).\n\n```java\n// Parameter types may be written explicitly\nComparator<String> c1 = (String a, String b) -> a.length() - b.length();\n\n// Usually the types are omitted (inferred)\nComparator<String> c2 = (a, b) -> a.length() - b.length();\n\n// Parentheses are optional for a single parameter\nConsumer<String> printer = s -> System.out.println(s);\n\n// Empty parentheses for a parameterless lambda\nSupplier<String> greet = () -> \"hi\";\n\n// Multi-line body: needs a block and return\nComparator<String> c3 = (a, b) -> {\n    int byLen = Integer.compare(a.length(), b.length());\n    return byLen != 0 ? byLen : a.compareTo(b);\n};\n```\n\nKey rules:\n\n- If the body is a single **expression**, you omit the braces and `return`; the value is returned implicitly.\n- If the body is a **block** (`{ }`), `return` is mandatory in a value-returning interface.\n- You may drop the parentheses for a single parameter (`s ->`), but if you write the type, the parentheses are required (`(String s) ->`).\n\n> [!note] A lambda has no type *on its own*; its type always comes from the target context it is assigned to. That is why `var f = () -> 42;` does not compile — there is no target type.\n\n> [!warn] A `return` inside a lambda body returns only from the **lambda**, not from the method that contains it. It does not change the control flow of the enclosing method."
+      }
+    },
+    {
+      "heading": { "tr": "Lambda vs Anonim Sınıf: this ve Yakalama", "en": "Lambda vs Anonymous Class: this and Capturing" },
+      "body": {
+        "tr": "Lambda salt sözdizimsel bir kısaltma değildir; bazı anlamsal farkları vardır.\n\n**1. `this` anlamı.** Anonim sınıfta `this`, anonim sınıf örneğine işaret eder. Lambda'da `this`, lambda'yı **kapsayan** (enclosing) örneğe işaret eder. Lambda yeni bir kapsam (scope) oluşturmaz.\n\n**2. Değişken yakalama.** Lambda, çevresindeki yerel değişkenleri yakalayabilir, ama yalnızca bu değişkenler **final** veya **effectively final** (atandıktan sonra değiştirilmemiş) ise. Aksi halde derlenmez.\n\n```java\nint factor = 2;            // effectively final\nFunction<Integer, Integer> times = n -> n * factor;  // OK\n// factor = 3;             // bunu eklersen yukarıdaki lambda derlenmez\n```\n\n**3. Okunabilirlik sınırı.** Lambda kendi kendini belgelemelidir. Bir veya birkaç satırda anlaşılır olmalı; üç satırı geçiyorsa, onu adlandırılmış bir metoda çıkarıp **metot referansı** kullanmak genelde daha iyidir.\n\n**4. Ne zaman lambda kullanamazsın?** Lambda yalnızca **fonksiyonel arayüzler** (tek soyut metot) için çalışır. Birden fazla soyut metodu olan bir tip ya da soyut bir sınıf örneği gerektiğinde hâlâ anonim sınıfa ihtiyacın olur.\n\n> [!warn] Lambda'lar serileştirme (serialization) için güvenilir değildir ve `this` ile alan ekleyemezsin. Karmaşık durum tutman gerekiyorsa anonim sınıf ya da isimli sınıf kullan.\n\n> [!tip] Pratik kural: davranışı bir satırda ifade edebiliyorsan lambda; ifade edemiyorsan ya metot referansı ya da isimli yardımcı metot.",
+        "en": "A lambda is not merely syntactic shorthand; it has some semantic differences.\n\n**1. Meaning of `this`.** In an anonymous class, `this` refers to the anonymous class instance. In a lambda, `this` refers to the **enclosing** instance. A lambda does not create a new scope.\n\n**2. Variable capture.** A lambda can capture surrounding local variables, but only if those variables are **final** or **effectively final** (never reassigned after initialization). Otherwise it does not compile.\n\n```java\nint factor = 2;            // effectively final\nFunction<Integer, Integer> times = n -> n * factor;  // OK\n// factor = 3;             // adding this breaks the lambda above\n```\n\n**3. Readability limit.** A lambda should be self-documenting. It should be clear in one or a few lines; if it exceeds three lines, it is usually better to extract it into a named method and use a **method reference**.\n\n**4. When can't you use a lambda?** Lambdas work only for **functional interfaces** (a single abstract method). When you need an instance of a type with several abstract methods, or of an abstract class, you still need an anonymous class.\n\n> [!warn] Lambdas are unreliable for serialization, and you cannot add fields via `this`. If you need to hold complex state, use an anonymous class or a named class.\n\n> [!tip] Rule of thumb: if you can express the behavior in one line, use a lambda; if you can't, use a method reference or a named helper method."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l111-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir lambda ifadesi neyin örneğini oluşturabilir?", "en": "An instance of what can a lambda expression create?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Herhangi bir somut sınıfın", "en": "Any concrete class" } },
+        { "id": "b", "text": { "tr": "Tek soyut metodu olan bir fonksiyonel arayüzün", "en": "A functional interface with a single abstract method" } },
+        { "id": "c", "text": { "tr": "Birden fazla soyut metodu olan herhangi bir arayüzün", "en": "Any interface with multiple abstract methods" } },
+        { "id": "d", "text": { "tr": "Yalnızca soyut sınıfların", "en": "Only abstract classes" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Lambda, yalnızca tek bir soyut metodu olan bir fonksiyonel arayüzün örneğini üretir. Birden fazla soyut metot ya da soyut sınıf için anonim sınıf gerekir.", "en": "A lambda creates an instance only of a functional interface with exactly one abstract method. Multiple abstract methods or an abstract class still require an anonymous class." }
+    },
+    {
+      "id": "l111-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Aşağıdaki lambda atamalarından hangisi DERLENMEZ?", "en": "Which of the following lambda assignments does NOT compile?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Runnable r = () -> System.out.println(\"x\");", "en": "Runnable r = () -> System.out.println(\"x\");" } },
+        { "id": "b", "text": { "tr": "Comparator<String> c = (a, b) -> a.length() - b.length();", "en": "Comparator<String> c = (a, b) -> a.length() - b.length();" } },
+        { "id": "c", "text": { "tr": "var f = () -> 42;", "en": "var f = () -> 42;" } },
+        { "id": "d", "text": { "tr": "Supplier<String> s = () -> \"hi\";", "en": "Supplier<String> s = () -> \"hi\";" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Lambda'nın kendi başına bir tipi yoktur; tipi hedef bağlamdan çıkarılır. var ile hedef tip olmadığı için derleyici lambda'nın tipini belirleyemez ve hata verir.", "en": "A lambda has no type on its own; its type is inferred from the target context. With var there is no target type, so the compiler cannot determine the lambda's type and reports an error." }
+    },
+    {
+      "id": "l111-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        int factor = 3;\n        Function<Integer, Integer> times = n -> n * factor;\n        System.out.println(times.apply(4));\n        System.out.println(times.apply(10));\n    }\n}\n",
+      "expected": "12\n30",
+      "hint": { "tr": "factor effectively final'dır ve lambda tarafından yakalanır.", "en": "factor is effectively final and is captured by the lambda." },
+      "explanation": { "tr": "Lambda, effectively final olan factor (3) değişkenini yakalar. apply(4) → 4*3 = 12, apply(10) → 10*3 = 30 üretir.", "en": "The lambda captures the effectively final variable factor (3). apply(4) → 4*3 = 12, apply(10) → 10*3 = 30." }
+    },
+    {
+      "id": "l111-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu lambda derlenmiyor çünkü yakalanan değişken yeniden atanıyor. Hangi düzeltme bunu giderir?", "en": "This lambda does not compile because the captured variable is reassigned. Which fix resolves it?" },
+      "code": "int count = 0;\nRunnable r = () -> System.out.println(count);\ncount = count + 1;\nr.run();",
+      "options": [
+        { "id": "a", "text": { "tr": "int count = 0;\nint snapshot = count;\nRunnable r = () -> System.out.println(snapshot);\ncount = count + 1;\nr.run();", "en": "int count = 0;\nint snapshot = count;\nRunnable r = () -> System.out.println(snapshot);\ncount = count + 1;\nr.run();" } },
+        { "id": "b", "text": { "tr": "int count = 0;\nRunnable r = () -> System.out.println(count++);\nr.run();", "en": "int count = 0;\nRunnable r = () -> System.out.println(count++);\nr.run();" } },
+        { "id": "c", "text": { "tr": "var count = 0;\nRunnable r = () -> System.out.println(count);\ncount = count + 1;\nr.run();", "en": "var count = 0;\nRunnable r = () -> System.out.println(count);\ncount = count + 1;\nr.run();" } },
+        { "id": "d", "text": { "tr": "int count = 0;\nRunnable r = () -> { count = count + 1; System.out.println(count); };\nr.run();", "en": "int count = 0;\nRunnable r = () -> { count = count + 1; System.out.println(count); };\nr.run();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Lambda yalnızca effectively final yerel değişkenleri yakalayabilir. Değeri effectively final bir yardımcı değişkene (snapshot) kopyalamak ve onu yakalamak sorunu çözer. Diğer seçenekler değişkeni lambda içinde ya da dışında değiştirmeye çalıştığından yine derlenmez.", "en": "A lambda can capture only effectively final local variables. Copying the value into an effectively final helper (snapshot) and capturing that resolves the issue. The other options still mutate the variable inside or outside the lambda, so they do not compile." }
+    },
+    {
+      "id": "l111-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir String'i yazdıran bir Consumer lambda'sını tamamla.", "en": "Complete a Consumer lambda that prints a String." },
+      "code": "Consumer<String> printer = s {{0}} System.out.println({{1}});\nprinter.accept(\"hi\");",
+      "blanks": [
+        { "accepted": ["->"], "width": 4 },
+        { "accepted": ["s"], "width": 4 }
+      ],
+      "hint": { "tr": "Lambda oku -> ; tek parametre parantezsiz yazılabilir ve gövdede aynı parametre kullanılır.", "en": "The lambda arrow is -> ; a single parameter may be written without parentheses, and the body uses that same parameter." },
+      "explanation": { "tr": "s -> System.out.println(s) ifadesi, accept(String) metoduna gelen değeri yazdıran bir Consumer<String> üretir. Tek parametrede parantez isteğe bağlıdır.", "en": "s -> System.out.println(s) produces a Consumer<String> that prints the value passed to accept(String). Parentheses are optional for a single parameter." }
+    },
+    {
+      "id": "l111-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "makeAdder(int) metodunu, verilen sayıyı argümanına ekleyen bir IntUnaryOperator döndürecek şekilde, bir lambda kullanarak tamamla.", "en": "Complete makeAdder(int) so it returns an IntUnaryOperator that adds the given number to its argument, using a lambda." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static IntUnaryOperator makeAdder(int amount) {\n        // TODO: amount değerini argümana ekleyen bir lambda döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static IntUnaryOperator makeAdder(int amount) {\n        return x -> x + amount;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.function.IntUnaryOperator;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void addsAmount() {\n        IntUnaryOperator add5 = Solution.makeAdder(5);\n        assertEquals(15, add5.applyAsInt(10));\n        assertEquals(5, add5.applyAsInt(0));\n    }\n\n    @Test\n    void capturesParameter() {\n        IntUnaryOperator addNeg3 = Solution.makeAdder(-3);\n        assertEquals(7, addNeg3.applyAsInt(10));\n    }\n}\n",
+      "hint": { "tr": "amount parametresi effectively final'dır; onu lambda gövdesinde yakalayabilirsin: x -> x + amount.", "en": "The amount parameter is effectively final; you can capture it in the lambda body: x -> x + amount." },
+      "explanation": { "tr": "IntUnaryOperator tek soyut metodu applyAsInt(int) olan bir fonksiyonel arayüzdür. Lambda x -> x + amount, metot parametresi amount'u (effectively final) yakalayan kapanış (closure) oluşturur.", "en": "IntUnaryOperator is a functional interface whose single abstract method is applyAsInt(int). The lambda x -> x + amount forms a closure that captures the (effectively final) method parameter amount." }
+    }
+  ]
+}

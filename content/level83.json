@@ -1,0 +1,115 @@
+{
+  "id": 83,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "List arayüzü ile ArrayList uygulamasını birbirinden ayırmak", "en": "Distinguish the List interface from the ArrayList implementation" },
+    { "tr": "ArrayList'in temel metotlarını (add, get, set, remove, size) kullanmak", "en": "Use ArrayList's core methods (add, get, set, remove, size)" },
+    { "tr": "ArrayList'in dinamik büyüme maliyetini ve indeks tuzaklarını anlamak", "en": "Understand ArrayList's dynamic growth cost and index pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "List Arayüzü ve ArrayList", "en": "The List Interface and ArrayList" },
+      "body": {
+        "tr": "Dizi (`int[]`) sabit boyutludur: bir kez `new int[5]` dediğinde 5 elemanlık kalır. **`List`** ise sıralı, indeksli ve **büyüyebilen** bir koleksiyon arayüzüdür. En yaygın uygulaması **`ArrayList`**'tir; içinde bir dizi tutar ama dolduğunda kendini otomatik büyütür.\n\nÖnemli kural: **değişkeni arayüz tipiyle, nesneyi uygulama tipiyle** tanımla. Böylece yarın `ArrayList`'i `LinkedList` ile değiştirmek tek satır olur.\n\n```java\nimport java.util.ArrayList;\nimport java.util.List;\n\nList<String> names = new ArrayList<>();   // arayüze programla\nnames.add(\"Ada\");\nnames.add(\"Linus\");\nSystem.out.println(names);                 // [Ada, Linus]\nSystem.out.println(names.size());          // 2\n```\n\nKöşeli parantezler (`<String>`) **generic tip parametresidir**: bu listenin yalnızca `String` tutacağını söyler. Sağ taraftaki `<>` (diamond) tipi tekrar yazmadan derleyiciye çıkarttırır.\n\n> [!tip] Listeler nesne (referans) tipi tutar, ilkel tip değil. `List<int>` geçersizdir; `List<Integer>` kullanırsın ve autoboxing devreye girer.",
+        "en": "An array (`int[]`) has a fixed size: once you say `new int[5]` it stays 5 elements. A **`List`** is an ordered, indexed, **growable** collection interface. Its most common implementation is **`ArrayList`**, which holds an internal array but resizes itself automatically when full.\n\nKey rule: **declare the variable with the interface type, create the object with the implementation type**. That way swapping `ArrayList` for `LinkedList` tomorrow is a one-line change.\n\n```java\nimport java.util.ArrayList;\nimport java.util.List;\n\nList<String> names = new ArrayList<>();   // program to the interface\nnames.add(\"Ada\");\nnames.add(\"Linus\");\nSystem.out.println(names);                 // [Ada, Linus]\nSystem.out.println(names.size());          // 2\n```\n\nThe angle brackets (`<String>`) are a **generic type parameter**: they say this list only holds `String`. The `<>` (diamond) on the right lets the compiler infer the type so you don't repeat it.\n\n> [!tip] Lists hold object (reference) types, not primitives. `List<int>` is illegal; you use `List<Integer>` and autoboxing kicks in."
+      }
+    },
+    {
+      "heading": { "tr": "Temel Metotlar: add, get, set, remove", "en": "Core Methods: add, get, set, remove" },
+      "body": {
+        "tr": "ArrayList'i bir gün boyunca kullanırken ihtiyacın olan metotların çoğu şunlardır:\n\n| Metot | Ne yapar | Örnek |\n|---|---|---|\n| `add(e)` | Sona ekler | `list.add(\"x\")` |\n| `add(i, e)` | i indeksine ekler, kalanı kaydırır | `list.add(0, \"x\")` |\n| `get(i)` | i indeksindeki elemanı verir | `list.get(0)` |\n| `set(i, e)` | i indeksini değiştirir, eskisini döndürür | `list.set(0, \"y\")` |\n| `remove(i)` | i indeksindeki elemanı siler | `list.remove(0)` |\n| `size()` | Eleman sayısı | `list.size()` |\n| `contains(e)` | İçeriyor mu? | `list.contains(\"x\")` |\n| `isEmpty()` | Boş mu? | `list.isEmpty()` |\n\n```java\nList<Integer> nums = new ArrayList<>();\nnums.add(10);          // [10]\nnums.add(20);          // [10, 20]\nnums.add(0, 5);        // [5, 10, 20]  başa eklendi\nint first = nums.get(0);   // 5\nnums.set(1, 99);       // [5, 99, 20]\nnums.remove(2);        // [5, 99]      indeks 2 silindi\nSystem.out.println(nums);  // [5, 99]\n```\n\n> [!warn] `remove(int)` ile `remove(Object)` aşırı yüklemesi karışır! `List<Integer>` üzerinde `list.remove(1)` **1. indeksi** siler, `1` değerini değil. Değere göre silmek için `list.remove(Integer.valueOf(1))` yaz.",
+        "en": "Most of the methods you need while using an ArrayList day to day are these:\n\n| Method | What it does | Example |\n|---|---|---|\n| `add(e)` | Appends to the end | `list.add(\"x\")` |\n| `add(i, e)` | Inserts at index i, shifts the rest | `list.add(0, \"x\")` |\n| `get(i)` | Returns the element at index i | `list.get(0)` |\n| `set(i, e)` | Replaces index i, returns the old value | `list.set(0, \"y\")` |\n| `remove(i)` | Removes the element at index i | `list.remove(0)` |\n| `size()` | Number of elements | `list.size()` |\n| `contains(e)` | Does it contain it? | `list.contains(\"x\")` |\n| `isEmpty()` | Is it empty? | `list.isEmpty()` |\n\n```java\nList<Integer> nums = new ArrayList<>();\nnums.add(10);          // [10]\nnums.add(20);          // [10, 20]\nnums.add(0, 5);        // [5, 10, 20]  inserted at front\nint first = nums.get(0);   // 5\nnums.set(1, 99);       // [5, 99, 20]\nnums.remove(2);        // [5, 99]      removed index 2\nSystem.out.println(nums);  // [5, 99]\n```\n\n> [!warn] The `remove(int)` vs `remove(Object)` overloads clash! On a `List<Integer>`, `list.remove(1)` removes **index 1**, not the value `1`. To remove by value, write `list.remove(Integer.valueOf(1))`."
+      }
+    },
+    {
+      "heading": { "tr": "Dolaşma, Kapasite ve İndeks Tuzakları", "en": "Iterating, Capacity, and Index Pitfalls" },
+      "body": {
+        "tr": "Bir listeyi dolaşmanın en temiz yolu **for-each** döngüsüdür; indeksle uğraşmana gerek kalmaz:\n\n```java\nList<String> langs = new ArrayList<>(List.of(\"Java\", \"Rust\", \"Go\"));\nfor (String lang : langs) {\n    System.out.println(lang);\n}\n```\n\nİndeks gerektiğinde klasik `for` kullan ve sınırı `size()` ile koru. **Geçerli indeksler 0 ile `size() - 1` arasındadır.** Aralık dışına çıkarsan `IndexOutOfBoundsException` alırsın:\n\n```java\nList<String> a = new ArrayList<>(List.of(\"x\"));\na.get(1);   // IndexOutOfBoundsException: Index 1 out of bounds for length 1\n```\n\n**Kapasite vs boyut:** ArrayList içeride bir dizi tutar. Bu dizi dolunca daha büyük (genelde ~1.5 kat) bir dizi açılır ve elemanlar kopyalanır. Bu yüzden tek bir `add` çoğunlukla O(1)'dir, ama nadiren büyüme tetiklenince O(n) olur (itfa edilmiş/amortized O(1)). Kaç eleman ekleyeceğini biliyorsan başlangıç kapasitesi vererek kopyalamaları azaltabilirsin:\n\n```java\nList<Integer> big = new ArrayList<>(1000);  // başlangıç kapasitesi 1000\n```\n\n> [!note] Başlangıç kapasitesi **boyut değildir**. `new ArrayList<>(1000)` hâlâ boş bir listedir; `size()` 0 döner. Sadece içerideki dizi en az 1000 elemanlık ayrılmıştır.\n\n> [!tip] Performans için kabaca: sona `add` ve `get(i)` hızlıdır (O(1)); ortadan/baştan `add`/`remove` ise kalan elemanları kaydırdığı için O(n)'dir.",
+        "en": "The cleanest way to traverse a list is the **for-each** loop; you never touch indices:\n\n```java\nList<String> langs = new ArrayList<>(List.of(\"Java\", \"Rust\", \"Go\"));\nfor (String lang : langs) {\n    System.out.println(lang);\n}\n```\n\nWhen you do need indices, use a classic `for` and bound it with `size()`. **Valid indices run from 0 to `size() - 1`.** Step outside that range and you get an `IndexOutOfBoundsException`:\n\n```java\nList<String> a = new ArrayList<>(List.of(\"x\"));\na.get(1);   // IndexOutOfBoundsException: Index 1 out of bounds for length 1\n```\n\n**Capacity vs size:** an ArrayList holds an internal array. When that array fills up, a larger one (typically ~1.5x) is allocated and the elements are copied over. So a single `add` is usually O(1), but occasionally triggers a grow and becomes O(n) (amortized O(1)). If you know how many elements you'll add, an initial capacity cuts down the copies:\n\n```java\nList<Integer> big = new ArrayList<>(1000);  // initial capacity 1000\n```\n\n> [!note] Initial capacity is **not size**. `new ArrayList<>(1000)` is still an empty list; `size()` returns 0. Only the internal array is pre-allocated for at least 1000 elements.\n\n> [!tip] Performance in a nutshell: appending with `add` and `get(i)` are fast (O(1)); inserting/removing in the middle or front is O(n) because it shifts the remaining elements."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l83-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir liste değişkenini tanımlamanın en iyi yolu hangisidir?", "en": "Which is the best way to declare a list variable?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "ArrayList<String> xs = new ArrayList<>();", "en": "ArrayList<String> xs = new ArrayList<>();" } },
+        { "id": "b", "text": { "tr": "List<String> xs = new ArrayList<>();", "en": "List<String> xs = new ArrayList<>();" } },
+        { "id": "c", "text": { "tr": "List<int> xs = new ArrayList<>();", "en": "List<int> xs = new ArrayList<>();" } },
+        { "id": "d", "text": { "tr": "List xs = new List();", "en": "List xs = new List();" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Değişkeni arayüz (List) tipiyle, nesneyi uygulama (ArrayList) tipiyle tanımlamak en esnek seçimdir. List<int> geçersizdir (ilkel tip olmaz) ve List bir arayüz olduğu için new List() derlenmez.", "en": "Declaring the variable with the interface (List) type and creating the object with the implementation (ArrayList) is the most flexible choice. List<int> is illegal (no primitives) and List is an interface, so new List() won't compile." }
+    },
+    {
+      "id": "l83-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = new ArrayList<>();\n        nums.add(10);\n        nums.add(20);\n        nums.add(0, 5);\n        nums.set(1, 99);\n        nums.remove(2);\n        System.out.println(nums);\n        System.out.println(nums.size());\n    }\n}\n",
+      "expected": "[5, 99]\n2",
+      "hint": { "tr": "add(0, 5) başa ekler; set(1, 99) ikinci elemanı değiştirir; remove(2) ÜÇÜNCÜ indeksi (değeri değil) siler.", "en": "add(0, 5) inserts at the front; set(1, 99) replaces the second element; remove(2) deletes the element at index 2 (not the value)." },
+      "explanation": { "tr": "Adımlar: [10] → [10,20] → add(0,5) → [5,10,20] → set(1,99) → [5,99,20] → remove(2) indeks 2'yi siler → [5,99]. Boyut 2'dir.", "en": "Steps: [10] → [10,20] → add(0,5) → [5,10,20] → set(1,99) → [5,99,20] → remove(2) deletes index 2 → [5,99]. Size is 2." }
+    },
+    {
+      "id": "l83-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod 1 DEĞERİNİ listeden silmek istiyor ama yanlış elemanı siliyor. Doğru düzeltme hangisi?", "en": "This code wants to remove the VALUE 1 from the list but removes the wrong element. Which fix is correct?" },
+      "code": "List<Integer> xs = new ArrayList<>(List.of(3, 1, 4));\nxs.remove(1);   // intends to remove the value 1, but removes index 1 (the value 1 here by luck? no)",
+      "options": [
+        { "id": "a", "text": { "tr": "xs.remove(Integer.valueOf(1));", "en": "xs.remove(Integer.valueOf(1));" } },
+        { "id": "b", "text": { "tr": "xs.remove((int) 1);", "en": "xs.remove((int) 1);" } },
+        { "id": "c", "text": { "tr": "xs.delete(1);", "en": "xs.delete(1);" } },
+        { "id": "d", "text": { "tr": "xs.removeValue(1);", "en": "xs.removeValue(1);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "List<Integer> üzerinde remove(int) indeksle, remove(Object) değerle siler. remove(1) indeks 1'i siler. Değere göre silmek için kutuyu (box) zorla: Integer.valueOf(1). (int) cast'i hâlâ indeks aşırı yüklemesini çağırır. delete/removeValue diye metotlar yoktur.", "en": "On a List<Integer>, remove(int) deletes by index and remove(Object) by value. remove(1) deletes index 1. To delete by value, force the box: Integer.valueOf(1). The (int) cast still calls the index overload. There are no delete/removeValue methods." }
+    },
+    {
+      "id": "l83-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldurarak listeyi oluştur, bir eleman ekle ve ilk elemanı oku.", "en": "Fill in the blanks to create the list, add an element, and read the first element." },
+      "code": "List<String> ls = new {{0}}<>();\nls.{{1}}(\"hi\");\nString first = ls.{{2}}(0);",
+      "blanks": [
+        { "accepted": ["ArrayList"], "width": 10 },
+        { "accepted": ["add"], "width": 6 },
+        { "accepted": ["get"], "width": 6 }
+      ],
+      "hint": { "tr": "Sağ tarafta uygulama tipi gelir; eklemek için add, indeksten okumak için get.", "en": "The implementation type goes on the right; add to insert, get to read by index." },
+      "explanation": { "tr": "List bir arayüzdür, somut nesne new ArrayList<>() ile yaratılır. add(e) sona ekler, get(i) i indeksindeki elemanı döndürür.", "en": "List is an interface, the concrete object is created with new ArrayList<>(). add(e) appends, get(i) returns the element at index i." }
+    },
+    {
+      "id": "l83-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir liste oluşturup tek elemanını yazdıran programın satırlarını sıraya koy.", "en": "Order the lines of a program that builds a list and prints its only element." },
+      "lines": [
+        { "id": "a", "text": "List<String> xs = new ArrayList<>();" },
+        { "id": "b", "text": "xs.add(\"hello\");" },
+        { "id": "c", "text": "String s = xs.get(0);" },
+        { "id": "d", "text": "System.out.println(s);" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Önce listeyi oluştur, sonra eleman ekle, eklenen elemanı 0 indeksinden oku, en son yazdır.", "en": "First create the list, then add an element, read it back from index 0, and finally print it." }
+    },
+    {
+      "id": "l83-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumList(List<Integer>) metodunu, listedeki tüm tamsayıların toplamını döndürecek şekilde yaz. Boş liste için 0 döndür.", "en": "Write sumList(List<Integer>) to return the sum of all integers in the list. Return 0 for an empty list." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static int sumList(List<Integer> nums) {\n        // TODO: tüm elemanları topla ve döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static int sumList(List<Integer> nums) {\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsValues() {\n        assertEquals(6, Solution.sumList(List.of(1, 2, 3)));\n    }\n\n    @Test\n    void emptyIsZero() {\n        assertEquals(0, Solution.sumList(List.of()));\n    }\n\n    @Test\n    void handlesNegatives() {\n        assertEquals(-5, Solution.sumList(List.of(5, -10)));\n    }\n}\n",
+      "hint": { "tr": "Bir akümülatör (total) tut, for-each ile dolaş ve her elemanı ekle. Integer otomatik olarak int'e açılır (unboxing).", "en": "Keep an accumulator (total), loop with for-each, and add each element. Integer auto-unboxes to int." },
+      "explanation": { "tr": "for-each döngüsü her Integer'ı int'e açar (unboxing), total değişkenine ekleriz. Boş listede döngü hiç çalışmaz, total 0 kalır.", "en": "The for-each loop unboxes each Integer to int and adds it to total. On an empty list the loop never runs, so total stays 0." }
+    }
+  ]
+}

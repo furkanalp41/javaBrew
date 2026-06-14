@@ -1,0 +1,111 @@
+{
+  "id": 134,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir akıştan tek geçişte sayım, toplam, min, max ve ortalama elde etmek", "en": "Get count, sum, min, max and average from a stream in a single pass" },
+    { "tr": "IntSummaryStatistics ve kardeş tiplerini kullanmak", "en": "Use IntSummaryStatistics and its sibling types" },
+    { "tr": "Nesne akışlarında Collectors.summarizingInt ile istatistik toplamak", "en": "Collect statistics on object streams with Collectors.summarizingInt" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Tek Geçişte Beş İstatistik", "en": "Five Statistics in One Pass" },
+      "body": {
+        "tr": "Bir sayı koleksiyonunun toplamını, ortalamasını, en küçüğünü, en büyüğünü ve eleman sayısını aynı anda istediğini düşün. Saf yaklaşım her biri için ayrı bir geçiş yapmaktır:\n\n```java\nint[] data = {4, 8, 15, 16, 23, 42};\nint sum = IntStream.of(data).sum();\nint max = IntStream.of(data).max().getAsInt();\nint min = IntStream.of(data).min().getAsInt();\ndouble avg = IntStream.of(data).average().getAsDouble();\nlong count = IntStream.of(data).count();\n```\n\nBu beş ayrı geçiş demektir. Java'nın **`summaryStatistics()`** terminal işlemi hepsini **tek geçişte** hesaplar:\n\n```java\nIntSummaryStatistics stats = IntStream.of(data).summaryStatistics();\nSystem.out.println(stats.getCount());   // 6\nSystem.out.println(stats.getSum());     // 108\nSystem.out.println(stats.getMin());     // 4\nSystem.out.println(stats.getMax());     // 42\nSystem.out.println(stats.getAverage()); // 18.0\n```\n\n> [!tip] `summaryStatistics()` bir terminal işlemidir: akışı tüketir. Tek bir `IntSummaryStatistics` nesnesini istediğin kadar sorgulayabilirsin; akışı tekrar tüketmen gerekmez.",
+        "en": "Imagine you want the sum, average, minimum, maximum and element count of a number collection all at once. The naive approach is a separate pass for each:\n\n```java\nint[] data = {4, 8, 15, 16, 23, 42};\nint sum = IntStream.of(data).sum();\nint max = IntStream.of(data).max().getAsInt();\nint min = IntStream.of(data).min().getAsInt();\ndouble avg = IntStream.of(data).average().getAsDouble();\nlong count = IntStream.of(data).count();\n```\n\nThat is five separate passes. Java's **`summaryStatistics()`** terminal operation computes them all in **a single pass**:\n\n```java\nIntSummaryStatistics stats = IntStream.of(data).summaryStatistics();\nSystem.out.println(stats.getCount());   // 6\nSystem.out.println(stats.getSum());     // 108\nSystem.out.println(stats.getMin());     // 4\nSystem.out.println(stats.getMax());     // 42\nSystem.out.println(stats.getAverage()); // 18.0\n```\n\n> [!tip] `summaryStatistics()` is a terminal operation: it consumes the stream. You can query the single `IntSummaryStatistics` object as many times as you like without re-consuming the stream."
+      }
+    },
+    {
+      "heading": { "tr": "Üç İstatistik Tipi ve Dönüş Tipleri", "en": "Three Statistics Types and Return Types" },
+      "body": {
+        "tr": "Her ilkel akış kendi istatistik tipini döndürür:\n\n| Akış | İstatistik tipi | `getSum()` | `getMin()` / `getMax()` |\n|---|---|---|---|\n| `IntStream` | `IntSummaryStatistics` | `long` | `int` |\n| `LongStream` | `LongSummaryStatistics` | `long` | `long` |\n| `DoubleStream` | `DoubleSummaryStatistics` | `double` | `double` |\n\nDikkat: `IntStream` için bile **`getSum()` bir `long` döndürür** — bu, çok sayıda büyük `int`'i toplarken taşmayı önler. `getAverage()` ise her zaman `double` döndürür, `getCount()` ise `long`.\n\n```java\nLongSummaryStatistics ls = LongStream.rangeClosed(1, 1_000_000).summaryStatistics();\nSystem.out.println(ls.getSum());      // 500000500000  (long, taşma yok)\nSystem.out.println(ls.getAverage());  // 500000.5\n```\n\n> [!warn] **Boş akış tuzağı:** Boş bir akışta `getMin()` `Integer.MAX_VALUE`, `getMax()` `Integer.MIN_VALUE` döndürür ve `getAverage()` `0.0` olur. İstisna fırlatmaz! Eleman olduğundan emin değilsen önce `getCount() > 0` kontrolü yap.",
+        "en": "Each primitive stream returns its own statistics type:\n\n| Stream | Statistics type | `getSum()` | `getMin()` / `getMax()` |\n|---|---|---|---|\n| `IntStream` | `IntSummaryStatistics` | `long` | `int` |\n| `LongStream` | `LongSummaryStatistics` | `long` | `long` |\n| `DoubleStream` | `DoubleSummaryStatistics` | `double` | `double` |\n\nNote: even for `IntStream`, **`getSum()` returns a `long`** — this avoids overflow when summing many large `int`s. `getAverage()` always returns a `double`, and `getCount()` returns a `long`.\n\n```java\nLongSummaryStatistics ls = LongStream.rangeClosed(1, 1_000_000).summaryStatistics();\nSystem.out.println(ls.getSum());      // 500000500000  (long, no overflow)\nSystem.out.println(ls.getAverage());  // 500000.5\n```\n\n> [!warn] **Empty-stream trap:** on an empty stream `getMin()` returns `Integer.MAX_VALUE`, `getMax()` returns `Integer.MIN_VALUE` and `getAverage()` is `0.0`. It does not throw! If you are not sure elements exist, check `getCount() > 0` first."
+      }
+    },
+    {
+      "heading": { "tr": "Nesne Akışları: Collectors.summarizingInt", "en": "Object Streams: Collectors.summarizingInt" },
+      "body": {
+        "tr": "Elinde `Stream<T>` varsa (ilkel akış değil), önce bir sayıya eşlemen gerekir. İki yol vardır:\n\n```java\nList<String> words = List.of(\"a\", \"bb\", \"ccc\", \"dddd\");\n\n// 1) mapToInt ile ilkel akışa geç\nIntSummaryStatistics s1 = words.stream()\n    .mapToInt(String::length)\n    .summaryStatistics();\n\n// 2) Collectors.summarizingInt ile collect\nIntSummaryStatistics s2 = words.stream()\n    .collect(Collectors.summarizingInt(String::length));\n```\n\nİkisi de aynı sonucu verir: `count=4, sum=10, min=1, max=4, average=2.5`. `summarizingLong` ve `summarizingDouble` de mevcuttur. `collect` formu özellikle bir `groupingBy` içinde alt-toplama (downstream) olarak işe yarar:\n\n```java\nMap<Integer, IntSummaryStatistics> byFirstLetter = words.stream()\n    .collect(Collectors.groupingBy(\n        w -> (int) w.charAt(0),\n        Collectors.summarizingInt(String::length)));\n```\n\n> [!note] `IntSummaryStatistics`'in `toString()` metodu okunabilir bir özet verir: `IntSummaryStatistics{count=4, sum=10, min=1, average=2.500000, max=4}`. Hızlı hata ayıklama için kullanışlıdır.",
+        "en": "If you have a `Stream<T>` (not a primitive stream), you must first map to a number. There are two ways:\n\n```java\nList<String> words = List.of(\"a\", \"bb\", \"ccc\", \"dddd\");\n\n// 1) go to a primitive stream with mapToInt\nIntSummaryStatistics s1 = words.stream()\n    .mapToInt(String::length)\n    .summaryStatistics();\n\n// 2) collect with Collectors.summarizingInt\nIntSummaryStatistics s2 = words.stream()\n    .collect(Collectors.summarizingInt(String::length));\n```\n\nBoth yield the same result: `count=4, sum=10, min=1, max=4, average=2.5`. `summarizingLong` and `summarizingDouble` also exist. The `collect` form is especially handy as a downstream collector inside `groupingBy`:\n\n```java\nMap<Integer, IntSummaryStatistics> byFirstLetter = words.stream()\n    .collect(Collectors.groupingBy(\n        w -> (int) w.charAt(0),\n        Collectors.summarizingInt(String::length)));\n```\n\n> [!note] The `toString()` of `IntSummaryStatistics` gives a readable summary: `IntSummaryStatistics{count=4, sum=10, min=1, average=2.500000, max=4}`. Handy for quick debugging."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l134-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "IntStream.summaryStatistics() ile dönen IntSummaryStatistics nesnesinde getSum() metodunun dönüş tipi nedir?", "en": "On the IntSummaryStatistics returned by IntStream.summaryStatistics(), what is the return type of getSum()?" },
+      "options": [
+        { "id": "a", "text": { "tr": "int", "en": "int" } },
+        { "id": "b", "text": { "tr": "long", "en": "long" } },
+        { "id": "c", "text": { "tr": "double", "en": "double" } },
+        { "id": "d", "text": { "tr": "Optional<Integer>", "en": "Optional<Integer>" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "IntSummaryStatistics için getSum() bir long döndürür; bu, çok sayıda int'in toplanmasında taşmayı önler. getMin()/getMax() int, getAverage() ise double döndürür.", "en": "For IntSummaryStatistics, getSum() returns a long; this prevents overflow when summing many ints. getMin()/getMax() return int, and getAverage() returns double." }
+    },
+    {
+      "id": "l134-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.stream.IntStream;\nimport java.util.IntSummaryStatistics;\n\npublic class Main {\n    public static void main(String[] args) {\n        IntSummaryStatistics s = IntStream.of(10, 20, 30, 40).summaryStatistics();\n        System.out.println(s.getCount());\n        System.out.println(s.getSum());\n        System.out.println(s.getMin());\n        System.out.println(s.getMax());\n        System.out.println(s.getAverage());\n    }\n}\n",
+      "expected": "4\n100\n10\n40\n25.0",
+      "hint": { "tr": "getCount() long, getSum() long, getMin/getMax int, getAverage() double döndürür.", "en": "getCount() is long, getSum() is long, getMin/getMax are int, getAverage() is double." },
+      "explanation": { "tr": "4 eleman, toplam 100, min 10, max 40, ortalama 100/4 = 25.0. getAverage() double döndürdüğü için '25.0' yazdırılır.", "en": "4 elements, sum 100, min 10, max 40, average 100/4 = 25.0. Since getAverage() returns double, it prints '25.0'." }
+    },
+    {
+      "id": "l134-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Boş akış tuzağı: bu program ne yazar?", "en": "Empty-stream trap: what does this program print?" },
+      "code": "import java.util.stream.IntStream;\nimport java.util.IntSummaryStatistics;\n\npublic class Main {\n    public static void main(String[] args) {\n        IntSummaryStatistics s = IntStream.of().summaryStatistics();\n        System.out.println(s.getCount());\n        System.out.println(s.getSum());\n        System.out.println(s.getMin());\n        System.out.println(s.getMax());\n    }\n}\n",
+      "expected": "0\n0\n2147483647\n-2147483648",
+      "hint": { "tr": "Boş akışta min Integer.MAX_VALUE, max Integer.MIN_VALUE olur. İstisna fırlamaz.", "en": "On an empty stream min becomes Integer.MAX_VALUE and max becomes Integer.MIN_VALUE. No exception is thrown." },
+      "explanation": { "tr": "Boş bir akışta count=0, sum=0, ancak getMin() Integer.MAX_VALUE (2147483647) ve getMax() Integer.MIN_VALUE (-2147483648) döndürür. Bu yüzden min/max kullanmadan önce getCount() kontrolü önemlidir.", "en": "On an empty stream count=0, sum=0, but getMin() returns Integer.MAX_VALUE (2147483647) and getMax() returns Integer.MIN_VALUE (-2147483648). That is why checking getCount() before using min/max matters." }
+    },
+    {
+      "id": "l134-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod, kelime uzunluklarının istatistiklerini almak istiyor ama derlenmiyor. Hangi düzeltme doğru?", "en": "This code wants statistics of word lengths but does not compile. Which fix is correct?" },
+      "code": "List<String> words = List.of(\"a\", \"bb\", \"ccc\");\nIntSummaryStatistics s = words.stream()\n    .summaryStatistics();",
+      "options": [
+        { "id": "a", "text": { "tr": "words.stream().mapToInt(String::length).summaryStatistics();", "en": "words.stream().mapToInt(String::length).summaryStatistics();" } },
+        { "id": "b", "text": { "tr": "words.stream().map(String::length).summaryStatistics();", "en": "words.stream().map(String::length).summaryStatistics();" } },
+        { "id": "c", "text": { "tr": "words.stream().summaryStatistics(String::length);", "en": "words.stream().summaryStatistics(String::length);" } },
+        { "id": "d", "text": { "tr": "words.summaryStatistics();", "en": "words.summaryStatistics();" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "summaryStatistics() yalnızca ilkel akışlarda (IntStream/LongStream/DoubleStream) bulunur, Stream<T>'de yoktur. mapToInt ile bir IntStream'e geçmek gerekir. map(String::length) hâlâ bir Stream<Integer> üretir, IntStream değil.", "en": "summaryStatistics() exists only on primitive streams (IntStream/LongStream/DoubleStream), not on Stream<T>. You must convert to an IntStream with mapToInt. map(String::length) still produces a Stream<Integer>, not an IntStream." }
+    },
+    {
+      "id": "l134-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir Stream<String> üzerinde, tek collect çağrısıyla uzunluk istatistiklerini topla.", "en": "On a Stream<String>, collect length statistics with a single collect call." },
+      "code": "IntSummaryStatistics s = words.stream()\n    .collect(Collectors.{{0}}(String::{{1}}));",
+      "blanks": [
+        { "accepted": ["summarizingInt"], "width": 16 },
+        { "accepted": ["length"], "width": 8 }
+      ],
+      "hint": { "tr": "int istatistikleri için Collectors.summarizingInt; String uzunluğu için length metodu.", "en": "Collectors.summarizingInt for int statistics; the length method for String length." },
+      "explanation": { "tr": "Collectors.summarizingInt, her elemana bir int çıkaran fonksiyon (String::length) uygular ve tüm istatistikleri bir IntSummaryStatistics içinde toplar.", "en": "Collectors.summarizingInt applies an int-extracting function (String::length) to each element and collects all statistics into one IntSummaryStatistics." }
+    },
+    {
+      "id": "l134-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "averageLength metodunu tamamla: verilen kelime listesindeki kelimelerin ortalama uzunluğunu summaryStatistics kullanarak döndür. Liste boşsa 0.0 döndür.", "en": "Complete averageLength: return the average length of the words in the given list using summaryStatistics. Return 0.0 if the list is empty." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static double averageLength(List<String> words) {\n        // TODO: summaryStatistics ile ortalama uzunluğu hesapla; boşsa 0.0 döndür\n        return 0.0;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.IntSummaryStatistics;\n\npublic class Solution {\n    public static double averageLength(List<String> words) {\n        IntSummaryStatistics stats = words.stream()\n            .mapToInt(String::length)\n            .summaryStatistics();\n        if (stats.getCount() == 0) {\n            return 0.0;\n        }\n        return stats.getAverage();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void averageOfWords() {\n        assertEquals(2.5, Solution.averageLength(List.of(\"a\", \"bb\", \"ccc\", \"dddd\")), 1e-9);\n    }\n\n    @Test\n    void emptyListReturnsZero() {\n        assertEquals(0.0, Solution.averageLength(List.of()), 1e-9);\n    }\n\n    @Test\n    void singleWord() {\n        assertEquals(5.0, Solution.averageLength(List.of(\"hello\")), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "mapToInt(String::length).summaryStatistics() bir IntSummaryStatistics verir. getAverage() ortalamayı döndürür ama boş akışta 0.0'dır; yine de getCount() ile güvenli ol.", "en": "mapToInt(String::length).summaryStatistics() gives an IntSummaryStatistics. getAverage() returns the average but is 0.0 on an empty stream; still, guard with getCount()." },
+      "explanation": { "tr": "Kelimeleri uzunluklarına eşleyip summaryStatistics() çağırarak tek geçişte istatistik elde ederiz. getCount() ile boş durumu kontrol edip getAverage() döndürürüz (boş akışta zaten 0.0 olurdu).", "en": "We map words to their lengths, call summaryStatistics() to get the stats in one pass, guard the empty case with getCount(), and return getAverage() (which would already be 0.0 on an empty stream)." }
+    }
+  ]
+}

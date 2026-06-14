@@ -1,0 +1,118 @@
+{
+  "id": 74,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Sınırlı tip parametrelerini `<T extends Bound>` sözdizimiyle yazabilmek", "en": "Write bounded type parameters using the `<T extends Bound>` syntax" },
+    { "tr": "Bir sınırın T üzerinde hangi metotlara erişim verdiğini açıklayabilmek", "en": "Explain which methods a bound makes available on T" },
+    { "tr": "Çoklu sınır ve özyinelemeli sınır (`T extends Comparable<T>`) durumlarını tanımak", "en": "Recognize multiple bounds and recursive bounds (`T extends Comparable<T>`)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Sınır Koyarız?", "en": "Why Bound a Type Parameter?" },
+      "body": {
+        "tr": "Düz bir tip parametresi `<T>` aslında `<T extends Object>` demektir: T herhangi bir tip olabilir, bu yüzden onun üzerinde yalnızca `Object`'in metotlarını (`equals`, `toString`, `hashCode`...) çağırabilirsin. Bir sayıyı toplamak veya iki değeri karşılaştırmak istediğinde bu yetmez.\n\n**Sınırlı tip parametresi** (bounded type parameter), T'nin belirli bir üst tipin alt tipi olmasını zorunlu kılar. Sözdizimi `<T extends Bound>` şeklindedir — burada `extends` kelimesi hem sınıflar hem arayüzler için kullanılır (`implements` değil!).\n\n```java\n// Sınırsız: T sadece Object'tir\nstatic <T> T identity(T value) { return value; }\n\n// Sınırlı: T mutlaka bir Number'dır\nstatic <T extends Number> double sum(T a, T b) {\n    return a.doubleValue() + b.doubleValue(); // Number'ın metodu artık erişilebilir\n}\n```\n\nSınır koyduğun anda derleyici, T üzerinde o sınırın (ve atalarının) bildirdiği tüm metotları çağırmana izin verir. Aynı zamanda `sum(\"a\", \"b\")` gibi geçersiz çağrıları **derleme zamanında** reddeder.\n\n> [!tip] Kural: T'ye bir metot çağırman gerekiyorsa, o metodu bildiren tipi sınır olarak ver. Aksi halde `Object` dışına çıkamazsın.",
+        "en": "A plain type parameter `<T>` actually means `<T extends Object>`: T can be anything, so the only methods you may call on it are `Object`'s methods (`equals`, `toString`, `hashCode`...). That is not enough when you want to add numbers or compare two values.\n\nA **bounded type parameter** forces T to be a subtype of a given upper type. The syntax is `<T extends Bound>` — here the word `extends` is used for both classes and interfaces (never `implements`!).\n\n```java\n// Unbounded: T is just Object\nstatic <T> T identity(T value) { return value; }\n\n// Bounded: T must be a Number\nstatic <T extends Number> double sum(T a, T b) {\n    return a.doubleValue() + b.doubleValue(); // Number's method is now available\n}\n```\n\nThe moment you add a bound, the compiler lets you call every method declared by that bound (and its ancestors) on T. At the same time it rejects invalid calls such as `sum(\"a\", \"b\")` at **compile time**.\n\n> [!tip] Rule of thumb: if you need to call a method on T, make the type that declares that method the bound. Otherwise you are stuck with `Object`."
+      }
+    },
+    {
+      "heading": { "tr": "Özyinelemeli Sınır: Comparable", "en": "The Recursive Bound: Comparable" },
+      "body": {
+        "tr": "En sık karşılaşacağın sınır, sıralanabilir tipler içindir. Bir koleksiyonun en büyük elemanını bulan generic bir metot, elemanları karşılaştırabilmek zorundadır. Bunun için sınır `T extends Comparable<T>` olur — buna **özyinelemeli tip sınırı** (recursive type bound) denir, çünkü T kendi tanımının içinde geçer.\n\n```java\nstatic <T extends Comparable<T>> T max(List<T> list) {\n    T result = list.get(0);\n    for (T item : list) {\n        if (item.compareTo(result) > 0) {\n            result = item;\n        }\n    }\n    return result;\n}\n```\n\nBuradaki `T extends Comparable<T>`, \"T, kendisiyle karşılaştırılabilen bir tiptir\" anlamına gelir. `Integer implements Comparable<Integer>` ve `String implements Comparable<String>` olduğu için bunlar uyar; sınır sayesinde `item.compareTo(result)` çağrısı derlenir.\n\n| İfade | Anlamı |\n|---|---|\n| `<T extends Number>` | T bir Number'dır (üst sınır bir **sınıf**) |\n| `<T extends Comparable<T>>` | T kendisiyle karşılaştırılabilir (özyinelemeli) |\n| `<T extends Number & Comparable<T>>` | **çoklu sınır**: ikisi de geçerli |\n\nÇoklu sınırda `&` kullanılır ve eğer bir sınıf varsa o **ilk** sırada olmalıdır; geri kalanlar arayüz olmalıdır.\n\n> [!warn] Sınırlar `,` ile değil `&` ile ayrılır: `<T extends A & B>`. Virgül, ayrı bir tip parametresi başlatır."
+        ,
+        "en": "The bound you will meet most often is for sortable types. A generic method that finds the largest element of a collection must be able to compare elements. For that, the bound becomes `T extends Comparable<T>` — this is called a **recursive type bound**, because T appears inside its own definition.\n\n```java\nstatic <T extends Comparable<T>> T max(List<T> list) {\n    T result = list.get(0);\n    for (T item : list) {\n        if (item.compareTo(result) > 0) {\n            result = item;\n        }\n    }\n    return result;\n}\n```\n\nHere `T extends Comparable<T>` reads as \"T is a type that can be compared with itself.\" Because `Integer implements Comparable<Integer>` and `String implements Comparable<String>`, both qualify; thanks to the bound, the call `item.compareTo(result)` compiles.\n\n| Expression | Meaning |\n|---|---|\n| `<T extends Number>` | T is a Number (upper bound is a **class**) |\n| `<T extends Comparable<T>>` | T is comparable with itself (recursive) |\n| `<T extends Number & Comparable<T>>` | **multiple bound**: both must hold |\n\nIn a multiple bound you use `&`, and if there is a class it must come **first**; the rest must be interfaces.\n\n> [!warn] Bounds are separated by `&`, not `,`: `<T extends A & B>`. A comma would start a separate type parameter."
+      }
+    },
+    {
+      "heading": { "tr": "Sınıflarda ve Erasure", "en": "Bounds on Classes and Erasure" },
+      "body": {
+        "tr": "Sınırlar yalnızca metotlarda değil, generic **sınıflarda** da kullanılır. Örneğin sadece sayısal anahtarları kabul eden bir kutu:\n\n```java\nclass NumberBox<T extends Number> {\n    private final T value;\n    NumberBox(T value) { this.value = value; }\n    double asDouble() { return value.doubleValue(); }\n}\n\nNumberBox<Integer> ok = new NumberBox<>(42);   // ✓\n// NumberBox<String> bad = new NumberBox<>(\"x\"); // ✗ derleme hatası\n```\n\nSınırın bir başka işlevi de **tip silmedeki** (type erasure) davranışı belirlemesidir. Generics derlemeden sonra silinir; sınırsız bir `T`, `Object`'e silinir. Ama `<T extends Number>` yazarsan, T artık **Number**'a silinir. Bu, derleyicinin gizli dönüşümleri (cast) nasıl ekleyeceğini etkiler ama davranışını sezgisel tutar: sınır, T'nin \"en az\" ne olduğunu söyler.\n\n> [!note] Sınırlı joker karakterler (`? extends`, `? super`) farklı bir konudur ve PECS kuralıyla birlikte ayrı bir derste işlenir. Burada odak, **adlandırılmış** tip parametrelerine sınır koymaktır.",
+        "en": "Bounds are used not only on methods but also on generic **classes**. For example, a box that accepts only numeric values:\n\n```java\nclass NumberBox<T extends Number> {\n    private final T value;\n    NumberBox(T value) { this.value = value; }\n    double asDouble() { return value.doubleValue(); }\n}\n\nNumberBox<Integer> ok = new NumberBox<>(42);   // ✓\n// NumberBox<String> bad = new NumberBox<>(\"x\"); // ✗ compile error\n```\n\nA bound also determines behavior under **type erasure**. Generics are erased after compilation; an unbounded `T` is erased to `Object`. But if you write `<T extends Number>`, then T is erased to **Number** instead. This affects how the compiler inserts hidden casts, yet keeps behavior intuitive: the bound says what T is \"at least.\"\n\n> [!note] Bounded wildcards (`? extends`, `? super`) are a different topic and are covered with the PECS rule in a separate lesson. Here the focus is putting bounds on **named** type parameters."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l74-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir T üzerinde `compareTo` çağırabilmek için hangi sınır gerekir?", "en": "Which bound lets you call `compareTo` on a T?" },
+      "code": "static <T /* ??? */> T max(T a, T b) {\n    return a.compareTo(b) >= 0 ? a : b;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "<T>", "en": "<T>" } },
+        { "id": "b", "text": { "tr": "<T extends Object>", "en": "<T extends Object>" } },
+        { "id": "c", "text": { "tr": "<T extends Comparable<T>>", "en": "<T extends Comparable<T>>" } },
+        { "id": "d", "text": { "tr": "<T implements Comparable<T>>", "en": "<T implements Comparable<T>>" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Sınırsız bir T yalnızca Object'in metotlarına erişir; compareTo, Comparable'da bildirildiği için sınır `T extends Comparable<T>` olmalıdır. Generics'te sınır için her zaman `extends` kullanılır, `implements` değil.", "en": "An unbounded T only has Object's methods; compareTo is declared in Comparable, so the bound must be `T extends Comparable<T>`. In generics you always use `extends` for a bound, never `implements`." }
+    },
+    {
+      "id": "l74-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    static <T extends Comparable<T>> T max(List<T> list) {\n        T result = list.get(0);\n        for (T item : list) {\n            if (item.compareTo(result) > 0) {\n                result = item;\n            }\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(max(List.of(3, 7, 2, 9, 5)));\n        System.out.println(max(List.of(\"apple\", \"pear\", \"fig\")));\n    }\n}",
+      "expected": "9\npear",
+      "explanation": { "tr": "max, sınır `T extends Comparable<T>` sayesinde compareTo çağırabilir. Integer listesinde en büyük 9'dur. String'lerde compareTo sözlük sırasına göredir; 'apple', 'pear', 'fig' arasında 'p' > 'f' ve 'p' > 'a' olduğu için en büyük 'pear'dır.", "en": "max can call compareTo thanks to the bound `T extends Comparable<T>`. The largest Integer is 9. For Strings, compareTo is lexicographic; among 'apple', 'pear', 'fig', since 'p' > 'f' and 'p' > 'a', the maximum is 'pear'." }
+    },
+    {
+      "id": "l74-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu metot `value.doubleValue()` satırında derlenmiyor. Hangi düzeltme doğrudur?", "en": "This method does not compile on the `value.doubleValue()` line. Which fix is correct?" },
+      "code": "static <T> double half(T value) {\n    return value.doubleValue() / 2; // hata: doubleValue() bulunamadı\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "static <T extends Number> double half(T value) { return value.doubleValue() / 2; }", "en": "static <T extends Number> double half(T value) { return value.doubleValue() / 2; }" } },
+        { "id": "b", "text": { "tr": "static <T super Number> double half(T value) { return value.doubleValue() / 2; }", "en": "static <T super Number> double half(T value) { return value.doubleValue() / 2; }" } },
+        { "id": "c", "text": { "tr": "static <T extends Object> double half(T value) { return value.doubleValue() / 2; }", "en": "static <T extends Object> double half(T value) { return value.doubleValue() / 2; }" } },
+        { "id": "d", "text": { "tr": "static <T implements Number> double half(T value) { return value.doubleValue() / 2; }", "en": "static <T implements Number> double half(T value) { return value.doubleValue() / 2; }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "doubleValue(), Number sınıfında bildirilir; bu yüzden T'yi Number ile sınırlamak gerekir: `<T extends Number>`. `<T super Number>` adlandırılmış tip parametrelerinde geçerli değildir (super yalnızca joker karakterlerde kullanılır), `extends Object` yine sadece Object metotlarını verir ve `implements` generics sınırlarında kullanılmaz.", "en": "doubleValue() is declared in Number, so T must be bounded by Number: `<T extends Number>`. `<T super Number>` is not valid for named type parameters (super is only for wildcards), `extends Object` still gives you only Object's methods, and `implements` is not used in generic bounds." }
+    },
+    {
+      "id": "l74-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Hem Number olan hem de kendisiyle karşılaştırılabilen bir T isteyen çoklu sınırı tamamla.", "en": "Complete the multiple bound that requires a T which is both a Number and comparable with itself." },
+      "code": "static <T extends Number {{0}} Comparable<T>> T clampLow(T a, T b) {\n    return a.compareTo(b) {{1}} 0 ? a : b;\n}",
+      "blanks": [
+        { "accepted": ["&"], "width": 3 },
+        { "accepted": ["<"], "width": 3 }
+      ],
+      "hint": { "tr": "Çoklu sınırlar `&` ile ayrılır. İkinci boşlukta a, b'den küçükse a'yı döndürmek istiyoruz (alt değeri tut).", "en": "Multiple bounds are separated by `&`. In the second blank we want to return a when a is less than b (keep the lower value)." },
+      "explanation": { "tr": "Çoklu sınırda tipler `&` ile birleştirilir: `Number & Comparable<T>`. `a.compareTo(b) < 0`, a'nın b'den küçük olduğu anlamına gelir, bu durumda küçük olanı (a) döndürürüz.", "en": "In a multiple bound the types are joined with `&`: `Number & Comparable<T>`. `a.compareTo(b) < 0` means a is less than b, so we return the smaller one (a)." }
+    },
+    {
+      "id": "l74-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Sınırlı tip parametresi olan generic bir `min` metodunu doğru sıraya koy.", "en": "Put the lines of a generic `min` method with a bounded type parameter in the correct order." },
+      "lines": [
+        { "id": "a", "text": "static <T extends Comparable<T>> T min(T x, T y) {" },
+        { "id": "b", "text": "    if (x.compareTo(y) <= 0) {" },
+        { "id": "c", "text": "        return x;" },
+        { "id": "d", "text": "    }" },
+        { "id": "e", "text": "    return y;" },
+        { "id": "f", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e", "f"],
+      "explanation": { "tr": "Önce sınırlı imzayı bildiririz, sonra compareTo ile karşılaştırırız; x küçük veya eşitse x'i, değilse y'yi döndürürüz. compareTo çağrısı yalnızca `T extends Comparable<T>` sınırı sayesinde derlenir.", "en": "First we declare the bounded signature, then compare with compareTo; if x is less than or equal we return x, otherwise y. The compareTo call only compiles because of the `T extends Comparable<T>` bound." }
+    },
+    {
+      "id": "l74-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Sınırlı bir tip parametresi kullanarak, bir dizinin en büyük elemanını döndüren generic `max` metodunu tamamla. Dizi boşsa null döndür.", "en": "Using a bounded type parameter, complete the generic `max` method that returns the largest element of an array. Return null if the array is empty." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // TODO: T üzerinde compareTo çağırabilmek için sınır ekle\n    public static <T> T max(T[] items) {\n        // TODO: en büyük elemanı bul; boşsa null döndür\n        return null;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static <T extends Comparable<T>> T max(T[] items) {\n        if (items.length == 0) {\n            return null;\n        }\n        T result = items[0];\n        for (T item : items) {\n            if (item.compareTo(result) > 0) {\n                result = item;\n            }\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void maxOfIntegers() {\n        assertEquals(Integer.valueOf(9), Solution.max(new Integer[]{3, 7, 2, 9, 5}));\n    }\n\n    @Test\n    void maxOfStrings() {\n        assertEquals(\"pear\", Solution.max(new String[]{\"apple\", \"pear\", \"fig\"}));\n    }\n\n    @Test\n    void singleElement() {\n        assertEquals(Integer.valueOf(42), Solution.max(new Integer[]{42}));\n    }\n\n    @Test\n    void emptyReturnsNull() {\n        assertNull(Solution.max(new Integer[]{}));\n    }\n}\n",
+      "hint": { "tr": "İmzayı `public static <T extends Comparable<T>> T max(T[] items)` yap; sonra ilk elemanı tut ve compareTo ile büyükleri ara.", "en": "Make the signature `public static <T extends Comparable<T>> T max(T[] items)`; then keep the first element and look for larger ones with compareTo." },
+      "explanation": { "tr": "Sınır `T extends Comparable<T>` olmadan `item.compareTo(result)` derlenmez. Boş diziyi en başta kontrol edip null döndürür, sonra tek geçişte en büyüğü buluruz.", "en": "Without the bound `T extends Comparable<T>`, `item.compareTo(result)` would not compile. We check the empty array first and return null, then find the maximum in a single pass." }
+    }
+  ]
+}

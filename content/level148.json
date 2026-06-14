@@ -1,0 +1,100 @@
+{
+  "id": 148,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Saf bir fonksiyonun iki temel özelliğini (referans saydamlığı ve yan etkisizlik) tanımlayabilmek", "en": "Define the two core properties of a pure function (referential transparency and no side effects)" },
+    { "tr": "Saf olmayan kodu, değişmez verilerle saf hale dönüştürebilmek", "en": "Refactor impure code into pure code using immutable data" },
+    { "tr": "Saflığın test edilebilirlik, önbelleğe alma ve paralellik açısından neden değerli olduğunu açıklayabilmek", "en": "Explain why purity matters for testability, caching and parallelism" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Saf Fonksiyon Nedir?", "en": "What Is a Pure Function?" },
+      "body": {
+        "tr": "Bir fonksiyonun **saf** (pure) sayılması için iki koşulu birlikte sağlaması gerekir:\n\n1. **Determinizm (referans saydamlığı):** Aynı girdilerle çağrıldığında **her zaman** aynı sonucu döndürür. Sonuç yalnızca argümanlara bağlıdır; gizli bir duruma, saate, rastgeleliğe veya dış dünyaya bağlı değildir.\n2. **Yan etkisizlik:** Fonksiyon dışarıdaki hiçbir şeyi değiştirmez — alanları, parametre olarak gelen nesneleri, statik durumu, dosyaları veya konsolu. Yaptığı tek şey bir değer hesaplayıp döndürmektir.\n\n```java\n// SAF: yalnızca argümanlara bağlı, hiçbir şeyi değiştirmez\nstatic int square(int x) {\n    return x * x;\n}\n\n// SAF DEĞİL: gizli duruma bağlı ve onu değiştirir\nstatic int counter = 0;\nstatic int nextId() {\n    return ++counter; // her çağrıda farklı sonuç + yan etki\n}\n```\n\n`square(5)` her zaman `25` verir; çağrı yerine doğrudan `25` yazabilirsin. İşte buna **referans saydamlığı** denir: bir ifadeyi, değerini bozmadan kendi sonucuyla değiştirebilmek.\n\n> [!note] Saflık girdi/çıktıyla ilgilidir, performansla değil. Yavaş ama saf bir fonksiyon hâlâ saftır.",
+        "en": "For a function to count as **pure**, it must satisfy two conditions together:\n\n1. **Determinism (referential transparency):** Given the same inputs it **always** returns the same result. The result depends only on the arguments — not on hidden state, the clock, randomness, or the outside world.\n2. **No side effects:** The function changes nothing outside itself — no fields, no objects passed as parameters, no static state, no files, no console. All it does is compute and return a value.\n\n```java\n// PURE: depends only on its arguments, mutates nothing\nstatic int square(int x) {\n    return x * x;\n}\n\n// NOT PURE: depends on and mutates hidden state\nstatic int counter = 0;\nstatic int nextId() {\n    return ++counter; // different result each call + side effect\n}\n```\n\n`square(5)` is always `25`; you could replace the call with `25` directly. That is **referential transparency**: being able to swap an expression for its result without changing the program's meaning.\n\n> [!note] Purity is about inputs/outputs, not performance. A slow but pure function is still pure."
+      }
+    },
+    {
+      "heading": { "tr": "Yan Etkiler ve Değişmezlik", "en": "Side Effects and Immutability" },
+      "body": {
+        "tr": "Saflığın en sık ihlal edildiği yer, fonksiyona verilen bir nesneyi **yerinde değiştirmektir** (mutation). Aşağıdaki `addTax` saf değildir; çünkü çağıranın listesini değiştirir:\n\n```java\n// SAF DEĞİL: parametre olarak gelen listeyi değiştirir\nstatic void addTax(List<Double> prices, double rate) {\n    for (int i = 0; i < prices.size(); i++) {\n        prices.set(i, prices.get(i) * (1 + rate));\n    }\n}\n```\n\nSaf sürüm girdiyi okur ama **yeni** bir sonuç döndürür; orijinali olduğu gibi bırakır:\n\n```java\n// SAF: girdiyi değiştirmez, yeni bir liste döndürür\nstatic List<Double> withTax(List<Double> prices, double rate) {\n    return prices.stream()\n                 .map(p -> p * (1 + rate))\n                 .toList();\n}\n```\n\n**Değişmez (immutable) veri**, saflığı kolaylaştırır: bir nesneyi değiştiremiyorsan, yanlışlıkla yan etki de üretemezsin. `record`'lar, `String`, `List.of(...)` ve sarmalayıcı tipler (`Integer`, `Double`) hep değişmezdir. \"Değiştirme\" yerine **yeni bir kopya türetirsin**:\n\n```java\nrecord Point(int x, int y) {\n    // değiştirmez; kaydırılmış YENİ bir Point döndürür\n    Point shift(int dx, int dy) {\n        return new Point(x + dx, y + dy);\n    }\n}\n```\n\n> [!tip] Stream pipeline'larına geçirdiğin lambda'ları saf tut: `map`, `filter`, `reduce` içinde dış değişkenleri değiştirme. Saf lambda'lar paralel akışlarda bile güvenle çalışır.\n\n> [!warn] `System.out.println(...)`, dosyaya yazma, ağ çağrısı ve bir alanın güncellenmesi hep yan etkidir. Bunlar gerekli olabilir; ama saf çekirdek mantığı, dışarıdaki bu \"kirli\" kabuktan ayrı tut.",
+        "en": "The most common way to break purity is to **mutate in place** an object handed to the function. The `addTax` below is impure because it changes the caller's list:\n\n```java\n// NOT PURE: mutates the list passed as a parameter\nstatic void addTax(List<Double> prices, double rate) {\n    for (int i = 0; i < prices.size(); i++) {\n        prices.set(i, prices.get(i) * (1 + rate));\n    }\n}\n```\n\nThe pure version reads the input but returns a **new** result, leaving the original untouched:\n\n```java\n// PURE: doesn't touch the input, returns a new list\nstatic List<Double> withTax(List<Double> prices, double rate) {\n    return prices.stream()\n                 .map(p -> p * (1 + rate))\n                 .toList();\n}\n```\n\n**Immutable data** makes purity easy: if you cannot change an object, you cannot accidentally produce a side effect through it. `record`s, `String`, `List.of(...)` and the wrapper types (`Integer`, `Double`) are all immutable. Instead of \"changing\" you **derive a new copy**:\n\n```java\nrecord Point(int x, int y) {\n    // doesn't mutate; returns a NEW shifted Point\n    Point shift(int dx, int dy) {\n        return new Point(x + dx, y + dy);\n    }\n}\n```\n\n> [!tip] Keep the lambdas you pass to stream pipelines pure: don't mutate outside variables inside `map`, `filter` or `reduce`. Pure lambdas run safely even in parallel streams.\n\n> [!warn] `System.out.println(...)`, writing a file, a network call, and updating a field are all side effects. They may be necessary — but keep the pure core logic separate from this \"impure\" outer shell."
+      }
+    },
+    {
+      "heading": { "tr": "Saflık Neden İşe Yarar?", "en": "Why Purity Pays Off" },
+      "body": {
+        "tr": "Saf fonksiyonlar daha az yazmaktan çok daha fazlasını verir:\n\n- **Test edilebilirlik:** Girdi ver, çıktıyı doğrula. Mock, sahte saat veya hazırlık (setup) gerekmez. Test, fonksiyonun matematiksel tanımıdır.\n- **Akıl yürütme kolaylığı:** Bir saf fonksiyonu anlamak için onun gövdesinden başka hiçbir yere bakman gerekmez; gizli bağımlılık yoktur.\n- **Önbelleğe alma (memoization):** Aynı girdi her zaman aynı çıktıyı verdiği için sonuçları güvenle önbelleğe alabilirsin.\n- **Eşzamanlılık:** Paylaşılan durum değişmediğinden saf kod doğal olarak thread-güvenlidir ve paralelleştirilebilir.\n\n```java\n// Saf çekirdek + kirli kabuk: hesaplama saf, çıktı ayrı\nstatic double netTotal(List<Double> prices, double rate) {  // SAF\n    return prices.stream().mapToDouble(p -> p * (1 + rate)).sum();\n}\n\npublic static void main(String[] args) {\n    double total = netTotal(List.of(10.0, 20.0), 0.2); // saf hesap\n    System.out.println(total); // yan etki yalnızca burada (kabuk)\n}\n```\n\nKalıp nettir: **kararları ve hesaplamaları saf fonksiyonlarda yap, etkileri (G/Ç, kayıt) programın kenarında bırak.** Bu ayrım, kodun büyük kısmını test edilebilir ve güvenilir tutar.\n\n> [!tip] Bir fonksiyonun saf olup olmadığını anlamanın hızlı testi: \"Çağrıyı, döndürdüğü değerle değiştirsem program aynı kalır mı?\" Cevap evet ise saftır.",
+        "en": "Pure functions give far more than just being shorter to write:\n\n- **Testability:** Pass an input, assert the output. No mocks, fake clocks or setup needed. The test is the mathematical definition of the function.\n- **Easy reasoning:** To understand a pure function you never need to look beyond its body; there are no hidden dependencies.\n- **Caching (memoization):** Because the same input always yields the same output, you can safely cache results.\n- **Concurrency:** With no shared state being mutated, pure code is naturally thread-safe and parallelizable.\n\n```java\n// Pure core + impure shell: computation is pure, output is separate\nstatic double netTotal(List<Double> prices, double rate) {  // PURE\n    return prices.stream().mapToDouble(p -> p * (1 + rate)).sum();\n}\n\npublic static void main(String[] args) {\n    double total = netTotal(List.of(10.0, 20.0), 0.2); // pure computation\n    System.out.println(total); // the side effect lives only here (shell)\n}\n```\n\nThe pattern is clear: **make decisions and computations in pure functions, and push effects (I/O, logging) to the edges of the program.** That split keeps the bulk of your code testable and reliable.\n\n> [!tip] A quick test for purity: \"If I replaced the call with the value it returns, would the program behave the same?\" If yes, it's pure."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l148-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Hangi metot saf (pure) bir fonksiyondur?", "en": "Which method is a pure function?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "static int add(int a, int b) { return a + b; }", "en": "static int add(int a, int b) { return a + b; }" } },
+        { "id": "b", "text": { "tr": "static int rand() { return new java.util.Random().nextInt(); }", "en": "static int rand() { return new java.util.Random().nextInt(); }" } },
+        { "id": "c", "text": { "tr": "static void log(String s) { System.out.println(s); }", "en": "static void log(String s) { System.out.println(s); }" } },
+        { "id": "d", "text": { "tr": "static int tick() { return ++counter; }", "en": "static int tick() { return ++counter; }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "add yalnızca argümanlarına bağlıdır ve hiçbir şeyi değiştirmez; aynı girdiyle her zaman aynı çıktıyı verir. rand deterministik değildir, log konsola yazarak yan etki üretir, tick gizli statik durumu değiştirir.", "en": "add depends only on its arguments and mutates nothing; same input always gives the same output. rand is non-deterministic, log writes to the console (a side effect), and tick mutates hidden static state." }
+    },
+    {
+      "id": "l148-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? Saf metodun çağıranın listesini değiştirip değiştirmediğine dikkat et.", "en": "What does this program print? Watch whether the pure method changes the caller's list." },
+      "code": "import java.util.List;\n\npublic class Main {\n    static List<Integer> doubled(List<Integer> xs) {\n        return xs.stream().map(x -> x * 2).toList();\n    }\n\n    public static void main(String[] args) {\n        List<Integer> original = List.of(1, 2, 3);\n        List<Integer> result = doubled(original);\n        System.out.println(original);\n        System.out.println(result);\n    }\n}\n",
+      "expected": "[1, 2, 3]\n[2, 4, 6]",
+      "hint": { "tr": "doubled yeni bir liste döndürür; orijinali okur ama değiştirmez.", "en": "doubled returns a new list; it reads the original but does not change it." },
+      "explanation": { "tr": "doubled saf bir fonksiyondur: girdiyi değiştirmeden yeni bir liste üretir. Bu yüzden original hâlâ [1, 2, 3], result ise [2, 4, 6] olur.", "en": "doubled is a pure function: it produces a new list without mutating the input. So original is still [1, 2, 3] while result is [2, 4, 6]." }
+    },
+    {
+      "id": "l148-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot, çağıranın listesini değiştirerek saflığı bozuyor. Onu saf hale getiren düzeltmeyi seç.", "en": "This method breaks purity by mutating the caller's list. Pick the fix that makes it pure." },
+      "code": "static List<String> upper(List<String> names) {\n    for (int i = 0; i < names.size(); i++) {\n        names.set(i, names.get(i).toUpperCase());\n    }\n    return names;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "static List<String> upper(List<String> names) {\n    return names.stream().map(String::toUpperCase).toList();\n}", "en": "static List<String> upper(List<String> names) {\n    return names.stream().map(String::toUpperCase).toList();\n}" } },
+        { "id": "b", "text": { "tr": "static List<String> upper(List<String> names) {\n    names.replaceAll(String::toUpperCase);\n    return names;\n}", "en": "static List<String> upper(List<String> names) {\n    names.replaceAll(String::toUpperCase);\n    return names;\n}" } },
+        { "id": "c", "text": { "tr": "static void upper(List<String> names) {\n    names.forEach(n -> n = n.toUpperCase());\n}", "en": "static void upper(List<String> names) {\n    names.forEach(n -> n = n.toUpperCase());\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Seçenek a girdiyi hiç değiştirmeden yeni bir liste döndürür; saftır. b hâlâ gelen listeyi replaceAll ile yerinde değiştirir. c yerel parametreyi değiştirir (etkisizdir) ve void olduğu için sonuç da döndürmez.", "en": "Option a returns a new list without touching the input; it is pure. b still mutates the incoming list in place via replaceAll. c reassigns a local parameter (no effect) and returns nothing since it is void." }
+    },
+    {
+      "id": "l148-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "record alanları değişmezdir. shift metodunu, mevcut Point'i değiştirmeden YENİ bir Point döndürecek şekilde tamamla.", "en": "record fields are immutable. Complete shift so it returns a NEW Point without mutating the current one." },
+      "code": "record Point(int x, int y) {\n    Point shift(int dx, int dy) {\n        return {{0}} Point(x + dx, {{1}} + dy);\n    }\n}",
+      "blanks": [
+        { "accepted": ["new"], "width": 6 },
+        { "accepted": ["y"], "width": 4 }
+      ],
+      "hint": { "tr": "Yeni bir nesne new ile oluşturulur; ikinci bileşen y eksenidir.", "en": "A new object is created with new; the second component is the y axis." },
+      "explanation": { "tr": "new Point(x + dx, y + dy) ifadesi yepyeni bir Point üretir. record alanları final olduğu için zaten yerinde değiştirilemez; bu yüzden türetme tek doğru yoldur.", "en": "new Point(x + dx, y + dy) builds a brand-new Point. Since record fields are final they cannot be mutated in place anyway, so deriving a new one is the only correct approach." }
+    },
+    {
+      "id": "l148-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Saf bir runningMax metodu yaz: bir int dizisi al ve her konumda o ana kadarki en büyük değeri içeren YENİ bir dizi döndür. Girdi dizisini DEĞİŞTİRME. Boş dizi için boş dizi döndür.", "en": "Write a pure runningMax method: take an int array and return a NEW array where each position holds the maximum seen so far. Do NOT modify the input array. For an empty array return an empty array." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int[] runningMax(int[] xs) {\n        // TODO: her konumda o ana kadarki maksimumu içeren YENI bir dizi dondur\n        // Girdi dizisini degistirme.\n        return new int[0];\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int[] runningMax(int[] xs) {\n        int[] out = new int[xs.length];\n        int best = Integer.MIN_VALUE;\n        for (int i = 0; i < xs.length; i++) {\n            best = Math.max(best, xs[i]);\n            out[i] = best;\n        }\n        return out;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.Arrays;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void computesRunningMax() {\n        assertArrayEquals(new int[]{3, 3, 5, 5, 9}, Solution.runningMax(new int[]{3, 1, 5, 2, 9}));\n    }\n\n    @Test\n    void handlesEmpty() {\n        assertArrayEquals(new int[]{}, Solution.runningMax(new int[]{}));\n    }\n\n    @Test\n    void doesNotMutateInput() {\n        int[] input = {4, 2, 7};\n        int[] copy = Arrays.copyOf(input, input.length);\n        Solution.runningMax(input);\n        assertArrayEquals(copy, input);\n    }\n\n    @Test\n    void isDeterministic() {\n        int[] input = {1, 8, 8, 3};\n        assertArrayEquals(Solution.runningMax(input), Solution.runningMax(input));\n    }\n}\n",
+      "hint": { "tr": "Sonuç için ayrı bir dizi ayır, en büyük değeri bir değişkende tut ve döngüde Math.max ile güncelle. Girdiyi yalnızca oku.", "en": "Allocate a separate result array, keep the maximum in a variable, and update it with Math.max in the loop. Only read the input." },
+      "explanation": { "tr": "Saf çözüm yeni bir out dizisi oluşturur, best değişkenini Math.max ile günceller ve girdiyi yalnızca okur. Böylece metot deterministiktir ve hiçbir yan etki üretmez.", "en": "The pure solution allocates a new out array, updates best with Math.max, and only reads the input. This makes the method deterministic and free of side effects." }
+    }
+  ]
+}

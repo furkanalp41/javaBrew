@@ -1,0 +1,110 @@
+{
+  "id": 228,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Sınıf başlatmanın (initialization) ne zaman tetiklendiğini ve <clinit> metodunun JVM tarafından nasıl üretildiğini açıklayabilmek", "en": "Explain when class initialization is triggered and how the JVM synthesizes the <clinit> method" },
+    { "tr": "Statik alan atamaları ile statik başlatıcı bloklarının metin sırasına göre tek bir <clinit> içinde nasıl birleştiğini izleyebilmek", "en": "Trace how static field assignments and static initializer blocks merge into a single <clinit> in textual order" },
+    { "tr": "Başlatmanın tembel (lazy), tek seferlik ve thread-safe doğasını ve döngüsel başlatma tuzaklarını tanımak", "en": "Recognize the lazy, once-only, thread-safe nature of initialization and the pitfalls of cyclic initialization" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Yükleme, Bağlama, Başlatma", "en": "Loading, Linking, Initialization" },
+      "body": {
+        "tr": "Bir sınıfın kullanılabilir hale gelmesi üç aşamadan geçer: **loading** (yükleme), **linking** (bağlama: verify → prepare → resolve) ve **initialization** (başlatma). Bu seviyenin konusu son aşama olan başlatmadır.\n\n**Prepare** aşamasında statik alanlar için yer ayrılır ve hepsine türünün **varsayılan değeri** verilir (`int` için `0`, referanslar için `null`, `boolean` için `false`). Senin yazdığın gerçek atamalar burada DEĞİL, daha sonra **initialization** aşamasında çalışır.\n\nBaşlatma sırasında JVM, sınıf için ürettiği özel bir metodu — `<clinit>` (\"class initializer\") — çalıştırır. Bu metodu sen yazmazsın; derleyici, sınıfın tüm **statik alan atamalarını** ve **statik başlatıcı bloklarını** kaynak koddaki metin sırasına göre birleştirerek otomatik üretir.\n\n```java\nclass Config {\n    static int a = 1;          // <clinit> içine girer\n    static { a = a + 10; }     // <clinit> içine girer\n    static int b = a;          // <clinit> içine girer\n}\n// JVM'in ürettiği <clinit> sırayla: a=1; a=a+10; b=a;  → a=11, b=11\n```\n\n> [!note] `<clinit>` yalnızca statik alan atamaları VEYA statik bloklar varsa üretilir. Hiçbiri yoksa sınıfın `<clinit>` metodu olmaz. `final` ve **derleme-zamanı sabiti** olan statik alanlar (`static final int X = 5;`) doğrudan sabit havuzuna (constant pool) gömülür ve `<clinit>`'e girmez.",
+        "en": "Before a class is usable it goes through three phases: **loading**, **linking** (verify → prepare → resolve) and **initialization**. This level is about that last phase.\n\nDuring **prepare**, storage for static fields is allocated and each is set to the **default value** of its type (`0` for `int`, `null` for references, `false` for `boolean`). Your real assignments do NOT run here — they run later, during **initialization**.\n\nDuring initialization the JVM runs a special method it synthesized for the class — `<clinit>` (the \"class initializer\"). You never write this method yourself; the compiler generates it automatically by merging all of the class's **static field assignments** and **static initializer blocks** in the textual order they appear in source.\n\n```java\nclass Config {\n    static int a = 1;          // goes into <clinit>\n    static { a = a + 10; }     // goes into <clinit>\n    static int b = a;          // goes into <clinit>\n}\n// The <clinit> the JVM runs, in order: a=1; a=a+10; b=a;  → a=11, b=11\n```\n\n> [!note] `<clinit>` is only synthesized if there are static field assignments OR static blocks. With neither, the class has no `<clinit>`. A `final` static field that is a **compile-time constant** (`static final int X = 5;`) is inlined into the constant pool and never enters `<clinit>`."
+      }
+    },
+    {
+      "heading": { "tr": "Başlatmayı Ne Tetikler?", "en": "What Triggers Initialization?" },
+      "body": {
+        "tr": "Başlatma **tembeldir (lazy)**: sınıf yüklendiği anda değil, ilk \"aktif kullanım\"da çalışır. JLS'e göre bir sınıfı başlatan başlıca olaylar:\n\n- Sınıfın bir **örneğinin** oluşturulması (`new T()`).\n- **Statik bir metodun** çağrılması.\n- Derleme-zamanı sabiti OLMAYAN **statik bir alanın** okunması veya yazılması.\n- `Class.forName(\"T\")` ile yansıma (reflection).\n- Bir alt sınıf başlatılırsa önce **üst sınıf** başlatılır.\n\nBaşlatMAYAN bazı durumlar da vardır — bunlar yaygın sınav sorularıdır:\n\n- `static final` **sabit** alanına erişim (değer zaten gömülüdür).\n- Bir alan yalnızca bir **dizi tipi** üzerinden referans verildiğinde (`T[] arr = new T[10];` sınıfı başlatmaz).\n- `T.class` literal'ine erişim.\n\n```java\nclass Holder { static final int K = 42; static { System.out.println(\"init\"); } }\n\npublic class Demo {\n    public static void main(String[] args) {\n        System.out.println(Holder.K);  // \"init\" YAZMAZ — K bir derleme sabiti\n    }\n}\n```\n\n> [!warn] `static final int K = 42;` derleme zamanında çağıran sınıfa kopyalanır. Bu yüzden `Holder.K` okumak `Holder`'ı başlatmaz ve `\"init\"` görünmez. Sabiti `static final int K = compute();` gibi çalışma-zamanı ifadesi yaparsan artık `<clinit>`'e girer ve erişim başlatmayı tetikler.",
+        "en": "Initialization is **lazy**: it does not run when the class is loaded, but on first \"active use\". Per the JLS, the main events that initialize a class are:\n\n- Creating an **instance** of the class (`new T()`).\n- Invoking a **static method** of it.\n- Reading or writing a **static field** that is NOT a compile-time constant.\n- Reflection via `Class.forName(\"T\")`.\n- Initializing a subclass first initializes the **superclass**.\n\nThere are also cases that do NOT initialize — these are classic interview traps:\n\n- Accessing a `static final` **constant** field (the value is already inlined).\n- Referencing a field only through an **array type** (`T[] arr = new T[10];` does not initialize `T`).\n- Accessing the `T.class` literal.\n\n```java\nclass Holder { static final int K = 42; static { System.out.println(\"init\"); } }\n\npublic class Demo {\n    public static void main(String[] args) {\n        System.out.println(Holder.K);  // does NOT print \"init\" — K is a compile-time constant\n    }\n}\n```\n\n> [!warn] `static final int K = 42;` is copied into the calling class at compile time. So reading `Holder.K` does not initialize `Holder` and `\"init\"` never appears. Make the constant a runtime expression like `static final int K = compute();` and it now enters `<clinit>`, so access triggers initialization."
+      }
+    },
+    {
+      "heading": { "tr": "Tek Seferlik, Thread-Safe ve Döngüler", "en": "Once-Only, Thread-Safe, and Cycles" },
+      "body": {
+        "tr": "JVM, her sınıfı **tam olarak bir kez** başlatmayı garanti eder ve bunu **thread-safe** yapar. Bir thread `<clinit>`'i çalıştırırken sınıfı kilitler; başka threadler init bitene kadar bloklanır. Bu yüzden statik başlatıcılar **lazy initialization** için kullanışlı, kilitsiz bir yol sunar — bu \"Initialization-on-demand Holder\" deyiminin temelidir:\n\n```java\nclass Heavy {\n    private Heavy() {}\n    private static class Holder { static final Heavy INSTANCE = new Heavy(); }\n    static Heavy get() { return Holder.INSTANCE; }  // Holder ilk get()'te başlatılır\n}\n```\n\n`Holder`, yalnızca `get()` ilk çağrıldığında başlatılır; JVM thread-safe'liği bedava sağlar.\n\n**Döngüsel başlatma** ise tehlikelidir. A başlatılırken B'yi tetikler, B de A'yı tetiklerse, JVM A'nın init'inin \"devam ettiğini\" görür ve onu yeniden çalıştırmaz — A'nın o anki **yarı başlatılmış** (varsayılan değerli) alanlarını verir. Bu sessiz, şaşırtıcı `0`/`null` değerlerine yol açar.\n\n> [!tip] `<clinit>` içinde fırlatılan bir `Error`/`Exception`, JVM tarafından `ExceptionInInitializerError`'a sarılır. Bir sınıf başlatma sırasında çökerse, JVM o sınıfı **\"erroneous\"** olarak işaretler ve ona sonraki her erişim `NoClassDefFoundError` ile başarısız olur.\n\n> [!warn] Statik bloklar sıralıdır ve geri alınamaz. Ağır I/O veya başka sınıflara bağımlılığı `<clinit>`'e koymak, beklenmedik başlatma zincirleri ve döngüler doğurabilir; mümkün olduğunca basit tut.",
+        "en": "The JVM guarantees that each class is initialized **exactly once**, and does so in a **thread-safe** way. The thread running `<clinit>` locks the class; other threads block until init completes. This makes static initializers a handy, lock-free path for **lazy initialization** — the basis of the \"Initialization-on-demand Holder\" idiom:\n\n```java\nclass Heavy {\n    private Heavy() {}\n    private static class Holder { static final Heavy INSTANCE = new Heavy(); }\n    static Heavy get() { return Holder.INSTANCE; }  // Holder initialized on first get()\n}\n```\n\n`Holder` is initialized only when `get()` is first called; the JVM gives you thread-safety for free.\n\n**Cyclic initialization** is dangerous. If initializing A triggers B, and B triggers A, the JVM sees A's init is already \"in progress\" and does NOT re-run it — it hands back A's current **half-initialized** (default-valued) fields. This leads to silent, surprising `0`/`null` values.\n\n> [!tip] An `Error`/`Exception` thrown inside `<clinit>` is wrapped by the JVM into `ExceptionInInitializerError`. If a class fails during initialization, the JVM marks it **\"erroneous\"** and every later access to it fails with `NoClassDefFoundError`.\n\n> [!warn] Static blocks are ordered and cannot be undone. Putting heavy I/O or dependencies on other classes into `<clinit>` can spawn unexpected init chains and cycles; keep it as simple as possible."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l228-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi `Foo` sınıfının başlatılmasını (initialization, yani `<clinit>` çalışmasını) tetiklemez?", "en": "Which of the following does NOT trigger initialization of class `Foo` (i.e. running its `<clinit>`)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "new Foo() ile bir örnek oluşturmak", "en": "Creating an instance with new Foo()" } },
+        { "id": "b", "text": { "tr": "Foo.staticMethod() çağırmak", "en": "Calling Foo.staticMethod()" } },
+        { "id": "c", "text": { "tr": "Foo[] arr = new Foo[10]; ile bir dizi oluşturmak", "en": "Creating an array with Foo[] arr = new Foo[10];" } },
+        { "id": "d", "text": { "tr": "Derleme-zamanı sabiti olmayan static int counter alanını okumak", "en": "Reading the non-constant static int counter field" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Bir dizi tipinin oluşturulması (`new Foo[10]`) eleman sınıfını başlatmaz — sadece dizi tipini referans verir. Örnek oluşturma, statik metot çağrısı ve sabit-olmayan statik alan erişimi ise başlatmayı tetikler.", "en": "Creating an array type (`new Foo[10]`) does not initialize the element class — it merely references the array type. Instance creation, static method calls, and non-constant static field access all do trigger initialization." }
+    },
+    {
+      "id": "l228-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazar? Statik alan atamaları ve statik blokların metin sırasına göre nasıl `<clinit>`'e girdiğine dikkat et.", "en": "What does this program print? Watch how static field assignments and static blocks enter `<clinit>` in textual order." },
+      "code": "public class Main {\n    static int a = 1;\n    static {\n        a += 10;\n        System.out.println(\"block1 a=\" + a);\n    }\n    static int b = a + 100;\n    static {\n        System.out.println(\"block2 b=\" + b);\n    }\n    public static void main(String[] args) {\n        System.out.println(\"main a=\" + a + \" b=\" + b);\n    }\n}",
+      "expected": "block1 a=11\nblock2 b=111\nmain a=11 b=111",
+      "hint": { "tr": "Hepsi tek bir <clinit> içinde yukarıdan aşağıya çalışır: a=1, sonra blok1, sonra b=a+100, sonra blok2.", "en": "All run top-to-bottom inside one <clinit>: a=1, then block1, then b=a+100, then block2." },
+      "explanation": { "tr": "Derleyici tüm statik atama ve blokları tek bir `<clinit>` içinde metin sırasıyla birleştirir: `a=1` → blok1 (`a` 11 olur, yazar) → `b=a+100` (111) → blok2 (`b` 111 yazar). Sonra `main` çalışır.", "en": "The compiler merges all static assignments and blocks into one `<clinit>` in textual order: `a=1` → block1 (`a` becomes 11, prints) → `b=a+100` (111) → block2 (prints `b` 111). Then `main` runs." }
+    },
+    {
+      "id": "l228-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazar? Üst sınıf/alt sınıf başlatma sırasına ve başlatmanın bir kez çalışmasına dikkat et.", "en": "What does this program print? Mind superclass/subclass initialization order and that initialization runs once." },
+      "code": "public class Main {\n    static class Parent {\n        static { System.out.println(\"Parent init\"); }\n    }\n    static class Child extends Parent {\n        static { System.out.println(\"Child init\"); }\n    }\n    public static void main(String[] args) {\n        System.out.println(\"start\");\n        new Child();\n        new Child();\n        System.out.println(\"end\");\n    }\n}",
+      "expected": "start\nParent init\nChild init\nend",
+      "hint": { "tr": "Bir alt sınıf başlatılmadan önce üst sınıfı başlatılır; başlatma sınıf başına yalnızca bir kez olur.", "en": "A subclass initializes its superclass first; initialization happens only once per class." },
+      "explanation": { "tr": "İlk `new Child()`, önce `Parent`'ı (\"Parent init\"), sonra `Child`'ı (\"Child init\") başlatır. İkinci `new Child()` hiçbir başlatma tetiklemez çünkü her iki sınıf zaten başlatılmıştır.", "en": "The first `new Child()` initializes `Parent` (\"Parent init\") then `Child` (\"Child init\"). The second `new Child()` triggers no initialization because both classes are already initialized." }
+    },
+    {
+      "id": "l228-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıfa ilk aktif erişimde JVM'in izlediği aşamaları doğru sıraya koy.", "en": "Put the phases the JVM goes through on first active access to a class in the correct order." },
+      "lines": [
+        { "id": "p1", "text": "Loading: .class baytları yüklenir ve Class nesnesi üretilir" },
+        { "id": "p2", "text": "Prepare: statik alanlara varsayılan değerler (0/null/false) verilir" },
+        { "id": "p3", "text": "Resolve: sembolik referanslar çözülür" },
+        { "id": "p4", "text": "Initialization: <clinit> çalışır, gerçek statik atamalar yapılır" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4"],
+      "explanation": { "tr": "Önce loading, sonra linking (verify → prepare → resolve), en son initialization. Prepare aşamasında alanlar varsayılana ayarlanır; gerçek değerler ancak initialization'daki `<clinit>` ile atanır.", "en": "First loading, then linking (verify → prepare → resolve), and finally initialization. Prepare sets fields to defaults; the real values are assigned only by `<clinit>` during initialization." }
+    },
+    {
+      "id": "l228-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, statik alanları LOOKUP haritasından okurken `NullPointerException` veriyor çünkü statik bloklar metin sırasına göre çalışır. Hatayı düzelt.", "en": "This code throws `NullPointerException` reading from the LOOKUP map because static blocks run in textual order. Fix the bug." },
+      "code": "class Registry {\n    static {\n        LOOKUP.put(\"x\", 1);   // NPE: LOOKUP henüz null\n    }\n    static java.util.Map<String,Integer> LOOKUP = new java.util.HashMap<>();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "LOOKUP alanının bildirimini ve atamasını statik bloktan ÖNCE taşı", "en": "Move the LOOKUP field declaration and assignment ABOVE the static block" } },
+        { "id": "b", "text": { "tr": "LOOKUP alanını `static final` yap ama yerini değiştirme", "en": "Make LOOKUP `static final` but leave it where it is" } },
+        { "id": "c", "text": { "tr": "Statik bloğu normal (örnek) başlatıcı bloğa çevir: `{ ... }`", "en": "Change the static block into an instance initializer block: `{ ... }`" } },
+        { "id": "d", "text": { "tr": "put çağrısını try-catch içine al ve NPE'yi yut", "en": "Wrap the put call in try-catch and swallow the NPE" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Statik atamalar ve bloklar `<clinit>` içinde metin sırasıyla çalışır. `LOOKUP = new HashMap<>()` atamasını bloktan önce koyarsan, blok çalıştığında `LOOKUP` artık atanmış olur. `final` yapmak sırayı değiştirmez; örnek bloğa çevirmek ise hiç çalışmamasına yol açar.", "en": "Static assignments and blocks run in textual order inside `<clinit>`. Placing the `LOOKUP = new HashMap<>()` assignment before the block means `LOOKUP` is already assigned when the block runs. Making it `final` does not change ordering; turning it into an instance block means it never runs here." }
+    },
+    {
+      "id": "l228-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "`Solution`'ı, statik bir blok kullanarak `TABLE` dizisinin `i` indeksine `i*i` değerini (0..9) yerleştirecek şekilde tamamla. `square(i)` ise `TABLE[i]`'yi döndürsün.", "en": "Complete `Solution` so that a static initializer block fills the `TABLE` array with `i*i` at index `i` (0..9). `square(i)` returns `TABLE[i]`." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static final int[] TABLE = new int[10];\n    static {\n        // TODO: TABLE[i] = i * i  (i = 0..9) olacak şekilde doldur\n    }\n    public static int square(int i) {\n        return TABLE[i];\n    }\n}\n",
+      "solution": "public class Solution {\n    static final int[] TABLE = new int[10];\n    static {\n        for (int i = 0; i < TABLE.length; i++) {\n            TABLE[i] = i * i;\n        }\n    }\n    public static int square(int i) {\n        return TABLE[i];\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void fillsTable() {\n        assertEquals(0, Solution.square(0));\n        assertEquals(1, Solution.square(1));\n        assertEquals(25, Solution.square(5));\n        assertEquals(81, Solution.square(9));\n    }\n\n    @Test\n    void tableLength() {\n        assertEquals(10, Solution.TABLE.length);\n    }\n}\n",
+      "hint": { "tr": "Statik blok içinde 0'dan TABLE.length'e kadar bir for döngüsü kur ve TABLE[i] = i * i ata. Bu blok sınıf başlatılırken (ilk erişimde) bir kez çalışır.", "en": "Inside the static block, run a for loop from 0 to TABLE.length and assign TABLE[i] = i * i. The block runs once when the class is initialized (on first access)." },
+      "explanation": { "tr": "Statik başlatıcı blok, sınıfın `<clinit>` metodunun parçası olarak yalnızca bir kez ve thread-safe biçimde çalışır; bu yüzden sabit bir lookup tablosunu doldurmak için ideal bir yerdir. Döngü `TABLE[i] = i * i` ataması yaparak diziyi hazırlar.", "en": "A static initializer block runs exactly once, thread-safely, as part of the class's `<clinit>` method, making it an ideal place to fill a constant lookup table. The loop assigns `TABLE[i] = i * i` to prepare the array." }
+    }
+  ]
+}

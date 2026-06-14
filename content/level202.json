@@ -1,0 +1,115 @@
+{
+  "id": 202,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Ham `Thread` yerine neden `Executor` çatısının tercih edildiğini açıklayabilmek", "en": "Explain why the Executor framework is preferred over raw Thread usage" },
+    { "tr": "`Executors` fabrika metotlarıyla doğru thread havuzunu seçebilmek", "en": "Choose the right thread pool using the Executors factory methods" },
+    { "tr": "`submit`, `Future`, `Callable` ve `Runnable` arasındaki ilişkiyi kullanabilmek", "en": "Use the relationship between submit, Future, Callable and Runnable" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Executor'lar? Thread'leri Elle Yönetmenin Bedeli", "en": "Why Executors? The Cost of Hand-Managing Threads" },
+      "body": {
+        "tr": "Her iş için `new Thread(...).start()` yazmak cazip görünür ama ölçeklenmez. Her `Thread` işletim sisteminden bir kaynak ister, oluşturması pahalıdır ve sayısını sınırlamazsan binlerce thread sistemi boğabilir. Ayrıca thread'in ne zaman bittiğini, sonucunu veya fırlattığı istisnayı toplamak için tüm makineyi kendin kurman gerekir.\n\n**Executor çatısı (java.util.concurrent)** bu yükü devralır: sen *ne* yapılacağını (bir `Runnable` veya `Callable` görev) tanımlarsın, çatı *nasıl* çalıştırılacağını (hangi thread, ne zaman, kaç tane) yönetir. Görevi göndermek ile çalıştırmak birbirinden ayrılır.\n\n```java\nimport java.util.concurrent.*;\n\nExecutorService exec = Executors.newFixedThreadPool(4);\nexec.execute(() -> System.out.println(\"bir görev çalışıyor\"));\nexec.shutdown(); // yeni görev kabul etmeyi durdurur\n```\n\nThread'i sen oluşturmazsın; havuz hazır thread'leri tekrar kullanır. Bu, oluşturma maliyetini ortadan kaldırır ve eşzamanlılık seviyesini sınırlayarak sistemi korur.\n\n> [!ej 80] Effective Java Madde 80: **Thread'lere değil; executor'lara, görevlere ve stream'lere öncelik ver.** Görev birimi olarak `Runnable`/`Callable` kullan, çalıştırmayı `ExecutorService`'e bırak. Düşük seviyeli `Thread` ile uğraşmak hata yapmaya açıktır ve gereksizdir.\n\n> [!tip] Görev (*ne yapılacağı*) ile yürütme mekanizması (*nasıl çalıştırılacağı*) arasındaki ayrım, Executor çatısının kalbidir. Kodun geri kalanı havuz tipinden habersiz kalabilir.",
+        "en": "Writing `new Thread(...).start()` for every job looks tempting but does not scale. Each `Thread` asks the operating system for a resource, is expensive to create, and if you do not cap the count, thousands of threads can drown the system. On top of that, you would have to build all the machinery yourself to know when a thread finished, collect its result, or handle an exception it threw.\n\nThe **Executor framework (java.util.concurrent)** takes over that burden: you describe *what* to do (a `Runnable` or `Callable` task), and the framework manages *how* it runs (which thread, when, how many). Submitting a task is decoupled from running it.\n\n```java\nimport java.util.concurrent.*;\n\nExecutorService exec = Executors.newFixedThreadPool(4);\nexec.execute(() -> System.out.println(\"a task is running\"));\nexec.shutdown(); // stops accepting new tasks\n```\n\nYou never create the thread yourself; the pool reuses ready threads. That removes the creation cost and protects the system by bounding the level of concurrency.\n\n> [!ej 80] Effective Java Item 80: **Prefer executors, tasks, and streams to threads.** Use `Runnable`/`Callable` as the unit of work and let an `ExecutorService` run it. Dealing with low-level `Thread` directly is error-prone and unnecessary.\n\n> [!tip] The separation between the task (*what to do*) and the execution mechanism (*how to run it*) is the heart of the Executor framework. The rest of your code can stay unaware of the pool type."
+      }
+    },
+    {
+      "heading": { "tr": "Havuz Çeşitleri: Doğru Olanı Seçmek", "en": "Pool Flavors: Picking the Right One" },
+      "body": {
+        "tr": "`Executors` yardımcı sınıfı, sık kullanılan havuzlar için fabrika metotları sunar. Her birinin farklı bir kuyruk ve thread büyüme davranışı vardır:\n\n| Fabrika metodu | Thread sayısı | Tipik kullanım |\n|---|---|---|\n| `newFixedThreadPool(n)` | Sabit `n` | Yükü sınırlamak istediğin ağır iş yükleri |\n| `newCachedThreadPool()` | Sınırsız, boştakileri geri verir | Çok sayıda kısa ömürlü görev |\n| `newSingleThreadExecutor()` | Tam olarak 1 | Görevlerin sırayla çalışması gerektiğinde |\n| `newWorkStealingPool()` | CPU sayısına göre | Çok sayıda bağımsız, CPU-yoğun görev (ForkJoin tabanlı) |\n| `newVirtualThreadPerTaskExecutor()` | Her görev için sanal thread | G/Ç-yoğun, çok sayıda eşzamanlı görev (Java 21) |\n\n```java\n// CPU-yoğun iş: çekirdek sayısı kadar thread mantıklıdır\nint cores = Runtime.getRuntime().availableProcessors();\nExecutorService cpuPool = Executors.newFixedThreadPool(cores);\n\n// Java 21: her görev için ucuz bir sanal thread\ntry (var exec = Executors.newVirtualThreadPerTaskExecutor()) {\n    exec.submit(() -> handle(request));\n} // try-with-resources kapanışta shutdown + bekleme yapar\n```\n\n> [!note] Java 21'de `ExecutorService` artık `AutoCloseable`'dır; `try`-with-resources bloğunda kullandığında blok bittiğinde `close()` çağrılır ve bu, görevlerin bitmesini bekleyen düzgün bir kapanış sağlar.\n\n> [!warn] `newCachedThreadPool()` thread sayısını sınırlamaz. Sürekli ve hızlı görev akışında thread sayısı patlayabilir; bağlı (bounded) bir iş yükünde sabit havuz daha güvenlidir.",
+        "en": "The `Executors` utility class offers factory methods for common pools. Each has a different queueing and thread-growth behavior:\n\n| Factory method | Thread count | Typical use |\n|---|---|---|\n| `newFixedThreadPool(n)` | Fixed `n` | Heavy workloads where you want to cap load |\n| `newCachedThreadPool()` | Unbounded, reclaims idle ones | Many short-lived tasks |\n| `newSingleThreadExecutor()` | Exactly 1 | When tasks must run sequentially |\n| `newWorkStealingPool()` | Sized to CPUs | Many independent CPU-bound tasks (ForkJoin-based) |\n| `newVirtualThreadPerTaskExecutor()` | A virtual thread per task | I/O-bound, highly concurrent tasks (Java 21) |\n\n```java\n// CPU-bound work: one thread per core makes sense\nint cores = Runtime.getRuntime().availableProcessors();\nExecutorService cpuPool = Executors.newFixedThreadPool(cores);\n\n// Java 21: a cheap virtual thread per task\ntry (var exec = Executors.newVirtualThreadPerTaskExecutor()) {\n    exec.submit(() -> handle(request));\n} // try-with-resources does shutdown + await on close\n```\n\n> [!note] In Java 21 `ExecutorService` is now `AutoCloseable`; when used in a `try`-with-resources block, `close()` is called when the block ends, performing an orderly shutdown that waits for tasks to finish.\n\n> [!warn] `newCachedThreadPool()` does not cap the thread count. Under a steady, fast flow of tasks the thread count can explode; for a bounded workload a fixed pool is safer."
+      }
+    },
+    {
+      "heading": { "tr": "Görev Göndermek: Runnable, Callable ve Future", "en": "Submitting Work: Runnable, Callable and Future" },
+      "body": {
+        "tr": "İki temel görev tipi vardır:\n\n- **`Runnable`** — değer döndürmez (`void run()`); ateşle-unut işler için.\n- **`Callable<T>`** — bir `T` döndürür ve denetlenen (checked) istisna fırlatabilir (`T call()`).\n\nGöndermenin iki yolu:\n\n- `execute(Runnable)` — sonuç vermez, void.\n- `submit(...)` — bir `Future<T>` döndürür; sonucu, tamamlanmayı veya istisnayı bunun üzerinden alırsın.\n\n```java\nExecutorService exec = Executors.newFixedThreadPool(2);\n\nFuture<Integer> future = exec.submit(() -> {\n    int sum = 0;\n    for (int i = 1; i <= 100; i++) sum += i;\n    return sum;            // Callable<Integer>\n});\n\nint result = future.get(); // 5050 — görev bitene kadar BLOKLAR\nSystem.out.println(result);\nexec.shutdown();\n```\n\n`future.get()` görev bitene kadar çağıran thread'i bekletir. Görev içinde bir istisna fırlarsa, `get()` onu bir `ExecutionException` içine sarıp yeniden fırlatır — yani hiçbir hata sessizce kaybolmaz.\n\nBirden çok görevi aynı anda göndermek için `invokeAll` kullanılır; tüm görevler bitene kadar bekler ve sonuçları sırayla döndürür:\n\n```java\nList<Callable<String>> tasks = List.of(\n    () -> \"a\", () -> \"b\", () -> \"c\");\nList<Future<String>> results = exec.invokeAll(tasks);\n```\n\n> [!tip] Bir görev sonuç döndürüyorsa `Callable` ve `submit` kullan; sadece bir yan etki istiyorsan `Runnable` ve `execute` yeterlidir. `Future` ile hem sonucu hem de görev içindeki istisnayı yakalarsın.",
+        "en": "There are two basic task types:\n\n- **`Runnable`** — returns no value (`void run()`); for fire-and-forget work.\n- **`Callable<T>`** — returns a `T` and may throw a checked exception (`T call()`).\n\nTwo ways to submit:\n\n- `execute(Runnable)` — no result, void.\n- `submit(...)` — returns a `Future<T>`; you obtain the result, completion, or exception through it.\n\n```java\nExecutorService exec = Executors.newFixedThreadPool(2);\n\nFuture<Integer> future = exec.submit(() -> {\n    int sum = 0;\n    for (int i = 1; i <= 100; i++) sum += i;\n    return sum;            // Callable<Integer>\n});\n\nint result = future.get(); // 5050 — BLOCKS until the task finishes\nSystem.out.println(result);\nexec.shutdown();\n```\n\n`future.get()` makes the calling thread wait until the task finishes. If the task throws an exception, `get()` rethrows it wrapped in an `ExecutionException` — so no error is silently lost.\n\nTo submit several tasks at once, use `invokeAll`; it waits until all tasks finish and returns the results in order:\n\n```java\nList<Callable<String>> tasks = List.of(\n    () -> \"a\", () -> \"b\", () -> \"c\");\nList<Future<String>> results = exec.invokeAll(tasks);\n```\n\n> [!tip] If a task returns a result, use `Callable` and `submit`; if you only want a side effect, `Runnable` and `execute` are enough. With `Future` you capture both the result and any exception thrown inside the task."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l202-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 80 doğrultusunda, eşzamanlı işleri çalıştırmanın tercih edilen yolu nedir?", "en": "Following Effective Java Item 80, what is the preferred way to run concurrent work?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her görev için elle `new Thread(...).start()` çağırmak", "en": "Calling `new Thread(...).start()` manually for each task" } },
+        { "id": "b", "text": { "tr": "Görevleri bir `ExecutorService`'e göndermek", "en": "Submitting tasks to an `ExecutorService`" } },
+        { "id": "c", "text": { "tr": "Tüm işi tek bir main thread'inde sırayla çalıştırmak", "en": "Running all work sequentially on the single main thread" } },
+        { "id": "d", "text": { "tr": "Thread'leri `Thread.sleep` ile elle senkronize etmek", "en": "Manually synchronizing threads with `Thread.sleep`" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Madde 80, düşük seviyeli `Thread` yerine executor'ları, görevleri ve stream'leri tercih etmeni söyler. Görevi `Runnable`/`Callable` olarak tanımlar, çalıştırmayı `ExecutorService`'e bırakırsın.", "en": "Item 80 says to prefer executors, tasks, and streams over low-level `Thread`. You describe the work as a `Runnable`/`Callable` and let an `ExecutorService` run it." }
+    },
+    {
+      "id": "l202-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Görevlerin tam olarak gönderildikleri sırada, tek tek, sırayla çalışmasını garanti eden fabrika metodu hangisidir?", "en": "Which factory method guarantees tasks run one at a time, sequentially, in submission order?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Executors.newFixedThreadPool(4)", "en": "Executors.newFixedThreadPool(4)" } },
+        { "id": "b", "text": { "tr": "Executors.newCachedThreadPool()", "en": "Executors.newCachedThreadPool()" } },
+        { "id": "c", "text": { "tr": "Executors.newSingleThreadExecutor()", "en": "Executors.newSingleThreadExecutor()" } },
+        { "id": "d", "text": { "tr": "Executors.newWorkStealingPool()", "en": "Executors.newWorkStealingPool()" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "`newSingleThreadExecutor()` tek bir thread kullanır, bu yüzden görevler asla çakışmaz; gönderildikleri sıraya göre teker teker işlenirler.", "en": "`newSingleThreadExecutor()` uses a single thread, so tasks never overlap; they are processed one by one in submission order." }
+    },
+    {
+      "id": "l202-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? `Future.get()` çağrısının davranışına dikkat et.", "en": "What does this program print? Pay attention to the behavior of `Future.get()`." },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        ExecutorService exec = Executors.newFixedThreadPool(2);\n        Future<Integer> f = exec.submit(() -> {\n            int product = 1;\n            for (int i = 1; i <= 5; i++) product *= i;\n            return product;\n        });\n        System.out.println(\"submitted\");\n        System.out.println(f.get());\n        exec.shutdown();\n    }\n}\n",
+      "expected": "submitted\n120",
+      "hint": { "tr": "Görev 1'den 5'e kadar olan sayıların çarpımını döndürür; `get()` o değeri bekleyip getirir.", "en": "The task returns the product of 1 through 5; `get()` waits for and fetches that value." },
+      "explanation": { "tr": "Önce \"submitted\" yazılır. `f.get()` görev bitene kadar bloklar ve 5! = 120 değerini döndürür, bu da ikinci satır olarak yazılır.", "en": "\"submitted\" is printed first. `f.get()` blocks until the task completes and returns 5! = 120, which is printed on the second line." }
+    },
+    {
+      "id": "l202-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "4 thread'lik sabit bir havuz oluştur, sonuç döndüren bir görev gönder ve sonucunu al. Boşlukları doldur.", "en": "Create a fixed pool of 4 threads, submit a result-returning task, and get its result. Fill in the blanks." },
+      "code": "ExecutorService exec = Executors.{{0}}(4);\nFuture<Integer> f = exec.{{1}}(() -> 42);\nint value = f.{{2}}();\nexec.shutdown();",
+      "blanks": [
+        { "accepted": ["newFixedThreadPool"], "width": 20 },
+        { "accepted": ["submit"], "width": 10 },
+        { "accepted": ["get"], "width": 8 }
+      ],
+      "hint": { "tr": "Sabit havuz için fabrika metodu, sonuç için `submit`, değeri okumak için `Future`'ın metodu.", "en": "A factory method for a fixed pool, `submit` for a result, and the `Future` method to read the value." },
+      "explanation": { "tr": "`newFixedThreadPool(4)` sabit bir havuz kurar; `submit` bir `Callable` alıp `Future` döndürür; `get()` görev bitene kadar bekleyip sonucu verir.", "en": "`newFixedThreadPool(4)` builds a fixed pool; `submit` takes a `Callable` and returns a `Future`; `get()` waits for the task and yields the result." }
+    },
+    {
+      "id": "l202-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod sonucu yazdırmak istiyor ama derlenmiyor: `execute` bir değer döndürmez. Doğru düzeltme hangisidir?", "en": "This code wants to print a result but does not compile: `execute` returns no value. Which fix is correct?" },
+      "code": "ExecutorService exec = Executors.newFixedThreadPool(2);\nFuture<Integer> f = exec.execute(() -> 7 * 6);\nSystem.out.println(f.get());\nexec.shutdown();",
+      "options": [
+        { "id": "a", "text": { "tr": "Future<Integer> f = exec.submit(() -> 7 * 6);", "en": "Future<Integer> f = exec.submit(() -> 7 * 6);" } },
+        { "id": "b", "text": { "tr": "Future<Integer> f = exec.run(() -> 7 * 6);", "en": "Future<Integer> f = exec.run(() -> 7 * 6);" } },
+        { "id": "c", "text": { "tr": "Future<Integer> f = new Future<>(() -> 7 * 6);", "en": "Future<Integer> f = new Future<>(() -> 7 * 6);" } },
+        { "id": "d", "text": { "tr": "Future<Integer> f = exec.start(() -> 7 * 6);", "en": "Future<Integer> f = exec.start(() -> 7 * 6);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sonuç içeren bir görevi `submit` ile göndermelisin; `submit` bir `Future<Integer>` döndürür. `execute` `void`'tir ve sadece `Runnable` alır, `run`/`start` ise `ExecutorService` metotları değildir.", "en": "You must submit a result-bearing task with `submit`, which returns a `Future<Integer>`. `execute` is `void` and only takes a `Runnable`, while `run`/`start` are not `ExecutorService` methods." }
+    },
+    {
+      "id": "l202-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir `ExecutorService` kullanarak verilen sayıların karelerini paralel hesapla. `squares(int[] nums)` metodunu, her sayının karesini içeren bir `List<Integer>` döndürecek şekilde, **giriş sırasını koruyarak** tamamla. Bittiğinde executor'ı kapat.", "en": "Using an `ExecutorService`, compute the squares of the given numbers in parallel. Complete `squares(int[] nums)` so it returns a `List<Integer>` with each number's square, **preserving input order**. Shut the executor down when done." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Solution {\n    public static List<Integer> squares(int[] nums) throws Exception {\n        // TODO: her sayı için bir Callable gönder ve sonuçları sırayla topla\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Solution {\n    public static List<Integer> squares(int[] nums) throws Exception {\n        ExecutorService exec = Executors.newFixedThreadPool(4);\n        try {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int n : nums) {\n                final int v = n;\n                futures.add(exec.submit(() -> v * v));\n            }\n            List<Integer> out = new ArrayList<>();\n            for (Future<Integer> f : futures) {\n                out.add(f.get());\n            }\n            return out;\n        } finally {\n            exec.shutdown();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void squaresInOrder() throws Exception {\n        assertEquals(List.of(1, 4, 9, 16, 25), Solution.squares(new int[]{1, 2, 3, 4, 5}));\n    }\n\n    @Test\n    void handlesEmpty() throws Exception {\n        assertEquals(List.of(), Solution.squares(new int[]{}));\n    }\n\n    @Test\n    void handlesZeroAndNegatives() throws Exception {\n        assertEquals(List.of(0, 9, 4), Solution.squares(new int[]{0, -3, 2}));\n    }\n}\n",
+      "hint": { "tr": "Her sayı için `exec.submit(() -> n * n)` çağır, dönen `Future`'ları bir listede tut, sonra her `Future` üzerinde `get()` çağırarak sonuçları aynı sırada topla. Lambda içinde kullanılan değişken effectively final olmalı.", "en": "Call `exec.submit(() -> n * n)` for each number, keep the returned `Future`s in a list, then call `get()` on each `Future` to collect results in the same order. The variable used in the lambda must be effectively final." },
+      "explanation": { "tr": "Future'ları gönderim sırasıyla bir listede sakladığın için, üzerlerinde sırayla `get()` çağırmak giriş sırasını korur. `finally` bloğundaki `shutdown()` havuzun sızmamasını sağlar.", "en": "Because you store the futures in a list in submission order, calling `get()` on them in turn preserves the input order. The `shutdown()` in the `finally` block ensures the pool does not leak." }
+    }
+  ]
+}

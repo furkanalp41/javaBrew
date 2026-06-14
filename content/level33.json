@@ -1,0 +1,113 @@
+{
+  "id": 33,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir yapıcının ne olduğunu ve nesneyi nasıl başlattığını açıklayabilmek", "en": "Explain what a constructor is and how it initializes an object" },
+    { "tr": "Varsayılan yapıcı ile aşırı yüklenmiş yapıcıları ve this(...) zincirini kullanmak", "en": "Use the default constructor, overloaded constructors and this(...) chaining" },
+    { "tr": "Yapıcıların metotlardan farkını ve yaygın tuzakları tanımak", "en": "Recognize how constructors differ from methods and common pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Yapıcı Nedir?", "en": "What Is a Constructor?" },
+      "body": {
+        "tr": "Bir **yapıcı (constructor)**, `new` ile bir nesne oluşturulduğunda otomatik olarak çağrılan özel bir bloktur. Görevi, nesnenin alanlarını **başlangıç durumuna** getirmektir.\n\nYapıcının iki ayırt edici özelliği vardır:\n\n1. Adı **sınıf adıyla birebir aynıdır**.\n2. **Dönüş tipi yoktur** — `void` bile değil.\n\n```java\npublic class Point {\n    private final int x;\n    private final int y;\n\n    public Point(int x, int y) {   // yapıcı: sınıf adıyla aynı, dönüş tipi yok\n        this.x = x;\n        this.y = y;\n    }\n}\n\nPoint p = new Point(3, 4);   // yapıcı burada çalışır\n```\n\n`new Point(3, 4)` ifadesi sırayla: bellekte yer ayırır, alanları varsayılan değerlere set eder, ardından yapıcı gövdesini çalıştırır ve yeni nesne referansını döndürür.\n\n> [!warn] Eğer yanlışlıkla `public void Point(...)` yazarsan, bu artık bir yapıcı **değil**, sadece sınıfla aynı adı taşıyan sıradan bir metottur. Derleyici hata vermez ama `new` onu çağırmaz — bu çok sinsi bir hatadır.",
+        "en": "A **constructor** is a special block that runs automatically when you create an object with `new`. Its job is to bring the object's fields into a valid **initial state**.\n\nA constructor has two distinguishing traits:\n\n1. Its name is **exactly the class name**.\n2. It has **no return type** — not even `void`.\n\n```java\npublic class Point {\n    private final int x;\n    private final int y;\n\n    public Point(int x, int y) {   // constructor: same name as class, no return type\n        this.x = x;\n        this.y = y;\n    }\n}\n\nPoint p = new Point(3, 4);   // the constructor runs here\n```\n\nThe expression `new Point(3, 4)` does, in order: allocates memory, sets fields to their default values, then runs the constructor body, and returns a reference to the new object.\n\n> [!warn] If you accidentally write `public void Point(...)`, it is **no longer** a constructor but an ordinary method that happens to share the class name. The compiler won't complain, but `new` will not call it — a very sneaky bug."
+      }
+    },
+    {
+      "heading": { "tr": "Varsayılan Yapıcı & Aşırı Yükleme", "en": "Default Constructor & Overloading" },
+      "body": {
+        "tr": "Bir sınıfta **hiç yapıcı yazmazsan**, derleyici senin için parametresiz, gövdesi boş bir **varsayılan yapıcı (default constructor)** ekler:\n\n```java\nclass User {\n    String name;   // varsayılan: null\n}\nUser u = new User();   // derleyicinin eklediği User() çalışır\n```\n\nAncak **bir tane bile yapıcı yazdığın anda**, derleyici artık varsayılan yapıcıyı eklemez. Aşağıdaki kod derlenmez çünkü parametresiz `new User()` mevcut değildir:\n\n```java\nclass User {\n    User(String name) { /* ... */ }\n}\nUser u = new User();   // DERLEME HATASI: User() yok\n```\n\nBir sınıfta farklı parametre listeleriyle **birden fazla yapıcı** olabilir; buna yapıcı **aşırı yüklemesi (overloading)** denir:\n\n```java\nclass Rectangle {\n    final int w, h;\n    Rectangle(int w, int h) { this.w = w; this.h = h; }\n    Rectangle(int side)     { this.w = side; this.h = side; }  // kare\n}\n```\n\n> [!tip] Alanları başlatmanın iki yolu vardır: alan tanımında (`int count = 0;`) veya yapıcıda. Tüm yapıcılardan etkilenen sabit bir başlangıç değeri için alan tanımı; parametreye bağlı değerler için yapıcı kullan.",
+        "en": "If you write **no constructor at all**, the compiler inserts a no-argument, empty-bodied **default constructor** for you:\n\n```java\nclass User {\n    String name;   // default: null\n}\nUser u = new User();   // the compiler-supplied User() runs\n```\n\nBut **the moment you write even one constructor**, the compiler stops adding the default one. The code below does not compile because there is no no-arg `new User()`:\n\n```java\nclass User {\n    User(String name) { /* ... */ }\n}\nUser u = new User();   // COMPILE ERROR: no User()\n```\n\nA class can have **multiple constructors** with different parameter lists; this is constructor **overloading**:\n\n```java\nclass Rectangle {\n    final int w, h;\n    Rectangle(int w, int h) { this.w = w; this.h = h; }\n    Rectangle(int side)     { this.w = side; this.h = side; }  // a square\n}\n```\n\n> [!tip] There are two ways to initialize a field: at the declaration (`int count = 0;`) or in a constructor. Use the declaration for a fixed initial value shared by every constructor; use a constructor for values that depend on parameters."
+      }
+    },
+    {
+      "heading": { "tr": "this(...) ile Yapıcı Zincirleme", "en": "Constructor Chaining with this(...)" },
+      "body": {
+        "tr": "Aşırı yüklenmiş yapıcılarda kodu tekrarlamamak için, bir yapıcı `this(...)` ile **aynı sınıftaki başka bir yapıcıyı** çağırabilir. Bu, başlatma mantığını tek bir yapıcıda toplamanı sağlar:\n\n```java\nclass Server {\n    final String host;\n    final int port;\n\n    Server(String host, int port) {   // \"esas\" yapıcı\n        this.host = host;\n        this.port = port;\n    }\n\n    Server(String host) {\n        this(host, 8080);   // diğer yapıcıyı çağır, varsayılan port\n    }\n\n    Server() {\n        this(\"localhost\");  // zincir: () -> (host) -> (host, port)\n    }\n}\n```\n\nİki katı kural vardır:\n\n- `this(...)` çağrısı, yapıcının **ilk ifadesi** olmak zorundadır.\n- Bir yapıcıda en fazla **bir** `this(...)` çağrısı olabilir (ve `this(...)` ile `super(...)` aynı yapıcıda birlikte kullanılamaz).\n\n> [!note] `this(...)` yapıcı çağrısıdır; `this.field` ise geçerli nesnenin alanına erişimdir. Aynı anahtar kelime, farklı iki kullanım.\n\n> [!warn] Bir yapıcı içinde **overridable** (geçersiz kılınabilir) bir örnek metodunu çağırmaktan kaçın: alt sınıf yapıcısı çalışmadan önce üst sınıf yapıcısı o metodu çağırırsa, alt sınıfın alanları henüz başlatılmamış olur ve beklenmedik sonuçlar doğar.",
+        "en": "To avoid duplicating code across overloaded constructors, one constructor can call **another constructor in the same class** via `this(...)`. This lets you concentrate the initialization logic in a single constructor:\n\n```java\nclass Server {\n    final String host;\n    final int port;\n\n    Server(String host, int port) {   // the \"primary\" constructor\n        this.host = host;\n        this.port = port;\n    }\n\n    Server(String host) {\n        this(host, 8080);   // call the other constructor with a default port\n    }\n\n    Server() {\n        this(\"localhost\");  // chain: () -> (host) -> (host, port)\n    }\n}\n```\n\nThere are two strict rules:\n\n- A `this(...)` call must be the **first statement** in the constructor.\n- A constructor may have at most **one** `this(...)` call (and `this(...)` and `super(...)` cannot appear together in the same constructor).\n\n> [!note] `this(...)` is a constructor call; `this.field` accesses a field of the current object. The same keyword, two different uses.\n\n> [!warn] Avoid calling an **overridable** instance method from a constructor: if a superclass constructor calls it before the subclass constructor has run, the subclass's fields are not yet initialized and you get surprising results."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l33-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki Point sınıfı için doğru olan ifade hangisidir?", "en": "Which statement is true about the Point class below?" },
+      "code": "public class Point {\n    int x, y;\n    public void Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Point(int, int) geçerli bir yapıcıdır", "en": "Point(int, int) is a valid constructor" } },
+        { "id": "b", "text": { "tr": "void anahtar kelimesi yüzünden bu bir yapıcı değil, sıradan bir metottur", "en": "Because of the void keyword this is not a constructor but an ordinary method" } },
+        { "id": "c", "text": { "tr": "Kod derlenmez", "en": "The code does not compile" } },
+        { "id": "d", "text": { "tr": "Sınıfın hiçbir yapıcısı yoktur, dolayısıyla new Point() bile çalışmaz", "en": "The class has no constructor, so even new Point() will not work" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Dönüş tipi (void) eklendiği anda bu artık yapıcı değil, sınıfla aynı ada sahip bir metottur. Sınıf hiç yapıcı tanımlamadığı için derleyici parametresiz varsayılan yapıcıyı ekler; yani new Point() çalışır ama new Point(3,4) çalışmaz.", "en": "Once a return type (void) is present this is no longer a constructor, just a method that shares the class name. Since the class declares no real constructor, the compiler adds the no-arg default constructor; so new Point() works but new Point(3,4) does not." }
+    },
+    {
+      "id": "l33-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Server {\n        String host;\n        int port;\n        Server(String host, int port) {\n            this.host = host;\n            this.port = port;\n        }\n        Server(String host) {\n            this(host, 8080);\n        }\n        Server() {\n            this(\"localhost\");\n        }\n    }\n    public static void main(String[] args) {\n        Server s = new Server();\n        System.out.println(s.host + \":\" + s.port);\n    }\n}",
+      "expected": "localhost:8080",
+      "explanation": { "tr": "new Server() önce Server() yapıcısını çağırır, o this(\"localhost\")'u, o da this(\"localhost\", 8080)'i çağırır. Sonuçta host=\"localhost\", port=8080 olur.", "en": "new Server() calls the Server() constructor, which calls this(\"localhost\"), which calls this(\"localhost\", 8080). The end result is host=\"localhost\", port=8080." }
+    },
+    {
+      "id": "l33-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Account yapıcısı balance alanını başlatmıyor; her zaman 0 kalıyor. Doğru düzeltmeyi seç.", "en": "The Account constructor never initializes the balance field; it always stays 0. Pick the correct fix." },
+      "code": "class Account {\n    private int balance;\n    public Account(int balance) {\n        balance = balance;   // bug: alana atamıyor\n    }\n    public int getBalance() { return balance; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "this.balance = balance;", "en": "this.balance = balance;" } },
+        { "id": "b", "text": { "tr": "balance = this.balance;", "en": "balance = this.balance;" } },
+        { "id": "c", "text": { "tr": "int balance = balance;", "en": "int balance = balance;" } },
+        { "id": "d", "text": { "tr": "return balance;", "en": "return balance;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Parametre adı alanı gölgeler (shadowing). balance = balance ifadesi parametreyi kendine atar ve alan değişmez. this.balance ile alanı açıkça hedeflemek gerekir.", "en": "The parameter name shadows the field. balance = balance assigns the parameter to itself and the field is untouched. You must explicitly target the field with this.balance." }
+    },
+    {
+      "id": "l33-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Color(int) yapıcısı, üç-argümanlı yapıcıyı çağırarak gri tonu üretsin. Boşlukları doldur.", "en": "Make the Color(int) constructor produce a gray shade by calling the three-arg constructor. Fill in the blanks." },
+      "code": "class Color {\n    final int r, g, b;\n    Color(int r, int g, int b) {\n        {{0}}.r = r;\n        this.g = g;\n        this.b = b;\n    }\n    Color(int gray) {\n        {{1}}(gray, gray, gray);\n    }\n}",
+      "blanks": [
+        { "accepted": ["this"], "width": 6 },
+        { "accepted": ["this"], "width": 6 }
+      ],
+      "hint": { "tr": "Birincisi alana erişim (this.r), ikincisi başka bir yapıcıyı çağırır (this(...)).", "en": "The first accesses a field (this.r), the second calls another constructor (this(...))." },
+      "explanation": { "tr": "this.r alana erişimdir; this(gray, gray, gray) ise aynı sınıftaki üç-argümanlı yapıcıyı çağırır ve kod tekrarını önler.", "en": "this.r accesses the field; this(gray, gray, gray) calls the three-arg constructor in the same class, avoiding code duplication." }
+    },
+    {
+      "id": "l33-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "this(...) ile zincirleme yapan geçerli bir Box yapıcısını doğru sıraya koy.", "en": "Order the lines into a valid Box constructor that chains with this(...)." },
+      "lines": [
+        { "id": "a", "text": "Box(int w, int h) {" },
+        { "id": "b", "text": "    this(w, h, 1);" },
+        { "id": "c", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c"],
+      "explanation": { "tr": "this(...) çağrısı yapıcının ilk ifadesi olmalıdır; bu yüzden imzadan hemen sonra gelir, ardından kapanış parantezi.", "en": "A this(...) call must be the first statement of the constructor, so it comes right after the signature, then the closing brace." }
+    },
+    {
+      "id": "l33-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Temperature sınıfını tamamla: Celsius alan iki-argümanlı bir yapıcı ve dönüştürülmüş Fahrenheit değerini döndüren toFahrenheit() metodu yaz. Formül: F = C * 9 / 5 + 32. İpucu: ham yapıcıyı esas alıp diğerini this(...) ile yazma alıştırması yap.", "en": "Complete the Temperature class: write a constructor taking Celsius and a toFahrenheit() method returning the converted value. Formula: F = C * 9 / 5 + 32." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    private final double celsius;\n\n    public Solution(double celsius) {\n        // TODO: alanı başlat\n    }\n\n    public double toFahrenheit() {\n        // TODO: Celsius -> Fahrenheit dönüştür\n        return 0.0;\n    }\n}\n",
+      "solution": "public class Solution {\n    private final double celsius;\n\n    public Solution(double celsius) {\n        this.celsius = celsius;\n    }\n\n    public double toFahrenheit() {\n        return celsius * 9 / 5 + 32;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void zeroCelsius() {\n        assertEquals(32.0, new Solution(0).toFahrenheit(), 1e-9);\n    }\n    @Test\n    void hundredCelsius() {\n        assertEquals(212.0, new Solution(100).toFahrenheit(), 1e-9);\n    }\n    @Test\n    void thirtySeven() {\n        assertEquals(98.6, new Solution(37).toFahrenheit(), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "Yapıcıda this.celsius = celsius; yaz. toFahrenheit içinde formülü uygula; double olduğu için 9/5 tamsayı bölmesi sorun olmaz ama önce 9 ile çarp.", "en": "In the constructor write this.celsius = celsius; In toFahrenheit apply the formula; since celsius is double, multiply by 9 first to avoid integer division issues." },
+      "explanation": { "tr": "Yapıcı final alanı tam bir kez başlatır. toFahrenheit alanı okuyup F = C * 9 / 5 + 32 formülünü uygular; celsius double olduğundan tüm işlem kayan noktada yapılır.", "en": "The constructor initializes the final field exactly once. toFahrenheit reads the field and applies F = C * 9 / 5 + 32; since celsius is double the whole expression is computed in floating point." }
+    }
+  ]
+}

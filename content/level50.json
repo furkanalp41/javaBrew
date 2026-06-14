@@ -1,0 +1,113 @@
+{
+  "id": 50,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "equals'ı geçersiz kılan her sınıfın neden hashCode'u da geçersiz kılması gerektiğini açıklayabilmek", "en": "Explain why every class that overrides equals must also override hashCode" },
+    { "tr": "hashCode sözleşmesinin üç maddesini ve ihlal edildiğinde HashMap/HashSet'te ne bozulduğunu anlamak", "en": "Understand the three clauses of the hashCode contract and what breaks in HashMap/HashSet when it is violated" },
+    { "tr": "Objects.hash ile veya elle iyi bir hashCode yazabilmek", "en": "Write a good hashCode by hand or with Objects.hash" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sözleşme: equals ve hashCode Bir Aradadır", "en": "The Contract: equals and hashCode Travel Together" },
+      "body": {
+        "tr": "Bir önceki seviyede `equals`'ı doğru geçersiz kılmayı öğrendin. Ama `equals`'ı geçersiz kılan **her** sınıf, `hashCode`'u da geçersiz kılmak **zorundadır**. Aksi halde sınıfın, hash'e dayalı koleksiyonlarda (`HashMap`, `HashSet`, `HashTable`) bozulur.\n\n`Object.hashCode`'un **sözleşmesi** üç maddedir:\n\n1. **Tutarlılık:** `equals`'ta kullanılan bilgi değişmediği sürece, aynı nesnede `hashCode` her çağrıldığında **aynı** int değerini döndürmelidir.\n2. **equals eşitse hashCode da eşit:** İki nesne `equals`'a göre eşitse (`a.equals(b)` → `true`), `a.hashCode()` ile `b.hashCode()` **aynı** değeri üretmek zorundadır.\n3. **equals eşit değilse hashCode farklı olmak zorunda DEĞİL:** İki nesne eşit değilse hash kodlarının farklı olması gerekmez — ama farklı olmaları hash tablolarının performansını artırır.\n\n```java\npublic final class Point {\n    private final int x, y;\n    public Point(int x, int y) { this.x = x; this.y = y; }\n\n    @Override public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof Point p)) return false;\n        return x == p.x && y == p.y;\n    }\n    // hashCode YOK -> 2. madde ihlal! Aynı (x,y) farklı hash alabilir.\n}\n```\n\n> [!warn] Kritik madde **2. maddedir**: `equals`'ı geçersiz kılıp `hashCode`'u kılmazsan, eşit iki nesne neredeyse kesinlikle farklı hash kodları alır (varsayılan `Object.hashCode` nesnenin kimliğine dayanır). Bu da hash koleksiyonlarını sessizce bozar.\n\n> [!ej 11] **equals'ı geçersiz kıldığın her sınıfta hashCode'u da geçersiz kıl.** Yapmazsan, sınıfın `hashCode`'un genel sözleşmesini ihlal eder ve `HashMap` ile `HashSet` gibi koleksiyonlarda düzgün çalışmaz.",
+        "en": "In the previous level you learned to override `equals` correctly. But **every** class that overrides `equals` **must** also override `hashCode`. Otherwise your class breaks in hash-based collections (`HashMap`, `HashSet`, `HashTable`).\n\nThe **contract** of `Object.hashCode` has three clauses:\n\n1. **Consistency:** As long as the information used in `equals` is unchanged, `hashCode` must return the **same** int every time it is called on the same object.\n2. **Equal objects, equal hash codes:** If two objects are equal according to `equals` (`a.equals(b)` → `true`), then `a.hashCode()` and `b.hashCode()` must produce the **same** value.\n3. **Unequal objects need NOT differ:** If two objects are unequal, their hash codes need not differ — but distinct hash codes improve the performance of hash tables.\n\n```java\npublic final class Point {\n    private final int x, y;\n    public Point(int x, int y) { this.x = x; this.y = y; }\n\n    @Override public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof Point p)) return false;\n        return x == p.x && y == p.y;\n    }\n    // NO hashCode -> clause 2 violated! Equal (x,y) may get different hashes.\n}\n```\n\n> [!warn] The crucial clause is **clause 2**: if you override `equals` but not `hashCode`, two equal objects will almost certainly get different hash codes (the default `Object.hashCode` is based on object identity). That silently breaks hash collections.\n\n> [!ej 11] **Always override hashCode when you override equals.** If you do not, your class violates the general contract for `hashCode`, which prevents it from functioning properly in collections such as `HashMap` and `HashSet`."
+      }
+    },
+    {
+      "heading": { "tr": "İhlal Edince Ne Bozulur?", "en": "What Breaks When You Violate It?" },
+      "body": {
+        "tr": "Neden iki maddenin ihlali bu kadar ciddi? Çünkü `HashMap` ve `HashSet` bir nesneyi iki adımda bulur:\n\n1. Önce `hashCode()` ile nesnenin hangi **bucket**'a (kova) düştüğünü hesaplar.\n2. Sonra o bucket içinde `equals()` ile karşılaştırarak gerçek elemanı bulur.\n\nHash kodları farklıysa, JVM iki nesneyi **farklı bucket'larda** arar ve `equals` karşılaştırması hiç yapılmaz — nesne \"kayıp\" görünür.\n\n```java\nMap<Point, String> map = new HashMap<>();\nmap.put(new Point(1, 2), \"origin\");\n\n// equals var ama hashCode YOK:\nString v = map.get(new Point(1, 2));\nSystem.out.println(v);   // null!  -> aynı nokta ama farklı bucket\n```\n\nBuradaki `new Point(1, 2)` mantıksal olarak eşittir ama varsayılan `hashCode` her örneğe farklı bir değer verdiğinden, `get` muhtemelen yanlış bucket'a bakar ve `null` döner. `hashCode` eklenince `get` `\"origin\"` döndürür.\n\nAynı sorun `HashSet`'te de görülür: aynı nokta sete \"iki kez\" eklenebilir çünkü set ikinci eklemeyi farklı bir bucket'ta arar ve var olduğunu fark edemez.\n\n> [!tip] Pratikte: bir nesneyi `HashMap` anahtarı ya da `HashSet` elemanı yapacaksan, `equals` ve `hashCode` ikisi birden tanımlı olmalı. `record`'lar bunu otomatik üretir — bu yüzden değer tipleri için harika bir seçimdir.\n\n> [!note] **Sabit (constant) bir hashCode yazmak yasal AMA felakettir.** `return 42;` sözleşmenin 1. ve 2. maddesini sağlar (her zaman aynı, eşitler eşit) ama TÜM nesneler tek bucket'a düşer; HashMap bir bağlı listeye dönüşür ve aramalar O(n) olur.",
+        "en": "Why are violations of these clauses so serious? Because `HashMap` and `HashSet` find an object in two steps:\n\n1. First, `hashCode()` decides which **bucket** the object falls into.\n2. Then, inside that bucket, `equals()` compares to find the actual element.\n\nIf the hash codes differ, the JVM looks for the two objects in **different buckets** and the `equals` comparison is never even run — the object appears \"lost\".\n\n```java\nMap<Point, String> map = new HashMap<>();\nmap.put(new Point(1, 2), \"origin\");\n\n// equals exists but NO hashCode:\nString v = map.get(new Point(1, 2));\nSystem.out.println(v);   // null!  -> same point, different bucket\n```\n\nThe `new Point(1, 2)` here is logically equal, but since the default `hashCode` gives every instance a different value, `get` likely probes the wrong bucket and returns `null`. Add a `hashCode` and `get` returns `\"origin\"`.\n\nThe same bug appears in `HashSet`: the same point can be added \"twice\" because the set looks for the second insert in a different bucket and never notices it already exists.\n\n> [!tip] In practice: if an object will be a `HashMap` key or a `HashSet` element, both `equals` and `hashCode` must be defined. `record`s generate both automatically — which is why they are a great choice for value types.\n\n> [!note] **Writing a constant hashCode is legal BUT disastrous.** `return 42;` satisfies clauses 1 and 2 (always the same, equals are equal) but ALL objects land in one bucket; the HashMap degenerates into a linked list and lookups become O(n)."
+      }
+    },
+    {
+      "heading": { "tr": "İyi Bir hashCode Nasıl Yazılır?", "en": "How to Write a Good hashCode" },
+      "body": {
+        "tr": "İyi bir `hashCode`, eşit olmayan nesneleri olabildiğince farklı int değerlerine **dağıtır**. *Effective Java*'daki klasik tarif şöyledir:\n\n1. `int result = ` ilk anlamlı alanın hash kodu olsun.\n2. Kalan her anlamlı alan `f` için: `result = 31 * result + c;` (burada `c`, o alanın hash kodu).\n3. `result`'ı döndür.\n\nHer alan tipi için `c` şöyle hesaplanır:\n\n| Alan tipi | c değeri |\n|---|---|\n| `int`, `short`, `byte`, `char` | alanın kendisi (int'e yükseltilir) |\n| `long` | `Long.hashCode(f)` |\n| `double` | `Double.hashCode(f)` |\n| `boolean` | `Boolean.hashCode(f)` |\n| nesne referansı | `f == null ? 0 : f.hashCode()` |\n\n```java\n@Override public int hashCode() {\n    int result = Integer.hashCode(x);\n    result = 31 * result + Integer.hashCode(y);\n    return result;\n}\n```\n\n`31` neden? Tek bir asal sayıdır; çarpma kaymayla yapılabilir (`31 * i == (i << 5) - i`) ve alan sırasına duyarlılık katar, yani `(1, 2)` ile `(2, 1)` farklı hash alır.\n\nKısa yol: `Objects.hash(...)` tek satırda aynı işi yapar (varargs nedeniyle dizi ve autoboxing maliyeti vardır, performans kritikse elle yaz):\n\n```java\n@Override public int hashCode() {\n    return Objects.hash(x, y);\n}\n```\n\n> [!warn] `equals`'ta KULLANMADIĞIN bir alanı `hashCode`'a EKLEME. Eklersen, eşit iki nesne farklı hash alabilir ve 2. madde ihlal edilir. İkisi tam olarak **aynı alanları** kullanmalıdır.\n\n> [!tip] En iyisi: değer tipini bir `record` yap. Derleyici `equals`, `hashCode` ve `toString`'i tüm bileşenlerden otomatik, sözleşmeye uygun üretir.",
+        "en": "A good `hashCode` **spreads** unequal objects across int values as widely as possible. The classic recipe from *Effective Java* is:\n\n1. Let `int result =` the hash code of the first significant field.\n2. For each remaining significant field `f`: `result = 31 * result + c;` (where `c` is that field's hash).\n3. Return `result`.\n\nFor each field type, `c` is computed as:\n\n| Field type | c value |\n|---|---|\n| `int`, `short`, `byte`, `char` | the field itself (promoted to int) |\n| `long` | `Long.hashCode(f)` |\n| `double` | `Double.hashCode(f)` |\n| `boolean` | `Boolean.hashCode(f)` |\n| object reference | `f == null ? 0 : f.hashCode()` |\n\n```java\n@Override public int hashCode() {\n    int result = Integer.hashCode(x);\n    result = 31 * result + Integer.hashCode(y);\n    return result;\n}\n```\n\nWhy `31`? It is an odd prime; the multiply can be done with a shift (`31 * i == (i << 5) - i`) and it makes the hash sensitive to field order, so `(1, 2)` and `(2, 1)` get different hashes.\n\nShortcut: `Objects.hash(...)` does the same in one line (it has the cost of an array and autoboxing due to varargs, so hand-write it if performance is critical):\n\n```java\n@Override public int hashCode() {\n    return Objects.hash(x, y);\n}\n```\n\n> [!warn] Do NOT include a field in `hashCode` that you do NOT use in `equals`. If you do, two equal objects can get different hashes and clause 2 is violated. Both must use exactly the **same fields**.\n\n> [!tip] Best of all: make the value type a `record`. The compiler generates `equals`, `hashCode`, and `toString` from all components automatically and contract-correctly."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l50-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "hashCode sözleşmesine göre AŞAĞIDAKİLERDEN hangisi DOĞRUDUR?", "en": "According to the hashCode contract, which of the following is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "equals'a göre eşit iki nesne aynı hashCode değerini döndürmek zorundadır", "en": "Two objects equal by equals must return the same hashCode" } },
+        { "id": "b", "text": { "tr": "equals'a göre eşit olmayan iki nesne farklı hashCode döndürmek zorundadır", "en": "Two objects unequal by equals must return different hashCodes" } },
+        { "id": "c", "text": { "tr": "Aynı hashCode'a sahip iki nesne equals'a göre eşit olmak zorundadır", "en": "Two objects with the same hashCode must be equal by equals" } },
+        { "id": "d", "text": { "tr": "hashCode her çağrıldığında farklı bir değer döndürebilir", "en": "hashCode may return a different value on each call" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sözleşmenin 2. maddesi: eşit nesneler aynı hash kodunu vermek zorundadır. Eşit olmayan nesnelerin farklı hash alması ZORUNLU değildir (b yanlış); aynı hash çakışma (collision) olabilir, eşitlik gerektirmez (c yanlış); tutarlılık maddesi hashCode'un değişmeden kalmasını ister (d yanlış).", "en": "Clause 2: equal objects must produce the same hash code. Unequal objects need NOT differ (b is wrong); equal hashes can be a collision, not equality (c is wrong); the consistency clause requires hashCode to stay stable (d is wrong)." }
+    },
+    {
+      "id": "l50-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıf equals'ı geçersiz kılıp hashCode'u kılmıyor. Bu nesneler HashSet'e konunca en olası sonuç nedir?", "en": "A class overrides equals but not hashCode. When these objects go into a HashSet, what is the most likely result?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Derleme hatası alınır", "en": "A compile error is raised" } },
+        { "id": "b", "text": { "tr": "Mantıksal olarak eşit nesneler farklı bucket'lara düşüp set'te yinelenebilir", "en": "Logically equal objects land in different buckets and can be duplicated in the set" } },
+        { "id": "c", "text": { "tr": "HashSet sessizce TreeSet'e dönüşür", "en": "The HashSet silently becomes a TreeSet" } },
+        { "id": "d", "text": { "tr": "Set her zaman boş kalır", "en": "The set always stays empty" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Varsayılan hashCode kimliğe dayalı olduğundan, eşit iki nesne farklı hash kodu alır ve farklı bucket'lara düşer. Set ikinci elemanı yanlış bucket'ta arar, var olduğunu fark etmez ve yineleme oluşur. Bu bir derleme hatası değildir; çalışma anında sessizce bozulur.", "en": "Since the default hashCode is identity-based, two equal objects get different hash codes and fall into different buckets. The set probes the wrong bucket for the second element, never sees the duplicate, and a duplicate is stored. This is not a compile error; it breaks silently at runtime." }
+    },
+    {
+      "id": "l50-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.HashSet;\nimport java.util.Set;\n\npublic class Main {\n    static final class Point {\n        final int x, y;\n        Point(int x, int y) { this.x = x; this.y = y; }\n        @Override public boolean equals(Object o) {\n            if (this == o) return true;\n            if (!(o instanceof Point)) return false;\n            Point p = (Point) o;\n            return x == p.x && y == p.y;\n        }\n        // intentionally NO hashCode override\n    }\n\n    public static void main(String[] args) {\n        Set<Point> set = new HashSet<>();\n        set.add(new Point(1, 2));\n        set.add(new Point(1, 2));\n        System.out.println(set.size());\n        System.out.println(set.contains(new Point(1, 2)));\n    }\n}\n",
+      "expected": "2\nfalse",
+      "hint": { "tr": "equals var ama hashCode yok. Varsayılan hashCode her örneğe farklı değer verir, bu yüzden her Point ayrı bir bucket'a düşer.", "en": "equals exists but hashCode does not. The default hashCode gives each instance a different value, so each Point lands in its own bucket." },
+      "explanation": { "tr": "hashCode geçersiz kılınmadığı için her new Point(1,2) farklı (kimliğe dayalı) bir hash alır. İki ekleme farklı bucket'lara gider, set yinelemeyi fark etmez ve size 2 olur. contains da yeni bir Point'in hash'iyle bakar, hiçbir bucket'ta eşleşme bulamaz ve false döner.", "en": "Because hashCode is not overridden, each new Point(1,2) gets a different (identity-based) hash. The two inserts go to different buckets, the set does not detect the duplicate, so size is 2. contains also probes with the new Point's hash, finds no match in any bucket, and returns false." }
+    },
+    {
+      "id": "l50-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki hashCode 2. maddeyi ihlal ediyor: equals (x, y)'yi kullanırken hashCode değişken (mutable) sayaç alanını da katıyor. Sözleşmeye uygun en doğru düzeltme hangisi?", "en": "The hashCode below violates clause 2: equals uses (x, y) but hashCode also mixes in a mutable counter field. Which fix is contract-correct?" },
+      "code": "public final class Cell {\n    private final int x, y;\n    private int accessCount;   // equals'ta KULLANILMIYOR\n\n    public Cell(int x, int y) { this.x = x; this.y = y; }\n\n    @Override public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof Cell c)) return false;\n        return x == c.x && y == c.y;\n    }\n\n    @Override public int hashCode() {\n        return java.util.Objects.hash(x, y, accessCount);   // <-- sorun\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return java.util.Objects.hash(x, y);", "en": "return java.util.Objects.hash(x, y);" } },
+        { "id": "b", "text": { "tr": "return java.util.Objects.hash(accessCount);", "en": "return java.util.Objects.hash(accessCount);" } },
+        { "id": "c", "text": { "tr": "return 0;", "en": "return 0;" } },
+        { "id": "d", "text": { "tr": "return System.identityHashCode(this);", "en": "return System.identityHashCode(this);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "hashCode, equals ile TAM OLARAK aynı alanları kullanmalıdır: yani sadece x ve y. accessCount değişebildiği için onu katmak eşit nesnelerin farklı hash almasına yol açar (2. madde ihlali). b yanlış alanları kullanır; c sözleşmeyi sağlar ama her şeyi tek bucket'a yığar (felaket performans); d kimliğe dayalıdır ve eşit nesnelere farklı hash verir.", "en": "hashCode must use EXACTLY the same fields as equals: only x and y. Because accessCount can change, including it makes equal objects get different hashes (clause 2 violation). b uses the wrong field; c satisfies the contract but piles everything into one bucket (disastrous performance); d is identity-based and gives equal objects different hashes." }
+    },
+    {
+      "id": "l50-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java tarifiyle elle yazılan hashCode'u tamamla (31 ile çarp, alanları birikti).", "en": "Complete the hand-written hashCode using the Effective Java recipe (multiply by 31, accumulate fields)." },
+      "code": "@Override public int hashCode() {\n    int result = Integer.hashCode(x);\n    result = {{0}} * result + Integer.hashCode(y);\n    return {{1}};\n}",
+      "blanks": [
+        { "accepted": ["31"], "width": 4 },
+        { "accepted": ["result"], "width": 8 }
+      ],
+      "hint": { "tr": "Çarpan tek bir asal sayıdır ve genellikle 31 seçilir. Sonunda biriktirilen değişkeni döndürürsün.", "en": "The multiplier is an odd prime, conventionally 31. At the end you return the accumulated variable." },
+      "explanation": { "tr": "Her alan için result = 31 * result + alanHash; kuralı uygulanır. 31 tek asaldır ve alan sırasına duyarlılık katar. Son adımda biriktirilen result döndürülür.", "en": "For each field you apply result = 31 * result + fieldHash. 31 is an odd prime and adds sensitivity to field order. The final step returns the accumulated result." }
+    },
+    {
+      "id": "l50-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "User sınıfının equals'ı id ve name alanlarını kullanıyor. Sözleşmeye uygun bir hashCode yaz: TAM OLARAK aynı iki alanı kullan (Objects.hash ile veya elle). Eşit iki User aynı hash kodunu döndürmeli.", "en": "User's equals uses the id and name fields. Write a contract-correct hashCode using EXACTLY those two fields (via Objects.hash or by hand). Two equal Users must return the same hash code." },
+      "entryClass": "User",
+      "starter": "import java.util.Objects;\n\npublic final class User {\n    private final long id;\n    private final String name;\n\n    public User(long id, String name) {\n        this.id = id;\n        this.name = name;\n    }\n\n    @Override public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof User u)) return false;\n        return id == u.id && Objects.equals(name, u.name);\n    }\n\n    @Override public int hashCode() {\n        // TODO: id ve name'den sözleşmeye uygun bir hash üret\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.Objects;\n\npublic final class User {\n    private final long id;\n    private final String name;\n\n    public User(long id, String name) {\n        this.id = id;\n        this.name = name;\n    }\n\n    @Override public boolean equals(Object o) {\n        if (this == o) return true;\n        if (!(o instanceof User u)) return false;\n        return id == u.id && Objects.equals(name, u.name);\n    }\n\n    @Override public int hashCode() {\n        return Objects.hash(id, name);\n    }\n}\n",
+      "testClass": "UserTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass UserTest {\n    @Test\n    void equalObjectsHaveEqualHashCodes() {\n        User a = new User(7L, \"ada\");\n        User b = new User(7L, \"ada\");\n        assertEquals(a, b);\n        assertEquals(a.hashCode(), b.hashCode());\n    }\n\n    @Test\n    void hashCodeIsConsistent() {\n        User a = new User(42L, \"linus\");\n        assertEquals(a.hashCode(), a.hashCode());\n    }\n\n    @Test\n    void usesBothFields() {\n        User base = new User(1L, \"x\");\n        User diffName = new User(1L, \"y\");\n        User diffId = new User(2L, \"x\");\n        assertNotEquals(base.hashCode(), diffName.hashCode());\n        assertNotEquals(base.hashCode(), diffId.hashCode());\n    }\n}\n",
+      "hint": { "tr": "En kolayı: return Objects.hash(id, name); — equals'ta kullandığın iki alanı ver, fazlasını değil.", "en": "Easiest: return Objects.hash(id, name); — pass the two fields you used in equals, no more." },
+      "explanation": { "tr": "Objects.hash(id, name), id ve name'in hash kodlarını 31 çarpanlı tarifle birleştirir. equals ile aynı alanları kullandığından eşit User'lar aynı hash'i alır (2. madde) ve aynı nesnede tutarlı kalır (1. madde). Farklı alanlar farklı hash üretir, bu da hash koleksiyonlarında iyi dağılım sağlar.", "en": "Objects.hash(id, name) combines the hash codes of id and name with the 31-multiplier recipe. Because it uses the same fields as equals, equal Users get the same hash (clause 2) and stay consistent on the same object (clause 1). Different fields yield different hashes, giving good distribution in hash collections." }
+    }
+  ]
+}

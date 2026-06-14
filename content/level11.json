@@ -1,0 +1,113 @@
+{
+  "id": 11,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Sık kullanılan String metotlarını (length, substring, indexOf, replace, split, strip) doğru kullanmak", "en": "Use common String methods (length, substring, indexOf, replace, split, strip) correctly" },
+    { "tr": "0 tabanlı indeksleme ve substring'in [başlangıç, bitiş) aralığını kavramak", "en": "Grasp zero-based indexing and substring's [start, end) range" },
+    { "tr": "formatted / String.format ve metin blokları ile metin biçimlendirmek", "en": "Format text with formatted / String.format and text blocks" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "String'leri Sorgulamak", "en": "Querying Strings" },
+      "body": {
+        "tr": "Bir `String`, içine bilgi soracağın zengin bir API sunar. En çok kullandıkların:\n\n```java\nString s = \"JavaBrew\";\ns.length();            // 8  — karakter sayısı\ns.charAt(0);           // 'J' — 0 tabanlı indeks\ns.indexOf(\"Brew\");     // 4  — alt dizenin başladığı yer (yoksa -1)\ns.contains(\"ava\");     // true\ns.startsWith(\"Java\");  // true\ns.endsWith(\"Brew\");    // true\ns.isEmpty();           // false  — length() == 0 mı?\ns.isBlank();           // false  — sadece boşluk mu? (Java 11+)\n```\n\nİndeksleme **0 tabanlıdır**: ilk karakter `0`, son karakter ise `length() - 1`'dir. Geçersiz bir indeks `StringIndexOutOfBoundsException` fırlatır.\n\n> [!tip] `indexOf` aranan parçayı bulamazsa `-1` döner; bunu \"bulundu mu?\" kontrolü için kullanabilirsin: `if (s.indexOf(\"x\") >= 0) ...`\n\n> [!warn] `==` iki String'in **aynı nesne** olup olmadığını sorar, içeriği değil. İçerik karşılaştırması için her zaman `equals` (veya büyük/küçük harf duyarsız için `equalsIgnoreCase`) kullan.",
+        "en": "A `String` exposes a rich API for asking questions about its contents. The ones you will reach for most:\n\n```java\nString s = \"JavaBrew\";\ns.length();            // 8  — number of characters\ns.charAt(0);           // 'J' — zero-based index\ns.indexOf(\"Brew\");     // 4  — where the substring starts (-1 if absent)\ns.contains(\"ava\");     // true\ns.startsWith(\"Java\");  // true\ns.endsWith(\"Brew\");    // true\ns.isEmpty();           // false  — is length() == 0?\ns.isBlank();           // false  — only whitespace? (Java 11+)\n```\n\nIndexing is **zero-based**: the first character is `0` and the last is `length() - 1`. An invalid index throws `StringIndexOutOfBoundsException`.\n\n> [!tip] `indexOf` returns `-1` when the part is not found, so you can use it as a \"was it found?\" check: `if (s.indexOf(\"x\") >= 0) ...`\n\n> [!warn] `==` asks whether two Strings are the **same object**, not whether they hold the same text. For content comparison always use `equals` (or `equalsIgnoreCase` for case-insensitive matching)."
+      }
+    },
+    {
+      "heading": { "tr": "String'leri Dönüştürmek", "en": "Transforming Strings" },
+      "body": {
+        "tr": "String **değişmezdir** (immutable): bu metotların hiçbiri orijinali değiştirmez, hepsi **yeni** bir String döndürür. Dönüş değerini yakalamayı unutma!\n\n```java\nString s = \"  Hello World  \";\ns.substring(2);          // \"Hello World  \"  — 2'den sona\ns.substring(2, 7);       // \"Hello\"          — [2, 7) yarı açık aralık\ns.toUpperCase();         // \"  HELLO WORLD  \"\ns.toLowerCase();         // \"  hello world  \"\ns.replace(\"World\", \"Java\"); // \"  Hello Java  \"\ns.strip();               // \"Hello World\"    — Unicode-farkında kırpma (Java 11+)\ns.repeat(2);             // \"  Hello World    Hello World  \" (Java 11+)\n```\n\nSubstring aralığı **yarı açıktır**: `substring(start, end)`, `start` dahil, `end` hariç karakterleri alır. Uzunluğu basitçe `end - start`'tır.\n\nBir String'i parçalara ayırmak ve birleştirmek için:\n\n```java\nString csv = \"a,b,c\";\nString[] parts = csv.split(\",\");      // [\"a\", \"b\", \"c\"]\nString joined = String.join(\"-\", parts); // \"a-b-c\"\n```\n\n> [!note] `strip()` modern, Unicode-farkında bir kırpmadır ve eski `trim()`'in yerine önerilir; `trim()` yalnızca `' '` ve altındaki ASCII kontrol karakterlerini kaldırır.\n\n> [!tip] `split` bir **regex** alır. `\".\"`, `\"|\"`, `\"+\"` gibi karakterler özeldir; sabit nokta için `split(\"\\\\.\")` yazman gerekir.",
+        "en": "Strings are **immutable**: none of these methods change the original — each returns a **new** String. Don't forget to capture the return value!\n\n```java\nString s = \"  Hello World  \";\ns.substring(2);          // \"Hello World  \"  — from 2 to the end\ns.substring(2, 7);       // \"Hello\"          — [2, 7) half-open range\ns.toUpperCase();         // \"  HELLO WORLD  \"\ns.toLowerCase();         // \"  hello world  \"\ns.replace(\"World\", \"Java\"); // \"  Hello Java  \"\ns.strip();               // \"Hello World\"    — Unicode-aware trim (Java 11+)\ns.repeat(2);             // \"  Hello World    Hello World  \" (Java 11+)\n```\n\nThe substring range is **half-open**: `substring(start, end)` takes characters from `start` (inclusive) to `end` (exclusive). Its length is simply `end - start`.\n\nTo break a String apart and put it back together:\n\n```java\nString csv = \"a,b,c\";\nString[] parts = csv.split(\",\");      // [\"a\", \"b\", \"c\"]\nString joined = String.join(\"-\", parts); // \"a-b-c\"\n```\n\n> [!note] `strip()` is a modern, Unicode-aware trim recommended over the older `trim()`, which only removes `' '` and ASCII control characters below it.\n\n> [!tip] `split` takes a **regex**. Characters like `\".\"`, `\"|\"`, `\"+\"` are special; to split on a literal dot you must write `split(\"\\\\.\")`."
+      }
+    },
+    {
+      "heading": { "tr": "Metni Biçimlendirmek", "en": "Formatting Text" },
+      "body": {
+        "tr": "Değerleri bir kalıba yerleştirmek için `String.format` veya örnek metodu `formatted` kullanılır. Biçim belirteçleri `%` ile başlar:\n\n| Belirteç | Anlamı | Örnek |\n|---|---|---|\n| `%s` | String (veya `toString`) | `\"Ada\"` |\n| `%d` | tamsayı (decimal) | `42` |\n| `%f` | kayan nokta | `3.140000` |\n| `%.2f` | 2 ondalık basamak | `3.14` |\n| `%n` | platform satır sonu | — |\n| `%%` | gerçek `%` işareti | `%` |\n\n```java\nString msg = String.format(\"%s scored %d (%.1f%%)\", \"Ada\", 95, 95.0);\n// \"Ada scored 95 (95.0%)\"\n\n// formatted aynı işi örnek metodu olarak yapar (Java 15+):\nString same = \"%s scored %d\".formatted(\"Ada\", 95);\n```\n\nÇok satırlı metin için **metin blokları** (text blocks, Java 15+) üç çift tırnak kullanır ve kaçış karakterlerini azaltır:\n\n```java\nString json = \"\"\"\n        {\n          \"name\": \"Ada\",\n          \"score\": 95\n        }\"\"\";\n```\n\n> [!tip] Yüzde işaretini biçim metninde yazdırmak için `%%` kullan; tek `%` bir belirteç beklediği için hata verir.\n\n> [!note] `printf` aslında `System.out.format`'tır; aynı belirteçleri kullanır ama bir String döndürmek yerine doğrudan yazar.",
+        "en": "To drop values into a template, use `String.format` or the instance method `formatted`. Format specifiers start with `%`:\n\n| Specifier | Meaning | Example |\n|---|---|---|\n| `%s` | String (or `toString`) | `\"Ada\"` |\n| `%d` | integer (decimal) | `42` |\n| `%f` | floating point | `3.140000` |\n| `%.2f` | 2 decimal places | `3.14` |\n| `%n` | platform line break | — |\n| `%%` | a literal `%` sign | `%` |\n\n```java\nString msg = String.format(\"%s scored %d (%.1f%%)\", \"Ada\", 95, 95.0);\n// \"Ada scored 95 (95.0%)\"\n\n// formatted does the same job as an instance method (Java 15+):\nString same = \"%s scored %d\".formatted(\"Ada\", 95);\n```\n\nFor multi-line text, **text blocks** (Java 15+) use triple quotes and cut down on escaping:\n\n```java\nString json = \"\"\"\n        {\n          \"name\": \"Ada\",\n          \"score\": 95\n        }\"\"\";\n```\n\n> [!tip] To print a literal percent sign inside a format string use `%%`; a lone `%` errors because it expects a specifier.\n\n> [!note] `printf` is really `System.out.format`; it uses the same specifiers but writes directly instead of returning a String."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l11-mcq-substring",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki ifade ne döndürür?", "en": "What does the expression below return?" },
+      "code": "\"JavaBrew\".substring(4)",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "\"Java\"", "en": "\"Java\"" } },
+        { "id": "b", "text": { "tr": "\"Brew\"", "en": "\"Brew\"" } },
+        { "id": "c", "text": { "tr": "\"aBrew\"", "en": "\"aBrew\"" } },
+        { "id": "d", "text": { "tr": "\"JavaB\"", "en": "\"JavaB\"" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Tek argümanlı substring(4), indeks 4'ten (dahil) sona kadar olan parçayı alır. 'J'=0, 'a'=1, 'v'=2, 'a'=3, 'B'=4 olduğundan sonuç \"Brew\"tir.", "en": "Single-argument substring(4) takes from index 4 (inclusive) to the end. Since 'J'=0, 'a'=1, 'v'=2, 'a'=3, 'B'=4, the result is \"Brew\"." }
+    },
+    {
+      "id": "l11-predict-immutable",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String s = \"hello\";\n        s.toUpperCase();\n        String t = s.toUpperCase();\n        System.out.println(s);\n        System.out.println(t);\n    }\n}",
+      "expected": "hello\nHELLO",
+      "hint": { "tr": "String değişmezdir; toUpperCase() orijinali değiştirmez, yeni bir String döndürür.", "en": "Strings are immutable; toUpperCase() does not change the original, it returns a new String." },
+      "explanation": { "tr": "İlk toUpperCase() çağrısının dönüşü atılır, bu yüzden s hâlâ \"hello\"dur. t ise ikinci çağrının dönüşünü yakaladığı için \"HELLO\"dur.", "en": "The first toUpperCase() result is thrown away, so s is still \"hello\". t captures the second call's result, so it is \"HELLO\"." }
+    },
+    {
+      "id": "l11-fill-format",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "\"Pi = 3.14\" üreten biçim metnini tamamla.", "en": "Complete the format string that produces \"Pi = 3.14\"." },
+      "code": "String r = String.format(\"Pi = {{0}}\", 3.14159);\n// r == \"Pi = 3.14\"",
+      "blanks": [
+        { "accepted": ["%.2f"], "width": 6 }
+      ],
+      "hint": { "tr": "Kayan nokta için %f; ondalık basamak sayısı için araya .2 ekle.", "en": "Use %f for floating point; add .2 in between to set the decimal places." },
+      "explanation": { "tr": "%.2f belirteci sayıyı 2 ondalık basamağa yuvarlayarak biçimlendirir, böylece 3.14159 -> \"3.14\" olur.", "en": "The %.2f specifier formats the number rounded to 2 decimal places, so 3.14159 -> \"3.14\"." }
+    },
+    {
+      "id": "l11-fixbug-equals",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "İki String'in içeriğini karşılaştırmak istiyoruz ama bu kod güvenilir değil. Doğru düzeltme hangisi?", "en": "We want to compare the contents of two Strings, but this code is unreliable. Which fix is correct?" },
+      "code": "String a = readName();\nString b = \"admin\";\nif (a == b) {\n    grantAccess();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "if (a.equals(b)) {", "en": "if (a.equals(b)) {" } },
+        { "id": "b", "text": { "tr": "if (a = b) {", "en": "if (a = b) {" } },
+        { "id": "c", "text": { "tr": "if (a === b) {", "en": "if (a === b) {" } },
+        { "id": "d", "text": { "tr": "if (a.length == b.length) {", "en": "if (a.length == b.length) {" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "== referansları (aynı nesne mi) karşılaştırır, içeriği değil. İçerik için equals kullanılır. Java'da === diye bir operatör yoktur ve = atamadır; uzunluk eşitliği de içerik eşitliği demek değildir.", "en": "== compares references (same object?), not content. Use equals for content. Java has no === operator and = is assignment; equal length is not equal content either." }
+    },
+    {
+      "id": "l11-order-pipeline",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "\"  a,b,c  \" girdisini önce kırpıp sonra virgülle bölen ifadeyi soldan sağa sıraya koy.", "en": "Order, left to right, the expression that strips \"  a,b,c  \" and then splits it on commas." },
+      "lines": [
+        { "id": "p1", "text": "\"  a,b,c  \"" },
+        { "id": "p2", "text": ".strip()" },
+        { "id": "p3", "text": ".split(\",\")" }
+      ],
+      "correctOrder": ["p1", "p2", "p3"],
+      "explanation": { "tr": "Önce baştaki/sondaki boşlukları strip() ile temizleriz, sonra split(\",\") ile [\"a\", \"b\", \"c\"] dizisine böleriz. Metot çağrıları soldan sağa zincirlenir.", "en": "First strip() removes leading/trailing whitespace, then split(\",\") breaks it into [\"a\", \"b\", \"c\"]. Method calls chain left to right." }
+    },
+    {
+      "id": "l11-code-initials",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "initials metodunu yaz: \"Ada Lovelace\" gibi (tek boşlukla ayrılmış) bir ad-soyad girdisinden büyük harfli baş harfleri döndürsün, ör. \"AL\".", "en": "Write initials: from a space-separated full name like \"Ada Lovelace\", return the uppercase initials, e.g. \"AL\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String initials(String fullName) {\n        // TODO: her kelimenin ilk harfini büyük harf olarak birleştir\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String initials(String fullName) {\n        StringBuilder sb = new StringBuilder();\n        for (String part : fullName.strip().split(\" \")) {\n            if (!part.isEmpty()) {\n                sb.append(Character.toUpperCase(part.charAt(0)));\n            }\n        }\n        return sb.toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void twoWords() {\n        assertEquals(\"AL\", Solution.initials(\"Ada Lovelace\"));\n    }\n\n    @Test\n    void lowercaseInput() {\n        assertEquals(\"GH\", Solution.initials(\"grace hopper\"));\n    }\n\n    @Test\n    void threeWords() {\n        assertEquals(\"JVN\", Solution.initials(\"John Von Neumann\"));\n    }\n}\n",
+      "hint": { "tr": "split(\" \") ile kelimelere ayır, her kelimenin charAt(0) harfini Character.toUpperCase ile büyüt ve birleştir.", "en": "Split with split(\" \"), take each word's charAt(0), uppercase it with Character.toUpperCase, and concatenate." },
+      "explanation": { "tr": "Adı boşluklardan bölüp her parçanın ilk karakterini alıp büyük harfe çevirerek birleştiririz. StringBuilder verimli birleştirme sağlar.", "en": "We split the name on spaces, take each part's first character, uppercase it, and concatenate. StringBuilder makes the concatenation efficient." }
+    }
+  ]
+}

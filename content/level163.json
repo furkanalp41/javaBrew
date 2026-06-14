@@ -1,0 +1,113 @@
+{
+  "id": 163,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Alt katman istisnalarını üst katmanın soyutlamasına uygun istisnalara çevirmeyi öğrenmek", "en": "Learn to translate lower-layer exceptions into ones appropriate to the higher layer's abstraction" },
+    { "tr": "İstisna zincirleme (chaining) ile kök nedeni kaybetmeden yeniden fırlatmak", "en": "Rethrow without losing the root cause by using exception chaining" },
+    { "tr": "Aşırı çeviriden kaçınmayı ve alt katman hatalarını ne zaman önleyeceğini bilmek", "en": "Know how to avoid over-translation and when to prevent lower-layer failures instead" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sızan Soyutlama Sorunu", "en": "The Leaky Abstraction Problem" },
+      "body": {
+        "tr": "Bir metot, gerçekleştirdiği soyutlamayla **alakasız** bir istisna fırlattığında, çağıranın aklı karışır. Daha kötüsü: bu durum, üst katmanın API'sini alt katmanın gerçekleştirme ayrıntılarına **bağlar**. Yarın alt katmanı `SQLException`'tan `IOException`'a çeviren bir teknolojiye geçersen, üst katmanın API sözleşmesi sessizce kırılır.\n\nÇözüm **istisna çevirisi**dir (exception translation): üst katmanlar, alt katmandan gelen istisnaları yakalayıp **kendi soyutlamalarına uygun** istisnalar fırlatmalıdır.\n\n```java\n// Kötü: SQLException üst katmanın soyutlamasına sızıyor\npublic User findUser(long id) throws SQLException {\n    return jdbc.queryForUser(id);\n}\n\n// İyi: depo (repository) soyutlamasına uygun istisna\npublic User findUser(long id) {\n    try {\n        return jdbc.queryForUser(id);\n    } catch (SQLException e) {\n        throw new RepositoryException(\"User lookup failed: \" + id, e);\n    }\n}\n```\n\n> [!ej 73] **Soyutlamaya uygun istisnalar fırlat.** Üst katmanlar alt katman istisnalarını yakalamalı ve üst katmanın soyutlamasıyla açıklanabilen istisnalara çevirmelidir. Bu, alt katmanın gerçekleştirme ayrıntılarının dışarı sızmasını önler.",
+        "en": "When a method throws an exception that has **no apparent connection** to the abstraction it performs, the caller is confused. Worse: it **couples** the higher layer's API to the implementation details of the lower layer. If tomorrow you swap the lower layer for a technology that throws `IOException` instead of `SQLException`, the higher layer's API contract silently breaks.\n\nThe cure is **exception translation**: higher layers should catch lower-layer exceptions and throw exceptions **appropriate to their own abstraction**.\n\n```java\n// Bad: SQLException leaks into the higher layer's abstraction\npublic User findUser(long id) throws SQLException {\n    return jdbc.queryForUser(id);\n}\n\n// Good: an exception appropriate to the repository abstraction\npublic User findUser(long id) {\n    try {\n        return jdbc.queryForUser(id);\n    } catch (SQLException e) {\n        throw new RepositoryException(\"User lookup failed: \" + id, e);\n    }\n}\n```\n\n> [!ej 73] **Throw exceptions appropriate to the abstraction.** Higher layers should catch lower-layer exceptions and translate them into exceptions that can be explained in terms of the higher-layer abstraction. This keeps the lower layer's implementation details from leaking out."
+      }
+    },
+    {
+      "heading": { "tr": "İstisna Zincirleme (Exception Chaining)", "en": "Exception Chaining" },
+      "body": {
+        "tr": "İstisnayı çevirirken **kök nedeni kaybetme**. Çeviri sırasında orijinal istisnayı atarsan, hata ayıklarken gerçek sorunu göremezsin. **Zincirleme** (chaining), düşük seviyeli nedeni (cause) yüksek seviyeli istisnaya iliştirir.\n\nİki yol vardır:\n\n```java\n// 1) Cause alan yapıcı (tercih edilen yöntem)\nthrow new RepositoryException(\"User lookup failed\", e);\n\n// 2) initCause(...) — cause yapıcısı yoksa\nRepositoryException ex = new RepositoryException(\"User lookup failed\");\nex.initCause(e);\nthrow ex;\n```\n\nÖzel bir istisna sınıfı yazarken, `Throwable` zincirini desteklemek için **cause alan bir yapıcı** sağla:\n\n```java\npublic class RepositoryException extends RuntimeException {\n    public RepositoryException(String message, Throwable cause) {\n        super(message, cause); // cause'u Throwable'a iletir\n    }\n}\n```\n\nKök nedene `getCause()` ile ulaşabilirsin; ve `printStackTrace()`, zinciri otomatik olarak `Caused by:` satırlarıyla yazdırır.\n\n> [!tip] Standart kütüphanenin çoğu istisnası bir `(String, Throwable)` yapıcısına sahiptir. Kendi istisnalarında da bu kalıbı izle ki zincirleme mümkün olsun.",
+        "en": "When you translate an exception, **don't lose the root cause**. If you discard the original during translation, you can't see the real problem while debugging. **Chaining** attaches the low-level cause to the high-level exception.\n\nThere are two ways:\n\n```java\n// 1) A cause-taking constructor (the preferred way)\nthrow new RepositoryException(\"User lookup failed\", e);\n\n// 2) initCause(...) — when there is no cause constructor\nRepositoryException ex = new RepositoryException(\"User lookup failed\");\nex.initCause(e);\nthrow ex;\n```\n\nWhen you write a custom exception class, provide a **cause-taking constructor** so the `Throwable` chain is supported:\n\n```java\npublic class RepositoryException extends RuntimeException {\n    public RepositoryException(String message, Throwable cause) {\n        super(message, cause); // forwards the cause to Throwable\n    }\n}\n```\n\nYou can reach the root cause with `getCause()`; and `printStackTrace()` automatically prints the chain with `Caused by:` lines.\n\n> [!tip] Most standard-library exceptions have a `(String, Throwable)` constructor. Follow this pattern in your own exceptions too so chaining is possible."
+      }
+    },
+    {
+      "heading": { "tr": "Aşırı Çeviriden Kaçın", "en": "Avoid Over-Translation" },
+      "body": {
+        "tr": "İstisna çevirisi güçlüdür ama **abartılmamalıdır**. Mümkün olan en iyi yaklaşım, alt katman istisnasının **hiç oluşmamasını sağlamaktır**: çağrıyı yapmadan önce argümanları doğrula (parametre geçerliliğini denetle). Böylece çevirecek bir şey kalmaz.\n\nBunu yapamıyorsan, ikinci en iyi yol, üst katmanın çağıranı korumasıdır: alt katman istisnasını **kaydet** (örneğin bir logger ile) ve üst katmanın soyutlamasına uygun bir istisna fırlat. Bu, çağıranı sorunla kirletmeden sistem yöneticisinin sorunu araştırmasını sağlar.\n\n| Strateji | Ne zaman | Sonuç |\n|---|---|---|\n| Önle | Argümanları önceden doğrula | Alt katman hiç patlamaz |\n| Çevir + zincirle | Önleme mümkün değil | Soyutlama korunur, cause saklanır |\n| Kaydet + çevir | Cause çağıranı ilgilendirmez | Çağıran temiz kalır, log'da iz var |\n\n> [!warn] Her istisnayı körü körüne sarmak (wrap) bir anti-kalıptır. Aynı katmanda anlamlı olan bir istisnayı yeniden sarmak yalnızca gürültü ekler ve stack trace'i şişirir.\n\n> [!note] Çeviriyi son çare olarak gör. Önce hatayı önlemeye çalış; önleyemiyorsan çevir ve daima zincirle.",
+        "en": "Exception translation is powerful, but it should **not be overused**. The best approach, when possible, is to **avoid lower-layer exceptions entirely**: validate the arguments before making the call (check parameter validity). Then there is nothing left to translate.\n\nIf you can't do that, the next best thing is for the higher layer to shield the caller: **log** the lower-layer exception (e.g. with a logger) and throw an exception appropriate to the higher-layer abstraction. This lets an administrator investigate the problem without burdening the caller with it.\n\n| Strategy | When | Result |\n|---|---|---|\n| Prevent | Validate arguments up front | The lower layer never blows up |\n| Translate + chain | Prevention is impossible | Abstraction preserved, cause retained |\n| Log + translate | The cause is irrelevant to the caller | Caller stays clean, the log keeps a trail |\n\n> [!warn] Blindly wrapping every exception is an anti-pattern. Re-wrapping an exception that already makes sense at the same layer just adds noise and bloats the stack trace.\n\n> [!note] Treat translation as a last resort. First try to prevent the failure; if you can't, translate it and always chain the cause."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l163-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İstisna çevirisinin (exception translation) asıl amacı nedir?", "en": "What is the main purpose of exception translation?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Tüm istisnaları RuntimeException'a dönüştürerek try-catch'ten kurtulmak", "en": "Get rid of try-catch by turning everything into RuntimeException" } },
+        { "id": "b", "text": { "tr": "Üst katmanın API'sini alt katmanın gerçekleştirme ayrıntılarından ayırmak", "en": "Decouple the higher layer's API from the lower layer's implementation details" } },
+        { "id": "c", "text": { "tr": "İstisnaların stack trace'lerini kısaltmak", "en": "Shorten the stack traces of exceptions" } },
+        { "id": "d", "text": { "tr": "Performansı artırmak için istisna oluşturmayı engellemek", "en": "Prevent exception creation to improve performance" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Çeviri, alt katman istisnasını üst katmanın soyutlamasına uygun bir istisnaya dönüştürür; böylece alt katmanın ayrıntıları API'ye sızmaz ve gelecekte alt katman değişse bile API sözleşmesi korunur.", "en": "Translation turns a lower-layer exception into one appropriate to the higher layer's abstraction, so the lower layer's details don't leak into the API and the contract survives even if the lower layer changes later." }
+    },
+    {
+      "id": "l163-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class RepositoryException extends RuntimeException {\n        RepositoryException(String message, Throwable cause) {\n            super(message, cause);\n        }\n    }\n\n    static void lowLevel() {\n        throw new IllegalStateException(\"db down\");\n    }\n\n    static void highLevel() {\n        try {\n            lowLevel();\n        } catch (IllegalStateException e) {\n            throw new RepositoryException(\"lookup failed\", e);\n        }\n    }\n\n    public static void main(String[] args) {\n        try {\n            highLevel();\n        } catch (RepositoryException e) {\n            System.out.println(e.getMessage());\n            System.out.println(e.getCause().getMessage());\n        }\n    }\n}\n",
+      "expected": "lookup failed\ndb down",
+      "explanation": { "tr": "highLevel, alt katmandan gelen IllegalStateException'ı yakalar ve onu cause olarak RepositoryException'a zincirler. getMessage() üst seviyeli mesajı (\"lookup failed\"), getCause().getMessage() ise zincirlenen kök nedeni (\"db down\") verir.", "en": "highLevel catches the lower-layer IllegalStateException and chains it as the cause of a RepositoryException. getMessage() returns the high-level message (\"lookup failed\"), and getCause().getMessage() returns the chained root cause (\"db down\")." }
+    },
+    {
+      "id": "l163-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu çeviri kök nedeni kaybediyor (zincirleme yok). Hata ayıklamayı imkânsızlaştıran bu sorunu hangi düzeltme giderir?", "en": "This translation loses the root cause (no chaining). Which fix restores it so debugging is possible again?" },
+      "code": "try {\n    parser.parse(input);\n} catch (ParseException e) {\n    throw new ConfigException(\"invalid config\");\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "throw new ConfigException(\"invalid config\", e);", "en": "throw new ConfigException(\"invalid config\", e);" } },
+        { "id": "b", "text": { "tr": "throw new ConfigException(e.getMessage());", "en": "throw new ConfigException(e.getMessage());" } },
+        { "id": "c", "text": { "tr": "e.printStackTrace(); throw new ConfigException(\"invalid config\");", "en": "e.printStackTrace(); throw new ConfigException(\"invalid config\");" } },
+        { "id": "d", "text": { "tr": "throw e;", "en": "throw e;" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "Cause'u korumak için onu üst seviyeli istisnanın yapıcısına ilet.", "en": "Pass the cause into the higher-level exception's constructor to preserve it." },
+      "explanation": { "tr": "Cause alan yapıcıya orijinal istisnayı (e) geçirmek zinciri kurar; getCause() ve 'Caused by:' satırları artık kök nedeni gösterir. Sadece mesajı kopyalamak (b) Throwable zincirini kurmaz; printStackTrace (c) çeviriyi değil sadece günlüğü ekler ve cause yine kaybolur; throw e (d) ise hiç çevirmez, soyutlama sızar.", "en": "Passing the original exception (e) into the cause-taking constructor establishes the chain; getCause() and the 'Caused by:' lines now show the root cause. Merely copying the message (b) doesn't build the Throwable chain; printStackTrace (c) only logs without translating and still drops the cause; throw e (d) doesn't translate at all and lets the abstraction leak." }
+    },
+    {
+      "id": "l163-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "EJ Item 73'e göre alt katman hataları için tercih sırasını en iyiden en son çareye doğru sırala.", "en": "Order the preference for handling lower-layer failures, from best to last resort, per EJ Item 73." },
+      "lines": [
+        { "id": "p1", "text": "Önle: alt katmanı çağırmadan argümanları doğrula" },
+        { "id": "p2", "text": "Kaydet: cause çağıranı ilgilendirmiyorsa logger ile kaydet, sonra çevir" },
+        { "id": "p3", "text": "Çevir + zincirle: cause'u üst seviyeli istisnaya iliştirip yeniden fırlat" }
+      ],
+      "correctOrder": ["p1", "p3", "p2"],
+      "explanation": { "tr": "En iyisi hatanın hiç oluşmamasını sağlamaktır (önleme). Mümkün değilse, soyutlamaya uygun bir istisnaya çevirip cause'u zincirle. Cause çağıranı hiç ilgilendirmiyorsa, son çare olarak kaydedip yine de uygun bir istisna fırlat.", "en": "Best is to make sure the failure never happens (prevention). If that's impossible, translate to an exception appropriate to the abstraction and chain the cause. If the cause is of no interest to the caller, as a last resort log it and still throw an appropriate exception." }
+    },
+    {
+      "id": "l163-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Özel istisna sınıfının cause alan yapıcısını tamamla: nedeni üst sınıfa ilet.", "en": "Complete the custom exception's cause-taking constructor: forward the cause to the superclass." },
+      "code": "public class ServiceException extends RuntimeException {\n    public ServiceException(String message, Throwable cause) {\n        {{0}}(message, {{1}});\n    }\n}",
+      "blanks": [
+        { "accepted": ["super"], "width": 7 },
+        { "accepted": ["cause"], "width": 7 }
+      ],
+      "hint": { "tr": "Throwable(String, Throwable) yapıcısına ulaşmak için super'i, cause parametresiyle çağır.", "en": "Call super to reach Throwable(String, Throwable), passing the cause parameter." },
+      "explanation": { "tr": "super(message, cause) çağrısı, Throwable'ın (String, Throwable) yapıcısını kullanarak cause'u kaydeder; böylece getCause() ve 'Caused by:' satırları zinciri gösterebilir.", "en": "super(message, cause) uses Throwable's (String, Throwable) constructor to record the cause, so getCause() and the 'Caused by:' lines can show the chain." }
+    },
+    {
+      "id": "l163-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "loadConfig(String raw) metodunu tamamla: raw \"ok\" değilse alt katman NumberFormatException'ını yakala ve onu cause olarak zincirleyerek bir ConfigException fırlat. \"ok\" için 200 döndür.", "en": "Complete loadConfig(String raw): when raw is not \"ok\", catch the lower-layer NumberFormatException and rethrow it as a ConfigException with the cause chained. For \"ok\", return 200." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static class ConfigException extends RuntimeException {\n        public ConfigException(String message, Throwable cause) {\n            super(message, cause);\n        }\n    }\n\n    // Alt katman: \"ok\" değilse bir sayı ayrıştırma hatası fırlatır.\n    static int parseLowLevel(String raw) {\n        if (\"ok\".equals(raw)) return 200;\n        return Integer.parseInt(raw); // \"ok\" değilse NumberFormatException\n    }\n\n    public static int loadConfig(String raw) {\n        // TODO: parseLowLevel'i çağır; NumberFormatException'ı yakalayıp\n        // cause olarak zincirleyerek ConfigException fırlat.\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static class ConfigException extends RuntimeException {\n        public ConfigException(String message, Throwable cause) {\n            super(message, cause);\n        }\n    }\n\n    static int parseLowLevel(String raw) {\n        if (\"ok\".equals(raw)) return 200;\n        return Integer.parseInt(raw);\n    }\n\n    public static int loadConfig(String raw) {\n        try {\n            return parseLowLevel(raw);\n        } catch (NumberFormatException e) {\n            throw new ConfigException(\"invalid config: \" + raw, e);\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void okReturns200() {\n        assertEquals(200, Solution.loadConfig(\"ok\"));\n    }\n\n    @Test\n    void translatesToConfigException() {\n        assertThrows(Solution.ConfigException.class, () -> Solution.loadConfig(\"bad\"));\n    }\n\n    @Test\n    void chainsTheCause() {\n        Solution.ConfigException ex = assertThrows(\n            Solution.ConfigException.class, () -> Solution.loadConfig(\"bad\"));\n        assertNotNull(ex.getCause());\n        assertTrue(ex.getCause() instanceof NumberFormatException);\n    }\n}\n",
+      "hint": { "tr": "try içinde parseLowLevel(raw)'ı döndür; catch (NumberFormatException e) içinde new ConfigException(..., e) fırlat.", "en": "Return parseLowLevel(raw) inside try; in catch (NumberFormatException e) throw new ConfigException(..., e)." },
+      "explanation": { "tr": "Alt katmanın NumberFormatException'ı, üst katmanın soyutlamasına uygun ConfigException'a çevrilir ve orijinal istisna (e) cause olarak zincirlenir; böylece kök neden kaybolmaz. \"ok\" durumunda hata oluşmadığı için 200 döner.", "en": "The lower layer's NumberFormatException is translated into a ConfigException appropriate to the higher abstraction, and the original exception (e) is chained as the cause, so the root cause is not lost. For \"ok\" no failure occurs, so 200 is returned." }
+    }
+  ]
+}

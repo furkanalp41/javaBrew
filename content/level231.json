@@ -1,0 +1,115 @@
+{
+  "id": 231,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Her thread'in kendi JVM yığınına (stack) sahip olduğunu ve yığının frame'lerden oluştuğunu açıklamak", "en": "Explain that each thread has its own JVM stack and that the stack is a stack of frames" },
+    { "tr": "Bir frame'in yapısını (local variable array, operand stack, frame data) ve push/pop yaşam döngüsünü tanımlamak", "en": "Describe a frame's structure (local variable array, operand stack, frame data) and its push/pop lifecycle" },
+    { "tr": "Çağrı yığınının stack trace ve StackOverflowError ile ilişkisini ve -Xss'in rolünü kavramak", "en": "Relate the call stack to stack traces and StackOverflowError, and the role of -Xss" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Thread Başına Bir Yığın", "en": "One Stack Per Thread" },
+      "body": {
+        "tr": "Önceki seviyelerde tek bir frame'in *içine* baktık (local variable array + operand stack). Şimdi bir adım geri çekilip **JVM yığınının (JVM stack)** tamamına bakıyoruz.\n\nTemel kural: **her thread'in kendi özel JVM yığını vardır.** Heap ve metaspace tüm thread'ler arasında paylaşılırken, yığın paylaşılmaz — her thread, ana hattını (`main`) bile, kendi yığınıyla başlar. Bu yüzden yerel değişkenler doğal olarak thread-safe'tir: bir thread'in frame'ine başka bir thread erişemez.\n\nBir JVM yığını, **frame'lerin LIFO (son giren ilk çıkar) bir yığınıdır**:\n\n- Bir metot **çağrıldığında** yeni bir frame oluşturulup yığının tepesine **itilir** (push).\n- Metot **döndüğünde** (return) veya bir exception ile tamamlandığında, frame **çıkarılır** (pop) ve yok edilir.\n- Her an yalnızca tepedeki frame **etkindir** (current frame); yürütülen tek metot odur.\n\n```text\n  | frame: c()  |  <- tepe (current frame)\n  | frame: b()  |\n  | frame: a()  |\n  | frame: main |  <- dip\n  +-------------+   (bu thread'in JVM yığını)\n```\n\nBurada `main` `a()`'yı, o `b()`'yi, o da `c()`'yi çağırmıştır. `c()` döndüğünde frame'i pop edilir ve kontrol `b()`'ye, onun frame'inde kaldığı yere döner.\n\n> [!note] JVM Spec'te bu yapının resmi adı \"Java Virtual Machine stack\"tir. Halk arasında \"call stack\" (çağrı yığını) da denir; ikisi aynı şeydir.",
+        "en": "In earlier levels we looked *inside* a single frame (the local variable array + operand stack). Now we step back and look at the whole **JVM stack**.\n\nThe core rule: **each thread has its own private JVM stack.** While the heap and metaspace are shared across all threads, the stack is not — every thread, even the main one (`main`), starts with its own stack. This is why local variables are inherently thread-safe: no other thread can reach into a thread's frames.\n\nA JVM stack is a **LIFO (last-in, first-out) stack of frames**:\n\n- When a method is **invoked**, a new frame is created and **pushed** onto the top of the stack.\n- When a method **returns** (or completes via an exception), its frame is **popped** and destroyed.\n- At any instant, only the top frame is **active** (the current frame); that is the one method being executed.\n\n```text\n  | frame: c()  |  <- top (current frame)\n  | frame: b()  |\n  | frame: a()  |\n  | frame: main |  <- bottom\n  +-------------+   (this thread's JVM stack)\n```\n\nHere `main` called `a()`, which called `b()`, which called `c()`. When `c()` returns its frame is popped and control returns to `b()`, right where it left off in its own frame.\n\n> [!note] In the JVM Spec the formal name for this structure is \"Java Virtual Machine stack\". Colloquially it is also called the \"call stack\"; they are the same thing."
+      }
+    },
+    {
+      "heading": { "tr": "Bir Frame'in İçinde Ne Var?", "en": "What Lives Inside a Frame?" },
+      "body": {
+        "tr": "Her frame, çağrılan **tek bir metoda** aittir ve şunları içerir:\n\n| Alan | Görevi |\n|---|---|\n| **Local variable array** | Parametreler, `this` ve yerel değişkenler (slot'lar) |\n| **Operand stack** | Hesaplamaların yapıldığı geçici çalışma yığını |\n| **Frame data** | Çalışma anı sabit havuzuna (run-time constant pool) referans, dönüş adresi, exception tablosu gibi yardımcı bilgiler |\n\nÖnemli bir nokta: bir frame'in **boyutu derleme anında bellidir.** `javac`, her metot için gereken slot sayısını (`max_locals`) ve operand yığını derinliğini (`max_stack`) hesaplar ve `.class` dosyasındaki `Code` özniteliğine yazar. Bu yüzden frame'ler çalışma anında büyüyüp küçülmez; tahsisleri hızlı ve öngörülebilirdir.\n\nFrame data içindeki **constant pool referansı**, `invokevirtual #7` gibi komutlardaki sembolik referansların (`#7`) gerçek metoda/alana çözülmesini (resolution) destekler. **Dönüş bilgisi** ise metot bittiğinde çağıran frame'in hangi komutundan devam edileceğini bilmemizi sağlar.\n\nÇağrı sırasında değerler nasıl akar?\n\n```text\n// caller frame:\n  ... argümanları caller'in operand yığınına it ...\n  invokevirtual foo   // yeni frame olustur: argumanlar callee'nin\n                      // ilk slot'larina (local array) kopyalanir\n// callee frame calisir, sonucu KENDI operand yiginina koyar\n  ireturn             // sonuc caller'in operand yiginina geri itilir\n```\n\nYani argümanlar çağıranın operand yığınından çıkarılıp **çağrılanın yerel dizisine** yerleştirilir; dönüş değeri de tekrar çağıranın operand yığınına itilir. İki frame yalnızca bu iki noktada \"konuşur\".\n\n> [!tip] `long`/`double` argümanları iki slot kapladığı için, bir çağrıda kaç slot'un kopyalandığı parametre tiplerine bağlıdır — JVM bunu metot tanımındaki descriptor'dan bilir.",
+        "en": "Each frame belongs to exactly **one invoked method** and contains:\n\n| Area | Purpose |\n|---|---|\n| **Local variable array** | Parameters, `this`, and local variables (slots) |\n| **Operand stack** | The temporary scratch stack where computation happens |\n| **Frame data** | A reference to the run-time constant pool, the return address, the exception table, and similar bookkeeping |\n\nA key point: a frame's **size is known at compile time.** For every method `javac` computes the number of slots needed (`max_locals`) and the operand-stack depth (`max_stack`) and records them in the `Code` attribute of the `.class` file. Frames therefore do not grow and shrink at run time; their allocation is fast and predictable.\n\nThe **constant-pool reference** in the frame data supports resolving the symbolic references (like `#7` in `invokevirtual #7`) to a real method or field. The **return information** lets us know which instruction of the caller's frame to resume from once the method finishes.\n\nHow do values flow across a call?\n\n```text\n// caller frame:\n  ... push the arguments onto the caller's operand stack ...\n  invokevirtual foo   // create a new frame: the arguments are copied into\n                      // the callee's first slots (its local array)\n// the callee frame runs, leaving its result on ITS OWN operand stack\n  ireturn             // the result is pushed back onto the caller's operand stack\n```\n\nSo arguments are popped from the caller's operand stack and placed into the **callee's local array**; the return value is then pushed back onto the caller's operand stack. The two frames only \"talk\" at exactly these two points.\n\n> [!tip] Because `long`/`double` arguments occupy two slots, how many slots are copied on a call depends on the parameter types — the JVM knows this from the method descriptor in the method definition."
+      }
+    },
+    {
+      "heading": { "tr": "Stack Trace, Derinlik ve StackOverflowError", "en": "Stack Traces, Depth and StackOverflowError" },
+      "body": {
+        "tr": "Bir exception fırlatıldığında, `Throwable` o anki yığının bir anlık görüntüsünü (snapshot) yakalar. Bunu `printStackTrace()` ile veya `getStackTrace()` dizisinden okuduğumuzda, gördüğümüz **tam olarak frame'lerin tepeden dibe sırasıdır:**\n\n```text\nException in thread \"main\" java.lang.RuntimeException: boom\n\tat Demo.c(Demo.java:9)   <- tepedeki frame (hatanin olustugu yer)\n\tat Demo.b(Demo.java:5)\n\tat Demo.a(Demo.java:3)\n\tat Demo.main(Demo.java:13) <- dipteki frame\n```\n\nEn üstteki satır **current frame**'dir; her satır bir aktif frame'e karşılık gelir. Yani stack trace, soyut \"call stack\" kavramının somut, gözle görülür halidir.\n\nYığın sınırsız değildir. Her thread'in yığını için **sınırlı bir bellek** ayrılır. Frame'ler bu sınırı aşacak kadar üst üste yığılırsa JVM **`StackOverflowError`** fırlatır. En yaygın sebep **sonlanmayan (taban koşulu olmayan) özyinelemedir:**\n\n```java\nstatic int boom(int n) {\n    return boom(n + 1); // taban kosulu yok -> sonsuz derinlik\n}\n```\n\nHer `boom` çağrısı yeni bir frame iter; hiçbiri dönmediği için yığın dolar ve `StackOverflowError` alınır. Bu bir `Error`'dır (Exception değil) — genelde yakalanıp kurtarılması beklenmez, bir programlama hatasının işaretidir.\n\nYığın boyutunu **`-Xss`** JVM bayrağıyla ayarlayabilirsin: `java -Xss1m Demo`. Daha büyük `-Xss`, daha derin özyinelemeye izin verir ama her thread daha çok bellek tüketir. Daha küçük frame'ler (az yerel değişken, az parametre) aynı yığında daha derine inilmesini sağlar.\n\n> [!warn] `StackOverflowError` ile `OutOfMemoryError`'ı karıştırma. İlki **yığının** (stack — derin çağrı zinciri) tükenmesidir; ikincisi **heap'in** (genelde çok fazla yaşayan nesne) tükenmesidir. İkisi tamamen farklı bellek alanlarıdır.\n\n> [!tip] Çok derin algoritmaları (örn. büyük ağaç/graf gezintileri) açık bir `Deque` (kendi yığının) ile *iteratif* yazmak, derin özyinelemeden kaynaklanan `StackOverflowError`'ı tamamen ortadan kaldırır.",
+        "en": "When an exception is thrown, the `Throwable` captures a snapshot of the stack at that moment. When we read it via `printStackTrace()` or the `getStackTrace()` array, what we see is **exactly the order of frames, top to bottom:**\n\n```text\nException in thread \"main\" java.lang.RuntimeException: boom\n\tat Demo.c(Demo.java:9)   <- the top frame (where the error occurred)\n\tat Demo.b(Demo.java:5)\n\tat Demo.a(Demo.java:3)\n\tat Demo.main(Demo.java:13) <- the bottom frame\n```\n\nThe topmost line is the **current frame**; each line corresponds to one active frame. A stack trace is therefore the concrete, visible form of the abstract \"call stack\".\n\nThe stack is not unbounded. Each thread's stack gets a **limited amount of memory**. If frames pile up beyond that limit, the JVM throws a **`StackOverflowError`**. The most common cause is **non-terminating (base-case-less) recursion:**\n\n```java\nstatic int boom(int n) {\n    return boom(n + 1); // no base case -> infinite depth\n}\n```\n\nEvery `boom` call pushes a new frame; since none ever returns, the stack fills up and you get a `StackOverflowError`. It is an `Error` (not an Exception) — you are generally not meant to catch and recover from it; it signals a programming bug.\n\nYou can set the stack size with the **`-Xss`** JVM flag: `java -Xss1m Demo`. A larger `-Xss` allows deeper recursion but each thread consumes more memory. Smaller frames (fewer locals, fewer parameters) let you go deeper within the same stack.\n\n> [!warn] Don't confuse `StackOverflowError` with `OutOfMemoryError`. The first is exhaustion of the **stack** (a deep call chain); the second is exhaustion of the **heap** (usually too many live objects). They are entirely different memory areas.\n\n> [!tip] Rewriting very deep algorithms (e.g. large tree/graph traversals) *iteratively* with an explicit `Deque` (your own stack) eliminates `StackOverflowError` caused by deep recursion entirely."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l231-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "JVM bellek modelinde aşağıdakilerden hangisi her thread'e ÖZELDİR (paylaşılmaz)?", "en": "In the JVM memory model, which of the following is PRIVATE to each thread (not shared)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Heap", "en": "The heap" } },
+        { "id": "b", "text": { "tr": "Metaspace", "en": "Metaspace" } },
+        { "id": "c", "text": { "tr": "JVM yığını (stack) ve frame'leri", "en": "The JVM stack and its frames" } },
+        { "id": "d", "text": { "tr": "Çalışma anı sabit havuzu (run-time constant pool)", "en": "The run-time constant pool" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Heap, metaspace ve sabit havuzu tüm thread'ler arasında paylaşılır. JVM yığını ise thread başına ayrıdır; bu yüzden bir thread'in frame'lerindeki yerel değişkenlere başka thread erişemez (doğal thread-safety).", "en": "The heap, metaspace, and constant pool are shared across all threads. The JVM stack is per-thread, which is why no other thread can reach the local variables in a thread's frames (inherent thread-safety)." }
+    },
+    {
+      "id": "l231-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Frame'lerin çağrıda nasıl itilip dönüşte nasıl çıkarıldığını (push/pop) düşün.", "en": "What does this program print? Think about how frames are pushed on a call and popped on return (push/pop)." },
+      "code": "public class Main {\n    static int depth = 0;\n    static int maxDepth = 0;\n\n    static void enter() { depth++; if (depth > maxDepth) maxDepth = depth; }\n    static void leave() { depth--; }\n\n    static void c() { enter(); System.out.println(\"in c, depth=\" + depth); leave(); }\n    static void b() { enter(); c(); leave(); }\n    static void a() { enter(); b(); leave(); }\n\n    public static void main(String[] args) {\n        a();\n        System.out.println(\"back in main, depth=\" + depth);\n        System.out.println(\"maxDepth=\" + maxDepth);\n    }\n}",
+      "expected": "in c, depth=3\nback in main, depth=0\nmaxDepth=3",
+      "hint": { "tr": "a -> b -> c yığını oluşur. c çalışırken üç frame canlıdır. Tüm metotlar döndüğünde depth tekrar 0 olur.", "en": "The chain a -> b -> c builds up. While c runs, three frames are live. After every method returns, depth is back to 0." },
+      "explanation": { "tr": "a, b'yi; b, c'yi çağırır. c çalışırken a, b, c frame'leri yığında canlıdır, bu yüzden depth=3. Her metot dönerken frame'i pop edilir ve leave() depth'i azaltır; main'e dönüldüğünde depth=0 olur. Görülen en derin nokta 3'tür.", "en": "a calls b, b calls c. While c runs, the a, b, c frames are all live on the stack, so depth=3. As each method returns, its frame is popped and leave() decrements depth; back in main depth is 0. The deepest point reached was 3." }
+    },
+    {
+      "id": "l231-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "main -> a() -> b() çağrı zinciri için frame olaylarını gerçekleşme sırasına koy (push = itme, pop = çıkarma).", "en": "Order the frame events for the call chain main -> a() -> b() in the order they happen (push = onto the stack, pop = off it)." },
+      "lines": [
+        { "id": "e1", "text": "push frame: main" },
+        { "id": "e2", "text": "push frame: a()  (main calls a)" },
+        { "id": "e3", "text": "push frame: b()  (a calls b)" },
+        { "id": "e4", "text": "pop frame: b()   (b returns)" },
+        { "id": "e5", "text": "pop frame: a()   (a returns)" },
+        { "id": "e6", "text": "pop frame: main  (main returns)" }
+      ],
+      "correctOrder": ["e1", "e2", "e3", "e4", "e5", "e6"],
+      "explanation": { "tr": "Yığın LIFO çalışır: önce main itilir, sonra a, sonra b. b en son itildiği için ilk çıkarılır, ardından a, en son main. Tepedeki frame her zaman o an etkin (current) olandır.", "en": "The stack is LIFO: main is pushed first, then a, then b. Because b was pushed last it is popped first, then a, and finally main. The top frame is always the currently active one." }
+    },
+    {
+      "id": "l231-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Taban koşulu olmayan sonsuz özyineleme çalıştırıldığında ne olur ve neden?", "en": "What happens when you run infinite recursion with no base case, and why?" },
+      "options": [
+        { "id": "a", "text": { "tr": "OutOfMemoryError — heap dolar çünkü her çağrı yeni nesne yaratır", "en": "OutOfMemoryError — the heap fills because each call creates a new object" } },
+        { "id": "b", "text": { "tr": "StackOverflowError — her çağrı yeni bir frame iter, hiçbiri dönmez ve yığın sınırını aşar", "en": "StackOverflowError — each call pushes a new frame, none return, and the stack limit is exceeded" } },
+        { "id": "c", "text": { "tr": "Program sonsuza dek çalışır ama bellek tüketmez", "en": "The program runs forever but consumes no memory" } },
+        { "id": "d", "text": { "tr": "Derleme hatası — javac sonsuz özyinelemeyi reddeder", "en": "A compile error — javac rejects infinite recursion" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her metot çağrısı yeni bir frame itil­mesine yol açar. Taban koşulu olmadığı için hiçbir frame pop edilmez; yığın için ayrılan sınırlı bellek dolunca JVM StackOverflowError fırlatır. Bu, heap'in değil yığının (stack) tükenmesidir.", "en": "Each method call causes a new frame to be pushed. With no base case, no frame is ever popped; once the limited memory reserved for the stack is exhausted, the JVM throws StackOverflowError. This is exhaustion of the stack, not the heap." }
+    },
+    {
+      "id": "l231-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir frame'in iki ana çalışma alanının ve frame'i yöneten yığının adıyla cümleyi tamamla (İngilizce terimler).", "en": "Complete the sentence with the names of a frame's two main working areas and the stack that manages the frame (use the English terms)." },
+      "code": "// Parameters and locals live in the {{0}}.\n// Computation happens on the {{1}}.\n// On every method call a new frame is pushed onto the JVM {{2}}.",
+      "blanks": [
+        { "accepted": ["local variable array", "local variable table"], "width": 22 },
+        { "accepted": ["operand stack"], "width": 16 },
+        { "accepted": ["stack"], "width": 8 }
+      ],
+      "hint": { "tr": "Slot'ları tutan dizi; hesaplamaların yapıldığı LIFO yığın; ve frame'lerin itildiği per-thread yapı.", "en": "The array that holds slots; the LIFO scratch where computation happens; and the per-thread structure frames are pushed onto." },
+      "explanation": { "tr": "Bir frame, parametre ve yerellerini local variable array'de saklar, işlemleri operand stack üzerinde yapar; frame'in kendisi de thread'in JVM stack'ine itilip çıkarılır.", "en": "A frame stores its parameters and locals in the local variable array, performs operations on the operand stack; the frame itself is pushed onto and popped off the thread's JVM stack." }
+    },
+    {
+      "id": "l231-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "deepestActiveFrames metodunu tamamla: derinliği depth olan bir çağrı zincirinde (main dahil) aynı anda yığında canlı olan en fazla frame sayısını döndürür. main 1. frame'dir; depth ek çağrı her biri bir frame ekler. depth negatifse 1 döndür (sadece main).", "en": "Complete deepestActiveFrames: for a call chain of depth `depth` (counting main), it returns the maximum number of frames simultaneously live on the stack. main is the 1st frame; each of the `depth` additional calls adds one frame. If depth is negative, return 1 (just main)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // depth: main'den sonra yapilan ic ice cagri sayisi\n    // donus: ayni anda yiginda canli olabilecek en fazla frame sayisi (main dahil)\n    public static int deepestActiveFrames(int depth) {\n        // TODO: main her zaman 1 frame; her ic ice cagri 1 frame ekler\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int deepestActiveFrames(int depth) {\n        if (depth < 0) {\n            return 1;\n        }\n        return 1 + depth;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void onlyMain() {\n        assertEquals(1, Solution.deepestActiveFrames(0));\n    }\n    @Test\n    void mainPlusThree() {\n        assertEquals(4, Solution.deepestActiveFrames(3));\n    }\n    @Test\n    void negativeClampsToMain() {\n        assertEquals(1, Solution.deepestActiveFrames(-5));\n    }\n    @Test\n    void largeChain() {\n        assertEquals(1001, Solution.deepestActiveFrames(1000));\n    }\n}\n",
+      "hint": { "tr": "main her zaman 1 frame'dir. depth >= 0 ise sonuç 1 + depth; depth < 0 ise sadece main, yani 1.", "en": "main is always 1 frame. If depth >= 0 the answer is 1 + depth; if depth < 0 it is just main, i.e. 1." },
+      "explanation": { "tr": "Çağrı zinciri main ile başlar (1 frame). main'den sonra yapılan her iç içe çağrı yığına bir frame daha ekler ve en derin noktada hepsi canlıdır: 1 + depth. depth negatif olamayacağı için onu main'e (1) sabitleriz.", "en": "The call chain starts with main (1 frame). Each nested call made after main adds one more frame to the stack, and at the deepest point all of them are live: 1 + depth. Since depth cannot be negative in practice, we clamp it to main (1)." }
+    }
+  ]
+}

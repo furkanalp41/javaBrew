@@ -1,0 +1,115 @@
+{
+  "id": 29,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Paket, sınıf, metot, değişken ve sabitler için Java isimlendirme kurallarını uygulayabilmek", "en": "Apply Java naming conventions for packages, classes, methods, variables and constants" },
+    { "tr": "Yaygın kod stili kurallarını (girinti, parantez, satır uzunluğu) tanımak", "en": "Recognize common code style rules (indentation, braces, line length)" },
+    { "tr": "Anlamlı, niyet açıklayan isimler seçerek okunabilir kod yazmak", "en": "Write readable code by choosing meaningful, intention-revealing names" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İsimlendirme Kuralları: Tipografik", "en": "Naming Conventions: Typographic" },
+      "body": {
+        "tr": "Java topluluğunun neredeyse tamamı aynı **tipografik isimlendirme kurallarını** kullanır. Bunlar dilin zorunlu kuralları değildir (derleyici farklı yazımları kabul eder), ama herkesin kodu tanıdık görmesini sağlayan güçlü bir gelenektir. Onlara uymamak, kodu okuyan herkesi yavaşlatır.\n\n| Öğe | Kural | Örnek |\n|---|---|---|\n| Paket | tamamı küçük harf, nokta ile ayrık | `com.javabrew.core` |\n| Sınıf / Arayüz / Enum / Record | `PascalCase` (UpperCamelCase) | `OrderService`, `HttpClient` |\n| Metot | `camelCase`, genelde fiil | `parseInt`, `sendEmail` |\n| Yerel değişken / alan | `camelCase`, genelde isim | `itemCount`, `userName` |\n| Sabit (`static final`) | `SCREAMING_SNAKE_CASE` | `MAX_SIZE`, `DEFAULT_TIMEOUT` |\n| Tip parametresi (generics) | tek büyük harf | `T`, `E`, `K`, `V` |\n\n`HttpClient` gibi kısaltmalarda yaygın stil yalnızca ilk harfi büyütmektir: `HttpClient`, `parseUrl` — `HTTPClient` veya `parseURL` değil. Bu, `XMLHTTPRequest` gibi okunması zor isimleri önler.\n\n> [!ej 68] Genel kabul görmüş isimlendirme kurallarına uy. Tipografik kurallar (paket küçük harf, sınıf PascalCase, sabit SCREAMING_SNAKE_CASE) kodunu tüm Java ekosistemiyle tanıdık kılar; onlara uymamak için çok güçlü bir nedenin olmadıkça uy.",
+        "en": "Almost the entire Java community uses the same **typographic naming conventions**. These are not enforced by the language (the compiler accepts other spellings), but they are a strong tradition that makes everyone's code look familiar. Breaking them slows down every reader.\n\n| Element | Rule | Example |\n|---|---|---|\n| Package | all lowercase, dot-separated | `com.javabrew.core` |\n| Class / Interface / Enum / Record | `PascalCase` (UpperCamelCase) | `OrderService`, `HttpClient` |\n| Method | `camelCase`, usually a verb | `parseInt`, `sendEmail` |\n| Local variable / field | `camelCase`, usually a noun | `itemCount`, `userName` |\n| Constant (`static final`) | `SCREAMING_SNAKE_CASE` | `MAX_SIZE`, `DEFAULT_TIMEOUT` |\n| Type parameter (generics) | single uppercase letter | `T`, `E`, `K`, `V` |\n\nFor acronyms such as `HttpClient`, the common style is to capitalize only the first letter: `HttpClient`, `parseUrl` — not `HTTPClient` or `parseURL`. This avoids hard-to-read names like `XMLHTTPRequest`.\n\n> [!ej 68] Adhere to generally accepted naming conventions. Typographic conventions (lowercase packages, PascalCase classes, SCREAMING_SNAKE_CASE constants) make your code familiar to the whole Java ecosystem; follow them unless you have a very good reason not to."
+      }
+    },
+    {
+      "heading": { "tr": "İsimlendirme Kuralları: Dilbilgisel", "en": "Naming Conventions: Grammatical" },
+      "body": {
+        "tr": "Tipografik kurallar *nasıl* yazacağını söyler; **dilbilgisel kurallar** ise *hangi kelimeyi* seçeceğini önerir. Bunlar daha esnektir ama yine de güçlü beklentiler vardır:\n\n- **Sınıflar** çoğunlukla bir isimdir veya isim öbeğidir: `Order`, `BankAccount`, `PriorityQueue`.\n- **Arayüzler** bir isim, isim öbeği ya da `-able`/`-ible` ekli bir sıfat olabilir: `List`, `Comparable`, `Runnable`.\n- **Eylem yapan metotlar** fiille başlar: `append`, `drawRectangle`.\n- **`boolean` döndüren metotlar** genelde `is`, `has` ya da `should` ile başlar: `isEmpty()`, `hasNext()`.\n- **Bir değer döndüren ama nesneyi değiştirmeyen metotlar** çoğunlukla bir isimdir veya `get` ile başlar: `size()`, `getName()`.\n- **Tip dönüştüren metotlar** için `toType` (ör. `toString`, `toArray`) ya da `asType` (görünüm döndürüyorsa, ör. `asList`) kullanılır.\n\nKısa ömürlü döngü değişkenleri (`i`, `j`) ve generic tip parametreleri (`T`, `E`) dışında **anlamlı, niyet açıklayan** isimler seç. `int d;` yerine `int elapsedDays;` yaz.\n\n```java\n// Niyeti gizleyen isimler\nList<int[]> x = new ArrayList<>();\nfor (int[] a : x) { /* a[0] ne? */ }\n\n// Niyeti açıklayan isimler\nList<int[]> activeCells = new ArrayList<>();\nfor (int[] cell : activeCells) { /* cell[0] = row */ }\n```\n\n> [!tip] İyi bir isim yorum ihtiyacını ortadan kaldırır. Bir değişkene yorum yazma ihtiyacı duyuyorsan, çoğu zaman daha iyi bir isim seçebilirsin demektir.",
+        "en": "Typographic rules tell you *how* to spell a name; **grammatical conventions** suggest *which words* to choose. These are looser, but the expectations are still strong:\n\n- **Classes** are usually a noun or noun phrase: `Order`, `BankAccount`, `PriorityQueue`.\n- **Interfaces** may be a noun, noun phrase, or an adjective ending in `-able`/`-ible`: `List`, `Comparable`, `Runnable`.\n- **Methods that perform an action** begin with a verb: `append`, `drawRectangle`.\n- **Methods that return `boolean`** usually start with `is`, `has`, or `should`: `isEmpty()`, `hasNext()`.\n- **Methods that return a value without mutating the object** are often a noun or start with `get`: `size()`, `getName()`.\n- **Type-conversion methods** use `toType` (e.g. `toString`, `toArray`) or `asType` when they return a view (e.g. `asList`).\n\nApart from short-lived loop variables (`i`, `j`) and generic type parameters (`T`, `E`), choose **meaningful, intention-revealing** names. Write `int elapsedDays;` instead of `int d;`.\n\n```java\n// Names that hide intent\nList<int[]> x = new ArrayList<>();\nfor (int[] a : x) { /* what is a[0]? */ }\n\n// Names that reveal intent\nList<int[]> activeCells = new ArrayList<>();\nfor (int[] cell : activeCells) { /* cell[0] = row */ }\n```\n\n> [!tip] A good name removes the need for a comment. If you feel the urge to comment a variable, you can usually pick a better name instead."
+      }
+    },
+    {
+      "heading": { "tr": "Kod Stili: Biçimlendirme", "en": "Code Style: Formatting" },
+      "body": {
+        "tr": "İsimlendirmenin ötesinde, Java kodu için yaygın **biçimlendirme** beklentileri vardır. Bunların çoğu Google Java Style ve klasik \"Sun/Oracle Code Conventions\" gibi rehberlerden gelir ve modern IDE'ler ile formatter'lar (`google-java-format`, Spotless) tarafından otomatik uygulanır.\n\n- **Girinti**: kademe başına 4 boşluk (tab değil). Google stili 2 boşluk kullanır — ekibin hangi rehberi seçtiyse ona uy.\n- **Süslü parantez**: \"K&R\" stili yaygındır — açma parantezi satırın sonunda kalır:\n\n```java\nif (ready) {\n    start();\n} else {\n    wait();\n}\n```\n\n- **Tek satırlık bloklarda bile parantez kullan.** Parantezsiz `if` ileride hata kaynağıdır:\n\n```java\nif (x > 0)\n    doThis();\n    doThat(); // TUZAK: if'e dahil değil, her zaman çalışır\n```\n\n- **Satır uzunluğu**: genelde 100 (Google) veya 80–120 karakter ile sınırla.\n- **Boşluk**: virgülden sonra ve ikili operatörlerin etrafında boşluk (`a + b`, `f(x, y)`); metot adı ile parantez arasında boşluk yok (`f(x)`, `if (` değil `if(`).\n\n> [!warn] Stili \"el ile\" tutarlı tutmaya çalışma. Bir formatter'ı build'e bağla; böylece tartışmalar biter ve diff'ler temiz kalır.\n\n> [!note] Kurallar ekibe göre değişebilir; **en önemli kural tutarlılıktır**. Bir dosyada iki farklı stil görmek, herhangi bir tek stilden daha kötüdür.",
+        "en": "Beyond naming, there are common **formatting** expectations for Java code. Most come from guides like Google Java Style and the classic \"Sun/Oracle Code Conventions\", and are applied automatically by modern IDEs and formatters (`google-java-format`, Spotless).\n\n- **Indentation**: 4 spaces per level (not tabs). Google style uses 2 spaces — follow whichever guide your team picked.\n- **Braces**: the \"K&R\" style is common — the opening brace stays at the end of the line:\n\n```java\nif (ready) {\n    start();\n} else {\n    wait();\n}\n```\n\n- **Use braces even for one-line blocks.** A brace-less `if` is a future source of bugs:\n\n```java\nif (x > 0)\n    doThis();\n    doThat(); // PITFALL: not part of the if, always runs\n```\n\n- **Line length**: usually limited to 100 (Google) or 80–120 characters.\n- **Whitespace**: a space after commas and around binary operators (`a + b`, `f(x, y)`); no space between a method name and its parenthesis (`f(x)`, and `if (` not `if(`).\n\n> [!warn] Don't try to keep style consistent \"by hand\". Wire a formatter into your build so debates end and diffs stay clean.\n\n> [!note] Rules vary by team; the **single most important rule is consistency**. Seeing two different styles in one file is worse than any single style."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l29-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir `static final` sabit için hangi isim Java kurallarına uygundur?", "en": "Which name follows Java conventions for a `static final` constant?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "maxRetryCount", "en": "maxRetryCount" } },
+        { "id": "b", "text": { "tr": "MaxRetryCount", "en": "MaxRetryCount" } },
+        { "id": "c", "text": { "tr": "MAX_RETRY_COUNT", "en": "MAX_RETRY_COUNT" } },
+        { "id": "d", "text": { "tr": "max_retry_count", "en": "max_retry_count" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Sabitler (genellikle `static final` alanlar) SCREAMING_SNAKE_CASE ile yazılır: büyük harfler, kelimeler alt çizgiyle ayrılır.", "en": "Constants (typically `static final` fields) use SCREAMING_SNAKE_CASE: uppercase letters with words separated by underscores." }
+    },
+    {
+      "id": "l29-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`boolean` döndüren bir metot için en alışılmış isim hangisidir?", "en": "Which is the most idiomatic name for a method that returns `boolean`?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "emptyCheck()", "en": "emptyCheck()" } },
+        { "id": "b", "text": { "tr": "isEmpty()", "en": "isEmpty()" } },
+        { "id": "c", "text": { "tr": "getEmpty()", "en": "getEmpty()" } },
+        { "id": "d", "text": { "tr": "Empty()", "en": "Empty()" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "boolean döndüren metotlar genellikle is/has/should ile başlar; `isEmpty()` koşullarda doğal okunur: if (list.isEmpty()).", "en": "Methods returning boolean usually start with is/has/should; `isEmpty()` reads naturally in conditions: if (list.isEmpty())." }
+    },
+    {
+      "id": "l29-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sınıf bildirimi Java isimlendirme kurallarını çiğniyor. Hangi düzeltme tüm öğeleri kurala uygun hale getirir?", "en": "This class declaration breaks Java naming conventions. Which fix makes every element follow the conventions?" },
+      "code": "public class order_service {\n    static final int max_items = 100;\n    public void SendOrder() { }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public class OrderService {\n    static final int MAX_ITEMS = 100;\n    public void sendOrder() { }\n}", "en": "public class OrderService {\n    static final int MAX_ITEMS = 100;\n    public void sendOrder() { }\n}" } },
+        { "id": "b", "text": { "tr": "public class OrderService {\n    static final int maxItems = 100;\n    public void SendOrder() { }\n}", "en": "public class OrderService {\n    static final int maxItems = 100;\n    public void SendOrder() { }\n}" } },
+        { "id": "c", "text": { "tr": "public class orderService {\n    static final int MAX_ITEMS = 100;\n    public void send_order() { }\n}", "en": "public class orderService {\n    static final int MAX_ITEMS = 100;\n    public void send_order() { }\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sınıf PascalCase (`OrderService`), sabit SCREAMING_SNAKE_CASE (`MAX_ITEMS`), metot camelCase fiil (`sendOrder`) olmalı. Yalnızca (a) üçünü de doğru yapar.", "en": "The class should be PascalCase (`OrderService`), the constant SCREAMING_SNAKE_CASE (`MAX_ITEMS`), and the method a camelCase verb (`sendOrder`). Only (a) gets all three right." }
+    },
+    {
+      "id": "l29-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İsimlendirme kurallarına göre boşlukları doldur: paket adı, sınıf adı ve sabit.", "en": "Fill the blanks following naming conventions: a package name, a class name, and a constant." },
+      "code": "package com.javabrew.{{0}};\n\npublic class {{1}} {\n    public static final int {{2}} = 60;\n}",
+      "blanks": [
+        { "accepted": ["core", "util", "app"], "width": 8 },
+        { "accepted": ["Timer", "Clock", "Stopwatch"], "width": 12 },
+        { "accepted": ["MAX_SECONDS", "DEFAULT_SECONDS", "SECONDS_PER_MINUTE"], "width": 16 }
+      ],
+      "hint": { "tr": "Paket küçük harf, sınıf PascalCase, sabit SCREAMING_SNAKE_CASE.", "en": "Package lowercase, class PascalCase, constant SCREAMING_SNAKE_CASE." },
+      "explanation": { "tr": "Paket adları tamamen küçük harftir, sınıf adları PascalCase, `static final` sabitler ise alt çizgiyle ayrılmış büyük harftir.", "en": "Package names are all lowercase, class names are PascalCase, and `static final` constants are uppercase words separated by underscores." }
+    },
+    {
+      "id": "l29-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Parantezsiz if'in davranışına dikkat et.", "en": "What does this program print? Watch the behavior of the brace-less if." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int x = -5;\n        if (x > 0)\n            System.out.println(\"positive\");\n            System.out.println(\"done\");\n    }\n}",
+      "expected": "done",
+      "hint": { "tr": "Girinti aldatıcı olabilir; parantezsiz if yalnızca kendisinden hemen sonraki tek deyimi kapsar.", "en": "Indentation can be misleading; a brace-less if covers only the single statement right after it." },
+      "explanation": { "tr": "Parantez olmadığı için if yalnızca ilk println'i kontrol eder. x > 0 false olduğundan \"positive\" yazılmaz, ama ikinci println if'e dahil değildir ve her zaman çalışır: \"done\". Tam da bu yüzden tek satırlık bloklarda bile parantez kullanmak gerekir.", "en": "Without braces the if controls only the first println. Since x > 0 is false, \"positive\" is not printed, but the second println is not part of the if and always runs: \"done\". This is exactly why you should use braces even for one-line blocks." }
+    },
+    {
+      "id": "l29-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir dakikalık saniyeyi temsil eden SECONDS_PER_MINUTE sabitini doğru isimlendirme kuralıyla tanımla ve secondsPerMinute() metodu bu sabiti döndürsün.", "en": "Define the constant SECONDS_PER_MINUTE (seconds in one minute) using correct naming conventions, and have secondsPerMinute() return it." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // TODO: declare a public static final int constant named SECONDS_PER_MINUTE = 60\n\n    public static int secondsPerMinute() {\n        // TODO: return the constant\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static final int SECONDS_PER_MINUTE = 60;\n\n    public static int secondsPerMinute() {\n        return SECONDS_PER_MINUTE;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void constantHasRightValue() {\n        assertEquals(60, Solution.SECONDS_PER_MINUTE);\n    }\n\n    @Test\n    void methodReturnsConstant() {\n        assertEquals(60, Solution.secondsPerMinute());\n    }\n}\n",
+      "hint": { "tr": "Sabit `public static final int SECONDS_PER_MINUTE = 60;` şeklinde, metot ise bu sabiti döndürür.", "en": "The constant is `public static final int SECONDS_PER_MINUTE = 60;`, and the method returns it." },
+      "explanation": { "tr": "Sabitler `static final` ve SCREAMING_SNAKE_CASE ile yazılır; metot ise camelCase'tir ve sabiti döndürür. Test hem sabit değerini hem metot dönüşünü doğrular.", "en": "Constants are `static final` and SCREAMING_SNAKE_CASE; the method is camelCase and returns the constant. The test checks both the constant value and the method's return." }
+    }
+  ]
+}

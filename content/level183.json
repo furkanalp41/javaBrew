@@ -1,0 +1,116 @@
+{
+  "id": 183,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Her Java nesnesinin bir içsel kilide (monitör) sahip olduğunu kavramak", "en": "Grasp that every Java object owns an intrinsic lock (monitor)" },
+    { "tr": "synchronized'in hangi nesnenin monitörünü kilitlediğini belirleyebilmek", "en": "Identify which object's monitor a synchronized construct locks on" },
+    { "tr": "İçsel kilitlerin yeniden girilebilir (reentrant) olduğunu ve özel kilit nesnelerini anlamak", "en": "Understand that intrinsic locks are reentrant and why private lock objects help" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Her Nesnenin Bir Monitörü Var", "en": "Every Object Has a Monitor" },
+      "body": {
+        "tr": "Java'da **her nesne** (ve her sınıfın `Class` nesnesi) yerleşik, görünmez bir kilide sahiptir. Bu kilide **içsel kilit** (intrinsic lock) veya **monitör** (monitor) denir. Onu ayrıca tanımlamazsın; nesne yaratıldığı anda zaten oradadır.\n\nBir thread `synchronized` bir bloğa girdiğinde o monitörü **edinir** (acquire); bloktan çıkınca **bırakır** (release). Aynı monitörü aynı anda yalnızca **bir** thread tutabilir. Başka bir thread o monitörü isterse, sahibi bırakana kadar `BLOCKED` durumunda **bekler**.\n\nBu, JVM seviyesinde iki bytecode talimatına karşılık gelir: bir nesneyi kilitleyen `monitorenter` ve onu serbest bırakan `monitorexit`.\n\n```java\nObject lock = new Object();   // bu nesnenin bir monitörü var\n\nsynchronized (lock) {         // monitorenter: lock'un monitörünü edin\n    // kritik bölge — aynı anda tek thread\n}                             // monitorexit: monitörü bırak\n```\n\n> [!note] Monitör bir nesnenin parçasıdır, bir değişkenin değil. `synchronized (x)` ifadesi `x` *referansının* gösterdiği nesnenin monitörünü kilitler — `x` değişkeninin kendisini değil.",
+        "en": "In Java, **every object** (and every class's `Class` object) carries a built-in, invisible lock. This lock is called the **intrinsic lock** or **monitor**. You don't declare it separately; it is already there the moment the object is created.\n\nWhen a thread enters a `synchronized` block it **acquires** that monitor; when it leaves the block it **releases** it. Only **one** thread can hold a given monitor at a time. If another thread wants the same monitor, it **waits** in the `BLOCKED` state until the owner releases it.\n\nAt the JVM level this corresponds to two bytecode instructions: `monitorenter`, which locks an object, and `monitorexit`, which frees it.\n\n```java\nObject lock = new Object();   // this object has a monitor\n\nsynchronized (lock) {         // monitorenter: acquire lock's monitor\n    // critical section — one thread at a time\n}                             // monitorexit: release the monitor\n```\n\n> [!note] A monitor belongs to an object, not to a variable. `synchronized (x)` locks the monitor of the object that the reference `x` points to — not the variable `x` itself."
+      }
+    },
+    {
+      "heading": { "tr": "synchronized Hangi Monitörü Kilitler?", "en": "Which Monitor Does synchronized Lock?" },
+      "body": {
+        "tr": "Burası yeni başlayanların en çok yanıldığı yerdir. `synchronized`'in kilitlediği nesne, onu nasıl yazdığına bağlıdır:\n\n| Yapı | Kilitlenen monitör |\n|---|---|\n| `synchronized` örnek metodu | `this` (geçerli nesne) |\n| `static synchronized` metot | `ClassName.class` (`Class` nesnesi) |\n| `synchronized (obj) { ... }` | `obj`'in gösterdiği nesne |\n\nİki örnek metot da `this` üzerinde kilitlendiği için, **aynı nesnedeki** iki farklı `synchronized` metot birbirini dışlar. Ama farklı nesnelerin monitörleri ayrıdır:\n\n```java\nclass Counter {\n    private int n;\n    synchronized void inc() { n++; }      // this üzerinde kilit\n    synchronized int get() { return n; }  // aynı this üzerinde kilit\n}\n\nCounter a = new Counter();\nCounter b = new Counter();\n// a.inc() ve b.inc() ASLA birbirini engellemez — farklı monitörler\n```\n\nKritik incelik: bir örnek metodun kilidi (`this`) ile statik metodun kilidi (`ClassName.class`) **farklı** monitörlerdir. Bu yüzden bir `static synchronized` metot ile bir örnek `synchronized` metot **aynı anda** çalışabilir; ortak statik veriyi korumazlar.\n\n> [!warn] String değişmezi veya `Integer` gibi otomatik kutulanmış (autoboxed) ya da paylaşılan nesneler üzerinde kilitlenme: `synchronized (\"lock\")` veya `synchronized (Integer.valueOf(1))` tehlikelidir, çünkü tamamen ilgisiz kod aynı havuzdaki nesneyi kilitleyip beklenmedik kilitlenmelere (deadlock) yol açabilir.",
+        "en": "This is where beginners most often go wrong. The object a `synchronized` construct locks depends on how you wrote it:\n\n| Construct | Monitor locked |\n|---|---|\n| `synchronized` instance method | `this` (the current object) |\n| `static synchronized` method | `ClassName.class` (the `Class` object) |\n| `synchronized (obj) { ... }` | the object that `obj` points to |\n\nBecause both instance methods lock on `this`, two different `synchronized` methods **on the same object** exclude each other. But the monitors of different objects are separate:\n\n```java\nclass Counter {\n    private int n;\n    synchronized void inc() { n++; }      // locks on this\n    synchronized int get() { return n; }  // locks on the same this\n}\n\nCounter a = new Counter();\nCounter b = new Counter();\n// a.inc() and b.inc() NEVER block each other — different monitors\n```\n\nA crucial subtlety: an instance method's lock (`this`) and a static method's lock (`ClassName.class`) are **different** monitors. So a `static synchronized` method and an instance `synchronized` method can run **at the same time**; they do not protect shared static data from each other.\n\n> [!warn] Avoid locking on a String literal or an autoboxed/shared object such as `Integer`: `synchronized (\"lock\")` or `synchronized (Integer.valueOf(1))` is dangerous, because completely unrelated code may lock the same pooled object and cause surprising deadlocks."
+      }
+    },
+    {
+      "heading": { "tr": "Yeniden Girilebilirlik & Özel Kilit Nesneleri", "en": "Reentrancy & Private Lock Objects" },
+      "body": {
+        "tr": "İçsel kilitler **yeniden girilebilirdir** (reentrant). Bu, bir monitörü zaten tutan bir thread'in, kendini kilitlemeden aynı monitörü tekrar edinebileceği anlamına gelir. JVM her monitör için bir **sahip** ve bir **tutma sayacı** (hold count) tutar: aynı thread tekrar girdiğinde sayaç artar, çıktığında azalır; sayaç sıfıra düşünce kilit gerçekten bırakılır.\n\n```java\nclass Account {\n    synchronized void deposit(int x) { /* ... */ }\n    synchronized void transfer(int x) {\n        deposit(x);   // this'in monitörü zaten bizde — reentrant, kilitlenmez\n    }\n}\n```\n\nYeniden girilebilirlik olmasaydı, `transfer` içinden `deposit` çağrısı kendi kendini bekleterek kilitlenirdi. Bu özellik özellikle bir alt sınıfın `super`'ın senkronize metodunu çağırdığı durumlarda hayat kurtarır.\n\nGenel bir tasarım kuralı: **private final bir kilit nesnesi kullan.** `this` üzerinde kilitlenmek, dışarıdaki kodun da nesnen üzerinde `synchronized` yapmasına ve kilitleme stratejini ele geçirmesine izin verir. Özel bir kilit alanı bu erişimi kapatır:\n\n```java\npublic class SafeCounter {\n    private final Object lock = new Object();   // dışarıdan erişilemez\n    private int count;\n\n    public void increment() {\n        synchronized (lock) { count++; }\n    }\n}\n```\n\n> [!tip] Özel kilit nesneleri, kalıtım için tasarlanmış sınıflarda ekstra değerlidir: alt sınıf ile üst sınıf farklı kilitler kullanabilir, böylece istemeden aynı `this` monitörü için birbirleriyle yarışmazlar.\n\n> [!ej 78] Effective Java Item 78: *Paylaşılan değişebilir veriye erişimi senkronize et.* Senkronizasyon yalnızca karşılıklı dışlama (mutual exclusion) sağlamaz; aynı zamanda bir thread'in yaptığı değişikliklerin diğer thread'lere **görünür** olmasını da garanti eder. Monitörü hem yazarken hem okurken tutarlı biçimde kullan.",
+        "en": "Intrinsic locks are **reentrant**. This means a thread that already holds a monitor can acquire that same monitor again without blocking itself. For each monitor the JVM keeps an **owner** and a **hold count**: re-entering increments the count, leaving decrements it, and the lock is truly released only when the count drops to zero.\n\n```java\nclass Account {\n    synchronized void deposit(int x) { /* ... */ }\n    synchronized void transfer(int x) {\n        deposit(x);   // we already hold this's monitor — reentrant, no block\n    }\n}\n```\n\nWithout reentrancy, calling `deposit` from inside `transfer` would deadlock by waiting on itself. This property is a lifesaver especially when a subclass calls `super`'s synchronized method.\n\nA good design rule: **use a private final lock object.** Locking on `this` lets outside code also `synchronized` on your object and hijack your locking strategy. A private lock field closes off that access:\n\n```java\npublic class SafeCounter {\n    private final Object lock = new Object();   // inaccessible from outside\n    private int count;\n\n    public void increment() {\n        synchronized (lock) { count++; }\n    }\n}\n```\n\n> [!tip] Private lock objects are extra valuable in classes designed for inheritance: subclass and superclass can use distinct locks, so they don't accidentally contend on the same `this` monitor.\n\n> [!ej 78] Effective Java Item 78: *Synchronize access to shared mutable data.* Synchronization gives you more than mutual exclusion; it also guarantees that changes made by one thread become **visible** to others. Use the monitor consistently both when writing and when reading."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l183-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir `static synchronized` metot hangi nesnenin monitörünü kilitler?", "en": "Which object's monitor does a `static synchronized` method lock?" },
+      "code": "class Bank {\n    static synchronized void audit() { /* ... */ }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "this (çağrılan örnek)", "en": "this (the calling instance)" } },
+        { "id": "b", "text": { "tr": "Bank.class (sınıfın Class nesnesi)", "en": "Bank.class (the class's Class object)" } },
+        { "id": "c", "text": { "tr": "Yeni oluşturulan geçici bir Object", "en": "A freshly created temporary Object" } },
+        { "id": "d", "text": { "tr": "Hiçbir monitör; static metotlar kilitlenemez", "en": "No monitor; static methods can't lock" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Statik metotların `this`'i yoktur, bu yüzden sınıfın `Class` nesnesi olan `Bank.class` üzerinde kilitlenirler. Bu, örnek metotların kilitlendiği `this` monitöründen farklı bir monitördür.", "en": "Static methods have no `this`, so they lock on the class's `Class` object, `Bank.class`. This is a different monitor from the `this` monitor that instance methods lock on." }
+    },
+    {
+      "id": "l183-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İki ayrı `Counter` örneği `a` ve `b` üzerinde `a.inc()` ve `b.inc()` farklı thread'lerde çağrılırsa ne olur (her ikisi de `synchronized` örnek metodu)?", "en": "If `a.inc()` and `b.inc()` are called from different threads on two separate `Counter` instances `a` and `b` (both `synchronized` instance methods), what happens?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Birbirlerini engellerler; aynı sınıfta oldukları için kilit paylaşılır", "en": "They block each other; the lock is shared because they share a class" } },
+        { "id": "b", "text": { "tr": "Birbirlerini hiç engellemezler; farklı nesnelerin farklı monitörleri vardır", "en": "They never block each other; different objects have different monitors" } },
+        { "id": "c", "text": { "tr": "Derleme hatası verir", "en": "It causes a compile error" } },
+        { "id": "d", "text": { "tr": "Yalnızca biri çalışır, diğeri sessizce atlanır", "en": "Only one runs, the other is silently skipped" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her örnek metodu `this` üzerinde kilitlenir. `a` ve `b` farklı nesneler olduğundan monitörleri ayrıdır; paralel çalışırlar. Karşılıklı dışlama yalnızca *aynı* nesnenin metotları arasında geçerlidir.", "en": "Each instance method locks on `this`. Since `a` and `b` are different objects, their monitors are separate; they run in parallel. Mutual exclusion only applies among methods of the *same* object." }
+    },
+    {
+      "id": "l183-predict-reentrant",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "İçsel kilitler yeniden girilebilirdir. Bu program ne yazdırır?", "en": "Intrinsic locks are reentrant. What does this program print?" },
+      "code": "public class Main {\n    static class Robot {\n        synchronized void outer() {\n            System.out.println(\"outer\");\n            inner();\n        }\n        synchronized void inner() {\n            System.out.println(\"inner\");\n        }\n    }\n    public static void main(String[] args) {\n        Robot r = new Robot();\n        r.outer();\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "outer\ninner\ndone",
+      "hint": { "tr": "outer() zaten this'in monitörünü tutarken inner()'ı çağırır. Reentrant kilit kendi kendini engellemez.", "en": "outer() calls inner() while already holding this's monitor. A reentrant lock does not block itself." },
+      "explanation": { "tr": "`outer()` `this`'in monitörünü edinir, `\"outer\"` yazar, sonra yine `synchronized` olan `inner()`'ı çağırır. Aynı thread aynı monitörü tuttuğu için reentrant kilit tekrar girilir (sayaç 2 olur) ve kilitlenme olmaz. `\"inner\"` yazılır, kontrol geri döner, en son `\"done\"` yazılır.", "en": "`outer()` acquires `this`'s monitor, prints `\"outer\"`, then calls `inner()`, which is also `synchronized`. Because the same thread holds the same monitor, the reentrant lock is re-entered (count becomes 2) with no deadlock. `\"inner\"` prints, control returns, and finally `\"done\"` prints." }
+    },
+    {
+      "id": "l183-fix-lock",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, çağrı başına yeni bir nesne üzerinde kilitlendiği için hiçbir karşılıklı dışlama sağlamıyor. Doğru düzeltme hangisi?", "en": "This code provides no mutual exclusion because it locks on a new object per call. Which fix is correct?" },
+      "code": "public class Tally {\n    private int count;\n    public void bump() {\n        synchronized (new Object()) {   // BUG\n            count++;\n        }\n    }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "private final Object lock = new Object();\n...\nsynchronized (lock) { count++; }", "en": "private final Object lock = new Object();\n...\nsynchronized (lock) { count++; }" } },
+        { "id": "b", "text": { "tr": "synchronized (Integer.valueOf(count)) { count++; }", "en": "synchronized (Integer.valueOf(count)) { count++; }" } },
+        { "id": "c", "text": { "tr": "synchronized (\"lock\") { count++; }", "en": "synchronized (\"lock\") { count++; }" } },
+        { "id": "d", "text": { "tr": "synchronized (Object.class) { count++; } // ayrı bir dosyadan da", "en": "synchronized (Object.class) { count++; } // even from another file" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Her thread `new Object()` ile *farklı* bir monitör kilitler, dolayısıyla hiçbiri ötekini dışlamaz. Çözüm, tüm çağrıların paylaştığı tek, sabit bir kilit kullanmaktır: `private final Object lock`. (b) her seferinde farklı/paylaşılan bir Integer verir; (c) ve (d) süreçteki ilgisiz kodla paylaşılan global nesneler üzerinde kilitlenir — tehlikelidir.", "en": "Each thread locks a *different* monitor via `new Object()`, so none excludes the others. The fix is one stable lock shared by all calls: `private final Object lock`. (b) yields a different/shared Integer each time; (c) and (d) lock on global objects shared with unrelated code in the process — dangerous." }
+    },
+    {
+      "id": "l183-fill-monitor",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: private bir kilit nesnesi üzerinde senkronize blok.", "en": "Fill in the blanks: synchronize on a private lock object." },
+      "code": "public class Stats {\n    private final {{0}} lock = new Object();\n    private long hits;\n    public void record() {\n        {{1}} (lock) {\n            hits++;\n        }\n    }\n}",
+      "blanks": [
+        { "accepted": ["Object"], "width": 8 },
+        { "accepted": ["synchronized"], "width": 14 }
+      ],
+      "hint": { "tr": "Kilit için sade bir java.lang.Object yeterlidir; bloğu açan anahtar kelimeyi hatırla.", "en": "A plain java.lang.Object is enough as a lock; recall the keyword that opens the block." },
+      "explanation": { "tr": "Sade bir `Object` mükemmel bir kilittir; başka bir davranışa ihtiyaç yoktur. `synchronized (lock)` o nesnenin monitörünü edinir ve `hits++` işlemini kritik bölgeye alır.", "en": "A plain `Object` makes a perfect lock; no other behavior is needed. `synchronized (lock)` acquires that object's monitor and puts `hits++` in the critical section." }
+    },
+    {
+      "id": "l183-code-counter",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İçsel kilit kullanarak thread-güvenli bir sayaç yaz. `SafeCounter` sınıfı, private final bir kilit nesnesi üzerinde senkronize olan `increment()` ve `get()` metotlarına sahip olsun.", "en": "Write a thread-safe counter using an intrinsic lock. The `SafeCounter` class must have `increment()` and `get()` methods that synchronize on a private final lock object." },
+      "entryClass": "SafeCounter",
+      "starter": "public class SafeCounter {\n    private final Object lock = new Object();\n    private int count;\n\n    public void increment() {\n        // TODO: lock'un monitörü altında count'u artır\n    }\n\n    public int get() {\n        // TODO: lock'un monitörü altında count'u döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class SafeCounter {\n    private final Object lock = new Object();\n    private int count;\n\n    public void increment() {\n        synchronized (lock) {\n            count++;\n        }\n    }\n\n    public int get() {\n        synchronized (lock) {\n            return count;\n        }\n    }\n}\n",
+      "testClass": "SafeCounterTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SafeCounterTest {\n    @Test\n    void countsSingleThreaded() {\n        SafeCounter c = new SafeCounter();\n        for (int i = 0; i < 1000; i++) c.increment();\n        assertEquals(1000, c.get());\n    }\n\n    @Test\n    void countsUnderContention() throws InterruptedException {\n        SafeCounter c = new SafeCounter();\n        int threads = 8, perThread = 10_000;\n        Thread[] ts = new Thread[threads];\n        for (int t = 0; t < threads; t++) {\n            ts[t] = new Thread(() -> {\n                for (int i = 0; i < perThread; i++) c.increment();\n            });\n        }\n        for (Thread th : ts) th.start();\n        for (Thread th : ts) th.join();\n        assertEquals(threads * perThread, c.get());\n    }\n}\n",
+      "hint": { "tr": "Hem yazma (increment) hem okuma (get) işlemini aynı `synchronized (lock)` bloğu içine al. get içinde return ifadesini doğrudan blok içine koyabilirsin.", "en": "Wrap both the write (increment) and the read (get) in the same `synchronized (lock)` block. Inside get you can put the return statement directly in the block." },
+      "explanation": { "tr": "Hem `increment()` hem `get()` aynı `lock` monitörünü tuttuğu için artırma işlemi atomik olur ve bir thread'in yazdığı değer diğerlerine görünür olur. Aynı kilidi hem okumada hem yazmada kullanmak (Item 78) yarış durumlarını ve görünürlük sorunlarını birlikte çözer.", "en": "Because both `increment()` and `get()` hold the same `lock` monitor, the increment is atomic and a value written by one thread becomes visible to others. Using the same lock for both reads and writes (Item 78) solves race conditions and visibility together." }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "id": 273,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Maven'in standart proje düzenini ve yaşam döngüsünü açıklayabilmek", "en": "Explain Maven's standard project layout and build lifecycle" },
+    { "tr": "pom.xml içindeki coordinates, dependencies ve plugins bölümlerini okuyabilmek", "en": "Read the coordinates, dependencies and plugins sections of a pom.xml" },
+    { "tr": "Bağımlılık scope'larını ve geçişli bağımlılıkları (transitive deps) anlamak", "en": "Understand dependency scopes and transitive dependencies" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Maven Nedir ve Neden Var?", "en": "What Is Maven and Why Does It Exist?" },
+      "body": {
+        "tr": "**Maven**, Java projeleri için bir **derleme ve bağımlılık yönetim aracıdır**. \"Convention over configuration\" (yapılandırma yerine kural) felsefesiyle çalışır: standart bir dizin yapısına ve standart bir yaşam döngüsüne uyarsan, neredeyse hiç ayar yazmadan projen derlenir, test edilir ve paketlenir.\n\nMaven olmadan, üçüncü taraf kütüphaneleri (örneğin JUnit) elle indirip `classpath`'e eklemen gerekirdi. Maven, bu kütüphaneleri **Maven Central** deposundan otomatik indirir ve yerel `~/.m2/repository` önbelleğinde saklar.\n\nStandart proje düzeni şöyledir:\n\n```text\nmy-app/\n├── pom.xml                         ← proje tanımı\n└── src/\n    ├── main/\n    │   ├── java/                    ← uygulama kaynak kodu\n    │   └── resources/               ← config, properties dosyaları\n    └── test/\n        ├── java/                    ← test kodu\n        └── resources/               ← test verileri\n```\n\nDerleme çıktıları `target/` klasörüne yazılır (`target/classes`, `target/my-app-1.0.0.jar` gibi).\n\n> [!tip] `mvn archetype:generate` ile bu iskeleti otomatik oluşturabilirsin, ama IDE'ler de bunu tek tıkla yapar.\n\n> [!note] Maven, IDE'den bağımsızdır. Aynı `pom.xml` IntelliJ, Eclipse, VS Code ve CI sunucusunda (örn. GitHub Actions) birebir aynı şekilde çalışır.",
+        "en": "**Maven** is a **build and dependency management tool** for Java projects. It follows a \"convention over configuration\" philosophy: if you stick to a standard directory layout and a standard lifecycle, your project compiles, tests and packages with almost no configuration.\n\nWithout Maven you would have to download third-party libraries (such as JUnit) by hand and add them to the `classpath`. Maven downloads those libraries automatically from the **Maven Central** repository and caches them in your local `~/.m2/repository`.\n\nThe standard project layout looks like this:\n\n```text\nmy-app/\n├── pom.xml                         ← project definition\n└── src/\n    ├── main/\n    │   ├── java/                    ← application source code\n    │   └── resources/               ← config, properties files\n    └── test/\n        ├── java/                    ← test code\n        └── resources/               ← test data\n```\n\nBuild output is written to the `target/` directory (e.g. `target/classes`, `target/my-app-1.0.0.jar`).\n\n> [!tip] You can scaffold this layout with `mvn archetype:generate`, but IDEs also do it with a single click.\n\n> [!note] Maven is IDE-independent. The same `pom.xml` behaves identically in IntelliJ, Eclipse, VS Code and on a CI server (e.g. GitHub Actions)."
+      }
+    },
+    {
+      "heading": { "tr": "pom.xml: Projenin Kimliği", "en": "pom.xml: The Project's Identity" },
+      "body": {
+        "tr": "`pom.xml` (Project Object Model) projenin kalbidir. Her proje **üç koordinatla** (GAV) benzersiz şekilde tanımlanır:\n\n- **groupId** — kuruluş/paket alan adı (ters DNS), örn. `com.javabrew`\n- **artifactId** — projenin adı, örn. `payments-service`\n- **version** — sürüm, örn. `1.0.0` veya geliştirme için `1.0.0-SNAPSHOT`\n\nMinimal ama gerçekçi bir `pom.xml`:\n\n```xml\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n\n  <groupId>com.javabrew</groupId>\n  <artifactId>payments-service</artifactId>\n  <version>1.0.0-SNAPSHOT</version>\n\n  <properties>\n    <maven.compiler.release>21</maven.compiler.release>\n    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n  </properties>\n\n  <dependencies>\n    <dependency>\n      <groupId>org.junit.jupiter</groupId>\n      <artifactId>junit-jupiter</artifactId>\n      <version>5.10.2</version>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n</project>\n```\n\n`<properties>` içindeki `maven.compiler.release` ayarı, kodun Java 21 hedefiyle derlenmesini ve yalnızca o sürümdeki API'lerin kullanılmasını sağlar.\n\n> [!warn] `-SNAPSHOT` ile biten sürümler **geliştirme sürümleridir**: her derlemede yeniden çözülebilir ve değişebilir. Yayınlanan (release) sürümler asla `-SNAPSHOT` taşımaz.\n\n> [!tip] Sürüm numaralarını tek tek elle yazmak yerine `<properties>` içinde bir `<junit.version>5.10.2</junit.version>` tanımlayıp `${junit.version}` ile referans vermek bakımı kolaylaştırır.",
+        "en": "`pom.xml` (Project Object Model) is the heart of the project. Every project is uniquely identified by **three coordinates** (GAV):\n\n- **groupId** — organization/package domain (reverse DNS), e.g. `com.javabrew`\n- **artifactId** — the project's name, e.g. `payments-service`\n- **version** — the version, e.g. `1.0.0` or `1.0.0-SNAPSHOT` for development\n\nA minimal but realistic `pom.xml`:\n\n```xml\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n\n  <groupId>com.javabrew</groupId>\n  <artifactId>payments-service</artifactId>\n  <version>1.0.0-SNAPSHOT</version>\n\n  <properties>\n    <maven.compiler.release>21</maven.compiler.release>\n    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n  </properties>\n\n  <dependencies>\n    <dependency>\n      <groupId>org.junit.jupiter</groupId>\n      <artifactId>junit-jupiter</artifactId>\n      <version>5.10.2</version>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n</project>\n```\n\nThe `maven.compiler.release` setting in `<properties>` makes the code compile targeting Java 21 and use only that version's APIs.\n\n> [!warn] Versions ending in `-SNAPSHOT` are **development versions**: they may be re-resolved and change on every build. Released versions never carry `-SNAPSHOT`.\n\n> [!tip] Instead of hard-coding version numbers everywhere, define a property like `<junit.version>5.10.2</junit.version>` in `<properties>` and reference it with `${junit.version}` for easier maintenance."
+      }
+    },
+    {
+      "heading": { "tr": "Bağımlılıklar, Scope ve Geçişlilik", "en": "Dependencies, Scope and Transitivity" },
+      "body": {
+        "tr": "Her `<dependency>` GAV koordinatlarıyla belirtilir ve bir **scope** taşır. Scope, bağımlılığın hangi classpath'lerde görünür olduğunu belirler:\n\n| Scope | Derlemede | Testte | Çalışmada (JAR'a dahil) |\n|---|---|---|---|\n| `compile` (varsayılan) | ✔ | ✔ | ✔ |\n| `provided` | ✔ | ✔ | ✘ (ortam sağlar) |\n| `runtime` | ✘ | ✔ | ✔ |\n| `test` | ✘ | ✔ | ✘ |\n\nÖrneğin JUnit her zaman `test` scope'undadır — üretim koduna sızmamalıdır. Bir JDBC sürücüsü genelde `runtime`'dır: kod arayüze (`java.sql`) karşı derlenir, somut sürücüye yalnızca çalışırken ihtiyaç duyar.\n\n**Geçişli bağımlılıklar (transitive dependencies):** A kütüphanesi B'ye bağlıysa ve sen A'yı eklersen, Maven B'yi de otomatik getirir. Bağımlılık ağacını görmek için:\n\n```bash\nmvn dependency:tree\n```\n\nAynı kütüphanenin iki farklı sürümü çatışırsa Maven **\"nearest wins\"** (ağaçta sana en yakın olan kazanır) kuralını uygular. İstenmeyen geçişli bir bağımlılığı `<exclusions>` ile dışarıda bırakabilirsin.\n\n> [!note] Sık kullanılan yaşam döngüsü (lifecycle) fazları sırayla şunları kapsar: `validate → compile → test → package → verify → install → deploy`. Bir fazı çağırdığında ondan öncekiler de çalışır; örneğin `mvn package`, önce `compile` ve `test` fazlarını da yürütür.\n\n> [!tip] `mvn install` artifact'i yerel `~/.m2`'ye kurar (başka yerel projeler kullanabilir). `mvn deploy` ise uzak bir depoya gönderir — bunu karıştırma.",
+        "en": "Each `<dependency>` is specified with GAV coordinates and carries a **scope**. The scope decides which classpaths the dependency is visible on:\n\n| Scope | At compile | At test | At runtime (in the JAR) |\n|---|---|---|---|\n| `compile` (default) | ✔ | ✔ | ✔ |\n| `provided` | ✔ | ✔ | ✘ (environment supplies it) |\n| `runtime` | ✘ | ✔ | ✔ |\n| `test` | ✘ | ✔ | ✘ |\n\nFor example JUnit is always `test` scope — it must not leak into production code. A JDBC driver is usually `runtime`: code compiles against the interface (`java.sql`) and only needs the concrete driver while running.\n\n**Transitive dependencies:** if library A depends on B and you add A, Maven pulls B in automatically. To inspect the dependency tree:\n\n```bash\nmvn dependency:tree\n```\n\nWhen two different versions of the same library conflict, Maven applies the **\"nearest wins\"** rule (the one closest to you in the tree wins). You can exclude an unwanted transitive dependency with `<exclusions>`.\n\n> [!note] The common lifecycle phases run in order: `validate → compile → test → package → verify → install → deploy`. Invoking a phase also runs the preceding ones; e.g. `mvn package` first runs `compile` and `test` too.\n\n> [!tip] `mvn install` installs the artifact into your local `~/.m2` (so other local projects can use it). `mvn deploy` pushes it to a remote repository — don't confuse the two."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l273-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Maven projesinin üç temel koordinatı (GAV) hangileridir?", "en": "What are the three core coordinates (GAV) of a Maven project?" },
+      "options": [
+        { "id": "a", "text": { "tr": "name, author, license", "en": "name, author, license" } },
+        { "id": "b", "text": { "tr": "groupId, artifactId, version", "en": "groupId, artifactId, version" } },
+        { "id": "c", "text": { "tr": "package, module, build", "en": "package, module, build" } },
+        { "id": "d", "text": { "tr": "compile, test, runtime", "en": "compile, test, runtime" } }
+      ],
+      "correctOptionId": "b",
+      "optionsMono": true,
+      "explanation": { "tr": "Her artifact groupId:artifactId:version üçlüsüyle benzersiz olarak tanımlanır. Bu üçlüye kısaca GAV denir.", "en": "Every artifact is uniquely identified by the groupId:artifactId:version triple, known as GAV." }
+    },
+    {
+      "id": "l273-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "JUnit gibi bir test kütüphanesi için en uygun bağımlılık scope'u hangisidir?", "en": "Which dependency scope is most appropriate for a test library like JUnit?" },
+      "code": "<dependency>\n  <groupId>org.junit.jupiter</groupId>\n  <artifactId>junit-jupiter</artifactId>\n  <version>5.10.2</version>\n  <scope>____</scope>\n</dependency>",
+      "options": [
+        { "id": "a", "text": { "tr": "compile", "en": "compile" } },
+        { "id": "b", "text": { "tr": "runtime", "en": "runtime" } },
+        { "id": "c", "text": { "tr": "test", "en": "test" } },
+        { "id": "d", "text": { "tr": "provided", "en": "provided" } }
+      ],
+      "correctOptionId": "c",
+      "optionsMono": true,
+      "hint": { "tr": "Test kütüphanesi üretim JAR'ına sızmamalı, yalnızca test classpath'inde olmalı.", "en": "A test library must not leak into the production JAR; it should only be on the test classpath." },
+      "explanation": { "tr": "test scope'u, bağımlılığı yalnızca test derlemesi ve çalıştırması için classpath'e ekler; paketlenen artifact'e dahil edilmez.", "en": "The test scope puts the dependency on the classpath only for compiling and running tests; it is not included in the packaged artifact." }
+    },
+    {
+      "id": "l273-order-lifecycle",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Maven varsayılan (default) yaşam döngüsü fazlarını çalışma sırasına göre diz.", "en": "Order the phases of Maven's default lifecycle in execution order." },
+      "lines": [
+        { "id": "p1", "text": "validate" },
+        { "id": "p2", "text": "compile" },
+        { "id": "p3", "text": "test" },
+        { "id": "p4", "text": "package" },
+        { "id": "p5", "text": "install" },
+        { "id": "p6", "text": "deploy" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4", "p5", "p6"],
+      "explanation": { "tr": "Fazlar sıralıdır: bir fazı çağırınca ondan öncekiler de çalışır. validate → compile → test → package → install → deploy.", "en": "Phases are sequential: invoking one also runs the earlier ones. validate → compile → test → package → install → deploy." }
+    },
+    {
+      "id": "l273-fix-version",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu pom.xml derlenmiyor: bir bağımlılık çözülemiyor çünkü zorunlu bir koordinat eksik. Eksik elemanı ekleyen düzeltmeyi seç.", "en": "This pom.xml fails: a dependency cannot be resolved because a required coordinate is missing. Pick the fix that adds the missing element." },
+      "code": "<dependency>\n  <groupId>com.google.guava</groupId>\n  <artifactId>guava</artifactId>\n</dependency>",
+      "options": [
+        { "id": "a", "text": { "tr": "<dependency>\n  <groupId>com.google.guava</groupId>\n  <artifactId>guava</artifactId>\n  <version>33.0.0-jre</version>\n</dependency>", "en": "<dependency>\n  <groupId>com.google.guava</groupId>\n  <artifactId>guava</artifactId>\n  <version>33.0.0-jre</version>\n</dependency>" } },
+        { "id": "b", "text": { "tr": "<dependency>\n  <groupId>com.google.guava</groupId>\n  <artifactId>guava</artifactId>\n  <scope>compile</scope>\n</dependency>", "en": "<dependency>\n  <groupId>com.google.guava</groupId>\n  <artifactId>guava</artifactId>\n  <scope>compile</scope>\n</dependency>" } },
+        { "id": "c", "text": { "tr": "<dependency>\n  <name>com.google.guava</name>\n  <artifactId>guava</artifactId>\n</dependency>", "en": "<dependency>\n  <name>com.google.guava</name>\n  <artifactId>guava</artifactId>\n</dependency>" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Maven bir artifact'i bulmak için groupId, artifactId ve hangi sürümü çözeceğini bilmelidir.", "en": "To locate an artifact, Maven must know the groupId, artifactId and which version to resolve." },
+      "explanation": { "tr": "Doğrudan bağımlılıklarda <version> zorunludur (parent/BOM ile yönetilmiyorsa). scope eklemek eksikliği gidermez; varsayılan zaten compile'dır.", "en": "For a direct dependency the <version> is required (unless managed by a parent/BOM). Adding scope does not fix the gap; the default is already compile." }
+    },
+    {
+      "id": "l273-fill-commands",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: projeyi test edip JAR olarak paketleyen Maven komutu ile bağımlılık ağacını gösteren komut.", "en": "Fill in the blanks: the Maven command that tests and packages the project as a JAR, and the command that shows the dependency tree." },
+      "code": "mvn {{0}}\nmvn dependency:{{1}}",
+      "blanks": [
+        { "accepted": ["package"], "width": 10 },
+        { "accepted": ["tree"], "width": 8 }
+      ],
+      "hint": { "tr": "Biri JAR üretir ve öncesinde compile+test çalıştırır; diğeri 'tree' goal'üdür.", "en": "One produces the JAR (running compile+test first); the other is the 'tree' goal." },
+      "explanation": { "tr": "`mvn package` compile ve test fazlarından geçip artifact'i (JAR) üretir. `mvn dependency:tree` ise tüm geçişli bağımlılıkları ağaç olarak listeler.", "en": "`mvn package` runs through compile and test, then produces the artifact (JAR). `mvn dependency:tree` lists all transitive dependencies as a tree." }
+    },
+    {
+      "id": "l273-code-coords",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "groupId, artifactId ve version verildiğinde Maven koordinatını \"groupId:artifactId:version\" biçiminde döndüren coordinate metodunu tamamla.", "en": "Complete the coordinate method that, given groupId, artifactId and version, returns the Maven coordinate in the form \"groupId:artifactId:version\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String coordinate(String groupId, String artifactId, String version) {\n        // TODO: \"groupId:artifactId:version\" biçiminde birleştir / join as \"groupId:artifactId:version\"\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String coordinate(String groupId, String artifactId, String version) {\n        return groupId + \":\" + artifactId + \":\" + version;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void buildsGav() {\n        assertEquals(\"com.javabrew:payments-service:1.0.0\",\n            Solution.coordinate(\"com.javabrew\", \"payments-service\", \"1.0.0\"));\n    }\n\n    @Test\n    void handlesSnapshot() {\n        assertEquals(\"org.junit.jupiter:junit-jupiter:5.10.2-SNAPSHOT\",\n            Solution.coordinate(\"org.junit.jupiter\", \"junit-jupiter\", \"5.10.2-SNAPSHOT\"));\n    }\n}\n",
+      "hint": { "tr": "Üç parçayı iki adet ':' ile birleştir.", "en": "Join the three parts with two ':' separators." },
+      "explanation": { "tr": "GAV koordinatı groupId, artifactId ve version değerlerinin iki noktayla (:) ayrılmasıyla oluşur; basit bir String birleştirmesi yeterli.", "en": "A GAV coordinate is just groupId, artifactId and version separated by colons (:); a simple String concatenation is enough." }
+    }
+  ]
+}

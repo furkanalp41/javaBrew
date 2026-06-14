@@ -1,0 +1,116 @@
+{
+  "id": 262,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir sınıfa `Serializable` eklemenin gizli maliyetlerini (donmuş API, hatalar, test yükü) açıklayabilmek", "en": "Explain the hidden costs of adding `Serializable` to a class (a frozen API, bugs, testing burden)" },
+    { "tr": "`serialVersionUID`'in neden açıkça bildirilmesi gerektiğini ve atlanırsa ne olduğunu anlamak", "en": "Understand why `serialVersionUID` must be declared explicitly and what happens if it is omitted" },
+    { "tr": "Hangi sınıfların `Serializable` uygulaması gerektiğine ve gerekmediğine karar verebilmek", "en": "Decide which classes should and should not implement `Serializable`" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Serializable Bir Söz Veriyorsun", "en": "Serializable Is a Promise" },
+      "body": {
+        "tr": "Bir sınıfa `implements Serializable` eklemek beş karakterlik küçük bir değişiklik gibi görünür. Aslında **kalıcı, kamuya açık bir taahhüt**tür: sınıfın serileştirilmiş ikili biçimi, tıpkı metotları gibi, sürdürmeniz gereken bir API parçası hâline gelir.\n\nSorun şu ki bu API çoğunlukla **kazara** tasarlanır. Varsayılan serileştirilmiş biçim sınıfın **özel (private) alanlarının** bire bir yansımasıdır. Bir kez serileştirilmiş veri ürettiniz mi, o alanları artık özgürce değiştiremezsiniz; aksi hâlde eski veriyi okuyan istemciler bozulur.\n\n```java\nimport java.io.Serializable;\n\npublic final class Name implements Serializable {\n    private String first;   // bu alan adları artık API'nin parçası!\n    private String last;\n}\n```\n\nYukarıdaki `first` ve `last` alan adlarını değiştirmek, türlerini değiştirmek ya da kaldırmak, eski baytları okuyan herkesi kırar. Serileştirme, kapsüllemenin (encapsulation) önemli bir bölümünü dışarı sızdırır.\n\n> [!ej 86] **Serializable'ı büyük bir dikkatle uygulayın.** Bir sınıf `Serializable` uygularsa serileştirilmiş biçimi de dahil olmak üzere o sınıfı dışa açarsınız; bu, esnekliği azaltan ve gelecekteki değişiklikleri kısıtlayan kalıcı bir maliyettir. Maliyet faydadan ağır basmadıkça uygulamayın.",
+        "en": "Adding `implements Serializable` to a class looks like a tiny five-character change. In reality it is a **lasting, public commitment**: the class's serialized binary form becomes part of its API, just like its methods, and you must maintain it forever.\n\nThe catch is that this API is usually designed **by accident**. The default serialized form is a one-to-one mirror of the class's **private fields**. Once you have produced serialized data, you can no longer freely change those fields, or you will break clients that read the old data.\n\n```java\nimport java.io.Serializable;\n\npublic final class Name implements Serializable {\n    private String first;   // these field names are now part of the API!\n    private String last;\n}\n```\n\nRenaming, retyping, or removing `first` and `last` above breaks anyone reading the old bytes. Serialization leaks a large part of your encapsulation out into the open.\n\n> [!ej 86] **Implement Serializable with great caution.** If a class implements `Serializable`, you expose that class including its serialized form; this is a lasting cost that reduces flexibility and constrains future changes. Do not implement it unless the benefit clearly outweighs the cost."
+      }
+    },
+    {
+      "heading": { "tr": "Üç Büyük Maliyet", "en": "Three Big Costs" },
+      "body": {
+        "tr": "Item 86, `Serializable` uygulamanın üç somut maliyetini sayar:\n\n| Maliyet | Ne anlama gelir |\n|---|---|\n| **Esneklik kaybı** | Serileştirilmiş biçim donar; alan adları/türleri bir API sözleşmesi olur. Bir kez yayımladıktan sonra geriye dönük uyumluluğu sonsuza dek korumanız gerekir. |\n| **Hata & güvenlik açıkları** | Serileştirme, yapıcıyı (constructor) atlayan \"gizli bir yapıcı\"dır. Geçersizleştirme (invariant) ve güvenlik denetimleriniz baypas edilebilir; `readObject` saldırı yüzeyidir. |\n| **Test yükü** | Yeni her sürümün eski sürümle iki yönlü serileştirme/seri çözme uyumluluğunu test etmesi gerekir; bu, sürüm sayısıyla birlikte büyür. |\n\nİkinci maliyeti hafife almayın. Bir nesne `readObject` ile oluşturulduğunda hiçbir yapıcı çalışmaz; bu yüzden `readObject`'i \"baytlardan herhangi birini argüman olarak alabilen public bir yapıcı\" gibi görmeli ve **gelen tüm verinin geçerliliğini elle denetlemelisiniz**.\n\n```java\nprivate void readObject(ObjectInputStream s)\n        throws IOException, ClassNotFoundException {\n    s.defaultReadObject();\n    // Geçersizlikleri elle doğrula — yapıcı çalışmadı!\n    if (balance < 0)\n        throw new InvalidObjectException(\"negatif bakiye\");\n}\n```\n\n> [!warn] Varsayılan `readObject` yapıcı denetimlerinizi atlar. Değişmezleri (invariants) `readObject` içinde yeniden doğrulamazsanız, saldırgan elle hazırlanmış baytlarla geçersiz bir nesne enjekte edebilir.",
+        "en": "Item 86 enumerates three concrete costs of implementing `Serializable`:\n\n| Cost | What it means |\n|---|---|\n| **Reduced flexibility** | The serialized form freezes; field names/types become an API contract. Once published, you must preserve backward compatibility forever. |\n| **Bugs & security holes** | Serialization is an extralinguistic \"hidden constructor\" that bypasses constructors. Your invariant and security checks can be bypassed; `readObject` is an attack surface. |\n| **Testing burden** | Each new release must test two-way serialize/deserialize compatibility against older releases; this grows with the number of versions. |\n\nDo not underestimate the second cost. When an object is created via `readObject`, no constructor runs, so you must treat `readObject` like \"a public constructor that accepts any byte stream as its argument\" and **validate all incoming data by hand**.\n\n```java\nprivate void readObject(ObjectInputStream s)\n        throws IOException, ClassNotFoundException {\n    s.defaultReadObject();\n    // Re-validate invariants by hand — no constructor ran!\n    if (balance < 0)\n        throw new InvalidObjectException(\"negative balance\");\n}\n```\n\n> [!warn] The default `readObject` skips your constructor checks. If you do not re-validate invariants inside `readObject`, an attacker can inject an invalid object with hand-crafted bytes."
+      }
+    },
+    {
+      "heading": { "tr": "serialVersionUID ve Karar Rehberi", "en": "serialVersionUID and a Decision Guide" },
+      "body": {
+        "tr": "Her serileştirilebilir sınıfın `serialVersionUID` adında bir kimliği vardır. Bunu açıkça **bildirmezseniz**, sistem onu sınıfın yapısına göre çalışma anında üretir; sınıfa bir metot eklemek bile bu sayıyı değiştirebilir ve eski veriyle aniden `InvalidClassException` alırsınız.\n\n```java\nprivate static final long serialVersionUID = 1L;\n```\n\nKuralları:\n\n- **Her zaman açıkça bildirin.** Bu, kazara uyumsuzluğu önler ve performansı da hafifçe artırır.\n- Sınıfın **uyumlu** evrimini istiyorsanız değeri **değiştirmeyin**; uyumluluğu kasıtlı olarak kırmak istiyorsanız değeri değiştirin.\n- `private static final long` olmalıdır.\n\nKarar rehberi — `Serializable` ne zaman uygulanmalı:\n\n- **Uygulayın:** Bir framework (ör. uzaktan çağrı, oturum saklama) gerçekten gerektiriyorsa veya tip başka bir serileştirilebilir tipin içine gömülecekse.\n- **Uygulamayın:** Tasarım gereği bir değer/varlık tipiyse ve serileştirme için somut bir gereksiniminiz yoksa; bunun yerine JSON gibi platformdan bağımsız bir biçim tercih edin.\n- **Asla:** Kalıtım için tasarlanmamış sınıflarda dikkatli olun; **iç sınıflar (inner classes) `Serializable` uygulamamalıdır**, çünkü derleyicinin ürettiği sentetik alanlar tanımsızdır. Statik üye sınıfları (static member classes) ise sorunsuzca uygulayabilir.\n\n> [!ej 86] Kalıtım için tasarlanan sınıfların çoğu ve arayüzlerin çoğu `Serializable`'ı genişletmemeli/uygulamamalıdır; aksi hâlde yükü tüm alt sınıflara ve uygulayıcılara dayatmış olursunuz. İç sınıflar asla `Serializable` uygulamamalıdır.\n\n> [!tip] Java 14+ ile `record` tipleri serileştirme için çok daha güvenlidir: serileştirilmiş biçimleri yalnızca kanonik yapıcıdan geçer, dolayısıyla değişmezler korunur.",
+        "en": "Every serializable class has an identifier called `serialVersionUID`. If you do **not** declare it explicitly, the system generates it at runtime from the class's structure; even adding a method can change this number, and you will suddenly get an `InvalidClassException` against old data.\n\n```java\nprivate static final long serialVersionUID = 1L;\n```\n\nThe rules:\n\n- **Always declare it explicitly.** This prevents accidental incompatibility and slightly improves performance.\n- If you want the class to evolve **compatibly**, do **not** change the value; change it only when you deliberately want to break compatibility.\n- It must be `private static final long`.\n\nA decision guide — when to implement `Serializable`:\n\n- **Do implement** when a framework (e.g. remote invocation, session storage) genuinely requires it, or when the type will be embedded inside another serializable type.\n- **Do not implement** for a value/entity type by design when you have no concrete need for serialization; prefer a platform-independent format like JSON instead.\n- **Never lightly:** be careful with classes designed for inheritance; **inner (nonstatic nested) classes should not implement `Serializable`**, because the compiler-generated synthetic fields are unspecified. A static member class, however, can implement it safely.\n\n> [!ej 86] Most classes designed for inheritance and most interfaces should not extend/implement `Serializable`; otherwise you impose the burden on every subclass and implementor. Inner classes should never implement `Serializable`.\n\n> [!tip] In Java 14+ `record` types are much safer for serialization: their serialized form is always routed through the canonical constructor, so invariants are preserved."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l262-mcq-1",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Item 86'ya göre, bir sınıfa `Serializable` eklemenin en büyük kalıcı maliyeti nedir?", "en": "Per Item 86, what is the biggest lasting cost of adding `Serializable` to a class?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıf artık çöp toplanamaz", "en": "The class can no longer be garbage collected" } },
+        { "id": "b", "text": { "tr": "Serileştirilmiş biçim donar ve geleceği değiştirme esnekliğini azaltır", "en": "The serialized form freezes, reducing flexibility to change the class later" } },
+        { "id": "c", "text": { "tr": "Sınıf otomatik olarak `final` hâle gelir", "en": "The class automatically becomes `final`" } },
+        { "id": "d", "text": { "tr": "Tüm alanlar otomatik olarak `public` olur", "en": "All fields automatically become `public`" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Varsayılan serileştirilmiş biçim özel alanların bir yansımasıdır; bir kez yayımlandığında o alanlar bir API sözleşmesi hâline gelir ve sınıfı geliştirme özgürlüğünüzü kalıcı olarak kısıtlar.", "en": "The default serialized form mirrors the private fields; once published those fields become an API contract, permanently constraining your freedom to evolve the class." }
+    },
+    {
+      "id": "l262-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir serileştirilebilir sınıfta `serialVersionUID`'i açıkça bildirmezseniz ne olur?", "en": "What happens if you do not explicitly declare `serialVersionUID` in a serializable class?" },
+      "code": "public final class Account implements Serializable {\n    private long balance;\n    // serialVersionUID bildirilmedi / not declared\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıf hiç derlenmez", "en": "The class will not compile at all" } },
+        { "id": "b", "text": { "tr": "Değer çalışma anında sınıf yapısından üretilir; küçük bir değişiklik bile onu değiştirip eski veriyle `InvalidClassException`'a yol açabilir", "en": "It is generated at runtime from the class structure; even a small change can alter it and cause `InvalidClassException` against old data" } },
+        { "id": "c", "text": { "tr": "Serileştirme sessizce devre dışı kalır", "en": "Serialization is silently disabled" } },
+        { "id": "d", "text": { "tr": "Değer her zaman 0 olur ve asla değişmez", "en": "The value is always 0 and never changes" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "UID'i siz vermezseniz JVM onu sınıfın imzasından türetir. Bir metot eklemek veya bir alanı yeniden adlandırmak bile bu sayıyı değiştirir, böylece eski serileştirilmiş veriyi okurken `InvalidClassException` alırsınız. Bu yüzden her zaman `private static final long serialVersionUID` bildirin.", "en": "If you don't supply the UID, the JVM derives it from the class's signature. Even adding a method or renaming a field changes that number, so reading old serialized data throws `InvalidClassException`. That is why you should always declare `private static final long serialVersionUID`." }
+    },
+    {
+      "id": "l262-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Serileştirilmiş bir nesne gidip geri döner ve `transient` bir alan içerir.", "en": "What does this program print? A serialized object round-trips and includes a `transient` field." },
+      "code": "import java.io.*;\n\npublic class Main {\n    static final class Session implements Serializable {\n        private static final long serialVersionUID = 1L;\n        int id;\n        transient String token;\n        Session(int id, String token) { this.id = id; this.token = token; }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Session original = new Session(7, \"secret\");\n        ByteArrayOutputStream bytes = new ByteArrayOutputStream();\n        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {\n            out.writeObject(original);\n        }\n        Session restored;\n        try (ObjectInputStream in =\n                new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {\n            restored = (Session) in.readObject();\n        }\n        System.out.println(\"id=\" + restored.id);\n        System.out.println(\"token=\" + restored.token);\n    }\n}",
+      "expected": "id=7\ntoken=null",
+      "hint": { "tr": "`transient` ile işaretlenen alanlar varsayılan serileştirilmiş biçime dahil edilmez; seri çözme sırasında tip varsayılanına döner.", "en": "Fields marked `transient` are excluded from the default serialized form; on deserialization they fall back to the type's default value." },
+      "explanation": { "tr": "`id` normal şekilde serileştirilir ve 7 olarak geri döner. `token` `transient` olduğu için serileştirilmez; seri çözme sırasında hiçbir yapıcı çalışmadığından alan referans tipinin varsayılanı olan `null` değerini alır.", "en": "`id` is serialized normally and comes back as 7. Because `token` is `transient` it is not serialized; since no constructor runs during deserialization, the field gets the reference-type default, `null`." }
+    },
+    {
+      "id": "l262-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Serileştirilebilir bir sınıfta açık sürüm kimliğini doğru bildirimle tamamla.", "en": "Complete the explicit version-id declaration for a serializable class with the correct modifiers." },
+      "code": "public final class Point implements Serializable {\n    private {{0}} {{1}} long serialVersionUID = 1L;\n    private int x;\n    private int y;\n}",
+      "blanks": [
+        { "accepted": ["static"], "width": 8 },
+        { "accepted": ["final"], "width": 8 }
+      ],
+      "hint": { "tr": "Alan sınıf düzeyinde olmalı ve asla değişmemeli: iki anahtar kelime.", "en": "The field must be class-level and never change: two keywords." },
+      "explanation": { "tr": "`serialVersionUID` her zaman `private static final long` olarak bildirilmelidir. `static` onu sınıf düzeyinde tutar, `final` onun sabit kalmasını sağlar.", "en": "`serialVersionUID` must always be declared `private static final long`. `static` keeps it at class level and `final` ensures it stays constant." }
+    },
+    {
+      "id": "l262-fixbug-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu sınıf serileştirme yoluyla geçersiz bir nesne (negatif `age`) oluşturulmasına izin veriyor çünkü `readObject` yapıcı denetimini atlıyor. Hangi düzeltme bu boşluğu kapatır?", "en": "This class allows an invalid object (negative `age`) to be created via serialization because `readObject` bypasses the constructor check. Which fix closes the gap?" },
+      "code": "public final class Person implements Serializable {\n    private static final long serialVersionUID = 1L;\n    private final int age;\n    public Person(int age) {\n        if (age < 0) throw new IllegalArgumentException();\n        this.age = age;\n    }\n    // No readObject: default deserialization runs and skips the check.\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "`age` alanını `transient` yap", "en": "Make the `age` field `transient`" } },
+        { "id": "b", "text": { "tr": "`private void readObject(ObjectInputStream s) throws IOException, ClassNotFoundException { s.defaultReadObject(); if (age < 0) throw new InvalidObjectException(\"negative age\"); }` ekle", "en": "Add `private void readObject(ObjectInputStream s) throws IOException, ClassNotFoundException { s.defaultReadObject(); if (age < 0) throw new InvalidObjectException(\"negative age\"); }`" } },
+        { "id": "c", "text": { "tr": "`serialVersionUID` değerini 2L olarak değiştir", "en": "Change `serialVersionUID` to 2L" } },
+        { "id": "d", "text": { "tr": "Sınıfı `final` yerine `abstract` yap", "en": "Make the class `abstract` instead of `final`" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Seri çözme hiçbir yapıcı çalıştırmaz, bu yüzden geçersizlik (invariant) denetimini elle yeniden yapmalısınız. `defaultReadObject()` çağrısından sonra değişmezi doğrulayan ve ihlalinde `InvalidObjectException` fırlatan bir `readObject` eklemek, bu \"gizli yapıcı\"yı güvenli hâle getirir.", "en": "Deserialization runs no constructor, so you must re-perform the invariant check by hand. Adding a `readObject` that validates the invariant after `defaultReadObject()` and throws `InvalidObjectException` on violation secures this \"hidden constructor\"." }
+    },
+    {
+      "id": "l262-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "`Temperature` sınıfını serileştirilebilir yap: `Serializable` uygula, açık bir `serialVersionUID` (değer 1L) bildir ve `celsius` değerini döndüren `getCelsius()` metodunu tamamla.", "en": "Make the `Temperature` class serializable: implement `Serializable`, declare an explicit `serialVersionUID` (value 1L), and complete `getCelsius()` to return the `celsius` value." },
+      "entryClass": "Solution",
+      "starter": "import java.io.Serializable;\n\npublic class Solution {\n    public static class Temperature /* TODO: implements Serializable */ {\n        // TODO: declare a private static final long serialVersionUID = 1L;\n        private final double celsius;\n        public Temperature(double celsius) { this.celsius = celsius; }\n        public double getCelsius() {\n            // TODO: return the celsius field\n            return 0.0;\n        }\n    }\n}\n",
+      "solution": "import java.io.Serializable;\n\npublic class Solution {\n    public static class Temperature implements Serializable {\n        private static final long serialVersionUID = 1L;\n        private final double celsius;\n        public Temperature(double celsius) { this.celsius = celsius; }\n        public double getCelsius() {\n            return celsius;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.io.*;\n\nclass SolutionTest {\n    @Test\n    void implementsSerializable() {\n        assertTrue(Serializable.class.isAssignableFrom(Solution.Temperature.class),\n            \"Temperature should implement Serializable\");\n    }\n\n    @Test\n    void getCelsiusReturnsValue() {\n        Solution.Temperature t = new Solution.Temperature(36.6);\n        assertEquals(36.6, t.getCelsius(), 1e-9);\n    }\n\n    @Test\n    void roundTripsThroughSerialization() throws Exception {\n        Solution.Temperature original = new Solution.Temperature(21.5);\n        ByteArrayOutputStream bytes = new ByteArrayOutputStream();\n        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {\n            out.writeObject(original);\n        }\n        Solution.Temperature restored;\n        try (ObjectInputStream in =\n                new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {\n            restored = (Solution.Temperature) in.readObject();\n        }\n        assertEquals(21.5, restored.getCelsius(), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "Sınıf başlığına `implements Serializable` ekle, `private static final long serialVersionUID = 1L;` bildir ve `return celsius;` yaz.", "en": "Add `implements Serializable` to the class header, declare `private static final long serialVersionUID = 1L;`, and write `return celsius;`." },
+      "explanation": { "tr": "`Serializable` bir işaretleyici (marker) arayüzüdür; metodu yoktur, yalnızca sınıfın serileştirilebilir olduğunu bildirir. Açık `serialVersionUID` ileride sürüm uyumsuzluklarını önler. `getCelsius()` ise sadece alanı döndürür.", "en": "`Serializable` is a marker interface; it has no methods and merely signals that the class may be serialized. An explicit `serialVersionUID` prevents future version mismatches. `getCelsius()` simply returns the field." }
+    }
+  ]
+}

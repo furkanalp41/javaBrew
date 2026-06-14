@@ -1,0 +1,114 @@
+{
+  "id": 26,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "String'leri Integer.parseInt ve Double.parseDouble ile sayıya çevirmek", "en": "Convert strings to numbers with Integer.parseInt and Double.parseDouble" },
+    { "tr": "Geçersiz girdide NumberFormatException'ı yakalayıp ele almak", "en": "Catch and handle NumberFormatException on invalid input" },
+    { "tr": "Bir satırı bölüp her parçayı güvenle ayrıştırmak", "en": "Split a line and safely parse each token" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Metni Sayıya Çevirmek", "en": "Turning Text into Numbers" },
+      "body": {
+        "tr": "Konsoldan, dosyadan veya ağdan gelen her şey **metindir** (`String`). `\"42\"` bir `String`'tir, sayı **değildir** — onunla matematik yapamazsın. Önce **ayrıştırman** (parse) gerekir.\n\nHer sarmalayıcı tipin (wrapper) statik bir `parse...` metodu vardır:\n\n```java\nint    n = Integer.parseInt(\"42\");      // 42\nlong   big = Long.parseLong(\"9000000000\");\ndouble d = Double.parseDouble(\"3.14\");  // 3.14\nboolean b = Boolean.parseBoolean(\"true\");\n```\n\nSayının bir parçası olmayan karakterler (boşluk, harf, virgül) hataya yol açar, bu yüzden çoğu zaman önce `trim()` ile baştaki/sondaki boşlukları temizlersin:\n\n```java\nint n = Integer.parseInt(\"  7  \".trim()); // 7\n```\n\n> [!note] `Integer.parseInt` ilkel bir `int` döndürür; `Integer.valueOf` ise bir `Integer` nesnesi döndürür ve küçük değerleri önbellekten verir. Sadece sayıya ihtiyacın varsa `parseInt`'i tercih et.",
+        "en": "Everything coming from the console, a file, or the network is **text** (`String`). `\"42\"` is a `String`, **not** a number — you cannot do math with it. First you must **parse** it.\n\nEvery wrapper type has a static `parse...` method:\n\n```java\nint    n = Integer.parseInt(\"42\");      // 42\nlong   big = Long.parseLong(\"9000000000\");\ndouble d = Double.parseDouble(\"3.14\");  // 3.14\nboolean b = Boolean.parseBoolean(\"true\");\n```\n\nCharacters that are not part of the number (spaces, letters, commas) cause an error, so you often `trim()` leading/trailing whitespace first:\n\n```java\nint n = Integer.parseInt(\"  7  \".trim()); // 7\n```\n\n> [!note] `Integer.parseInt` returns a primitive `int`; `Integer.valueOf` returns an `Integer` object and caches small values. When you only need the number, prefer `parseInt`."
+      }
+    },
+    {
+      "heading": { "tr": "Hatalı Girdiyle Başa Çıkmak", "en": "Dealing with Bad Input" },
+      "body": {
+        "tr": "Girdi sayıya çevrilemezse, parse metotları kontrol edilmeyen (unchecked) bir `NumberFormatException` **fırlatır**:\n\n```java\nint n = Integer.parseInt(\"abc\"); // NumberFormatException!\n```\n\nKullanıcı girdisine asla güvenme. Beklenen, kurtarılabilir bir durum olduğu için bunu `try/catch` ile yakala ve nazikçe ele al:\n\n```java\nString raw = \"abc\";\nint value;\ntry {\n    value = Integer.parseInt(raw.trim());\n} catch (NumberFormatException e) {\n    value = 0; // makul bir varsayılan\n}\n```\n\nDikkat edilecek tuzaklar:\n\n- `Integer.parseInt(\"3.5\")` → **hata** (`int` ondalık kabul etmez; `Double.parseDouble` kullan).\n- `Integer.parseInt(\"5 \")` → **hata** (sondaki boşluk; önce `trim()`).\n- `Integer.parseInt(\"\")` veya `null` → **hata**.\n- `Integer.parseInt(\"3,000\")` → **hata** (binlik ayıracı yok).\n\n> [!warn] `NumberFormatException`, `RuntimeException`'ın alt sınıfıdır, yani derleyici onu yakalamanı zorunlu kılmaz. Kullanıcı girdisini ayrıştırırken kendi isteğinle yakalamak senin sorumluluğundur.\n\n> [!tip] Sadece bir String'in geçerli bir tamsayı olup olmadığını kontrol etmen gerekiyorsa, ayrıştırmayı dene ve `false` döndüren küçük bir yardımcı yaz; `try/catch` bunun için tamamen normal bir araçtır.",
+        "en": "When the input cannot be turned into a number, the parse methods **throw** an unchecked `NumberFormatException`:\n\n```java\nint n = Integer.parseInt(\"abc\"); // NumberFormatException!\n```\n\nNever trust user input. Because this is an expected, recoverable situation, catch it with `try/catch` and handle it gracefully:\n\n```java\nString raw = \"abc\";\nint value;\ntry {\n    value = Integer.parseInt(raw.trim());\n} catch (NumberFormatException e) {\n    value = 0; // a sensible default\n}\n```\n\nPitfalls to watch for:\n\n- `Integer.parseInt(\"3.5\")` → **error** (`int` accepts no decimals; use `Double.parseDouble`).\n- `Integer.parseInt(\"5 \")` → **error** (trailing space; `trim()` first).\n- `Integer.parseInt(\"\")` or `null` → **error**.\n- `Integer.parseInt(\"3,000\")` → **error** (no thousands separator).\n\n> [!warn] `NumberFormatException` is a subclass of `RuntimeException`, so the compiler does not force you to catch it. Catching it when parsing user input is your own responsibility.\n\n> [!tip] If you only need to check whether a String is a valid integer, try the parse and write a small helper that returns `false`; `try/catch` is a perfectly normal tool for this."
+      }
+    },
+    {
+      "heading": { "tr": "Satırları Bölmek ve Ayrıştırmak", "en": "Splitting and Parsing Lines" },
+      "body": {
+        "tr": "Gerçek girdi çoğu zaman tek bir satırda birden çok değer içerir: `\"10 20 30\"` veya `\"3,14,159\"`. Önce `split(...)` ile parçalara (token) ayırır, sonra her parçayı ayrıştırırsın.\n\n`split` bir **düzenli ifade (regex)** alır:\n\n```java\nString line = \"10 20 30\";\nString[] parts = line.split(\" \");        // [\"10\", \"20\", \"30\"]\n\nint sum = 0;\nfor (String p : parts) {\n    sum += Integer.parseInt(p);\n}\n// sum = 60\n```\n\nBirden çok boşluğa karşı dayanıklı olmak için `\" \"` yerine `\"\\\\s+\"` (bir veya daha çok boşluk) kullan:\n\n```java\n\"10   20\".split(\"\\\\s+\");   // [\"10\", \"20\"]\n```\n\nVirgülle ayrılmış değerler için:\n\n```java\n\"3,14,159\".split(\",\");      // [\"3\", \"14\", \"159\"]\n```\n\n> [!tip] Bütün bir satırı `Scanner` yerine tek seferde okumak çoğu zaman daha temizdir: satırı al, böl, döngüyle ayrıştır. Akış (stream) ile de yazılabilir: `Arrays.stream(parts).mapToInt(Integer::parseInt).sum()`.\n\n> [!warn] `String.split` bir regex aldığı için, `.` (herhangi bir karakter) veya `|` (veya) gibi özel karakterlerle bölmek istersen onları kaçırman gerekir: `\"a.b.c\".split(\"\\\\.\")`.",
+        "en": "Real input often contains several values on one line: `\"10 20 30\"` or `\"3,14,159\"`. First you split it into tokens with `split(...)`, then parse each token.\n\n`split` takes a **regular expression (regex)**:\n\n```java\nString line = \"10 20 30\";\nString[] parts = line.split(\" \");        // [\"10\", \"20\", \"30\"]\n\nint sum = 0;\nfor (String p : parts) {\n    sum += Integer.parseInt(p);\n}\n// sum = 60\n```\n\nTo be robust against multiple spaces, use `\"\\\\s+\"` (one or more whitespace) instead of `\" \"`:\n\n```java\n\"10   20\".split(\"\\\\s+\");   // [\"10\", \"20\"]\n```\n\nFor comma-separated values:\n\n```java\n\"3,14,159\".split(\",\");      // [\"3\", \"14\", \"159\"]\n```\n\n> [!tip] Reading a whole line at once is often cleaner than juggling a `Scanner`: take the line, split it, parse in a loop. It can also be written with a stream: `Arrays.stream(parts).mapToInt(Integer::parseInt).sum()`.\n\n> [!warn] Because `String.split` takes a regex, if you want to split on special characters like `.` (any character) or `|` (or), you must escape them: `\"a.b.c\".split(\"\\\\.\")`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l26-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir String'i ilkel bir int'e çevirmenin doğru yolu hangisidir?", "en": "Which is the correct way to convert a String to a primitive int?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "int n = (int) \"42\";", "en": "int n = (int) \"42\";" } },
+        { "id": "b", "text": { "tr": "int n = Integer.parseInt(\"42\");", "en": "int n = Integer.parseInt(\"42\");" } },
+        { "id": "c", "text": { "tr": "int n = \"42\".toInt();", "en": "int n = \"42\".toInt();" } },
+        { "id": "d", "text": { "tr": "int n = Integer.toString(\"42\");", "en": "int n = Integer.toString(\"42\");" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Integer.parseInt bir String alıp ilkel int döndürür. String'i int'e cast edemezsin, String'in toInt metodu yoktur ve Integer.toString tam tersini (sayıdan String'e) yapar.", "en": "Integer.parseInt takes a String and returns a primitive int. You cannot cast a String to int, String has no toInt method, and Integer.toString does the reverse (number to String)." }
+    },
+    {
+      "id": "l26-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod çalıştırıldığında ne olur?", "en": "What happens when this code runs?" },
+      "code": "int n = Integer.parseInt(\"3.5\");",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "n, 3 olur (ondalık kısmı atılır)", "en": "n becomes 3 (the decimal part is dropped)" } },
+        { "id": "b", "text": { "tr": "n, 4 olur (yukarı yuvarlanır)", "en": "n becomes 4 (rounded up)" } },
+        { "id": "c", "text": { "tr": "NumberFormatException fırlatılır", "en": "A NumberFormatException is thrown" } },
+        { "id": "d", "text": { "tr": "n, 0 olur", "en": "n becomes 0" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Integer.parseInt yalnızca tam bir tamsayı metni kabul eder. \"3.5\" içinde bir nokta olduğu için ayrıştırılamaz ve NumberFormatException fırlatır. Ondalık için Double.parseDouble kullanmalısın.", "en": "Integer.parseInt only accepts a whole integer text. Because \"3.5\" contains a dot, it cannot be parsed and throws a NumberFormatException. For decimals you must use Double.parseDouble." }
+    },
+    {
+      "id": "l26-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String line = \"10 20 30\";\n        String[] parts = line.split(\" \");\n        int sum = 0;\n        for (String p : parts) {\n            sum += Integer.parseInt(p);\n        }\n        System.out.println(parts.length + \" \" + sum);\n    }\n}",
+      "expected": "3 60",
+      "hint": { "tr": "Önce kaç parça olduğunu, sonra hepsinin toplamını düşün.", "en": "First think about how many parts there are, then their total." },
+      "explanation": { "tr": "split(\" \") satırı üç parçaya böler: \"10\", \"20\", \"30\" (length = 3). Her biri ayrıştırılıp toplanır: 10 + 20 + 30 = 60. Çıktı \"3 60\".", "en": "split(\" \") breaks the line into three parts: \"10\", \"20\", \"30\" (length = 3). Each is parsed and summed: 10 + 20 + 30 = 60. The output is \"3 60\"." }
+    },
+    {
+      "id": "l26-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String raw = \"abc\";\n        int value;\n        try {\n            value = Integer.parseInt(raw.trim());\n        } catch (NumberFormatException e) {\n            value = -1;\n        }\n        System.out.println(\"value=\" + value);\n    }\n}",
+      "expected": "value=-1",
+      "hint": { "tr": "\"abc\" geçerli bir sayı mı?", "en": "Is \"abc\" a valid number?" },
+      "explanation": { "tr": "\"abc\" sayıya çevrilemez, bu yüzden Integer.parseInt bir NumberFormatException fırlatır. catch bloğu çalışır ve value -1 olarak ayarlanır. Çıktı \"value=-1\".", "en": "\"abc\" cannot be converted to a number, so Integer.parseInt throws a NumberFormatException. The catch block runs and sets value to -1. The output is \"value=-1\"." }
+    },
+    {
+      "id": "l26-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot \"  42  \" gibi etrafında boşluk olan bir girdide NumberFormatException fırlatıyor. Hangi düzeltme bunu giderir?", "en": "This method throws a NumberFormatException on input like \"  42  \" that has surrounding spaces. Which fix solves it?" },
+      "code": "static int parse(String s) {\n    return Integer.parseInt(s);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return Integer.parseInt(s.trim());", "en": "return Integer.parseInt(s.trim());" } },
+        { "id": "b", "text": { "tr": "return (int) s;", "en": "return (int) s;" } },
+        { "id": "c", "text": { "tr": "return Integer.parseInt(s + \" \");", "en": "return Integer.parseInt(s + \" \");" } },
+        { "id": "d", "text": { "tr": "return Double.parseDouble(s);", "en": "return Double.parseDouble(s);" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Baştaki ve sondaki boşlukları metoda vermeden önce temizle.", "en": "Strip leading and trailing whitespace before passing the text to the method." },
+      "explanation": { "tr": "Integer.parseInt etrafındaki boşlukları kabul etmez. s.trim() baştaki/sondaki boşlukları kaldırır, böylece \"  42  \" temiz \"42\"'ye dönüşür. Boşluk eklemek veya cast yapmak sorunu çözmez; Double.parseDouble ise yanlış tipi döndürür.", "en": "Integer.parseInt does not accept surrounding spaces. s.trim() removes leading/trailing whitespace so \"  42  \" becomes a clean \"42\". Adding a space or casting does not help, and Double.parseDouble returns the wrong type." }
+    },
+    {
+      "id": "l26-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumCsv(String) metodunu, virgülle ayrılmış tamsayılardan oluşan bir satırı alıp toplamlarını döndürecek şekilde tamamla. Örn: \"3,4,5\" → 12. Her parçada baştaki/sondaki boşlukları yok say (\"1, 2 , 3\" da çalışmalı).", "en": "Complete sumCsv(String) so it takes a line of comma-separated integers and returns their sum. E.g. \"3,4,5\" → 12. Ignore leading/trailing whitespace in each token (\"1, 2 , 3\" must also work)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int sumCsv(String line) {\n        // TODO: virgülle böl, her parçayı trim edip ayrıştır, topla\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int sumCsv(String line) {\n        int sum = 0;\n        for (String part : line.split(\",\")) {\n            sum += Integer.parseInt(part.trim());\n        }\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void simple() {\n        assertEquals(12, Solution.sumCsv(\"3,4,5\"));\n    }\n\n    @Test\n    void withSpaces() {\n        assertEquals(6, Solution.sumCsv(\"1, 2 , 3\"));\n    }\n\n    @Test\n    void single() {\n        assertEquals(42, Solution.sumCsv(\"42\"));\n    }\n\n    @Test\n    void negatives() {\n        assertEquals(-1, Solution.sumCsv(\"5,-6\"));\n    }\n}\n",
+      "hint": { "tr": "line.split(\",\") ile parçaları al, her parçaya .trim() uygula, sonra Integer.parseInt ile ayrıştır.", "en": "Get the tokens with line.split(\",\"), apply .trim() to each, then parse with Integer.parseInt." },
+      "explanation": { "tr": "Satırı virgülle bölersin, her parçada trim() ile boşlukları temizler ve Integer.parseInt ile sayıya çevirip toplarsın. trim() olmadan \"1, 2 , 3\" gibi girdiler NumberFormatException fırlatırdı.", "en": "You split the line on commas, clean each token with trim(), parse it with Integer.parseInt, and accumulate the total. Without trim(), inputs like \"1, 2 , 3\" would throw a NumberFormatException." }
+    }
+  ]
+}

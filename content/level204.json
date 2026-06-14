@@ -1,0 +1,113 @@
+{
+  "id": 204,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "ScheduledExecutorService ile gecikmeli ve tekrarlayan görevler zamanlamak", "en": "Schedule delayed and repeating tasks with a ScheduledExecutorService" },
+    { "tr": "scheduleAtFixedRate ile scheduleWithFixedDelay arasındaki farkı ayırt etmek", "en": "Distinguish scheduleAtFixedRate from scheduleWithFixedDelay" },
+    { "tr": "ScheduledFuture ile sonuç almak, iptal etmek ve istisna tuzaklarından kaçınmak", "en": "Use ScheduledFuture to fetch results, cancel, and avoid exception pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bir Zamanlayıcı Oluşturmak", "en": "Creating a Scheduler" },
+      "body": {
+        "tr": "`Thread.sleep` döngüleri veya eski `java.util.Timer` ile zaman ayarlı iş yapmak kırılgandır: tek bir iş parçacığı bloke olursa diğer görevler gecikir, fırlatılan bir istisna tüm zamanlayıcıyı çökertir. Modern çözüm **`ScheduledExecutorService`**'tir — `ExecutorService`'in zamanlama yetenekli alt arayüzü.\n\nOnu `Executors` fabrika metotlarıyla yaratırsın:\n\n```java\nimport java.util.concurrent.*;\n\nScheduledExecutorService scheduler =\n    Executors.newScheduledThreadPool(2);\n```\n\nBir görevi gelecekte **bir kez** çalıştırmak için `schedule` kullan. Dönen `ScheduledFuture` ile sonucu bekleyebilirsin:\n\n```java\nScheduledFuture<String> f =\n    scheduler.schedule(() -> \"done\", 100, TimeUnit.MILLISECONDS);\nString result = f.get(); // 100 ms sonra \"done\"\n```\n\nGecikme bir `long` değer ve bir `TimeUnit` ile verilir; böylece birimi (ms, saniye, dakika) açıkça belirtirsin.\n\n> [!tip] Tek görevlik basit durumlar için `newSingleThreadScheduledExecutor()` yeterlidir; aynı anda birden fazla görevin çalışmasını istiyorsan havuz boyutunu büyüt.",
+        "en": "Doing time-based work with `Thread.sleep` loops or the legacy `java.util.Timer` is fragile: if a single thread blocks, other tasks slip, and a thrown exception kills the whole timer. The modern solution is **`ScheduledExecutorService`** — the scheduling-capable subinterface of `ExecutorService`.\n\nYou create one with the `Executors` factory methods:\n\n```java\nimport java.util.concurrent.*;\n\nScheduledExecutorService scheduler =\n    Executors.newScheduledThreadPool(2);\n```\n\nTo run a task **once** in the future, use `schedule`. The returned `ScheduledFuture` lets you await the result:\n\n```java\nScheduledFuture<String> f =\n    scheduler.schedule(() -> \"done\", 100, TimeUnit.MILLISECONDS);\nString result = f.get(); // \"done\" after 100 ms\n```\n\nThe delay is given as a `long` value plus a `TimeUnit`, so the unit (ms, seconds, minutes) is always explicit.\n\n> [!tip] For simple single-task cases `newSingleThreadScheduledExecutor()` is enough; grow the pool size if you want several tasks to run at the same time."
+      }
+    },
+    {
+      "heading": { "tr": "fixedRate vs fixedDelay", "en": "fixedRate vs fixedDelay" },
+      "body": {
+        "tr": "Tekrarlayan görevler için iki metot vardır ve aralarındaki fark mülakatların gözdesidir.\n\n- **`scheduleAtFixedRate(task, initialDelay, period, unit)`** — görevleri sabit bir **frekansla** başlatır. Saat şöyle ilerler: `initialDelay`, sonra her `period` başında yeni çalıştırma. Bir çalıştırma `period`'dan uzun sürerse, sonraki hemen başlar (üst üste binmez, ama arası kapanır).\n- **`scheduleWithFixedDelay(task, initialDelay, delay, unit)`** — bir çalıştırmanın **bitişi** ile sonrakinin başlangıcı arasında sabit bir boşluk bırakır. Görev ne kadar sürerse sürsün, aralar hep `delay` kadar olur.\n\n```java\n// Her 1 saniyede bir BAŞLAR (görev süresinden bağımsız hedef ritim)\nscheduler.scheduleAtFixedRate(this::poll, 0, 1, TimeUnit.SECONDS);\n\n// Bir çalıştırma BİTTİKTEN 1 saniye sonra yenisi başlar\nscheduler.scheduleWithFixedDelay(this::poll, 0, 1, TimeUnit.SECONDS);\n```\n\nKabaca: `fixedRate` \"saat başına\" düşünür, `fixedDelay` \"nefes alma molası\" düşünür.\n\n> [!warn] `fixedRate` ile görev sürekli periyottan uzun sürerse görevler sıraya birikip CPU'yu doyurabilir. İş süresi değişkense genelde `fixedDelay` daha güvenlidir.\n\n> [!note] Her iki metot da `ScheduledFuture<?>` döndürür ve görev `null` döndürür kabul edilir; tekrarlayan görevler `Runnable`'dır, değer üretmezler.",
+        "en": "For repeating tasks there are two methods, and the difference is an interview favourite.\n\n- **`scheduleAtFixedRate(task, initialDelay, period, unit)`** — starts tasks at a fixed **frequency**. The clock ticks: `initialDelay`, then a new run at the start of every `period`. If a run takes longer than `period`, the next starts immediately (runs don't overlap, but the gap closes up).\n- **`scheduleWithFixedDelay(task, initialDelay, delay, unit)`** — leaves a fixed gap between the **end** of one run and the start of the next. However long the task takes, the gaps are always `delay`.\n\n```java\n// STARTS every 1 second (target cadence, independent of task duration)\nscheduler.scheduleAtFixedRate(this::poll, 0, 1, TimeUnit.SECONDS);\n\n// A new run STARTS 1 second after the previous one FINISHES\nscheduler.scheduleWithFixedDelay(this::poll, 0, 1, TimeUnit.SECONDS);\n```\n\nRoughly: `fixedRate` thinks \"on the hour\", `fixedDelay` thinks \"breather between runs\".\n\n> [!warn] With `fixedRate`, if the task consistently runs longer than the period, runs queue up and can saturate the CPU. When work duration varies, `fixedDelay` is usually safer.\n\n> [!note] Both methods return a `ScheduledFuture<?>` and the task is treated as returning `null`; repeating tasks are `Runnable`s, they don't produce a value."
+      }
+    },
+    {
+      "heading": { "tr": "İptal, İstisnalar ve Kapatma", "en": "Cancellation, Exceptions and Shutdown" },
+      "body": {
+        "tr": "Tekrarlayan bir görevi durdurmanın iki yolu vardır: ya `ScheduledFuture.cancel(...)` çağırırsın ya da havuzu kapatırsın.\n\n```java\nScheduledFuture<?> handle =\n    scheduler.scheduleAtFixedRate(task, 0, 1, TimeUnit.SECONDS);\n// ...\nhandle.cancel(false); // sıradaki çalıştırmaları engelle\n```\n\n**En sinsi tuzak:** Tekrarlayan bir görev *kontrol edilmeyen bir istisna* (unchecked exception) fırlatırsa, o görev **sessizce iptal edilir** — bir daha asla çalışmaz ve hiçbir yere uyarı basılmaz. Bu yüzden tekrarlayan görevlerin gövdesini her zaman `try/catch` ile sarmalı, istisnayı yakalayıp loglamalısın:\n\n```java\nscheduler.scheduleAtFixedRate(() -> {\n    try {\n        doRiskyWork();\n    } catch (Exception e) {\n        log.error(\"task failed but keeps running\", e);\n    }\n}, 0, 1, TimeUnit.SECONDS);\n```\n\nUygulamadan çıkarken havuzu kapatmayı unutma; zamanlayıcı iş parçacıkları varsayılan olarak **non-daemon**'dır ve JVM'in kapanmasını engeller:\n\n```java\nscheduler.shutdown();\nif (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) {\n    scheduler.shutdownNow();\n}\n```\n\n> [!tip] `cancel(true)` çalışmakta olan görevi kesmeye (interrupt) çalışır; `cancel(false)` ise sadece henüz başlamamış çalıştırmaları iptal eder. Tekrarlayan görevlerde çoğunlukla `cancel(false)` yeterlidir.",
+        "en": "There are two ways to stop a repeating task: either call `ScheduledFuture.cancel(...)` or shut the pool down.\n\n```java\nScheduledFuture<?> handle =\n    scheduler.scheduleAtFixedRate(task, 0, 1, TimeUnit.SECONDS);\n// ...\nhandle.cancel(false); // prevent further runs\n```\n\n**The nastiest pitfall:** if a repeating task throws an *unchecked exception*, that task is **silently cancelled** — it never runs again and nothing is printed anywhere. So always wrap the body of a repeating task in `try/catch`, catch the exception and log it:\n\n```java\nscheduler.scheduleAtFixedRate(() -> {\n    try {\n        doRiskyWork();\n    } catch (Exception e) {\n        log.error(\"task failed but keeps running\", e);\n    }\n}, 0, 1, TimeUnit.SECONDS);\n```\n\nWhen leaving the application, don't forget to shut the pool down; scheduler threads are **non-daemon** by default and will keep the JVM from exiting:\n\n```java\nscheduler.shutdown();\nif (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) {\n    scheduler.shutdownNow();\n}\n```\n\n> [!tip] `cancel(true)` tries to interrupt a currently running task; `cancel(false)` only cancels runs that haven't started yet. For repeating tasks `cancel(false)` is usually enough."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l204-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "scheduleAtFixedRate ile scheduleWithFixedDelay arasındaki temel fark nedir?", "en": "What is the key difference between scheduleAtFixedRate and scheduleWithFixedDelay?" },
+      "options": [
+        { "id": "a", "text": { "tr": "fixedRate çalıştırmaları sabit frekansla başlatır; fixedDelay bir çalıştırmanın bitişi ile sonrakinin başlangıcı arasında sabit boşluk bırakır", "en": "fixedRate starts runs at a fixed frequency; fixedDelay leaves a fixed gap between the end of one run and the start of the next" } },
+        { "id": "b", "text": { "tr": "fixedRate bir kez çalışır, fixedDelay sonsuza dek çalışır", "en": "fixedRate runs once, fixedDelay runs forever" } },
+        { "id": "c", "text": { "tr": "fixedDelay daha hızlıdır çünkü daemon iş parçacığı kullanır", "en": "fixedDelay is faster because it uses a daemon thread" } },
+        { "id": "d", "text": { "tr": "Aralarında fark yoktur, ikisi de eşanlamlıdır", "en": "There is no difference, they are synonyms" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "fixedRate hedef ritmi (frekansı) sabit tutar — sonraki çalıştırma 'saat başına' planlanır. fixedDelay ise bir çalıştırma bittikten sonra sabit bir süre bekleyip yenisini başlatır, dolayısıyla görev süresi aralara eklenir.", "en": "fixedRate keeps the target cadence (frequency) fixed — the next run is scheduled 'on the clock'. fixedDelay waits a fixed amount after a run finishes before starting the next, so the task duration adds to the gaps." }
+    },
+    {
+      "id": "l204-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "scheduleAtFixedRate ile zamanlanan tekrarlayan bir görev, ilk çalıştırmasında yakalanmayan bir RuntimeException fırlatırsa ne olur?", "en": "If a repeating task scheduled with scheduleAtFixedRate throws an uncaught RuntimeException on its first run, what happens?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Görev sessizce iptal edilir ve bir daha hiç çalışmaz", "en": "The task is silently cancelled and never runs again" } },
+        { "id": "b", "text": { "tr": "JVM anında çöker", "en": "The JVM crashes immediately" } },
+        { "id": "c", "text": { "tr": "İstisna yok sayılır ve görev her periyotta tekrar denenir", "en": "The exception is ignored and the task is retried every period" } },
+        { "id": "d", "text": { "tr": "Havuzdaki diğer tüm görevler de durur", "en": "All other tasks in the pool stop too" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Yakalanmayan bir istisna, o tekrarlayan görevi sessizce iptal eder: bir daha asla çalışmaz ve varsayılan olarak hiçbir yere uyarı basılmaz. Bu yüzden görev gövdesini try/catch ile sarmak gerekir. Havuzdaki diğer görevler etkilenmez.", "en": "An uncaught exception silently cancels that repeating task: it never runs again, and by default nothing is printed anywhere. This is why you must wrap the task body in try/catch. Other tasks in the pool are unaffected." }
+    },
+    {
+      "id": "l204-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        ScheduledExecutorService scheduler =\n            Executors.newSingleThreadScheduledExecutor();\n        ScheduledFuture<Integer> f =\n            scheduler.schedule(() -> 6 * 7, 50, TimeUnit.MILLISECONDS);\n        System.out.println(\"scheduled\");\n        System.out.println(f.get());\n        scheduler.shutdown();\n    }\n}\n",
+      "expected": "scheduled\n42",
+      "hint": { "tr": "schedule bir Callable kabul eder ve hemen geri döner; f.get() görev tamamlanana kadar bloke olur.", "en": "schedule takes a Callable and returns immediately; f.get() blocks until the task completes." },
+      "explanation": { "tr": "schedule çağrısı görevi 50 ms sonrası için planlar ve hemen döner, böylece önce 'scheduled' yazılır. f.get() görevin bitmesini bekler ve Callable'ın döndürdüğü 6 * 7 = 42 sonucunu verir.", "en": "The schedule call plans the task for 50 ms later and returns immediately, so 'scheduled' prints first. f.get() waits for the task to finish and yields the Callable's result, 6 * 7 = 42." }
+    },
+    {
+      "id": "l204-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir görevi 0 başlangıç gecikmesiyle her 1 saniyede bir BAŞLAYACAK şekilde (sabit frekans) zamanla ve dönen handle'ı al.", "en": "Schedule a task to START every 1 second (fixed frequency) with 0 initial delay, capturing the returned handle." },
+      "code": "ScheduledFuture<?> handle = scheduler.{{0}}(\n    task, 0, 1, TimeUnit.{{1}});",
+      "blanks": [
+        { "accepted": ["scheduleAtFixedRate"], "width": 22 },
+        { "accepted": ["SECONDS"], "width": 10 }
+      ],
+      "hint": { "tr": "'Sabit frekans / saat başına' demek fixedRate demektir. Birim 1 saniye olduğundan TimeUnit alanı SECONDS'tır.", "en": "'Fixed frequency / on the clock' means fixedRate. Since the unit is 1 second, the TimeUnit is SECONDS." },
+      "explanation": { "tr": "scheduleAtFixedRate(task, initialDelay, period, unit) görevi sabit bir frekansla başlatır; burada başlangıç gecikmesi 0, periyot 1 SECONDS'tır. Döndürdüğü ScheduledFuture ile sonradan iptal edebilirsin.", "en": "scheduleAtFixedRate(task, initialDelay, period, unit) starts the task at a fixed frequency; here the initial delay is 0 and the period is 1 SECONDS. The returned ScheduledFuture lets you cancel it later." }
+    },
+    {
+      "id": "l204-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Tekrarlayan bir görevi başlatıp düzgünce durduran kodu doğru sıraya koy.", "en": "Order the code that starts a repeating task and then shuts it down cleanly." },
+      "lines": [
+        { "id": "s1", "text": "ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);" },
+        { "id": "s2", "text": "ScheduledFuture<?> handle = scheduler.scheduleWithFixedDelay(task, 0, 1, TimeUnit.SECONDS);" },
+        { "id": "s3", "text": "handle.cancel(false);" },
+        { "id": "s4", "text": "scheduler.shutdown();" },
+        { "id": "s5", "text": "scheduler.awaitTermination(5, TimeUnit.SECONDS);" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Önce havuzu yaratırsın, sonra görevi zamanlayıp handle'ı saklarsın. Durdururken önce handle.cancel ile tekrarı keser, sonra shutdown çağırır, en son awaitTermination ile iş parçacıklarının bitmesini beklersin.", "en": "First create the pool, then schedule the task and keep its handle. To stop, cancel the repetition with handle.cancel, then call shutdown, and finally await termination of the threads with awaitTermination." }
+    },
+    {
+      "id": "l204-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "runAfter metodunu tamamla: verilen Callable'ı verilen milisaniye gecikmeyle bir ScheduledExecutorService üzerinde çalıştır, sonucunu döndür ve metot dönmeden önce havuzu kapat.", "en": "Complete runAfter: run the given Callable on a ScheduledExecutorService after the given millisecond delay, return its result, and shut the pool down before returning." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.*;\n\npublic class Solution {\n    // Schedule `task` to run after `delayMillis` ms, return its result,\n    // then shut the scheduler down.\n    public static <T> T runAfter(Callable<T> task, long delayMillis) throws Exception {\n        ScheduledExecutorService scheduler =\n            Executors.newSingleThreadScheduledExecutor();\n        // TODO: schedule, get the result, shut down, and return it\n        return null;\n    }\n}\n",
+      "solution": "import java.util.concurrent.*;\n\npublic class Solution {\n    public static <T> T runAfter(Callable<T> task, long delayMillis) throws Exception {\n        ScheduledExecutorService scheduler =\n            Executors.newSingleThreadScheduledExecutor();\n        try {\n            ScheduledFuture<T> f =\n                scheduler.schedule(task, delayMillis, TimeUnit.MILLISECONDS);\n            return f.get();\n        } finally {\n            scheduler.shutdown();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.concurrent.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsScheduledResult() throws Exception {\n        assertEquals(42, Solution.runAfter(() -> 6 * 7, 20L));\n    }\n\n    @Test\n    void worksWithStringResult() throws Exception {\n        assertEquals(\"hi\", Solution.runAfter(() -> \"hi\", 10L));\n    }\n\n    @Test\n    void actuallyWaitsAndRuns() throws Exception {\n        long start = System.nanoTime();\n        int v = Solution.runAfter(() -> 7, 30L);\n        long elapsedMs = (System.nanoTime() - start) / 1_000_000;\n        assertEquals(7, v);\n        assertTrue(elapsedMs >= 25, \"should wait for the delay, was \" + elapsedMs + \"ms\");\n    }\n}\n",
+      "hint": { "tr": "scheduler.schedule(task, delayMillis, TimeUnit.MILLISECONDS) bir ScheduledFuture<T> döndürür; .get() sonucu verir. shutdown çağrısını finally bloğuna koy.", "en": "scheduler.schedule(task, delayMillis, TimeUnit.MILLISECONDS) returns a ScheduledFuture<T>; .get() yields the result. Put the shutdown call in a finally block." },
+      "explanation": { "tr": "schedule, Callable'ı gecikmeli planlar ve bir ScheduledFuture<T> döndürür. f.get() görev bitene kadar bloke olup sonucu verir. shutdown'ı finally içine koymak, hata olsa bile havuzun (ve non-daemon iş parçacıklarının) temizlenmesini garanti eder.", "en": "schedule plans the Callable after the delay and returns a ScheduledFuture<T>. f.get() blocks until the task finishes and yields the result. Putting shutdown in a finally guarantees the pool (and its non-daemon threads) are cleaned up even on failure." }
+    }
+  ]
+}

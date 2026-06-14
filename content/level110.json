@@ -1,0 +1,98 @@
+{
+  "id": 110,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "null yerine boş koleksiyon veya dizi döndürmenin neden daha güvenli olduğunu açıklayabilmek", "en": "Explain why returning an empty collection or array is safer than returning null" },
+    { "tr": "Collections.emptyList() ve List.of() gibi boş örnekleri verimli kullanmak", "en": "Use empty instances like Collections.emptyList() and List.of() efficiently" },
+    { "tr": "Boş dizi döndürürken paylaşılan sıfır uzunluklu sabit kullanmak", "en": "Use a shared zero-length constant when returning an empty array" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "null Dönmenin Maliyeti", "en": "The Cost of Returning null" },
+      "body": {
+        "tr": "Bir koleksiyon ya da dizi döndüren bir metot, döndürecek hiçbir eleman olmadığında ne yapmalı? Bazı geliştiriciler `null` döndürmeyi tercih eder. Bu, çağıran tarafa fazladan bir yük bindirir: artık **her çağrıda** `null` kontrolü yapmak zorundadır.\n\n```java\n// Metot null döndürebiliyorsa, çağıran tarafta savunma kodu şart:\nList<Cheese> cheeses = shop.getCheeses();\nif (cheeses != null && cheeses.contains(Cheese.STILTON)) {\n    System.out.println(\"Jolly good, just the thing.\");\n}\n```\n\nBu `!= null` kontrolünü unutmak çok kolaydır ve unutulduğunda yıllarca fark edilmeyen, ancak bir gün üretimde patlayan bir `NullPointerException` doğar. Daha kötüsü, bu boş kontrol kodu istemci tarafında dağılır ve okunabilirliği bozar.\n\n> [!warn] `null` bir koleksiyon, \"sonuç yok\" anlamına gelmez; \"belki sonuç var belki yok, kontrol et\" anlamına gelir. Bu belirsizlik hata kaynağıdır.\n\n> [!ej 54] Effective Java Madde 54: **null değil, boş koleksiyon veya dizi döndür.** Boş bir dönüş, istemci kodunu basitleştirir ve NPE riskini ortadan kaldırır.",
+        "en": "What should a method that returns a collection or array do when there are no elements to return? Some developers reach for `null`. That pushes an extra burden onto the caller: now it must perform a `null` check on **every single call**.\n\n```java\n// If the method can return null, the caller needs defensive code:\nList<Cheese> cheeses = shop.getCheeses();\nif (cheeses != null && cheeses.contains(Cheese.STILTON)) {\n    System.out.println(\"Jolly good, just the thing.\");\n}\n```\n\nThat `!= null` check is easy to forget, and when it is forgotten you get a `NullPointerException` that may lie hidden for years before blowing up in production. Worse, the null-handling code spreads across every client and clutters readability.\n\n> [!warn] A `null` collection does not mean \"no results\"; it means \"maybe there are results, maybe not, go check.\" That ambiguity is a source of bugs.\n\n> [!ej 54] Effective Java Item 54: **Return empty collections or arrays, not nulls.** An empty return simplifies client code and removes the risk of an NPE."
+      }
+    },
+    {
+      "heading": { "tr": "Performans Bahanesi ve Çürütülmesi", "en": "The Performance Excuse, Debunked" },
+      "body": {
+        "tr": "`null` döndürmeyi savunanların gerekçesi genelde \"boş koleksiyon ayırmak pahalı\" olur. İki nedenle bu gerekçe zayıftır:\n\n1. Bu seviyede performans endişesi, **kanıtlanmış bir darboğaz** olmadıkça yersizdir.\n2. Hiç eleman ayırmadan boş koleksiyon döndürmek mümkündür.\n\nNormal durumda en sade kod en iyisidir; basitçe yeni bir koleksiyon döndür:\n\n```java\npublic List<Cheese> getCheeses() {\n    return new ArrayList<>(cheesesInStock);\n}\n```\n\nProfilleme boş ArrayList ayırmanın gerçekten zarar verdiğini gösterirse, **değişmez ve paylaşılan** bir boş koleksiyon döndürebilirsin. `Collections.emptyList()`, `Collections.emptySet()` ve `Collections.emptyMap()` her çağrıda aynı paylaşılan örneği döndürür; yeni nesne ayrılmaz:\n\n```java\npublic List<Cheese> getCheeses() {\n    return cheesesInStock.isEmpty()\n        ? Collections.emptyList()\n        : new ArrayList<>(cheesesInStock);\n}\n```\n\n> [!tip] `List.of()` da boş, değişmez bir liste döndürür ve modern kodda sıkça tercih edilir. `Collections.emptyList()` ise tarihsel olarak aynı singletonu yeniden kullanmasıyla bilinir.\n\n> [!note] Bu kısa yolu **önce ölçmeden** uygulama. Erken optimizasyon, çoğunlukla okunabilirliği boşuna feda eder.",
+        "en": "Defenders of returning `null` usually argue that \"allocating an empty collection is expensive.\" This excuse is weak for two reasons:\n\n1. Worrying about performance at this level is misguided unless you have a **proven bottleneck**.\n2. It is possible to return an empty collection without allocating anything.\n\nIn the normal case the simplest code is best; just return a fresh collection:\n\n```java\npublic List<Cheese> getCheeses() {\n    return new ArrayList<>(cheesesInStock);\n}\n```\n\nIf profiling shows that allocating empty ArrayLists is genuinely hurting you, you can return an **immutable, shared** empty collection. `Collections.emptyList()`, `Collections.emptySet()` and `Collections.emptyMap()` return the same shared instance on every call, so no new object is allocated:\n\n```java\npublic List<Cheese> getCheeses() {\n    return cheesesInStock.isEmpty()\n        ? Collections.emptyList()\n        : new ArrayList<>(cheesesInStock);\n}\n```\n\n> [!tip] `List.of()` also returns an empty, immutable list and is often preferred in modern code. `Collections.emptyList()` is historically known for reusing the same singleton.\n\n> [!note] Do not apply this shortcut **before measuring**. Premature optimization usually sacrifices readability for nothing."
+      }
+    },
+    {
+      "heading": { "tr": "Diziler İçin de Aynı Kural", "en": "The Same Rule for Arrays" },
+      "body": {
+        "tr": "Aynı mantık dizilere de uygulanır: asla `null` döndürme, sıfır uzunluklu bir dizi döndür. Sıfır uzunluklu diziler **değişmezdir** (eleman yoktur, değiştirilemez), bu yüzden güvenle paylaşılabilirler. Sık çağrılan bir metotta her seferinde yeni bir boş dizi ayırmamak için tek bir paylaşılan sabit tut:\n\n```java\nprivate static final Cheese[] EMPTY_CHEESE_ARRAY = new Cheese[0];\n\npublic Cheese[] getCheeses() {\n    return cheesesInStock.toArray(EMPTY_CHEESE_ARRAY);\n}\n```\n\nBuradaki püf nokta: `toArray(T[])`, verilen dizi yeterince büyükse onu doldurur; değilse uygun boyutta yeni bir dizi ayırır. Liste boşsa, `EMPTY_CHEESE_ARRAY` aynen geri döner — hiç ayırma yapılmaz.\n\n> [!warn] Performans için `toArray`'e geçtiğin diziyi **çağrı başına** `new Cheese[0]` ile oluşturma; bu, sabit kullanmanın amacını boşa çıkarır. Önceden ayrılmış `EMPTY_CHEESE_ARRAY` sabitini geç.\n\n> [!tip] Boyutu önceden hesaplayıp `new Cheese[size]` geçmek genellikle gerekmez ve hatta JIT optimizasyonlarını engelleyebilir; boş sabit deyimi en güvenli ve okunabilir olanıdır.",
+        "en": "The same logic applies to arrays: never return `null`, return a zero-length array. Zero-length arrays are **immutable** (they have no elements to mutate), so they can be shared safely. To avoid allocating a fresh empty array on every call of a frequently invoked method, keep a single shared constant:\n\n```java\nprivate static final Cheese[] EMPTY_CHEESE_ARRAY = new Cheese[0];\n\npublic Cheese[] getCheeses() {\n    return cheesesInStock.toArray(EMPTY_CHEESE_ARRAY);\n}\n```\n\nThe trick here: `toArray(T[])` fills the passed array if it is large enough; otherwise it allocates a new array of the right size. If the list is empty, `EMPTY_CHEESE_ARRAY` is returned as-is — no allocation happens.\n\n> [!warn] For performance, do not build the array you pass to `toArray` with `new Cheese[0]` **on every call**; that defeats the point of the constant. Pass the pre-allocated `EMPTY_CHEESE_ARRAY` constant.\n\n> [!tip] Pre-sizing with `new Cheese[size]` is usually unnecessary and can even hinder JIT optimizations; the empty-constant idiom is the safest and most readable."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l110-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Eleman bulunmadığında bir koleksiyon döndüren metot için en iyi pratik nedir?", "en": "What is the best practice for a method returning a collection when there are no elements?" },
+      "options": [
+        { "id": "a", "text": { "tr": "null döndürmek, böylece çağıran 'sonuç yok' durumunu anlar", "en": "Return null so the caller understands the 'no results' case" } },
+        { "id": "b", "text": { "tr": "Boş bir koleksiyon döndürmek", "en": "Return an empty collection" } },
+        { "id": "c", "text": { "tr": "Bir exception fırlatmak", "en": "Throw an exception" } },
+        { "id": "d", "text": { "tr": "Tek elemanlı bir koleksiyon döndürmek", "en": "Return a single-element collection" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Boş koleksiyon döndürmek istemci kodunu basitleştirir ve null kontrollerini gereksiz kılar; bu, NPE riskini ortadan kaldırır (Madde 54).", "en": "Returning an empty collection simplifies client code and makes null checks unnecessary, removing the risk of an NPE (Item 54)." }
+    },
+    {
+      "id": "l110-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    static List<String> emptyNames() {\n        return Collections.emptyList();\n    }\n    public static void main(String[] args) {\n        List<String> names = emptyNames();\n        System.out.println(names.size());\n        System.out.println(names.isEmpty());\n        for (String n : names) {\n            System.out.println(n);\n        }\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "0\ntrue\ndone",
+      "explanation": { "tr": "Collections.emptyList() boş ama null olmayan bir liste döndürür. size() 0, isEmpty() true verir ve for-each döngüsü hiç dönmediği için NPE oluşmaz. En son 'done' yazılır.", "en": "Collections.emptyList() returns an empty but non-null list. size() is 0, isEmpty() is true, and the for-each loop never iterates, so no NPE occurs. Finally 'done' is printed." }
+    },
+    {
+      "id": "l110-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot eleman yoksa null döndürerek çağıranları riske atıyor. Madde 54'e uygun düzeltme hangisi?", "en": "This method returns null when there are no elements, putting callers at risk. Which fix follows Item 54?" },
+      "code": "public List<String> getTags() {\n    if (tags.isEmpty()) {\n        return null;\n    }\n    return new ArrayList<>(tags);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return null; satırını return new ArrayList<>(); ile değiştir", "en": "Replace return null; with return new ArrayList<>();" } },
+        { "id": "b", "text": { "tr": "tags.isEmpty() yerine tags == null kullan", "en": "Use tags == null instead of tags.isEmpty()" } },
+        { "id": "c", "text": { "tr": "Metodu void yap ve hiçbir şey döndürme", "en": "Make the method void and return nothing" } },
+        { "id": "d", "text": { "tr": "return null; yerine throw new RuntimeException(); yaz", "en": "Replace return null; with throw new RuntimeException();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Boş listede null yerine boş bir koleksiyon (new ArrayList<>() veya List.of()/Collections.emptyList()) döndürmek doğru çözümdür; istemci güvenle dolaşabilir.", "en": "On an empty list, returning an empty collection (new ArrayList<>() or List.of()/Collections.emptyList()) instead of null is the correct fix; the client can iterate safely." }
+    },
+    {
+      "id": "l110-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boş diziyi hiç eleman ayırmadan döndüren deyimi tamamla.", "en": "Complete the idiom that returns an empty array without allocating any elements." },
+      "code": "private static final Cheese[] EMPTY = new Cheese[{{0}}];\n\npublic Cheese[] getCheeses() {\n    return cheesesInStock.{{1}}(EMPTY);\n}",
+      "blanks": [
+        { "accepted": ["0"], "width": 3 },
+        { "accepted": ["toArray"], "width": 10 }
+      ],
+      "hint": { "tr": "Paylaşılan sabit sıfır uzunlukludur; List.toArray(T[]) verilen diziyi yeterince büyükse kullanır.", "en": "The shared constant has length zero; List.toArray(T[]) uses the passed array if it is large enough." },
+      "explanation": { "tr": "new Cheese[0] sıfır uzunluklu, değişmez bir sabittir. toArray(EMPTY) liste boşsa aynı sabiti döndürür, doluysa doğru boyutta yeni dizi ayırır.", "en": "new Cheese[0] is a zero-length, immutable constant. toArray(EMPTY) returns the same constant if the list is empty, or allocates a new array of the right size if not." }
+    },
+    {
+      "id": "l110-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "activeUsers metodunu tamamla: input null veya boş olduğunda BOŞ ama null OLMAYAN bir liste döndür; aksi halde 'active' ile başlayan adları içeren bir liste döndür. Asla null döndürme.", "en": "Complete activeUsers: when input is null or empty, return an EMPTY but NON-null list; otherwise return a list of the names that start with 'active'. Never return null." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static List<String> activeUsers(List<String> input) {\n        // TODO: null/boş girişte boş liste döndür, asla null döndürme\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static List<String> activeUsers(List<String> input) {\n        if (input == null || input.isEmpty()) {\n            return Collections.emptyList();\n        }\n        List<String> result = new ArrayList<>();\n        for (String name : input) {\n            if (name != null && name.startsWith(\"active\")) {\n                result.add(name);\n            }\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void nullInputReturnsEmptyNotNull() {\n        List<String> r = Solution.activeUsers(null);\n        assertNotNull(r);\n        assertTrue(r.isEmpty());\n    }\n\n    @Test\n    void emptyInputReturnsEmptyNotNull() {\n        List<String> r = Solution.activeUsers(new ArrayList<>());\n        assertNotNull(r);\n        assertTrue(r.isEmpty());\n    }\n\n    @Test\n    void filtersActiveNames() {\n        List<String> in = Arrays.asList(\"activeAda\", \"idleBob\", \"activeCy\");\n        assertEquals(Arrays.asList(\"activeAda\", \"activeCy\"), Solution.activeUsers(in));\n    }\n\n    @Test\n    void noMatchesReturnsEmptyNotNull() {\n        List<String> in = Arrays.asList(\"idle\", \"sleeping\");\n        List<String> r = Solution.activeUsers(in);\n        assertNotNull(r);\n        assertTrue(r.isEmpty());\n    }\n}\n",
+      "hint": { "tr": "null veya isEmpty() durumunda Collections.emptyList() (veya new ArrayList<>()) döndür; eşleşenleri yeni bir ArrayList'e topla.", "en": "On null or isEmpty() return Collections.emptyList() (or new ArrayList<>()); collect matches into a fresh ArrayList." },
+      "explanation": { "tr": "null girişi de boş giriş gibi ele alıp boş bir liste döndürürüz; böylece çağıran her durumda güvenle dolaşabilir. Filtreleme için yeni bir ArrayList kullanıp eşleşenleri ekleriz.", "en": "We treat null input like empty input and return an empty list, so the caller can iterate safely in all cases. For filtering we use a fresh ArrayList and add the matches." }
+    }
+  ]
+}

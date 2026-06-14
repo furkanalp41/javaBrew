@@ -1,0 +1,114 @@
+{
+  "id": 122,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Stream'leri elemanlardan, koleksiyonlardan ve dizilerden oluşturmayı öğrenmek", "en": "Learn to create streams from elements, collections and arrays" },
+    { "tr": "IntStream.range ve rangeClosed ile sayı aralıkları üretmek", "en": "Generate ranges of numbers with IntStream.range and rangeClosed" },
+    { "tr": "Boş stream'leri, Stream.empty ve null güvenli oluşturmayı kavramak", "en": "Understand empty streams, Stream.empty and null-safe creation" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Stream'leri Nereden Alırız?", "en": "Where Do Streams Come From?" },
+      "body": {
+        "tr": "Bir önceki seviyede stream'in *ne* olduğunu gördük. Şimdi soru şu: bir stream'i nasıl elde ederiz? Java, bir kaynaktan stream oluşturmak için pek çok **factory metodu** sunar. En sık kullanılan üçü:\n\n- **`Stream.of(...)`** — elimizde tek tek değerler varken.\n- **`collection.stream()`** — elimizde bir `Collection` (List, Set, ...) varken.\n- **`Arrays.stream(array)`** — elimizde bir dizi varken.\n\n```java\nimport java.util.*;\nimport java.util.stream.*;\n\nStream<String> s1 = Stream.of(\"a\", \"b\", \"c\");\n\nList<String> list = List.of(\"x\", \"y\", \"z\");\nStream<String> s2 = list.stream();\n\nString[] arr = { \"p\", \"q\" };\nStream<String> s3 = Arrays.stream(arr);\n```\n\nHer üçü de **lazy**'dir: terminal bir işlem (örneğin `forEach` veya `collect`) gelene kadar hiçbir eleman işlenmez.\n\n> [!tip] `collection.stream()` Java 8'den beri her `Collection`'da hazır gelen bir `default` metottur; ayrı bir yardımcı sınıfa ihtiyaç duymazsın.",
+        "en": "In the previous level we saw *what* a stream is. Now the question is: how do we obtain one? Java offers many **factory methods** to create a stream from a source. The three you will reach for most often are:\n\n- **`Stream.of(...)`** — when you have individual values in hand.\n- **`collection.stream()`** — when you have a `Collection` (List, Set, ...).\n- **`Arrays.stream(array)`** — when you have an array.\n\n```java\nimport java.util.*;\nimport java.util.stream.*;\n\nStream<String> s1 = Stream.of(\"a\", \"b\", \"c\");\n\nList<String> list = List.of(\"x\", \"y\", \"z\");\nStream<String> s2 = list.stream();\n\nString[] arr = { \"p\", \"q\" };\nStream<String> s3 = Arrays.stream(arr);\n```\n\nAll three are **lazy**: not a single element is processed until a terminal operation (such as `forEach` or `collect`) arrives.\n\n> [!tip] `collection.stream()` is a `default` method built into every `Collection` since Java 8; you do not need a separate helper class."
+      }
+    },
+    {
+      "heading": { "tr": "Sayı Aralıkları: IntStream", "en": "Number Ranges: IntStream" },
+      "body": {
+        "tr": "Sayılarla çalışırken `Stream<Integer>` yerine ilkel-tip akışı olan **`IntStream`** (ve `LongStream`, `DoubleStream`) tercih edilir. Bu, kutulamayı (boxing) ortadan kaldırır ve `sum()`, `average()` gibi pratik metotlar sağlar.\n\nİki aralık factory metodu kritik öneme sahiptir:\n\n| Metot | Üst sınır | `IntStream.X(1, 4)` üretir |\n|---|---|---|\n| **`range(start, end)`** | **hariç** (exclusive) | `1, 2, 3` |\n| **`rangeClosed(start, end)`** | **dahil** (inclusive) | `1, 2, 3, 4` |\n\n```java\nimport java.util.stream.*;\n\nint sum = IntStream.range(1, 5).sum();        // 1+2+3+4 = 10\nint total = IntStream.rangeClosed(1, 5).sum(); // 1+2+3+4+5 = 15\n\nIntStream.rangeClosed(1, 3).forEach(System.out::println); // 1\\n2\\n3\n```\n\nBir `IntStream`'i nesne akışına dönüştürmek istersen `boxed()` ya da `mapToObj(...)` kullan:\n\n```java\nList<Integer> nums = IntStream.rangeClosed(1, 3).boxed().toList(); // [1, 2, 3]\n```\n\n> [!warn] `range`'in üst sınırı **dahil değildir**. `IntStream.range(0, n)` tam olarak `n` eleman üretir — bu yüzden dizi indekslerinde idealdir (`0`'dan `n-1`'e).",
+        "en": "When working with numbers, prefer the primitive-specialized **`IntStream`** (and `LongStream`, `DoubleStream`) over `Stream<Integer>`. This avoids boxing and gives you handy methods like `sum()` and `average()`.\n\nTwo range factory methods are essential:\n\n| Method | Upper bound | `IntStream.X(1, 4)` produces |\n|---|---|---|\n| **`range(start, end)`** | **exclusive** | `1, 2, 3` |\n| **`rangeClosed(start, end)`** | **inclusive** | `1, 2, 3, 4` |\n\n```java\nimport java.util.stream.*;\n\nint sum = IntStream.range(1, 5).sum();        // 1+2+3+4 = 10\nint total = IntStream.rangeClosed(1, 5).sum(); // 1+2+3+4+5 = 15\n\nIntStream.rangeClosed(1, 3).forEach(System.out::println); // 1\\n2\\n3\n```\n\nTo turn an `IntStream` into a stream of objects, use `boxed()` or `mapToObj(...)`:\n\n```java\nList<Integer> nums = IntStream.rangeClosed(1, 3).boxed().toList(); // [1, 2, 3]\n```\n\n> [!warn] The upper bound of `range` is **exclusive**. `IntStream.range(0, n)` produces exactly `n` elements — which is why it is perfect for array indices (`0` through `n-1`)."
+      }
+    },
+    {
+      "heading": { "tr": "Boş, Tek Elemanlı ve null-Güvenli Stream'ler", "en": "Empty, Single-Element and null-Safe Streams" },
+      "body": {
+        "tr": "Bazen bir stream'e ihtiyaç var ama elemanlar yok. Sıfır argümanla `Stream.of()` çağırmak yerine niyetini netleştiren **`Stream.empty()`** kullan:\n\n```java\nStream<String> none = Stream.empty();        // sıfır eleman\nStream<String> one  = Stream.of(\"solo\");      // bir eleman\n```\n\nDikkatli olman gereken bir tuzak: `Stream.of(tek)` çağrısında argüman bir **dizi** ise. `Stream.of` varargs aldığından, tek bir referans tipi dizi geçtiğinde davranış sezgisel olmayabilir; diziyi açmak için **`Arrays.stream(...)`** kullanmak daha güvenlidir.\n\n```java\nString[] arr = { \"a\", \"b\" };\nStream.of(arr).count();        // 2  (T[] varargs olarak açılır)\nArrays.stream(arr).count();    // 2  (her zaman net olan tercih)\n```\n\nDeğer null olabiliyorsa, akış oluştururken patlamamak için **`Stream.ofNullable(x)`** kullan: x null ise boş, değilse tek elemanlı bir stream verir.\n\n```java\nString maybe = null;\nlong c = Stream.ofNullable(maybe).count(); // 0 (NPE atmaz)\n```\n\n> [!note] `Stream.ofNullable` Java 9'da eklendi ve `null` kontrolünü stream pipeline'ına temiz biçimde taşımanı sağlar — `if (x != null)` blokları azalır.",
+        "en": "Sometimes you need a stream but have no elements. Instead of calling `Stream.of()` with no arguments, use **`Stream.empty()`**, which makes your intent explicit:\n\n```java\nStream<String> none = Stream.empty();        // zero elements\nStream<String> one  = Stream.of(\"solo\");      // one element\n```\n\nA pitfall to watch for: when the argument to `Stream.of(single)` is itself an **array**. Because `Stream.of` takes varargs, passing a single reference-type array can behave unintuitively; using **`Arrays.stream(...)`** to spread an array is safer.\n\n```java\nString[] arr = { \"a\", \"b\" };\nStream.of(arr).count();        // 2  (T[] is spread as varargs)\nArrays.stream(arr).count();    // 2  (the always-clear choice)\n```\n\nIf a value might be null, use **`Stream.ofNullable(x)`** so creation does not blow up: it yields an empty stream when x is null and a single-element stream otherwise.\n\n```java\nString maybe = null;\nlong c = Stream.ofNullable(maybe).count(); // 0 (no NPE)\n```\n\n> [!note] `Stream.ofNullable` was added in Java 9 and lets you move `null` handling cleanly into the stream pipeline — fewer `if (x != null)` blocks."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l122-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir List elindeyken bundan en doğal stream oluşturma yolu hangisidir?", "en": "Given a List in hand, what is the most natural way to create a stream from it?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Stream.of(list)", "en": "Stream.of(list)" } },
+        { "id": "b", "text": { "tr": "list.stream()", "en": "list.stream()" } },
+        { "id": "c", "text": { "tr": "new Stream(list)", "en": "new Stream(list)" } },
+        { "id": "d", "text": { "tr": "Arrays.stream(list)", "en": "Arrays.stream(list)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her Collection, Java 8'den beri bir stream() default metoduna sahiptir. Stream.of(list) tek elemanlı (listenin kendisini içeren) bir stream üretir ve Arrays.stream bir dizi bekler.", "en": "Every Collection has a stream() default method since Java 8. Stream.of(list) would make a single-element stream containing the list itself, and Arrays.stream expects an array." }
+    },
+    {
+      "id": "l122-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int a = IntStream.range(1, 5).sum();\n        int b = IntStream.rangeClosed(1, 5).sum();\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n",
+      "expected": "10\n15",
+      "hint": { "tr": "range üst sınırı hariç tutar, rangeClosed dahil eder.", "en": "range excludes the upper bound, rangeClosed includes it." },
+      "explanation": { "tr": "range(1, 5) → 1+2+3+4 = 10. rangeClosed(1, 5) → 1+2+3+4+5 = 15.", "en": "range(1, 5) → 1+2+3+4 = 10. rangeClosed(1, 5) → 1+2+3+4+5 = 15." }
+    },
+    {
+      "id": "l122-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "0'dan n-1'e (dahil) tam olarak n indeks üreten ifadeyi tamamla.", "en": "Complete the expression that produces exactly n indices from 0 to n-1 inclusive." },
+      "code": "IntStream.{{0}}(0, n).forEach(i -> process(i));",
+      "blanks": [
+        { "accepted": ["range"], "width": 12 }
+      ],
+      "hint": { "tr": "Üst sınırın hariç olduğu metodu istiyorsun; böylece tam olarak n eleman elde edersin.", "en": "You want the method whose upper bound is exclusive, so you get exactly n elements." },
+      "explanation": { "tr": "range(0, n) üst sınırı hariç tuttuğu için 0, 1, ..., n-1 üretir — yani tam n eleman. rangeClosed(0, n) ise n+1 eleman verirdi.", "en": "range(0, n) is upper-exclusive, so it yields 0, 1, ..., n-1 — exactly n elements. rangeClosed(0, n) would give n+1 elements." }
+    },
+    {
+      "id": "l122-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Amaç: bir String[] dizisinden onun elemanlarını içeren bir stream oluşturmak. Bu kodun niyeti net değil ve tek elemanlı bir stream riski taşıyor. En net düzeltme hangisi?", "en": "Goal: create a stream of the elements of a String[] array. This code is unclear and risks a single-element stream. Which is the clearest fix?" },
+      "code": "String[] names = { \"Ada\", \"Lin\", \"Guido\" };\nStream<String[]> s = Stream.of(names);",
+      "options": [
+        { "id": "a", "text": { "tr": "Stream<String> s = Arrays.stream(names);", "en": "Stream<String> s = Arrays.stream(names);" } },
+        { "id": "b", "text": { "tr": "Stream<String> s = new Stream<>(names);", "en": "Stream<String> s = new Stream<>(names);" } },
+        { "id": "c", "text": { "tr": "Stream<String> s = names.stream();", "en": "Stream<String> s = names.stream();" } },
+        { "id": "d", "text": { "tr": "Stream<String> s = Stream.from(names);", "en": "Stream<String> s = Stream.from(names);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Arrays.stream(names) diziyi her zaman elemanlarına açar ve Stream<String> verir. Diziler stream() metoduna sahip değildir (b ve c derlenmez), Stream.from() de yoktur.", "en": "Arrays.stream(names) always spreads the array into its elements, yielding Stream<String>. Arrays do not have a stream() method (b and c do not compile), and Stream.from() does not exist." }
+    },
+    {
+      "id": "l122-mcq-2",
+      "type": "mcq",
+      "xp": 15,
+      "prompt": { "tr": "Değeri null olabilen bir referanstan, null durumunda boş bir stream istiyorsun. Hangisini kullanırsın?", "en": "From a reference that may be null, you want an empty stream when it is null. Which do you use?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Stream.of(x)", "en": "Stream.of(x)" } },
+        { "id": "b", "text": { "tr": "Stream.empty(x)", "en": "Stream.empty(x)" } },
+        { "id": "c", "text": { "tr": "Stream.ofNullable(x)", "en": "Stream.ofNullable(x)" } },
+        { "id": "d", "text": { "tr": "Stream.nullable(x)", "en": "Stream.nullable(x)" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Stream.ofNullable(x), x null ise boş bir stream, değilse tek elemanlı bir stream verir. Stream.of(null) bir tür hata/NPE riski taşır; Stream.empty argüman almaz.", "en": "Stream.ofNullable(x) returns an empty stream when x is null and a single-element stream otherwise. Stream.of(null) risks ambiguity/NPE; Stream.empty takes no argument." }
+    },
+    {
+      "id": "l122-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumRange(lo, hi) metodunu, lo'dan hi'ye (her ikisi dahil) tüm tam sayıların toplamını döndürecek şekilde tamamla. IntStream.rangeClosed kullan.", "en": "Complete sumRange(lo, hi) to return the sum of all integers from lo to hi inclusive. Use IntStream.rangeClosed." },
+      "entryClass": "Solution",
+      "starter": "import java.util.stream.IntStream;\n\npublic class Solution {\n    public static int sumRange(int lo, int hi) {\n        // TODO: lo..hi (dahil) toplamını IntStream.rangeClosed ile döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.stream.IntStream;\n\npublic class Solution {\n    public static int sumRange(int lo, int hi) {\n        return IntStream.rangeClosed(lo, hi).sum();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsInclusiveRange() {\n        assertEquals(15, Solution.sumRange(1, 5));\n    }\n\n    @Test\n    void singleElementRange() {\n        assertEquals(7, Solution.sumRange(7, 7));\n    }\n\n    @Test\n    void zeroToFour() {\n        assertEquals(10, Solution.sumRange(0, 4));\n    }\n}\n",
+      "hint": { "tr": "rangeClosed her iki sınırı da dahil eder; ardından .sum() çağır.", "en": "rangeClosed includes both bounds; then call .sum()." },
+      "explanation": { "tr": "IntStream.rangeClosed(lo, hi) hem lo'yu hem hi'yi içeren bir IntStream üretir; .sum() onların toplamını verir. range olsaydı hi hariç tutulurdu.", "en": "IntStream.rangeClosed(lo, hi) yields an IntStream including both lo and hi; .sum() gives their total. With range, hi would be excluded." }
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "id": 178,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Callable<V> ile sonuç döndüren ve istisna fırlatabilen görevler yazabilmek", "en": "Write Callable<V> tasks that return a result and may throw a checked exception" },
+    { "tr": "Future<V> üzerinden get(), isDone() ve cancel() ile asenkron sonuçları yönetmek", "en": "Manage asynchronous results with Future<V> via get(), isDone() and cancel()" },
+    { "tr": "ExecutionException, InterruptedException ve get(timeout) tuzaklarını tanımak", "en": "Recognize the ExecutionException, InterruptedException and get(timeout) pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Runnable Yetmediğinde: Callable", "en": "When Runnable Isn't Enough: Callable" },
+      "body": {
+        "tr": "Bir önceki seviyede `Runnable` ile görev çalıştırmayı gördük. Ama `Runnable.run()` iki şey yapamaz: bir **değer döndüremez** ve **kontrollü (checked) istisna fırlatamaz**. Bir görevi bir başka thread'de çalıştırıp **sonucunu** almak istediğimizde `Callable<V>` devreye girer.\n\n```java\n@FunctionalInterface\npublic interface Callable<V> {\n    V call() throws Exception;   // değer döndürür VE istisna fırlatabilir\n}\n```\n\n`Runnable` ile karşılaştıralım:\n\n| | `Runnable` | `Callable<V>` |\n|---|---|---|\n| Metot | `void run()` | `V call() throws Exception` |\n| Dönüş değeri | yok | `V` |\n| Checked istisna | fırlatamaz | fırlatabilir |\n| Çalıştırma | `Thread`, `execute(...)` | `ExecutorService.submit(...)` |\n\n`Callable` tek soyut metoda sahip fonksiyonel bir arayüz olduğundan onu bir lambda olarak yazabiliriz:\n\n```java\nCallable<Integer> task = () -> {\n    Thread.sleep(50);          // checked istisna: sorun değil\n    return 6 * 7;              // bir değer döndürürüz\n};\n```\n\n> [!tip] Bir görevin döndüreceği bir sonucu varsa veya checked istisna fırlatması gerekiyorsa `Runnable` yerine `Callable<V>` kullan. Sonuç yoksa `Runnable` daha basittir.",
+        "en": "In the previous level we ran tasks with `Runnable`. But `Runnable.run()` cannot do two things: it cannot **return a value** and it cannot **throw a checked exception**. When we want to run a task on another thread and obtain its **result**, `Callable<V>` steps in.\n\n```java\n@FunctionalInterface\npublic interface Callable<V> {\n    V call() throws Exception;   // returns a value AND may throw\n}\n```\n\nLet's compare it with `Runnable`:\n\n| | `Runnable` | `Callable<V>` |\n|---|---|---|\n| Method | `void run()` | `V call() throws Exception` |\n| Return value | none | `V` |\n| Checked exception | cannot throw | may throw |\n| Run via | `Thread`, `execute(...)` | `ExecutorService.submit(...)` |\n\nBecause `Callable` is a functional interface with a single abstract method, we can write it as a lambda:\n\n```java\nCallable<Integer> task = () -> {\n    Thread.sleep(50);          // a checked exception: that's fine\n    return 6 * 7;              // we return a value\n};\n```\n\n> [!tip] Use `Callable<V>` instead of `Runnable` when a task has a result to return or needs to throw a checked exception. If there is no result, `Runnable` is simpler."
+      }
+    },
+    {
+      "heading": { "tr": "Sonuç İçin Bir Söz: Future", "en": "A Promise for the Result: Future" },
+      "body": {
+        "tr": "`ExecutorService.submit(callable)` görevi **hemen başlatır** ama `call()` bitene kadar beklemez. Bunun yerine bir **`Future<V>`** döndürür: \"sonuç gelecekte hazır olacak\" diyen bir makbuz.\n\n```java\nExecutorService pool = Executors.newFixedThreadPool(2);\nFuture<Integer> future = pool.submit(() -> 6 * 7);\n\n// ... bu sırada başka iş yapabiliriz ...\n\nint result = future.get();   // sonuç hazır olana kadar BLOKLAR, sonra 42 döndürür\nSystem.out.println(result);  // 42\npool.shutdown();\n```\n\n`Future<V>`'nin başlıca metotları:\n\n- **`V get()`** — sonuç hazır olana kadar bloklar; sonra değeri döndürür.\n- **`V get(long timeout, TimeUnit unit)`** — en fazla verilen süre kadar bekler; süre dolarsa `TimeoutException` fırlatır.\n- **`boolean isDone()`** — görev (başarı, hata veya iptal ile) bittiyse `true`.\n- **`boolean cancel(boolean mayInterruptIfRunning)`** — görevi iptal etmeye çalışır.\n- **`boolean isCancelled()`** — görev tamamlanmadan iptal edildiyse `true`.\n\n> [!note] `get()` çağrısı **çağıran thread'i bloklar**. `submit()` ise blokmaz — görevi sıraya koyup hemen bir `Future` döndürür. Asıl bekleme `get()`'te olur.\n\n> [!warn] `isDone()` görevin **başarılı** olduğu anlamına gelmez; sadece **bittiği** (başarı, istisna veya iptal) anlamına gelir. Gerçek sonucu öğrenmek için yine `get()` çağırman gerekir.",
+        "en": "`ExecutorService.submit(callable)` **starts the task immediately** but does not wait for `call()` to finish. Instead it returns a **`Future<V>`**: a receipt that says \"the result will be ready in the future\".\n\n```java\nExecutorService pool = Executors.newFixedThreadPool(2);\nFuture<Integer> future = pool.submit(() -> 6 * 7);\n\n// ... we can do other work in the meantime ...\n\nint result = future.get();   // BLOCKS until the result is ready, then returns 42\nSystem.out.println(result);  // 42\npool.shutdown();\n```\n\nThe main methods of `Future<V>`:\n\n- **`V get()`** — blocks until the result is ready, then returns the value.\n- **`V get(long timeout, TimeUnit unit)`** — waits at most the given time; throws `TimeoutException` if it elapses.\n- **`boolean isDone()`** — `true` if the task finished (by success, error, or cancellation).\n- **`boolean cancel(boolean mayInterruptIfRunning)`** — attempts to cancel the task.\n- **`boolean isCancelled()`** — `true` if the task was cancelled before it completed.\n\n> [!note] Calling `get()` **blocks the calling thread**. `submit()` does not block — it queues the task and immediately returns a `Future`. The actual waiting happens at `get()`.\n\n> [!warn] `isDone()` does not mean the task **succeeded**; it only means it **finished** (success, exception, or cancellation). To learn the real outcome you still have to call `get()`."
+      }
+    },
+    {
+      "heading": { "tr": "İstisnalar: ExecutionException & InterruptedException", "en": "Exceptions: ExecutionException & InterruptedException" },
+      "body": {
+        "tr": "Görev içinde bir istisna fırlarsa, bu istisna `call()` çağrısını yapan thread'de değil, **`get()`'i çağıran thread'de** ortaya çıkar. `get()` iki checked istisna fırlatabilir:\n\n- **`ExecutionException`** — görevin **içinde** bir istisna fırladı. Asıl istisnayı `getCause()` ile alırsın.\n- **`InterruptedException`** — `get()` beklerken çağıran thread kesintiye uğradı (interrupted).\n\n```java\nFuture<Integer> f = pool.submit(() -> {\n    if (true) throw new IllegalStateException(\"boom\");\n    return 1;\n});\n\ntry {\n    f.get();\n} catch (ExecutionException e) {\n    Throwable cause = e.getCause();          // IllegalStateException: boom\n    System.out.println(cause.getMessage());  // boom\n} catch (InterruptedException e) {\n    Thread.currentThread().interrupt();      // kesinti bayrağını geri koy\n}\n```\n\nZaman aşımı kullanmak istersen `get(timeout, unit)` üçüncü bir istisna ekler: `TimeoutException`. Bu, görevin hâlâ çalıştığı anlamına gelir; `Future` otomatik iptal olmaz — gerekiyorsa `cancel(true)` çağırmalısın.\n\n> [!tip] Görev istisnasını her zaman `ExecutionException.getCause()` ile aç. `ExecutionException`'ın kendisi sadece bir sarmalayıcıdır; asıl hata `getCause()` içindedir.\n\n> [!warn] `InterruptedException` yakaladığında kesinti bayrağını yutma. Ya `Thread.currentThread().interrupt();` ile yeniden ayarla ya da istisnayı yukarı yay. Aksi halde iptal sinyali kaybolur.",
+        "en": "If an exception is thrown inside the task, it surfaces not on the thread that ran `call()`, but on **the thread that calls `get()`**. `get()` may throw two checked exceptions:\n\n- **`ExecutionException`** — an exception was thrown **inside** the task. You retrieve the real exception with `getCause()`.\n- **`InterruptedException`** — the calling thread was interrupted while waiting in `get()`.\n\n```java\nFuture<Integer> f = pool.submit(() -> {\n    if (true) throw new IllegalStateException(\"boom\");\n    return 1;\n});\n\ntry {\n    f.get();\n} catch (ExecutionException e) {\n    Throwable cause = e.getCause();          // IllegalStateException: boom\n    System.out.println(cause.getMessage());  // boom\n} catch (InterruptedException e) {\n    Thread.currentThread().interrupt();      // restore the interrupt flag\n}\n```\n\nIf you want a timeout, `get(timeout, unit)` adds a third exception: `TimeoutException`. It means the task is still running; the `Future` is not cancelled automatically — call `cancel(true)` yourself if needed.\n\n> [!tip] Always unwrap a task exception with `ExecutionException.getCause()`. The `ExecutionException` itself is just a wrapper; the real failure lives in `getCause()`.\n\n> [!warn] When you catch `InterruptedException`, do not swallow the interrupt. Either re-assert it with `Thread.currentThread().interrupt();` or propagate the exception. Otherwise the cancellation signal is lost."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l178-mcq-callable-vs-runnable",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Runnable yerine Callable<V> seçmenin temel nedeni nedir?", "en": "What is the main reason to choose Callable<V> over Runnable?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Callable görevleri daha hızlı çalışır", "en": "Callable tasks run faster" } },
+        { "id": "b", "text": { "tr": "Callable bir değer döndürebilir ve checked istisna fırlatabilir", "en": "Callable can return a value and throw a checked exception" } },
+        { "id": "c", "text": { "tr": "Callable thread oluşturmadan çalışır", "en": "Callable runs without creating a thread" } },
+        { "id": "d", "text": { "tr": "Callable her zaman ana thread'de çalışır", "en": "Callable always runs on the main thread" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Runnable.run() void'dur ve checked istisna fırlatamaz. Callable<V>.call() ise V döndürür ve 'throws Exception' içerir. Hız veya thread davranışı arayüze değil, kullandığın executor'a bağlıdır.", "en": "Runnable.run() is void and cannot throw checked exceptions. Callable<V>.call() returns V and declares 'throws Exception'. Speed and threading behavior depend on the executor you use, not on the interface." }
+    },
+    {
+      "id": "l178-predict-future-get",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        Future<Integer> f = pool.submit(() -> {\n            int sum = 0;\n            for (int i = 1; i <= 5; i++) sum += i;\n            return sum;\n        });\n        System.out.println(\"submitted\");\n        int result = f.get();\n        System.out.println(\"result=\" + result);\n        System.out.println(\"done=\" + f.isDone());\n        pool.shutdown();\n    }\n}\n",
+      "expected": "submitted\nresult=15\ndone=true",
+      "hint": { "tr": "submit hemen döner; get() sonucu bekler. 1+2+3+4+5 kaçtır? get() döndükten sonra görev bitmiş midir?", "en": "submit returns immediately; get() waits for the result. What is 1+2+3+4+5? Is the task finished after get() returns?" },
+      "explanation": { "tr": "submit() görevi sıraya koyup hemen döner, bu yüzden önce 'submitted' yazılır. get() sonucu (1+2+3+4+5=15) hazır olana kadar bloklar. get() döndüğüne göre görev tamamlanmıştır, dolayısıyla isDone() true'dur.", "en": "submit() queues the task and returns immediately, so 'submitted' prints first. get() blocks until the result (1+2+3+4+5=15) is ready. Since get() returned, the task has completed, so isDone() is true." }
+    },
+    {
+      "id": "l178-predict-execution-exception",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Görev içindeki istisna get()'te nasıl ortaya çıkar?", "en": "How does the exception inside the task surface at get()?" },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        Future<Integer> f = pool.submit(() -> {\n            throw new IllegalStateException(\"boom\");\n        });\n        try {\n            f.get();\n        } catch (ExecutionException e) {\n            System.out.println(\"caught: \" + e.getCause().getClass().getSimpleName());\n            System.out.println(\"message: \" + e.getCause().getMessage());\n        }\n        pool.shutdown();\n    }\n}\n",
+      "expected": "caught: IllegalStateException\nmessage: boom",
+      "hint": { "tr": "Görevdeki istisna get()'te bir ExecutionException olarak sarılır. Asıl istisna getCause() içindedir.", "en": "A task exception is wrapped as an ExecutionException at get(). The real exception is in getCause()." },
+      "explanation": { "tr": "Görev içinde fırlatılan IllegalStateException, get() çağrısında bir ExecutionException olarak sarılır. getCause() asıl istisnayı verir: sınıfı IllegalStateException, mesajı 'boom'.", "en": "The IllegalStateException thrown inside the task is wrapped as an ExecutionException at get(). getCause() returns the real exception: class IllegalStateException, message 'boom'." }
+    },
+    {
+      "id": "l178-fixbug-swallow-interrupt",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "InterruptedException yakalandığında kesinti bayrağı kaybolmasın. Hangi düzeltme doğru?", "en": "Don't lose the interrupt flag when catching InterruptedException. Which fix is correct?" },
+      "code": "try {\n    Integer r = future.get();\n    use(r);\n} catch (InterruptedException e) {\n    // bug: kesinti yutuluyor\n} catch (ExecutionException e) {\n    handle(e.getCause());\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "} catch (InterruptedException e) {\n    Thread.currentThread().interrupt();\n}", "en": "} catch (InterruptedException e) {\n    Thread.currentThread().interrupt();\n}" } },
+        { "id": "b", "text": { "tr": "} catch (InterruptedException e) {\n    Thread.sleep(1000);\n}", "en": "} catch (InterruptedException e) {\n    Thread.sleep(1000);\n}" } },
+        { "id": "c", "text": { "tr": "} catch (InterruptedException e) {\n    Thread.currentThread().setName(\"ok\");\n}", "en": "} catch (InterruptedException e) {\n    Thread.currentThread().setName(\"ok\");\n}" } },
+        { "id": "d", "text": { "tr": "} catch (InterruptedException e) {\n    System.out.println(e);\n}", "en": "} catch (InterruptedException e) {\n    System.out.println(e);\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "InterruptedException fırlatıldığında JVM kesinti bayrağını temizler. Bayrağı 'Thread.currentThread().interrupt();' ile geri koymak, üst katmanların kesintiyi görmesini sağlar. Sadece loglamak veya yutmak iptal sinyalini kaybeder.", "en": "When InterruptedException is thrown the JVM clears the interrupt flag. Re-asserting it with 'Thread.currentThread().interrupt();' lets higher layers still observe the interruption. Merely logging or swallowing it loses the cancellation signal." }
+    },
+    {
+      "id": "l178-fill-future-types",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "submit ile bir Callable çalıştır ve sonucunu al. Boşlukları doldur.", "en": "Run a Callable with submit and obtain its result. Fill in the blanks." },
+      "code": "ExecutorService pool = Executors.newFixedThreadPool(2);\n{{0}}<Integer> f = pool.submit(() -> 6 * 7);\nint result = f.{{1}}();   // blocks until ready\npool.shutdown();",
+      "blanks": [
+        { "accepted": ["Future"], "width": 8 },
+        { "accepted": ["get"], "width": 6 }
+      ],
+      "hint": { "tr": "submit() bir 'gelecek sonuç' makbuzu döndürür; sonucu bekleten metot 'get'tir.", "en": "submit() returns a 'future result' receipt; the method that waits for the result is 'get'." },
+      "explanation": { "tr": "submit() bir Future<Integer> döndürür. f.get() sonuç hazır olana kadar bloklar ve değeri (42) döndürür.", "en": "submit() returns a Future<Integer>. f.get() blocks until the result is ready and returns the value (42)." }
+    },
+    {
+      "id": "l178-code-sum-async",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "computeSum metodunu tamamla: bir ExecutorService oluştur, verilen sayıların toplamını hesaplayan bir Callable<Integer> gönder ve Future üzerinden sonucu döndür. Bitince executor'ı kapat.", "en": "Complete computeSum: create an ExecutorService, submit a Callable<Integer> that sums the given numbers, and return the result via the Future. Shut the executor down when finished." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.*;\n\npublic class Solution {\n    // numbers dizisinin toplamını bir Callable görevinde hesapla,\n    // sonucu Future.get() ile döndür.\n    public static int computeSum(int[] numbers) throws Exception {\n        // TODO: ExecutorService oluştur, Callable<Integer> gönder, get() ile döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.concurrent.*;\n\npublic class Solution {\n    public static int computeSum(int[] numbers) throws Exception {\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        try {\n            Future<Integer> f = pool.submit(() -> {\n                int sum = 0;\n                for (int n : numbers) sum += n;\n                return sum;\n            });\n            return f.get();\n        } finally {\n            pool.shutdown();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsPositive() throws Exception {\n        assertEquals(15, Solution.computeSum(new int[]{1, 2, 3, 4, 5}));\n    }\n\n    @Test\n    void sumsEmpty() throws Exception {\n        assertEquals(0, Solution.computeSum(new int[]{}));\n    }\n\n    @Test\n    void sumsWithNegatives() throws Exception {\n        assertEquals(-2, Solution.computeSum(new int[]{3, -5}));\n    }\n}\n",
+      "hint": { "tr": "Executors.newSingleThreadExecutor() bir havuz verir. pool.submit(Callable) bir Future<Integer> döndürür; f.get() ile toplamı al. shutdown()'ı finally içinde çağır.", "en": "Executors.newSingleThreadExecutor() gives a pool. pool.submit(Callable) returns a Future<Integer>; obtain the sum with f.get(). Call shutdown() in a finally block." },
+      "explanation": { "tr": "Callable<Integer> toplamı hesaplayıp döndürür. submit() onu havuzda başlatır ve bir Future verir; f.get() sonucu bekleyip döndürür. shutdown()'ı finally'de çağırmak, istisna olsa bile havuzun kapanmasını sağlar.", "en": "The Callable<Integer> computes and returns the sum. submit() starts it on the pool and yields a Future; f.get() waits for and returns the result. Calling shutdown() in finally ensures the pool is closed even if an exception occurs." }
+    }
+  ]
+}

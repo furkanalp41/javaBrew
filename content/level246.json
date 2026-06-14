@@ -1,0 +1,116 @@
+{
+  "id": 246,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "java.lang.reflect.Proxy ve InvocationHandler ile çalışma zamanında arayüz örnekleri üretebilmek", "en": "Generate interface implementations at runtime with java.lang.reflect.Proxy and InvocationHandler" },
+    { "tr": "Bir proxy çağrısının InvocationHandler.invoke'a nasıl yönlendirildiğini ve Method nesnesinin rolünü açıklamak", "en": "Explain how a proxy call is dispatched to InvocationHandler.invoke and the role of the Method object" },
+    { "tr": "Dinamik proxy'lerin sınırlarını (yalnızca arayüzler, equals/hashCode tuzakları) ve gerçek kullanım alanlarını tanımak", "en": "Recognize the limits of dynamic proxies (interfaces only, equals/hashCode traps) and their real use cases" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Proxy Nedir, Neden Dinamik?", "en": "What Is a Proxy, and Why Dynamic?" },
+      "body": {
+        "tr": "Bir **proxy**, başka bir nesnenin önünde duran ve çağrıları araya girerek karşılayan bir vekildir. Statik proxy yazarsan, sarmaladığın arayüzün **her** metodunu elle yeniden yazıp asıl nesneye delege etmen gerekir. 50 metotlu bir arayüz için bu 50 satır tekrar demektir.\n\n**Dinamik proxy**, JVM'in çalışma zamanında senin için bir sınıf üretmesini sağlar. `java.lang.reflect.Proxy` verilen arayüzleri uygulayan, görünmez bir sınıf oluşturur; bu sınıfın her metodu tek bir noktaya — senin `InvocationHandler`'ına — yönlendirilir.\n\n```java\nimport java.lang.reflect.*;\n\ninterface Greeter {\n    String greet(String name);\n}\n\nGreeter g = (Greeter) Proxy.newProxyInstance(\n    Greeter.class.getClassLoader(),       // sınıfı yükleyecek ClassLoader\n    new Class<?>[] { Greeter.class },     // uygulanacak arayüzler\n    (proxy, method, args) -> {            // InvocationHandler\n        return \"Hello, \" + args[0];\n    });\n\nSystem.out.println(g.greet(\"Ada\"));        // Hello, Ada\n```\n\n`greet` metodunun gövdesini hiç yazmadık; çağrı doğrudan handler'a düştü.\n\n> [!note] Üretilen sınıfın adı tipik olarak `$Proxy0`, `$Proxy1`... şeklindedir ve `java.lang.reflect.Proxy` sınıfından türer. Bu yüzden bir proxy hem `Proxy` hem de istenen arayüzlerin örneğidir.",
+        "en": "A **proxy** is a stand-in that sits in front of another object and intercepts calls to it. If you write a static proxy, you must hand-write **every** method of the wrapped interface and delegate to the real object. For an interface with 50 methods that is 50 lines of boilerplate.\n\nA **dynamic proxy** lets the JVM generate a class for you at runtime. `java.lang.reflect.Proxy` creates an invisible class that implements the given interfaces; every method of that class is funneled to a single point — your `InvocationHandler`.\n\n```java\nimport java.lang.reflect.*;\n\ninterface Greeter {\n    String greet(String name);\n}\n\nGreeter g = (Greeter) Proxy.newProxyInstance(\n    Greeter.class.getClassLoader(),       // ClassLoader that will load the class\n    new Class<?>[] { Greeter.class },     // interfaces to implement\n    (proxy, method, args) -> {            // InvocationHandler\n        return \"Hello, \" + args[0];\n    });\n\nSystem.out.println(g.greet(\"Ada\"));        // Hello, Ada\n```\n\nWe never wrote the body of `greet`; the call dropped straight into the handler.\n\n> [!note] The generated class is typically named `$Proxy0`, `$Proxy1`, ... and extends `java.lang.reflect.Proxy`. That is why a proxy is an instance of both `Proxy` and the requested interfaces."
+      }
+    },
+    {
+      "heading": { "tr": "InvocationHandler.invoke ve Delege Etme", "en": "InvocationHandler.invoke and Delegation" },
+      "body": {
+        "tr": "`InvocationHandler` tek soyut metotlu bir arayüzdür:\n\n```java\nObject invoke(Object proxy, Method method, Object[] args) throws Throwable;\n```\n\n- **proxy** — çağrının yapıldığı proxy örneğidir (genelde kullanmazsın; üzerinde tekrar metot çağırmak sonsuz döngüye yol açabilir).\n- **method** — çağrılan arayüz metodunu temsil eden `Method` nesnesi.\n- **args** — argümanlar; **parametresiz** metotlarda `null`'dır (boş dizi değil!).\n\nGerçek dünyada proxy genellikle bir **hedef nesneyi sarmalar** ve çağrıyı `method.invoke(target, args)` ile ona iletir. Araya da ek davranış (loglama, zamanlama, yetki kontrolü) ekleriz:\n\n```java\nstatic <T> T logging(T target, Class<T> iface) {\n    return iface.cast(Proxy.newProxyInstance(\n        iface.getClassLoader(),\n        new Class<?>[] { iface },\n        (proxy, method, args) -> {\n            System.out.println(\"-> \" + method.getName());\n            Object result = method.invoke(target, args);   // gerçek nesneye delege et\n            System.out.println(\"<- \" + method.getName());\n            return result;\n        }));\n}\n```\n\n> [!warn] `method.invoke(target, args)` bir `InvocationTargetException` fırlatabilir: hedef metot bir istisna attığında onu sarmalar. Orijinal istisnayı yeniden fırlatmak için `getCause()` ile içini açman gerekir; aksi halde çağıranlar yanlış istisna tipini görür.\n\n> [!tip] `Object` sınıfından gelen `equals`, `hashCode` ve `toString` de proxy üzerinde `invoke`'a düşer. Onları handler'da özel olarak ele almazsan davranış şaşırtıcı olabilir; örneğin `proxy.equals(proxy)` bile beklediğin gibi çalışmayabilir.",
+        "en": "`InvocationHandler` is a single-abstract-method interface:\n\n```java\nObject invoke(Object proxy, Method method, Object[] args) throws Throwable;\n```\n\n- **proxy** — the proxy instance the call was made on (you usually ignore it; calling methods back on it can cause infinite recursion).\n- **method** — the `Method` object representing the invoked interface method.\n- **args** — the arguments; it is `null` (not an empty array!) for **no-arg** methods.\n\nIn the real world a proxy usually **wraps a target object** and forwards the call to it with `method.invoke(target, args)`, adding behavior around it (logging, timing, authorization):\n\n```java\nstatic <T> T logging(T target, Class<T> iface) {\n    return iface.cast(Proxy.newProxyInstance(\n        iface.getClassLoader(),\n        new Class<?>[] { iface },\n        (proxy, method, args) -> {\n            System.out.println(\"-> \" + method.getName());\n            Object result = method.invoke(target, args);   // delegate to the real object\n            System.out.println(\"<- \" + method.getName());\n            return result;\n        }));\n}\n```\n\n> [!warn] `method.invoke(target, args)` can throw an `InvocationTargetException`: when the target method itself throws, it wraps that exception. To re-throw the original you must unwrap it with `getCause()`; otherwise callers see the wrong exception type.\n\n> [!tip] `equals`, `hashCode` and `toString` from `Object` are also dispatched to `invoke` on a proxy. If you do not handle them specially in the handler, behavior can be surprising; even `proxy.equals(proxy)` may not work as you expect."
+      }
+    },
+    {
+      "heading": { "tr": "Sınırlar, Performans ve Kullanım Alanları", "en": "Limits, Performance, and Use Cases" },
+      "body": {
+        "tr": "JDK dinamik proxy'leri güçlüdür ama sınırlıdır:\n\n| Konu | Davranış |\n|---|---|\n| Yalnızca arayüzler | Sınıfları (somut/abstract) proxy'leyemezsin; sadece `interface` |\n| Çoklu arayüz | Tek proxy birden çok arayüz uygulayabilir |\n| `final` metotlar | Arayüzde olmadığı için sorun değil; ama sınıf-tabanlı kütüphaneler (CGLIB/ByteBuddy) bununla uğraşır |\n| `default` metotlar | Java 16+ `InvocationHandler.invokeDefault(...)` ile çağrılabilir |\n| Performans | Çağrı başına reflection maliyeti vardır; sıcak yollarda dikkat |\n\nSınıf-tabanlı proxy gereken yerlerde (örn. arayüzü olmayan Spring bean'leri) **CGLIB** veya **ByteBuddy** alt sınıf üreterek çalışır. JDK proxy ise yalnızca arayüze güvenir ve ek bağımlılık istemez.\n\nTipik kullanım alanları: **AOP** (Spring `@Transactional`, `@Cacheable`), **uzak çağrı (RPC) saplamaları**, **test mock'ları**, **tembel yükleme (lazy loading)** ve örneğin Java'nın kendi `java.lang.reflect.Proxy` tabanlı anotasyon örnekleri.\n\n```java\n// Java anotasyonları aslında dinamik proxy'lerle uygulanır:\nDeprecated d = SomeClass.class.getAnnotation(Deprecated.class);\n// d, Deprecated arayüzünü uygulayan bir $ProxyN örneğidir.\n```\n\n> [!tip] Bir nesnenin proxy olup olmadığını `Proxy.isProxyClass(obj.getClass())` ile, handler'ını ise `Proxy.getInvocationHandler(obj)` ile öğrenebilirsin.",
+        "en": "JDK dynamic proxies are powerful but limited:\n\n| Topic | Behavior |\n|---|---|\n| Interfaces only | You cannot proxy classes (concrete/abstract); only an `interface` |\n| Multiple interfaces | A single proxy can implement several interfaces |\n| `final` methods | Not an issue since they are not on interfaces; but class-based libraries (CGLIB/ByteBuddy) must contend with them |\n| `default` methods | Callable via `InvocationHandler.invokeDefault(...)` in Java 16+ |\n| Performance | There is a per-call reflection cost; mind hot paths |\n\nWhere a class-based proxy is required (e.g. Spring beans without an interface), **CGLIB** or **ByteBuddy** work by generating a subclass. The JDK proxy relies only on an interface and needs no extra dependency.\n\nTypical use cases: **AOP** (Spring `@Transactional`, `@Cacheable`), **remote-call (RPC) stubs**, **test mocks**, **lazy loading**, and even Java's own annotation instances, which are backed by `java.lang.reflect.Proxy`.\n\n```java\n// Java annotations are actually implemented with dynamic proxies:\nDeprecated d = SomeClass.class.getAnnotation(Deprecated.class);\n// d is a $ProxyN instance implementing the Deprecated interface.\n```\n\n> [!tip] You can ask whether an object is a proxy with `Proxy.isProxyClass(obj.getClass())`, and get its handler with `Proxy.getInvocationHandler(obj)`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l246-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "JDK dinamik proxy'leri (java.lang.reflect.Proxy) neyi proxy'leyebilir?", "en": "What can JDK dynamic proxies (java.lang.reflect.Proxy) proxy?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yalnızca arayüzleri", "en": "Only interfaces" } },
+        { "id": "b", "text": { "tr": "Herhangi bir somut sınıfı", "en": "Any concrete class" } },
+        { "id": "c", "text": { "tr": "Yalnızca final sınıfları", "en": "Only final classes" } },
+        { "id": "d", "text": { "tr": "Yalnızca abstract sınıfları", "en": "Only abstract classes" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Proxy.newProxyInstance yalnızca arayüz tipleri kabul eder; üretilen sınıf zaten Proxy'den türediği için somut bir sınıfı genişletemez. Sınıf-tabanlı proxy için CGLIB/ByteBuddy gerekir.", "en": "Proxy.newProxyInstance accepts only interface types; the generated class already extends Proxy so it cannot extend a concrete class. Class-based proxying requires CGLIB/ByteBuddy." }
+    },
+    {
+      "id": "l246-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir proxy üzerinde parametresiz bir metot çağrılırsa, invoke'a gelen args ne olur?", "en": "If a no-arg method is called on a proxy, what is args inside invoke?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Boş bir dizi (length 0)", "en": "An empty array (length 0)" } },
+        { "id": "b", "text": { "tr": "null", "en": "null" } },
+        { "id": "c", "text": { "tr": "Tek elemanlı null içeren dizi", "en": "An array containing a single null" } },
+        { "id": "d", "text": { "tr": "Object[]{ method }", "en": "Object[]{ method }" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Parametresiz metotlarda args boş dizi değil, doğrudan null'dır. args.length yazmadan önce null kontrolü yapmazsan NullPointerException alırsın.", "en": "For no-arg methods, args is null, not an empty array. If you read args.length without a null check you will get a NullPointerException." }
+    },
+    {
+      "id": "l246-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.lang.reflect.*;\n\npublic class Main {\n    interface Calc { int add(int a, int b); }\n\n    public static void main(String[] args) {\n        Calc real = (a, b) -> a + b;\n        Calc proxy = (Calc) Proxy.newProxyInstance(\n            Calc.class.getClassLoader(),\n            new Class<?>[] { Calc.class },\n            (p, method, a) -> {\n                System.out.println(\"call: \" + method.getName());\n                Object r = method.invoke(real, a);\n                System.out.println(\"result: \" + r);\n                return r;\n            });\n        int sum = proxy.add(2, 3);\n        System.out.println(\"sum=\" + sum);\n    }\n}\n",
+      "expected": "call: add\nresult: 5\nsum=5",
+      "explanation": { "tr": "proxy.add(2,3) çağrısı handler'a düşer. method.getName() \"add\" yazdırır, method.invoke(real, a) gerçek lambda'yı çağırıp 5 döndürür, sonra sum=5 yazdırılır. Otomatik kutulama (autoboxing) sayesinde int sonuç Object olarak döner ve geri açılır.", "en": "The proxy.add(2,3) call drops into the handler. method.getName() prints \"add\", method.invoke(real, a) calls the real lambda returning 5, then sum=5 is printed. Thanks to autoboxing the int result returns as an Object and is unboxed back." }
+    },
+    {
+      "id": "l246-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu proxy oluşturma çağrısı derlenmiyor / çalışmada hata veriyor. İkinci argüman bir Class dizisi olmalı. Doğru düzeltmeyi seç.", "en": "This proxy creation does not compile / fails at runtime. The second argument must be a Class array. Pick the correct fix." },
+      "code": "Greeter g = (Greeter) Proxy.newProxyInstance(\n    Greeter.class.getClassLoader(),\n    Greeter.class,                 // BUG: arayüz dizisi bekleniyor\n    handler);",
+      "options": [
+        { "id": "a", "text": { "tr": "new Class<?>[] { Greeter.class }", "en": "new Class<?>[] { Greeter.class }" } },
+        { "id": "b", "text": { "tr": "Greeter[].class", "en": "Greeter[].class" } },
+        { "id": "c", "text": { "tr": "new Greeter[] { }", "en": "new Greeter[] { }" } },
+        { "id": "d", "text": { "tr": "List.of(Greeter.class)", "en": "List.of(Greeter.class)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "newProxyInstance'ın ikinci parametresi Class<?>[] tipindedir: uygulanacak arayüzlerin Class nesnelerinden oluşan bir dizi. Tek arayüz için bile bir dizi sarmalaman gerekir: new Class<?>[] { Greeter.class }.", "en": "The second parameter of newProxyInstance is Class<?>[]: an array of the Class objects of the interfaces to implement. Even for a single interface you must wrap it in an array: new Class<?>[] { Greeter.class }." }
+    },
+    {
+      "id": "l246-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir loglama proxy'si üreten metodun satırlarını doğru sıraya koy.", "en": "Order the lines of a method that produces a logging proxy." },
+      "lines": [
+        { "id": "s1", "text": "InvocationHandler h = (proxy, method, args) -> {" },
+        { "id": "s2", "text": "    System.out.println(\"before \" + method.getName());" },
+        { "id": "s3", "text": "    Object result = method.invoke(target, args);" },
+        { "id": "s4", "text": "    return result;" },
+        { "id": "s5", "text": "};" },
+        { "id": "s6", "text": "return (Service) Proxy.newProxyInstance(cl, new Class<?>[]{Service.class}, h);" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5", "s6"],
+      "explanation": { "tr": "Önce handler'ı tanımlarsın: çağrıdan önce loglar, gerçek nesneye delege eder (method.invoke), sonucu döndürür ve lambda'yı kapatırsın. En son bu handler ile proxy'yi üretip döndürürsün.", "en": "First you define the handler: it logs before the call, delegates to the real object (method.invoke), returns the result, and closes the lambda. Finally you create and return the proxy using that handler." }
+    },
+    {
+      "id": "l246-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "counting metodunu tamamla: verilen hedef nesneyi sarmalayan bir dinamik proxy döndürsün ve her metot çağrısında verilen int[] counter'ın 0. elemanını bir artırsın, ardından çağrıyı hedefe delege etsin.", "en": "Complete counting: return a dynamic proxy wrapping the given target that, on every method call, increments element 0 of the given int[] counter and then delegates the call to the target." },
+      "entryClass": "Solution",
+      "starter": "import java.lang.reflect.*;\n\npublic class Solution {\n    public interface Service {\n        String hello(String name);\n        int square(int x);\n    }\n\n    @SuppressWarnings(\"unchecked\")\n    public static <T> T counting(T target, Class<T> iface, int[] counter) {\n        // TODO: iface'i uygulayan, her çağrıda counter[0]++ yapıp\n        //       method.invoke(target, args) ile delege eden bir proxy döndür.\n        return null;\n    }\n}\n",
+      "solution": "import java.lang.reflect.*;\n\npublic class Solution {\n    public interface Service {\n        String hello(String name);\n        int square(int x);\n    }\n\n    @SuppressWarnings(\"unchecked\")\n    public static <T> T counting(T target, Class<T> iface, int[] counter) {\n        return (T) Proxy.newProxyInstance(\n            iface.getClassLoader(),\n            new Class<?>[] { iface },\n            (proxy, method, args) -> {\n                counter[0]++;\n                return method.invoke(target, args);\n            });\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsAndDelegates() {\n        Solution.Service real = new Solution.Service() {\n            public String hello(String name) { return \"Hi \" + name; }\n            public int square(int x) { return x * x; }\n        };\n        int[] counter = new int[1];\n        Solution.Service proxy = Solution.counting(real, Solution.Service.class, counter);\n\n        assertEquals(\"Hi Ada\", proxy.hello(\"Ada\"));\n        assertEquals(16, proxy.square(4));\n        assertEquals(2, counter[0]);\n    }\n\n    @Test\n    void resultIsAProxy() {\n        Solution.Service real = new Solution.Service() {\n            public String hello(String name) { return name; }\n            public int square(int x) { return x; }\n        };\n        int[] counter = new int[1];\n        Solution.Service proxy = Solution.counting(real, Solution.Service.class, counter);\n        assertTrue(java.lang.reflect.Proxy.isProxyClass(proxy.getClass()));\n    }\n}\n",
+      "hint": { "tr": "Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[]{iface}, handler) kullan. Handler içinde önce counter[0]++ yap, sonra method.invoke(target, args) döndür.", "en": "Use Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[]{iface}, handler). In the handler increment counter[0]++ first, then return method.invoke(target, args)." },
+      "explanation": { "tr": "InvocationHandler her çağrıyı tek noktada karşılar: önce sayacı artırır, sonra çağrıyı method.invoke(target, args) ile gerçek nesneye iletir. Dönüş değeri olduğu gibi geri verilir. Sonuç Proxy.isProxyClass için true döndüren bir $ProxyN örneğidir.", "en": "The InvocationHandler funnels every call to one place: it bumps the counter, then forwards the call to the real object with method.invoke(target, args). The return value is passed straight back. The result is a $ProxyN instance for which Proxy.isProxyClass returns true." }
+    }
+  ]
+}

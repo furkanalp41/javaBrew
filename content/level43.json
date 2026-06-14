@@ -1,0 +1,115 @@
+{
+  "id": 43,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "package bildirimi ile sınıfları isim alanlarına ayırmak", "en": "Group classes into namespaces with a package declaration" },
+    { "tr": "import, tam nitelikli ad ve static import arasındaki farkı bilmek", "en": "Distinguish import, fully qualified names and static import" },
+    { "tr": "Paket adı ile kaynak dizin yapısı arasındaki ilişkiyi kavramak", "en": "Understand how a package name maps to the source directory layout" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Paketler: Java'nın Klasörleri", "en": "Packages: Java's Folders" },
+      "body": {
+        "tr": "Bir proje büyüdükçe tüm sınıfları tek bir yığında tutamazsın. **Paketler** (`package`), birbiriyle ilişkili sınıfları bir **isim alanı** (namespace) altında gruplayan klasörlerdir. İki farklı paket aynı isimde sınıf içerebilir; çünkü tam adları farklıdır.\n\nBir paket bildirimi, dosyanın **en üstünde** (yorumlar hariç, ilk ifade olarak) yer alır:\n\n```java\npackage com.javabrew.banking;\n\npublic class Account {\n    // ...\n}\n```\n\nBuradaki sınıfın **tam nitelikli adı** (fully qualified name) `com.javabrew.banking.Account`'tur. Paket bildirimi olmayan sınıflar **isimsiz paket** (default package) içine düşer; bu yalnızca küçük denemeler için uygundur, gerçek projelerde kullanılmaz.\n\nEvrensel olarak benzersiz adlar için kural: sahip olduğun alan adını **ters çevir**. `javabrew.com` alan adın varsa paketlerin `com.javabrew.*` ile başlar.\n\n> [!tip] Paket adları küçük harfle yazılır ve nokta ile ayrılır. Her nokta, dosya sistemindeki bir alt klasöre karşılık gelir.",
+        "en": "As a project grows you cannot keep every class in one heap. **Packages** (`package`) are folders that group related classes under a **namespace**. Two different packages may contain a class with the same simple name, because their fully qualified names differ.\n\nA package declaration sits at the **very top** of the file (the first statement, comments aside):\n\n```java\npackage com.javabrew.banking;\n\npublic class Account {\n    // ...\n}\n```\n\nThis class's **fully qualified name** is `com.javabrew.banking.Account`. Classes without a package declaration fall into the **default (unnamed) package**; that is fine only for tiny experiments and is never used in real projects.\n\nThe convention for globally unique names: **reverse** a domain you own. If your domain is `javabrew.com`, your packages start with `com.javabrew.*`.\n\n> [!tip] Package names are lowercase and dot-separated. Each dot maps to a subdirectory on the file system."
+      }
+    },
+    {
+      "heading": { "tr": "import: İsme Kısa Yoldan Erişim", "en": "import: A Shortcut to a Name" },
+      "body": {
+        "tr": "Başka bir paketteki bir sınıfı **tam adıyla** her seferinde yazmak yorucudur:\n\n```java\njava.util.List<String> names = new java.util.ArrayList<>();\n```\n\n`import` ifadesi, derleyiciye \"bu kısa adı şu tam ad olarak çöz\" der; böylece sadece **basit adı** (simple name) kullanırsın:\n\n```java\nimport java.util.List;\nimport java.util.ArrayList;\n\nList<String> names = new ArrayList<>();\n```\n\n**Joker import** (`import java.util.*;`) bir paketteki tüm public tipleri görünür kılar — ama yalnızca o paketi, alt paketlerini değil. `import java.util.*;` ifadesi `java.util.concurrent.*`'ı **getirmez**.\n\nÖnemli iki nokta:\n\n- `java.lang` paketi (`String`, `System`, `Math`, `Integer` ...) **otomatik** import edilir; onun için import yazmana gerek yoktur.\n- Aynı dosyada **aynı basit ada** sahip iki sınıf gerekiyorsa (`java.util.Date` ve `java.sql.Date` gibi), yalnızca birini import edebilirsin; diğerini tam adıyla yazman gerekir.\n\n```java\nimport java.util.Date;\n\nDate utilDate = new Date();\njava.sql.Date sqlDate = new java.sql.Date(0L); // tam ad zorunlu\n```\n\n> [!note] import, derleme zamanında bir kolaylıktır; ürettiği bytecode'a hiçbir maliyet eklemez. \"Kullanılmayan import\" sadece bir uyarıdır, hata değildir.\n\n> [!warn] Joker import'lar (`*`) okunabilirliği düşürebilir ve iki paket aynı ada sahip bir sınıf eklediğinde ileride çakışma riski doğurur. Çoğu ekip tek tek (explicit) import'ları tercih eder.",
+        "en": "Writing another package's class by its **full name** every time is tedious:\n\n```java\njava.util.List<String> names = new java.util.ArrayList<>();\n```\n\nAn `import` statement tells the compiler \"resolve this short name to that full name\", so you can use just the **simple name**:\n\n```java\nimport java.util.List;\nimport java.util.ArrayList;\n\nList<String> names = new ArrayList<>();\n```\n\nA **wildcard import** (`import java.util.*;`) makes every public type in a package visible — but only that package, not its subpackages. `import java.util.*;` does **not** bring in `java.util.concurrent.*`.\n\nTwo key points:\n\n- The `java.lang` package (`String`, `System`, `Math`, `Integer` ...) is imported **automatically**; you never write an import for it.\n- If one file needs two classes with the **same simple name** (such as `java.util.Date` and `java.sql.Date`), you may import only one; the other must be written with its full name.\n\n```java\nimport java.util.Date;\n\nDate utilDate = new Date();\njava.sql.Date sqlDate = new java.sql.Date(0L); // full name required\n```\n\n> [!note] import is a compile-time convenience; it adds no cost to the bytecode it produces. An \"unused import\" is only a warning, never an error.\n\n> [!warn] Wildcard imports (`*`) can hurt readability and risk future clashes if two packages later add a class with the same name. Most teams prefer explicit, single-class imports."
+      }
+    },
+    {
+      "heading": { "tr": "static import & Dizin Eşlemesi", "en": "static import & Directory Mapping" },
+      "body": {
+        "tr": "Sıradan `import` bir **tipi** getirir. `import static` ise bir sınıfın **static üyelerini** (alanlar ve metotlar) sınıf adı yazmadan kullanmanı sağlar:\n\n```java\nimport static java.lang.Math.PI;\nimport static java.lang.Math.sqrt;\n\ndouble r = sqrt(PI);   // Math.sqrt(Math.PI) yerine\n```\n\nstatic import okunabilirliği artırabilir (özellikle testlerde `assertEquals` gibi), ama aşırı kullanılırsa bir adın nereden geldiğini gizler.\n\n**Dizin eşlemesi:** Paket adındaki her nokta bir klasör seviyesidir. `com.javabrew.banking.Account` sınıfı kaynak ağacında şurada yaşar:\n\n```text\nsrc/\n └── com/\n     └── javabrew/\n         └── banking/\n             └── Account.java\n```\n\nDerleyici ve JVM, sınıf yolu (classpath) köküne göre bu yapıyı bekler. Yanlış klasördeki bir dosya derlenmez ya da çalışma anında bulunamaz.\n\n> [!tip] Bir kuralı hatırla: bir dosyada en fazla **bir** package bildirimi olur, o da en üsttedir; ardından tüm import'lar; sonra tip tanımları. Sıra: package → import → sınıf.",
+        "en": "A plain `import` brings in a **type**. `import static` instead lets you use a class's **static members** (fields and methods) without writing the class name:\n\n```java\nimport static java.lang.Math.PI;\nimport static java.lang.Math.sqrt;\n\ndouble r = sqrt(PI);   // instead of Math.sqrt(Math.PI)\n```\n\nstatic imports can improve readability (especially in tests, like `assertEquals`), but overusing them hides where a name comes from.\n\n**Directory mapping:** every dot in a package name is one folder level. The class `com.javabrew.banking.Account` lives here in the source tree:\n\n```text\nsrc/\n └── com/\n     └── javabrew/\n         └── banking/\n             └── Account.java\n```\n\nThe compiler and the JVM expect this layout relative to the classpath root. A file in the wrong folder will not compile or will not be found at runtime.\n\n> [!tip] Remember the rule: a file has at most **one** package declaration, at the very top; then all imports; then type definitions. The order is package → import → class."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l43-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıfın paket bildirimi dosyada nerede yer almalıdır?", "en": "Where must a class's package declaration appear in the file?" },
+      "options": [
+        { "id": "a", "text": { "tr": "import ifadelerinden hemen sonra", "en": "Right after the import statements" } },
+        { "id": "b", "text": { "tr": "Sınıf gövdesinin içinde", "en": "Inside the class body" } },
+        { "id": "c", "text": { "tr": "Dosyanın en üstünde, ilk ifade olarak", "en": "At the very top, as the first statement" } },
+        { "id": "d", "text": { "tr": "Dosyanın en altında", "en": "At the very bottom of the file" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "package bildirimi (yorumlar hariç) dosyadaki ilk ifade olmalıdır; ardından import'lar, sonra tip tanımları gelir.", "en": "The package declaration must be the first statement in the file (comments aside); imports follow, then type definitions." }
+    },
+    {
+      "id": "l43-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki import için hangisi DOĞRUDUR?", "en": "Which statement about the following import is TRUE?" },
+      "code": "import java.util.*;",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "java.util.concurrent paketindeki sınıfları da görünür kılar", "en": "It also makes classes in java.util.concurrent visible" } },
+        { "id": "b", "text": { "tr": "Sadece java.util paketindeki public tipleri getirir, alt paketleri değil", "en": "It brings in only java.util's public types, not its subpackages" } },
+        { "id": "c", "text": { "tr": "java.lang gibi otomatik olarak her dosyaya eklenir", "en": "It is added to every file automatically, like java.lang" } },
+        { "id": "d", "text": { "tr": "Bytecode'a çalışma zamanı maliyeti ekler", "en": "It adds a runtime cost to the bytecode" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Joker import yalnızca belirtilen paketin doğrudan üyelerini kapsar; alt paketler ayrıca import edilmelidir. java.lang ise otomatiktir, import gerektirmez.", "en": "A wildcard import covers only the named package's direct members; subpackages must be imported separately. Only java.lang is automatic and needs no import." }
+    },
+    {
+      "id": "l43-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Math.sqrt'i sınıf adı yazmadan kullanabilmek için boşlukları doldur.", "en": "Fill the blanks so Math.sqrt can be used without the class name." },
+      "code": "import {{0}} java.lang.Math.{{1}};\n\ndouble r = sqrt(16.0); // 4.0",
+      "blanks": [
+        { "accepted": ["static"], "width": 8 },
+        { "accepted": ["sqrt"], "width": 8 }
+      ],
+      "hint": { "tr": "static üyeler 'import static' ile getirilir; getirmek istediğin metodun adını yaz.", "en": "static members are brought in with 'import static'; name the method you want." },
+      "explanation": { "tr": "import static java.lang.Math.sqrt; ifadesi sqrt metodunu doğrudan ada erişilebilir kılar; böylece Math. öneki gerekmez.", "en": "import static java.lang.Math.sqrt; makes the sqrt method accessible by its plain name, so the Math. prefix is no longer needed." }
+    },
+    {
+      "id": "l43-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> langs = new ArrayList<>();\n        langs.add(\"Java\");\n        langs.add(\"Rust\");\n        System.out.println(langs.size());\n        System.out.println(langs.get(0));\n        // java.lang is automatic: no import needed for Math\n        System.out.println(Math.max(3, 7));\n    }\n}",
+      "expected": "2\nJava\n7",
+      "hint": { "tr": "ArrayList ve List import edildi; Math ise java.lang'de olduğu için import gerektirmez.", "en": "ArrayList and List are imported; Math needs no import because it lives in java.lang." },
+      "explanation": { "tr": "İki eleman eklendi, size() 2 döner; get(0) ilk elemanı \"Java\" verir; Math.max(3, 7) 7'dir. Math, java.lang'de olduğu için import edilmeden kullanılır.", "en": "Two elements are added so size() is 2; get(0) is the first element \"Java\"; Math.max(3, 7) is 7. Math is used without import because it is in java.lang." }
+    },
+    {
+      "id": "l43-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu dosya derlenmiyor. Sebebi nedir ve nasıl düzeltilir?", "en": "This file does not compile. What is the cause and the fix?" },
+      "code": "import java.util.List;\npackage com.javabrew.app;\n\npublic class Service {\n    private List<String> items;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "package bildirimi import'tan önce, dosyanın en üstüne taşınmalı", "en": "Move the package declaration above the import, to the top of the file" } },
+        { "id": "b", "text": { "tr": "import ifadesi sınıf gövdesinin içine taşınmalı", "en": "Move the import statement inside the class body" } },
+        { "id": "c", "text": { "tr": "package satırı tamamen silinmeli", "en": "Delete the package line entirely" } },
+        { "id": "d", "text": { "tr": "List yerine java.util.List tam adı yazılmalı", "en": "Use the full name java.util.List instead of List" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sıra her zaman package → import → tip olmalıdır. package bildirimi import'tan önce gelmediği için derleyici hata verir; package satırını en üste almak sorunu çözer.", "en": "The order must always be package → import → type. The compiler errors because the package declaration does not come before the import; moving the package line to the top fixes it." }
+    },
+    {
+      "id": "l43-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "fqn(simpleName) metodunu, \"Account\" girdisi için \"com.javabrew.banking.Account\" tam nitelikli adını döndürecek şekilde tamamla. Paket adı sabit: com.javabrew.banking.", "en": "Complete fqn(simpleName) so that for input \"Account\" it returns the fully qualified name \"com.javabrew.banking.Account\". The package name is fixed: com.javabrew.banking." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String fqn(String simpleName) {\n        // TODO: paket adını ve simpleName'i nokta ile birleştir\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String fqn(String simpleName) {\n        return \"com.javabrew.banking.\" + simpleName;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void buildsFullyQualifiedName() {\n        assertEquals(\"com.javabrew.banking.Account\", Solution.fqn(\"Account\"));\n    }\n\n    @Test\n    void worksForAnotherClass() {\n        assertEquals(\"com.javabrew.banking.Transfer\", Solution.fqn(\"Transfer\"));\n    }\n}\n",
+      "hint": { "tr": "Tam nitelikli ad = paket adı + nokta + basit ad. String birleştirme (+) kullan.", "en": "Fully qualified name = package name + dot + simple name. Use String concatenation (+)." },
+      "explanation": { "tr": "Bir sınıfın tam nitelikli adı, paket adının ardına bir nokta ve basit adın eklenmesiyle oluşur: \"com.javabrew.banking.\" + simpleName.", "en": "A class's fully qualified name is the package name followed by a dot and the simple name: \"com.javabrew.banking.\" + simpleName." }
+    }
+  ]
+}

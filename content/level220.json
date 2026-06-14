@@ -1,0 +1,115 @@
+{
+  "id": 220,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "javap -c komutuyla bir .class dosyasını sökerek (disassemble) bytecode'unu okuyabilmek", "en": "Use javap -c to disassemble a .class file and read its bytecode" },
+    { "tr": "Sökme çıktısındaki yaygın opcode'ları (iconst, iload, iadd, invokevirtual, return) tanımak", "en": "Recognize common opcodes in the disassembly (iconst, iload, iadd, invokevirtual, return)" },
+    { "tr": "Bytecode satırlarını kaynak koddaki ifadelerle eşleştirmek ve sabit havuzu referanslarını yorumlamak", "en": "Map bytecode lines back to source expressions and interpret constant-pool references" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "javap: Sınıf Dosyası Sökücüsü", "en": "javap: The Class File Disassembler" },
+      "body": {
+        "tr": "`javac` ile derlediğin her `.java` dosyası, JVM'in çalıştırdığı **bytecode** içeren bir `.class` dosyası üretir. Bu bytecode'u insan tarafından okunabilir bir biçimde görmek için JDK ile birlikte gelen **`javap`** (Java disassembler) aracını kullanırız.\n\n- `javap Foo` → sadece *imzaları* (genel API) gösterir; gövdeleri göstermez.\n- `javap -c Foo` → her metodun **derlenmiş bytecode'unu** (sökme çıktısı) gösterir. İşte asıl ilgilendiğimiz budur.\n- `javap -c -p Foo` → `-p` ile `private` üyeleri de dahil eder.\n- `javap -v Foo` → *ayrıntılı* (verbose): sabit havuzu (constant pool), stack map'ler, satır numaraları ve daha fazlası.\n\nÖrnek bir sınıfı derleyip sökelim:\n\n```java\npublic class Adder {\n    int add(int a, int b) {\n        return a + b;\n    }\n}\n```\n\n```bash\njavac Adder.java     # Adder.class üretir\njavap -c Adder       # bytecode'u söker ve yazar\n```\n\n> [!note] `javap` kaynak koda geri *çeviremez* (decompiler değildir); yalnızca `.class` içindeki bytecode'u okunabilir mnemonic'lere çevirir. Kaynak koduna ihtiyaç duymaz — sadece `.class` dosyasını okur.\n\n> [!tip] `javap`'ı yorum gibi düşün: \"Derleyici benim kodumu gerçekten neye çevirdi?\" sorusunun en doğrudan cevabıdır. String birleştirme, autoboxing, foreach gibi *şeker* (syntactic sugar) yapıların altında ne olduğunu görmek için paha biçilmezdir.",
+        "en": "Every `.java` file you compile with `javac` produces a `.class` file containing the **bytecode** the JVM executes. To see that bytecode in a human-readable form we use **`javap`** (the Java disassembler) that ships with the JDK.\n\n- `javap Foo` → shows only the *signatures* (the public API); no bodies.\n- `javap -c Foo` → shows the **compiled bytecode** (the disassembly) of every method. This is what we really care about.\n- `javap -c -p Foo` → `-p` also includes `private` members.\n- `javap -v Foo` → *verbose*: the constant pool, stack maps, line numbers, and more.\n\nLet's compile and disassemble a sample class:\n\n```java\npublic class Adder {\n    int add(int a, int b) {\n        return a + b;\n    }\n}\n```\n\n```bash\njavac Adder.java     # produces Adder.class\njavap -c Adder       # disassembles and prints the bytecode\n```\n\n> [!note] `javap` cannot turn bytecode back into source (it is not a decompiler); it only renders the bytecode inside the `.class` as readable mnemonics. It needs no source code — it reads the `.class` file alone.\n\n> [!tip] Think of `javap` as the ground truth: it is the most direct answer to \"what did the compiler actually turn my code into?\" It is invaluable for seeing what lies under syntactic sugar like string concatenation, autoboxing, and foreach."
+      }
+    },
+    {
+      "heading": { "tr": "Sökme Çıktısını Okumak", "en": "Reading the Disassembly" },
+      "body": {
+        "tr": "`javap -c Adder` çıktısının `add` metodu kısmı şöyle görünür:\n\n```\n  int add(int, int);\n    Code:\n       0: iload_1\n       1: iload_2\n       2: iadd\n       3: ireturn\n```\n\nHer satırı çözelim. Soldaki sayı (`0:`, `1:`, ...) o komutun metot içindeki **bytecode ofsetidir** (byte cinsinden konum), satır numarası değil. Mnemonic ise opcode'un insan-okunur adıdır.\n\n| Bytecode | Anlamı |\n|---|---|\n| `iload_1` | 1 numaralı yerel değişkeni (`a`) operand yığınına (operand stack) it |\n| `iload_2` | 2 numaralı yerel değişkeni (`b`) yığına it |\n| `iadd` | Yığının tepesindeki iki int'i çıkar, topla, sonucu yığına it |\n| `ireturn` | Yığının tepesindeki int'i metodun sonucu olarak döndür |\n\nDikkat: örnek metotlarda `this` her zaman **0 numaralı yerel değişkendir**; bu yüzden `a` ve `b` parametreleri 1 ve 2 olur. `static` bir metotta `this` olmadığından parametreler 0'dan başlar.\n\nJVM **yığın tabanlı** (stack-based) bir makinedir: aritmetik için register kullanmaz, değerleri operand yığınına itip oradan çekerek çalışır. `iadd`, iki operandını kayıtlardan değil, yığının tepesinden alır.\n\n> [!warn] Soldaki ofsetler ardışık olmayabilir (örn. `0, 1, 4, 7`). Çünkü bazı komutlar **operand byte'ları** taşır: örneğin `bipush 10` iki byte yer kaplar, bu yüzden bir sonraki komutun ofseti +2 ilerler. Ofset = byte konumu, komut sırası değil.\n\n> [!tip] Opcode önekleri tipi belli eder: `i` = int, `l` = long, `f` = float, `d` = double, `a` = referans (adres). Yani `iload` bir int yükler, `aload` bir nesne referansı yükler, `areturn` bir referans döndürür.",
+        "en": "The `add` portion of `javap -c Adder`'s output looks like this:\n\n```\n  int add(int, int);\n    Code:\n       0: iload_1\n       1: iload_2\n       2: iadd\n       3: ireturn\n```\n\nLet's decode each line. The number on the left (`0:`, `1:`, ...) is the **bytecode offset** of that instruction within the method (its position in bytes), not a line number. The mnemonic is the opcode's human-readable name.\n\n| Bytecode | Meaning |\n|---|---|\n| `iload_1` | Push local variable 1 (`a`) onto the operand stack |\n| `iload_2` | Push local variable 2 (`b`) onto the operand stack |\n| `iadd` | Pop the top two ints, add them, push the result |\n| `ireturn` | Return the int on top of the stack as the method's result |\n\nNote: in instance methods `this` is always **local variable 0**, so the parameters `a` and `b` become slots 1 and 2. In a `static` method there is no `this`, so parameters start at slot 0.\n\nThe JVM is a **stack-based** machine: it uses no registers for arithmetic; it works by pushing values onto the operand stack and popping them off. `iadd` takes its two operands from the top of the stack, not from registers.\n\n> [!warn] The offsets on the left may not be consecutive (e.g. `0, 1, 4, 7`). That is because some instructions carry **operand bytes**: for example `bipush 10` occupies two bytes, so the next instruction's offset advances by +2. An offset is a byte position, not an instruction index.\n\n> [!tip] Opcode prefixes encode the type: `i` = int, `l` = long, `f` = float, `d` = double, `a` = reference (address). So `iload` loads an int, `aload` loads an object reference, and `areturn` returns a reference."
+      }
+    },
+    {
+      "heading": { "tr": "Sabit Havuzu Referansları ve Metot Çağrıları", "en": "Constant-Pool References and Method Calls" },
+      "body": {
+        "tr": "Çoğu ilginç metot diğer metotları çağırır veya sabitlere başvurur. Bu durumda bytecode, **sabit havuzu** (constant pool) girişlerine `#` ile işaret eder. `javap` çok yardımcıdır: `#` referansının yanına çözümlenmiş anlamını yorum olarak yazar.\n\nŞu sınıfı ele alalım:\n\n```java\npublic class Greeter {\n    void hello() {\n        System.out.println(\"Hi\");\n    }\n}\n```\n\n`javap -c Greeter` çıktısının `hello` kısmı:\n\n```\n  void hello();\n    Code:\n       0: getstatic     #7   // Field java/lang/System.out:Ljava/io/PrintStream;\n       3: ldc           #13  // String Hi\n       5: invokevirtual #15  // Method java/io/PrintStream.println:(Ljava/lang/String;)V\n       8: return\n```\n\nAdım adım:\n\n1. `getstatic #7` — `System.out` statik alanını (bir `PrintStream`) yığına iter. `#7` sabit havuzundaki alan referansıdır; yorumdaki `Ljava/io/PrintStream;` onun **tip tanımlayıcısıdır** (descriptor).\n2. `ldc #13` — `\"Hi\"` String sabitini sabit havuzundan yükleyip (load constant) yığına iter.\n3. `invokevirtual #15` — yığındaki `PrintStream` üzerinde `println(String)` metodunu çağırır. `(Ljava/lang/String;)V` descriptor'ı: parametre `String`, dönüş tipi `void` (`V`).\n4. `return` — `void` metottan döner (`ireturn` değil; değer döndürmüyoruz).\n\nFarklı çağrı opcode'ları farklı çağrı türlerini ifade eder:\n\n| Opcode | Ne zaman |\n|---|---|\n| `invokevirtual` | Normal örnek metot çağrısı (dinamik gönderim) |\n| `invokestatic` | `static` metot çağrısı |\n| `invokespecial` | Yapıcılar (`<init>`), `private` metotlar, `super.foo()` |\n| `invokeinterface` | Bir arayüz referansı üzerinden çağrı |\n| `invokedynamic` | Lambda'lar ve string birleştirme gibi dinamik bağlamalar |\n\n> [!note] Descriptor'lar kısaltma kullanır: `I`=int, `J`=long, `Z`=boolean, `V`=void, `Lpaket/Sinif;`=nesne, `[I`=int dizisi. `(Ljava/lang/String;)V` = \"String al, void döndür\".\n\n> [!tip] Bir alan/metot referansının yanındaki `// ...` yorumu `javap`'ın sabit havuzunu senin yerine çözmüş halidir. `#` numaralarını ezberlemene gerek yok — yorumu oku.",
+        "en": "Most interesting methods call other methods or refer to constants. There, the bytecode points into the **constant pool** with `#` references. `javap` is a great help: next to each `#` reference it writes the resolved meaning as a comment.\n\nConsider this class:\n\n```java\npublic class Greeter {\n    void hello() {\n        System.out.println(\"Hi\");\n    }\n}\n```\n\nThe `hello` portion of `javap -c Greeter`:\n\n```\n  void hello();\n    Code:\n       0: getstatic     #7   // Field java/lang/System.out:Ljava/io/PrintStream;\n       3: ldc           #13  // String Hi\n       5: invokevirtual #15  // Method java/io/PrintStream.println:(Ljava/lang/String;)V\n       8: return\n```\n\nStep by step:\n\n1. `getstatic #7` — pushes the static field `System.out` (a `PrintStream`) onto the stack. `#7` is the field reference in the constant pool; the `Ljava/io/PrintStream;` in the comment is its **type descriptor**.\n2. `ldc #13` — loads the String constant `\"Hi\"` from the constant pool (load constant) and pushes it.\n3. `invokevirtual #15` — calls `println(String)` on the `PrintStream` on the stack. The descriptor `(Ljava/lang/String;)V`: parameter `String`, return type `void` (`V`).\n4. `return` — returns from the `void` method (not `ireturn`; we return no value).\n\nDifferent invoke opcodes express different call kinds:\n\n| Opcode | When |\n|---|---|\n| `invokevirtual` | Ordinary instance method call (dynamic dispatch) |\n| `invokestatic` | `static` method call |\n| `invokespecial` | Constructors (`<init>`), `private` methods, `super.foo()` |\n| `invokeinterface` | A call through an interface reference |\n| `invokedynamic` | Dynamic bindings such as lambdas and string concatenation |\n\n> [!note] Descriptors use shorthand: `I`=int, `J`=long, `Z`=boolean, `V`=void, `Lpkg/Class;`=object, `[I`=int array. `(Ljava/lang/String;)V` = \"take a String, return void\".\n\n> [!tip] The `// ...` comment beside a field/method reference is `javap` resolving the constant pool for you. You never need to memorize the `#` numbers — just read the comment."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l220-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir metodun derlenmiş bytecode'unu (sökme çıktısı) görmek için hangi komutu kullanırsın?", "en": "Which command shows a method's compiled bytecode (the disassembly)?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "javac -c Foo.java", "en": "javac -c Foo.java" } },
+        { "id": "b", "text": { "tr": "javap -c Foo", "en": "javap -c Foo" } },
+        { "id": "c", "text": { "tr": "java -c Foo", "en": "java -c Foo" } },
+        { "id": "d", "text": { "tr": "javap Foo", "en": "javap Foo" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "javap sökücüdür ve -c bayrağı her metodun bytecode'unu yazdırır. Bayrak olmadan javap yalnızca imzaları (genel API) gösterir; javac derleyicidir, java ise çalıştırıcıdır.", "en": "javap is the disassembler, and the -c flag prints each method's bytecode. Without the flag javap shows only the signatures (the public API); javac is the compiler and java is the launcher." }
+    },
+    {
+      "id": "l220-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki sökme çıktısında iadd komutu operandlarını nereden alır?", "en": "In the disassembly below, where does iadd take its operands from?" },
+      "code": "0: iload_1\n1: iload_2\n2: iadd\n3: ireturn",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "CPU register'larından", "en": "From CPU registers" } },
+        { "id": "b", "text": { "tr": "Operand yığınının tepesindeki iki int'ten", "en": "From the top two ints on the operand stack" } },
+        { "id": "c", "text": { "tr": "Sabit havuzundan", "en": "From the constant pool" } },
+        { "id": "d", "text": { "tr": "Doğrudan yerel değişken dizisinden", "en": "Directly from the local variable array" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "JVM yığın tabanlı bir makinedir. iload_1 ve iload_2 önce iki yerel değişkeni operand yığınına iter; iadd bu iki değeri yığının tepesinden çıkarır, toplar ve sonucu geri iter. Register kullanmaz.", "en": "The JVM is a stack-based machine. iload_1 and iload_2 first push the two locals onto the operand stack; iadd pops those two values off the top, adds them, and pushes the result back. It uses no registers." }
+    },
+    {
+      "id": "l220-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program, sökme çıktısında gördüğümüz yığın tabanlı modeli (push/pop, iadd, imul) bir IntStack ile taklit eder. Ne yazdırır?", "en": "This program mimics the stack-based model we saw in the disassembly (push/pop, iadd, imul) using an IntStack. What does it print?" },
+      "code": "import java.util.ArrayDeque;\n\npublic class Main {\n    public static void main(String[] args) {\n        ArrayDeque<Integer> stack = new ArrayDeque<>();\n        // simulate: (2 + 3) * 4\n        stack.push(2);          // iconst_2\n        stack.push(3);          // iconst_3\n        int b = stack.pop();    // iadd: pop two,\n        int a = stack.pop();    //      add,\n        stack.push(a + b);      //      push result\n        stack.push(4);          // iconst_4\n        int y = stack.pop();    // imul: pop two,\n        int x = stack.pop();    //       multiply,\n        stack.push(x * y);      //       push result\n        System.out.println(stack.pop());  // ireturn\n    }\n}",
+      "expected": "20",
+      "explanation": { "tr": "Yığına 2 ve 3 itilir; iadd onları çıkarıp 5 iter. Sonra 4 itilir; imul 5 ile 4'ü çıkarıp 20 iter. Son pop 20 döndürür. Bu, JVM'in (2 + 3) * 4 ifadesini operand yığınında nasıl değerlendirdiğinin birebir modelidir.", "en": "2 and 3 are pushed; iadd pops them and pushes 5. Then 4 is pushed; imul pops 5 and 4 and pushes 20. The final pop yields 20. This mirrors exactly how the JVM evaluates (2 + 3) * 4 on the operand stack." }
+    },
+    {
+      "id": "l220-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "System.out.println(\"Hi\"); ifadesinin derlendiği bytecode komutlarını çalışma sırasına koy.", "en": "Put the bytecode instructions that System.out.println(\"Hi\"); compiles to in execution order." },
+      "lines": [
+        { "id": "g", "text": "getstatic   #7   // Field System.out:Ljava/io/PrintStream;" },
+        { "id": "l", "text": "ldc         #13  // String Hi" },
+        { "id": "i", "text": "invokevirtual #15 // Method PrintStream.println:(Ljava/lang/String;)V" },
+        { "id": "r", "text": "return" }
+      ],
+      "correctOrder": ["g", "l", "i", "r"],
+      "explanation": { "tr": "Önce çağrılacak nesne (System.out) yığına itilir (getstatic), sonra argüman (\"Hi\") yüklenir (ldc), ardından invokevirtual ile println çağrılır; void metot olduğu için en sonda return gelir. invokevirtual'ın receiver'ı ve argümanları yığında hazır olmalıdır.", "en": "First the receiver object (System.out) is pushed (getstatic), then the argument (\"Hi\") is loaded (ldc), then invokevirtual calls println; since it is a void method, return comes last. invokevirtual needs its receiver and arguments already on the stack." }
+    },
+    {
+      "id": "l220-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doğru opcode/araçla doldur. Sökme için javap -c kullanılır; örnek metotta this 0. slottadır.", "en": "Fill in the right opcode/tool. javap -c is used for disassembly; in an instance method this is slot 0." },
+      "code": "# disassemble Adder.class:\n{{0}} -c Adder\n\n# int add(int a, int b) compiles to:\n0: iload_1      // push a (this is slot 0, so a is slot 1)\n1: iload_2      // push b\n2: {{1}}         // pop two ints, add, push sum\n3: {{2}}      // return the int on top of the stack",
+      "blanks": [
+        { "accepted": ["javap"], "width": 8 },
+        { "accepted": ["iadd"], "width": 8 },
+        { "accepted": ["ireturn"], "width": 10 }
+      ],
+      "hint": { "tr": "Sökücü 'p' ile biter; int toplama i+add; int döndürme i+return.", "en": "The disassembler ends with 'p'; int addition is i+add; returning an int is i+return." },
+      "explanation": { "tr": "javap -c bytecode'u söker. iadd yığının tepesindeki iki int'i toplar; ireturn ise yığının tepesindeki int'i metodun sonucu olarak döndürür (void metotta sadece return olurdu).", "en": "javap -c disassembles the bytecode. iadd adds the top two ints on the stack; ireturn returns the int on top as the method's result (a void method would just use return)." }
+    },
+    {
+      "id": "l220-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "JVM'in operand yığınını taklit eden bir mini değerlendirici yaz. evalAddMul(a, b, c) metodu, bytecode'un (a + b) * c için ürettiği adımları (push a, push b, iadd, push c, imul) bir int yığını üzerinde uygulayıp sonucu döndürmeli.", "en": "Write a mini evaluator that imitates the JVM's operand stack. The method evalAddMul(a, b, c) must apply the steps the bytecode emits for (a + b) * c (push a, push b, iadd, push c, imul) over an int stack and return the result." },
+      "entryClass": "Solution",
+      "starter": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Solution {\n    // Evaluate (a + b) * c using only push/pop on a stack,\n    // mimicking iadd then imul on the JVM operand stack.\n    public static int evalAddMul(int a, int b, int c) {\n        Deque<Integer> stack = new ArrayDeque<>();\n        // TODO: push a, push b, then iadd (pop two, push sum),\n        //       then push c, then imul (pop two, push product),\n        //       finally pop and return the result.\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Solution {\n    public static int evalAddMul(int a, int b, int c) {\n        Deque<Integer> stack = new ArrayDeque<>();\n        stack.push(a);                 // iconst / iload a\n        stack.push(b);                 // iconst / iload b\n        int y1 = stack.pop();          // iadd: pop top,\n        int x1 = stack.pop();          //       pop next,\n        stack.push(x1 + y1);           //       push sum\n        stack.push(c);                 // iconst / iload c\n        int y2 = stack.pop();          // imul: pop top,\n        int x2 = stack.pop();          //       pop next,\n        stack.push(x2 * y2);           //       push product\n        return stack.pop();            // ireturn\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void basic() {\n        assertEquals(20, Solution.evalAddMul(2, 3, 4));\n    }\n\n    @Test\n    void withZero() {\n        assertEquals(0, Solution.evalAddMul(5, 7, 0));\n    }\n\n    @Test\n    void negatives() {\n        assertEquals(-12, Solution.evalAddMul(1, 3, -3));\n    }\n\n    @Test\n    void orderMatters() {\n        // (10 + 2) * 5 = 60, not 10 + (2 * 5)\n        assertEquals(60, Solution.evalAddMul(10, 2, 5));\n    }\n}\n",
+      "hint": { "tr": "iadd ve imul yığının tepesindeki İKİ değeri çıkarır, işlem yapar ve TEK sonucu geri iter. Sıra önemli: önce a ve b ile topla, sonra c ile çarp.", "en": "iadd and imul each pop TWO values from the top, compute, and push ONE result. Order matters: first add a and b, then multiply by c." },
+      "explanation": { "tr": "JVM yığın tabanlıdır: her ikili işlem (iadd, imul) operand yığınının tepesindeki iki değeri çıkarır, sonucu geri iter. (a + b) * c için önce a ve b itilir, iadd toplamı iter; sonra c itilir, imul toplam ile c'yi çarpıp sonucu iter; son pop nihai değeri verir. Bu, gerçek bytecode'un değerlendirme sırasıyla birebir aynıdır.", "en": "The JVM is stack-based: each binary op (iadd, imul) pops the top two values off the operand stack and pushes the result. For (a + b) * c we push a and b, iadd pushes the sum; then push c, imul multiplies the sum by c and pushes it; the final pop yields the result. This matches the real bytecode's evaluation order exactly." }
+    }
+  ]
+}

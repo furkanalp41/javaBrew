@@ -1,0 +1,115 @@
+{
+  "id": 40,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Singleton'ın ne olduğunu ve tek örnek garantisinin neden zor olduğunu açıklayabilmek", "en": "Explain what a singleton is and why guaranteeing a single instance is hard" },
+    { "tr": "public final field, statik fabrika ve enum yaklaşımlarını karşılaştırmak", "en": "Compare the public final field, static factory, and enum approaches" },
+    { "tr": "Effective Java'nın önerdiği gibi tek elemanlı enum ile singleton yazmak", "en": "Write a singleton with a single-element enum as Effective Java recommends" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Singleton Nedir?", "en": "What Is a Singleton?" },
+      "body": {
+        "tr": "Bir **singleton**, uygulama boyunca yalnızca **tek bir örneği** olan sınıftır. Tipik kullanım alanları: durumsuz bir yardımcı nesne, bir loglayıcı, bir yapılandırma kaydı ya da doğası gereği benzersiz bir sistem bileşeni.\n\nTek örneği garantilemenin püf noktası, sınıfı **dışarıdan `new` ile oluşturulamaz** hale getirmektir. Bunu yapıcıyı `private` yaparak sağlarız; tek örneği de sınıfın kendisi tutar ve dışarıya verir.\n\nEn klasik (ama kusurlu) iki yaklaşım vardır. İlki, tek örneği `public static final` bir alanda tutar:\n\n```java\npublic class Elvis {\n    public static final Elvis INSTANCE = new Elvis();\n    private Elvis() { }            // dışarıdan new yasak\n    public void leaveTheBuilding() { }\n}\n```\n\nİkincisi ise örneği bir **statik fabrika metodu** arkasına gizler:\n\n```java\npublic class Elvis {\n    private static final Elvis INSTANCE = new Elvis();\n    private Elvis() { }\n    public static Elvis getInstance() { return INSTANCE; }\n}\n```\n\nİkisi de program başlangıcında örneği bir kez kurar ve sonsuza dek aynı referansı verir.\n\n> [!tip] `private` yapıcı, derleyicinin otomatik eklediği parametresiz public yapıcının yerine geçer; böylece sınıf dışından `new Elvis()` derlenmez.",
+        "en": "A **singleton** is a class that has exactly **one instance** for the lifetime of the application. Typical uses: a stateless helper object, a logger, a configuration registry, or a system component that is inherently unique.\n\nThe trick to guaranteeing a single instance is making the class **impossible to construct with `new` from the outside**. We do this by making the constructor `private`; the class itself holds the one instance and hands it out.\n\nThere are two classic (but flawed) approaches. The first keeps the instance in a `public static final` field:\n\n```java\npublic class Elvis {\n    public static final Elvis INSTANCE = new Elvis();\n    private Elvis() { }            // no new from outside\n    public void leaveTheBuilding() { }\n}\n```\n\nThe second hides the instance behind a **static factory method**:\n\n```java\npublic class Elvis {\n    private static final Elvis INSTANCE = new Elvis();\n    private Elvis() { }\n    public static Elvis getInstance() { return INSTANCE; }\n}\n```\n\nBoth set up the instance once at startup and forever return the same reference.\n\n> [!tip] A `private` constructor replaces the parameterless public constructor the compiler would otherwise add, so `new Elvis()` will not compile from outside the class."
+      }
+    },
+    {
+      "heading": { "tr": "Field mı, Statik Fabrika mı?", "en": "Field or Static Factory?" },
+      "body": {
+        "tr": "İki yaklaşımın da artıları var:\n\n| Konu | public final field | statik fabrika |\n|---|---|---|\n| Netlik | API'nin singleton olduğu apaçık | Çağrı `getInstance()` |\n| Esneklik | Sabit | Sonradan singleton'luktan vazgeçilebilir |\n| Generic | — | Generic singleton fabrikası mümkün |\n| Supplier | — | `Elvis::getInstance` bir `Supplier<Elvis>` olur |\n\nStatik fabrikanın güzelliği, **çağıran kodu değiştirmeden** uygulamayı sonradan değiştirebilmendir: yarın her thread'e ayrı örnek vermek istersen sadece metot gövdesini değiştirirsin, imza aynı kalır.\n\n> [!ej 1] Yapıcılar yerine statik fabrika metotlarını değerlendir: isim verebilir, her çağrıda yeni nesne kurmak zorunda kalmaz ve `getInstance()` gibi bir metot referansı `Supplier` olarak geçirilebilir.\n\nİki yaklaşımın da **ortak iki zayıflığı** vardır:\n\n1. **Yansıma (reflection):** `setAccessible(true)` ile `private` yapıcı çağrılıp ikinci bir örnek üretilebilir. Buna karşı yapıcı içinde ikinci kez çağrıldığında istisna fırlatmak gerekir.\n2. **Serileştirme (serialization):** Sınıf `Serializable` ise her deserileştirme yeni bir örnek doğurur. Bunu engellemek için tüm alanları `transient` yapıp bir `readResolve` metodu eklemen gerekir:\n\n```java\nprivate Object readResolve() {\n    return INSTANCE; // gerçek Elvis'i döndür, sahtesini çöpe at\n}\n```\n\n> [!warn] `readResolve` eklemeyi unutursan, deserileştirilmiş her nesne yepyeni bir örnek olur ve `==` karşılaştırmaların bozulur; singleton garantin çöker.",
+        "en": "Both approaches have upsides:\n\n| Concern | public final field | static factory |\n|---|---|---|\n| Clarity | API obviously a singleton | Call is `getInstance()` |\n| Flexibility | Fixed | Can stop being a singleton later |\n| Generics | — | A generic singleton factory is possible |\n| Supplier | — | `Elvis::getInstance` is a `Supplier<Elvis>` |\n\nThe beauty of the static factory is that you can change your mind later **without changing the calling code**: if tomorrow you want a separate instance per thread, you only change the method body while the signature stays the same.\n\n> [!ej 1] Consider static factory methods instead of constructors: they have names, need not create a new object on each call, and a method reference like `getInstance()` can be passed as a `Supplier`.\n\nBoth approaches share **two weaknesses**:\n\n1. **Reflection:** with `setAccessible(true)` the `private` constructor can be invoked to produce a second instance. To defend, throw an exception if the constructor is called a second time.\n2. **Serialization:** if the class is `Serializable`, every deserialization creates a new instance. To prevent that, make every field `transient` and add a `readResolve` method:\n\n```java\nprivate Object readResolve() {\n    return INSTANCE; // return the real Elvis, let the impostor be collected\n}\n```\n\n> [!warn] If you forget `readResolve`, every deserialized object becomes a brand-new instance and your `==` checks break; the singleton guarantee collapses."
+      }
+    },
+    {
+      "heading": { "tr": "En İyi Yol: Tek Elemanlı Enum", "en": "The Best Way: A Single-Element Enum" },
+      "body": {
+        "tr": "Effective Java'nın önerdiği en sağlam yöntem, singleton'ı **tek elemanlı bir enum** olarak yazmaktır:\n\n```java\npublic enum Elvis {\n    INSTANCE;\n\n    public void leaveTheBuilding() {\n        System.out.println(\"Whoa baby, I'm outta here!\");\n    }\n}\n```\n\nKullanımı son derece sade:\n\n```java\nElvis.INSTANCE.leaveTheBuilding();\n```\n\nBu yaklaşım `public final field` yöntemine benzer ama **bedava** olarak şunları sağlar:\n\n- **Serileştirme garantisi:** enum'lar JVM tarafından özel olarak ele alınır; deserileştirme yeni örnek üretmez, `readResolve` yazmana gerek kalmaz.\n- **Yansımaya karşı bağışıklık:** `Constructor.newInstance` bir enum üzerinde çağrılırsa JVM `IllegalArgumentException` fırlatır; ikinci örnek **imkânsızdır**.\n- **Thread güvenliği:** enum sabitleri sınıf yüklenirken bir kez, güvenli biçimde kurulur.\n\n> [!ej 3] Bir singleton'ı zorunlu kıl: private yapıcı ya da enum tipiyle. Tek elemanlı enum çoğu zaman singleton uygulamak için **en iyi yoldur** — kısadır, serileştirme ve yansıma sorunlarını ücretsiz çözer.\n\nTek dezavantajı: singleton'ın bir üst sınıftan (enum dışında) **türemesi gerekiyorsa** enum kullanamazsın. Ancak arayüz uygulayabilir (enum'lar `implements` yapabilir), bu yüzden çoğu durumda enum hâlâ doğru seçimdir.\n\n> [!note] \"Tek elemanlı enum\" garip görünebilir ama sözleşmesi nettir: tam olarak bir sabit (`INSTANCE`) ve bu yüzden tam olarak bir örnek.",
+        "en": "The most robust method, recommended by Effective Java, is to write the singleton as a **single-element enum**:\n\n```java\npublic enum Elvis {\n    INSTANCE;\n\n    public void leaveTheBuilding() {\n        System.out.println(\"Whoa baby, I'm outta here!\");\n    }\n}\n```\n\nUsing it is wonderfully concise:\n\n```java\nElvis.INSTANCE.leaveTheBuilding();\n```\n\nThis approach is similar to the `public final field` one but gives you the following **for free**:\n\n- **Serialization guarantee:** enums are handled specially by the JVM; deserialization does not produce a new instance and you never write `readResolve`.\n- **Immunity to reflection:** if `Constructor.newInstance` is called on an enum, the JVM throws `IllegalArgumentException`; a second instance is **impossible**.\n- **Thread safety:** enum constants are created once, safely, when the class is loaded.\n\n> [!ej 3] Enforce a singleton with a private constructor or an enum type. A single-element enum is often the **best way** to implement a singleton — it is concise and solves the serialization and reflection problems for free.\n\nIts only drawback: if your singleton must **extend a superclass** (other than enum), you cannot use an enum. But it can implement interfaces (enums may `implements`), so in most cases the enum is still the right choice.\n\n> [!note] A \"single-element enum\" may look odd, but its contract is crystal clear: exactly one constant (`INSTANCE`), therefore exactly one instance."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l40-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java'ya göre çoğu durumda bir singleton uygulamanın en iyi yolu nedir?", "en": "According to Effective Java, what is usually the best way to implement a singleton?" },
+      "options": [
+        { "id": "a", "text": { "tr": "public bir yapıcı ve statik bir sayaç", "en": "A public constructor and a static counter" } },
+        { "id": "b", "text": { "tr": "Tek elemanlı bir enum tipi", "en": "A single-element enum type" } },
+        { "id": "c", "text": { "tr": "Her metodu static yapan bir yardımcı sınıf", "en": "A utility class with all-static methods" } },
+        { "id": "d", "text": { "tr": "protected yapıcılı soyut bir sınıf", "en": "An abstract class with a protected constructor" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Tek elemanlı enum kısadır ve serileştirme ile yansıma saldırılarına karşı korumayı ücretsiz sağlar; bu yüzden çoğu zaman en iyi yoldur. Üst sınıftan türemesi gerekiyorsa enum kullanılamaz.", "en": "A single-element enum is concise and provides protection against serialization and reflection attacks for free, so it is usually the best way. The exception is when the singleton must extend a superclass." }
+    },
+    {
+      "id": "l40-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Serileştirilebilir bir field tabanlı singleton'da, her deserileştirmenin yeni bir örnek üretmesini engellemek için ne gerekir?", "en": "In a serializable field-based singleton, what is needed to stop every deserialization from creating a new instance?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "public Object writeReplace()", "en": "public Object writeReplace()" } },
+        { "id": "b", "text": { "tr": "Yapıcıyı public yapmak", "en": "Making the constructor public" } },
+        { "id": "c", "text": { "tr": "Tüm alanları transient yapmak ve readResolve eklemek", "en": "Marking all fields transient and adding readResolve" } },
+        { "id": "d", "text": { "tr": "INSTANCE alanını volatile yapmak", "en": "Making the INSTANCE field volatile" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Alanları transient yapmak deserileştirilen örneğin durumunu boşaltır; readResolve() ise oluşturulan sahte örnek yerine gerçek INSTANCE'ı döndürür. Tek elemanlı enum bunu otomatik halleder.", "en": "Making fields transient empties the deserialized object's state; readResolve() then returns the real INSTANCE instead of the fabricated impostor. A single-element enum handles this automatically." }
+    },
+    {
+      "id": "l40-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sınıf singleton olmalı ama dışarıdan istediğin kadar örnek oluşturulabiliyor. Hatayı düzelt.", "en": "This class should be a singleton, but anyone can create as many instances as they want. Fix the bug." },
+      "code": "public class Config {\n    public static final Config INSTANCE = new Config();\n    public Config() { }\n    public int port = 8080;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "public Config() { }  →  private Config() { }", "en": "public Config() { }  →  private Config() { }" } },
+        { "id": "b", "text": { "tr": "public int port  →  private int port", "en": "public int port  →  private int port" } },
+        { "id": "c", "text": { "tr": "static final  →  static volatile", "en": "static final  →  static volatile" } },
+        { "id": "d", "text": { "tr": "new Config()  →  Config.class.newInstance()", "en": "new Config()  →  Config.class.newInstance()" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Yapıcı public olduğu sürece herkes new Config() ile yeni örnek üretebilir. Yapıcıyı private yapmak tek örnek garantisini sağlar; sadece sınıfın kendisi INSTANCE'ı kurar.", "en": "As long as the constructor is public, anyone can produce a new instance with new Config(). Making the constructor private enforces the single-instance guarantee; only the class itself creates INSTANCE." }
+    },
+    {
+      "id": "l40-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu enum singleton ile çalışan program ne yazdırır?", "en": "What does this program using an enum singleton print?" },
+      "code": "public class Main {\n    enum Counter {\n        INSTANCE;\n        private int count = 0;\n        int tick() { return ++count; }\n    }\n\n    public static void main(String[] args) {\n        Counter a = Counter.INSTANCE;\n        Counter b = Counter.INSTANCE;\n        a.tick();\n        a.tick();\n        b.tick();\n        System.out.println(a.tick());\n        System.out.println(a == b);\n    }\n}",
+      "expected": "4\ntrue",
+      "hint": { "tr": "a ve b aynı tek örneğe işaret eder, bu yüzden count paylaşılır.", "en": "a and b point at the same single instance, so count is shared." },
+      "explanation": { "tr": "Counter.INSTANCE her zaman aynı örnektir, bu yüzden a ve b aynı nesnedir. tick() dört kez çağrılır (a:1, a:2, b:3, a:4) ve son çağrı 4 döndürür; a == b ise true'dur.", "en": "Counter.INSTANCE is always the same instance, so a and b are the same object. tick() is called four times (a:1, a:2, b:3, a:4) and the last call returns 4; a == b is true." }
+    },
+    {
+      "id": "l40-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Statik fabrika tabanlı bir singleton'ın boşluklarını doldur.", "en": "Fill in the blanks of a static-factory-based singleton." },
+      "code": "public class Logger {\n    private static final Logger INSTANCE = new Logger();\n    {{0}} Logger() { }\n    public static Logger {{1}}() {\n        return INSTANCE;\n    }\n}",
+      "blanks": [
+        { "accepted": ["private"], "width": 9 },
+        { "accepted": ["getInstance"], "width": 13 }
+      ],
+      "hint": { "tr": "Yapıcı dışarıdan new'lenememeli; fabrika metodunun geleneksel adı vardır.", "en": "The constructor must not be new-able from outside; the factory method has a conventional name." },
+      "explanation": { "tr": "Yapıcı private olur ki dışarıdan örnek üretilemesin; getInstance() ise tek örneği döndüren geleneksel statik fabrika metodudur.", "en": "The constructor is private so no instance can be created from outside; getInstance() is the conventional static factory method that returns the single instance." }
+    },
+    {
+      "id": "l40-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Counter sınıfını bir singleton olarak tamamla: getInstance() her zaman aynı örneği döndürmeli ve increment() her çağrıda count'u bir artırıp yeni değeri döndürmeli. Yapıcı dışarıdan çağrılamamalı.", "en": "Complete the Counter class as a singleton: getInstance() must always return the same instance, and increment() must add one to count on each call and return the new value. The constructor must not be callable from outside." },
+      "entryClass": "Counter",
+      "starter": "public class Counter {\n    private static final Counter INSTANCE = new Counter();\n    private int count = 0;\n\n    // TODO: yapıcıyı dışarıdan çağrılamaz yap\n\n    public static Counter getInstance() {\n        // TODO: tek örneği döndür\n        return null;\n    }\n\n    public int increment() {\n        // TODO: count'u artır ve yeni değeri döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Counter {\n    private static final Counter INSTANCE = new Counter();\n    private int count = 0;\n\n    private Counter() { }\n\n    public static Counter getInstance() {\n        return INSTANCE;\n    }\n\n    public int increment() {\n        return ++count;\n    }\n}\n",
+      "testClass": "CounterTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass CounterTest {\n    @Test\n    void alwaysSameInstance() {\n        assertSame(Counter.getInstance(), Counter.getInstance());\n    }\n\n    @Test\n    void incrementSharesState() {\n        Counter a = Counter.getInstance();\n        Counter b = Counter.getInstance();\n        int before = a.increment();\n        int after = b.increment();\n        assertEquals(before + 1, after);\n    }\n}\n",
+      "hint": { "tr": "Yapıcıyı private yap, getInstance() içinde INSTANCE'ı döndür, increment() içinde ++count kullan.", "en": "Make the constructor private, return INSTANCE in getInstance(), and use ++count in increment()." },
+      "explanation": { "tr": "private yapıcı dışarıdan örneklemeyi engeller; getInstance() statik alanda tutulan tek örneği döndürür. ++count önce artırıp güncellenmiş değeri döndürdüğü için a ve b aynı örnek üzerinden paylaşılan sayaç üzerinde çalışır.", "en": "The private constructor prevents external instantiation; getInstance() returns the single instance held in the static field. Because ++count increments first and returns the updated value, a and b operate on the same shared counter through the one instance." }
+    }
+  ]
+}

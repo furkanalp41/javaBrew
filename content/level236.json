@@ -1,0 +1,112 @@
+{
+  "id": 236,
+  "xpReward": 75,
+  "objectives": [
+    { "tr": "Düşük gecikmeli (low-latency) çöp toplayıcıların G1 gibi throughput odaklı toplayıcılardan farkını açıklamak", "en": "Explain how low-latency garbage collectors differ from throughput-oriented collectors like G1" },
+    { "tr": "ZGC ve Shenandoah'ın eşzamanlı (concurrent) taşıma ve yük bariyerleri (load/read barriers) ile nasıl çalıştığını anlamak", "en": "Understand how ZGC and Shenandoah work via concurrent relocation and load/read barriers" },
+    { "tr": "Bir iş yükü için doğru toplayıcıyı seçmek ve ilgili JVM bayraklarını ayarlamak", "en": "Choose the right collector for a workload and set the relevant JVM flags" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Düşük Gecikmeli GC?", "en": "Why Low-Latency GC?" },
+      "body": {
+        "tr": "Bir çöp toplayıcıyı üç eksen üzerinden değerlendiririz: **throughput** (uygulamanın GC'ye değil de gerçek işe harcadığı zaman oranı), **latency** (en uzun duraklamanın süresi) ve **footprint** (kullanılan bellek). Bu üçü bir denge üçgenidir; birini iyileştirmek genelde diğerine mal olur.\n\nKlasik toplayıcılar (Parallel GC, G1) iyi throughput verir ama **stop-the-world (STW)** duraklamaları heap büyüdükçe büyür. 100 GB'lık bir heap'te G1'in bir karışık (mixed) toplama duraklaması yüzlerce milisaniyeyi bulabilir. Bir ödeme API'si veya oyun sunucusu için bu kabul edilemez.\n\n**Düşük gecikmeli toplayıcılar (ZGC ve Shenandoah)** farklı bir hedef koyar: duraklama süresini heap boyutundan ve yaşayan (live) veri miktarından **bağımsız** kılmak. Hedefleri sub-millisecond, en kötü ihtimalle birkaç milisaniyelik duraklamalardır.\n\n| Eksen | Throughput GC (Parallel/G1) | Düşük gecikmeli GC (ZGC/Shenandoah) |\n|---|---|---|\n| Duraklama | Heap'le büyür | ~sabit, sub-ms |\n| Throughput | En yüksek | Biraz daha düşük |\n| CPU maliyeti | Düşük | Daha yüksek (eşzamanlı iş) |\n| İdeal heap | Küçük-orta | Orta-çok büyük (TB'a kadar) |\n\n> [!note] Java 21'de varsayılan toplayıcı hâlâ **G1**'dir. Düşük gecikmeli toplayıcıları açıkça bayrakla seçmen gerekir.\n\nTemel fikir basit: **işin çoğunu uygulama iş parçacıkları çalışırken (concurrently) yap**, böylece her şeyi durdurman gereken kısa anlar minimuma insin.",
+        "en": "We judge a garbage collector along three axes: **throughput** (the fraction of time the app spends doing real work rather than GC), **latency** (the length of the longest pause), and **footprint** (memory used). These three form a trade-off triangle; improving one usually costs another.\n\nClassic collectors (Parallel GC, G1) give good throughput, but their **stop-the-world (STW)** pauses grow as the heap grows. On a 100 GB heap, a G1 mixed collection pause can reach hundreds of milliseconds. For a payments API or a game server that is unacceptable.\n\n**Low-latency collectors (ZGC and Shenandoah)** set a different goal: make pause time **independent** of heap size and the amount of live data. They target sub-millisecond, at worst a few-millisecond, pauses.\n\n| Axis | Throughput GC (Parallel/G1) | Low-latency GC (ZGC/Shenandoah) |\n|---|---|---|\n| Pauses | Grow with the heap | ~constant, sub-ms |\n| Throughput | Highest | Slightly lower |\n| CPU cost | Low | Higher (concurrent work) |\n| Ideal heap | Small-to-medium | Medium-to-huge (up to TB) |\n\n> [!note] In Java 21 the default collector is still **G1**. You must opt into the low-latency collectors with an explicit flag.\n\nThe core idea is simple: **do most of the work while the application threads keep running (concurrently)**, so the moments where you must stop everything shrink to a minimum."
+      }
+    },
+    {
+      "heading": { "tr": "ZGC ve Shenandoah Nasıl Çalışır", "en": "How ZGC and Shenandoah Work" },
+      "body": {
+        "tr": "Duraklamayı düşük tutmanın anahtarı, GC'nin en pahalı iki işini — **işaretleme (marking)** ve **taşıma/sıkıştırma (relocation/compaction)** — uygulama çalışırken eşzamanlı yapmaktır. Ama nesneleri uygulama onlara erişirken taşımak tehlikelidir: bir iş parçacığı eski adresi okuyabilir. Çözüm **bariyerlerdir**.\n\n**ZGC** her **referans yüklemesine (load)** bir **load barrier** ekler. Referansın bitlerinde renkli işaretçi (colored pointers) bilgisi taşınır. Bir referans yüklendiğinde bariyer, işaret edilen nesnenin taşınıp taşınmadığını ucuzca kontrol eder; taşınmışsa referansı yeni adrese **kendi kendine düzeltir (self-heals)**, böylece bir sonraki okuma bedava olur.\n\n**Shenandoah**, nesnelere bir **forwarding pointer (Brooks pointer)** yaklaşımı ve bir **load reference barrier** kullanır; yine erişim sırasında referansı geçerli kopyaya yönlendirir.\n\nHer iki toplayıcı da çalışmayı kısa STW \"el sıkışma\" noktaları (root taraması gibi) artı uzun eşzamanlı fazlar olarak böler:\n\n1. **Concurrent mark** — yaşayan nesneleri bul (uygulama çalışırken).\n2. **Concurrent relocate/evacuate** — yaşayan nesneleri yeni bölgelere taşı (uygulama çalışırken).\n3. **Concurrent remap** — eski referansları yeni adreslere güncelle.\n\n> [!tip] Bariyerlerin bedeli vardır: her referans okuması biraz daha pahalı olur. Düşük gecikmeli toplayıcıların throughput'u G1'den genelde biraz düşük olmasının nedeni budur. \"Bedava öğle yemeği yok\": gecikmeyi CPU ile satın alırsın.\n\nZGC \"generational\" bir varyantla geldi (JDK 21'de `-XX:+ZGenerational` ile, JDK 23'ten itibaren varsayılan generational). Genç nesneleri ayrı toplamak hem throughput'u hem de bellek verimliliğini iyileştirir; çünkü çoğu nesne genç ölür (weak generational hypothesis).",
+        "en": "The key to keeping pauses low is to do the GC's two most expensive jobs — **marking** and **relocation/compaction** — concurrently while the application runs. But moving objects while the app is accessing them is dangerous: a thread could read a stale address. The solution is **barriers**.\n\n**ZGC** adds a **load barrier** to every **reference load**. Metadata is carried in the bits of the reference itself (colored pointers). When a reference is loaded, the barrier cheaply checks whether the referenced object has been moved; if so it rewrites the reference to the new address — it **self-heals** — so the next read is free.\n\n**Shenandoah** uses a **forwarding pointer (Brooks pointer)** approach plus a **load reference barrier**; it likewise redirects a reference to the current copy on access.\n\nBoth collectors split work into short STW \"handshake\" points (such as root scanning) plus long concurrent phases:\n\n1. **Concurrent mark** — find live objects (while the app runs).\n2. **Concurrent relocate/evacuate** — move live objects to new regions (while the app runs).\n3. **Concurrent remap** — update old references to the new addresses.\n\n> [!tip] Barriers are not free: every reference read becomes a bit more expensive. That is why low-latency collectors usually have slightly lower throughput than G1. There is \"no free lunch\": you buy latency with CPU.\n\nZGC gained a \"generational\" variant (in JDK 21 via `-XX:+ZGenerational`, and generational is the default from JDK 23 on). Collecting young objects separately improves both throughput and memory efficiency, because most objects die young (the weak generational hypothesis)."
+      }
+    },
+    {
+      "heading": { "tr": "Hangisini Seçmeli ve Hangi Bayraklar?", "en": "Which to Choose and Which Flags?" },
+      "body": {
+        "tr": "Toplayıcıyı bir komut satırı bayrağıyla seçersin:\n\n```bash\n# Varsayılan: G1 (throughput + makul gecikme dengesi)\njava -XX:+UseG1GC -jar app.jar\n\n# ZGC (sub-ms duraklama, çok büyük heap)\njava -XX:+UseZGC -jar app.jar\n\n# JDK 21'de generational ZGC'yi aç (daha iyi throughput)\njava -XX:+UseZGC -XX:+ZGenerational -jar app.jar\n\n# Shenandoah (sub-ms duraklama, küçük-orta heap'lerde de iyi)\njava -XX:+UseShenandoahGC -jar app.jar\n```\n\nKarar rehberi:\n\n- **Toplu işleme / analitik / en yüksek throughput** → Parallel GC veya G1.\n- **İnteraktif servis, p99 gecikmesi kritik, orta-büyük heap** → ZGC veya Shenandoah.\n- **Çok büyük heap (yüzlerce GB - TB)** → ZGC (terabyte ölçeğinde duraklamayı sabit tutar).\n- **Küçük heap'te bile düşük duraklama** → Shenandoah çoğu zaman iyi bir seçimdir.\n\n> [!warn] GC bayraklarını ölçmeden değiştirme. Düşük gecikmeli bir toplayıcı, gecikmeye duyarlı olmayan bir toplu iş yükünde throughput'u düşürebilir. Her zaman gerçek p99/p999 gecikmesini ve throughput'u kendi iş yükünde ölç.\n\nGözlemlemek için her toplayıcının ayrıntılı GC loglarını açabilirsin:\n\n```bash\njava -Xlog:gc*:file=gc.log -XX:+UseZGC -jar app.jar\n```\n\n> [!note] Doğru toplayıcı seçimi genelde 'en yeni olan' değil, *iş yüküne uyandır*. p99 gecikmen iyi ve maliyet kabul edilebilir durumdaysa, sadece daha modern diye değiştirme.\n\nÖzet zihin haritası: G1 dengeli varsayılan; ZGC/Shenandoah duraklamayı heap'ten ayırır ama CPU ile bedelini öder; Parallel GC ham throughput içindir.",
+        "en": "You select the collector with a command-line flag:\n\n```bash\n# Default: G1 (a balance of throughput + reasonable latency)\njava -XX:+UseG1GC -jar app.jar\n\n# ZGC (sub-ms pauses, very large heaps)\njava -XX:+UseZGC -jar app.jar\n\n# Enable generational ZGC on JDK 21 (better throughput)\njava -XX:+UseZGC -XX:+ZGenerational -jar app.jar\n\n# Shenandoah (sub-ms pauses, also good on small-to-medium heaps)\njava -XX:+UseShenandoahGC -jar app.jar\n```\n\nDecision guide:\n\n- **Batch / analytics / maximum throughput** → Parallel GC or G1.\n- **Interactive service, p99 latency critical, medium-to-large heap** → ZGC or Shenandoah.\n- **Very large heap (hundreds of GB to TB)** → ZGC (keeps pauses constant at terabyte scale).\n- **Low pauses even on small heaps** → Shenandoah is often a good fit.\n\n> [!warn] Do not change GC flags without measuring. A low-latency collector can lower throughput on a batch workload that is not latency-sensitive. Always measure the real p99/p999 latency and throughput on your own workload.\n\nTo observe behavior you can enable detailed GC logging for any collector:\n\n```bash\njava -Xlog:gc*:file=gc.log -XX:+UseZGC -jar app.jar\n```\n\n> [!note] Choosing the right collector is usually about *fitting the workload*, not about picking 'the newest one'. If your p99 latency is fine and the cost is acceptable, don't switch just because something is more modern.\n\nSummary mental map: G1 is the balanced default; ZGC/Shenandoah decouple pauses from heap size but pay for it with CPU; Parallel GC is for raw throughput."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l236-mcq-1",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "ZGC ve Shenandoah'ı G1'den ayıran temel tasarım hedefi nedir?", "en": "What is the core design goal that sets ZGC and Shenandoah apart from G1?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Throughput'u her zaman maksimuma çıkarmak", "en": "Always maximizing throughput" } },
+        { "id": "b", "text": { "tr": "Duraklama (pause) süresini heap boyutundan bağımsız ve sub-ms düzeyinde tutmak", "en": "Keeping pause time independent of heap size and at the sub-ms level" } },
+        { "id": "c", "text": { "tr": "Bellek ayak izini (footprint) sıfıra indirmek", "en": "Reducing the memory footprint to zero" } },
+        { "id": "d", "text": { "tr": "Çöp toplamayı tamamen ortadan kaldırmak", "en": "Eliminating garbage collection entirely" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Düşük gecikmeli toplayıcılar duraklama süresini heap büyüklüğünden ve yaşayan veri miktarından ayırmayı hedefler; bunu işin çoğunu eşzamanlı yaparak başarırlar. Bunun karşılığında genelde biraz daha fazla CPU harcar ve throughput'tan ödün verirler.", "en": "Low-latency collectors aim to decouple pause time from heap size and live-data volume, achieving it by doing most work concurrently. In return they typically spend more CPU and give up some throughput." }
+    },
+    {
+      "id": "l236-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "ZGC, nesneleri uygulama çalışırken taşırken eski referansların geçerli kalmasını nasıl sağlar?", "en": "How does ZGC keep stale references valid while it relocates objects with the application still running?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her referans yüklemesine bir load barrier ekler; gerekirse referansı yeni adrese kendi kendine düzeltir (self-heal)", "en": "It adds a load barrier on every reference load; if needed it self-heals the reference to the new address" } },
+        { "id": "b", "text": { "tr": "Taşıma boyunca tüm uygulamayı durdurur (STW)", "en": "It stops the whole application (STW) for the entire relocation" } },
+        { "id": "c", "text": { "tr": "Referansları asla taşımaz, sadece kopyalar", "en": "It never moves references, it only copies them" } },
+        { "id": "d", "text": { "tr": "Tüm heap'i her GC'de diske yazar", "en": "It writes the whole heap to disk on every GC" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "ZGC renkli işaretçiler (colored pointers) ve her referans okumasına eklenen bir load barrier kullanır. Bariyer, nesnenin taşınıp taşınmadığını kontrol eder ve gerekirse referansı yeni adrese düzeltir; bu sayede taşıma uygulama çalışırken eşzamanlı yapılabilir.", "en": "ZGC uses colored pointers plus a load barrier inserted on every reference read. The barrier checks whether the object has moved and, if so, fixes the reference to the new address; this lets relocation happen concurrently while the app runs." }
+    },
+    {
+      "id": "l236-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Her toplayıcıyı açan JVM bayrağını yaz.", "en": "Write the JVM flag that enables each collector." },
+      "code": "java -XX:+{{0}} -jar app.jar   # ZGC\njava -XX:+{{1}} -jar app.jar   # Shenandoah\njava -XX:+{{2}} -jar app.jar   # default in Java 21",
+      "blanks": [
+        { "accepted": ["UseZGC"], "width": 18 },
+        { "accepted": ["UseShenandoahGC"], "width": 18 },
+        { "accepted": ["UseG1GC"], "width": 18 }
+      ],
+      "hint": { "tr": "Hepsi 'Use' ile başlar ve 'GC' ile biter; ZGC'ninki kısa bir istisnadır.", "en": "They all start with 'Use' and end with 'GC'; ZGC's is a short exception." },
+      "explanation": { "tr": "-XX:+UseZGC ZGC'yi, -XX:+UseShenandoahGC Shenandoah'ı, -XX:+UseG1GC ise Java 21'in varsayılanı olan G1'i açar.", "en": "-XX:+UseZGC enables ZGC, -XX:+UseShenandoahGC enables Shenandoah, and -XX:+UseG1GC enables G1, the default in Java 21." }
+    },
+    {
+      "id": "l236-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Eşzamanlı bir taşıyan toplayıcının (ZGC/Shenandoah) ana fazlarını mantıksal sıraya koy.", "en": "Order the main phases of a concurrent relocating collector (ZGC/Shenandoah)." },
+      "lines": [
+        { "id": "roots", "text": "Short STW: scan roots (handshake)" },
+        { "id": "mark", "text": "Concurrent mark: find live objects" },
+        { "id": "reloc", "text": "Concurrent relocate: move live objects" },
+        { "id": "remap", "text": "Concurrent remap: fix references to new addresses" }
+      ],
+      "correctOrder": ["roots", "mark", "reloc", "remap"],
+      "explanation": { "tr": "Önce kökleri (roots) kısa bir STW noktasında tarar, sonra eşzamanlı işaretleme ile yaşayan nesneleri bulur, ardından bunları eşzamanlı taşır ve son olarak eski referansları yeni adreslere eşzamanlı olarak günceller (remap). Bariyerler bu fazların uygulamayı durdurmadan yürümesini güvenli kılar.", "en": "It first scans roots at a short STW point, then finds live objects with concurrent marking, then relocates them concurrently, and finally remaps old references to the new addresses concurrently. Barriers make these phases safe to run without stopping the application." }
+    },
+    {
+      "id": "l236-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program, bir iş yükü için gecikme önceliğine göre bir toplayıcı seçen basit bir karar mantığını taklit eder. Ne yazdırır?", "en": "This program mimics a tiny decision routine that picks a collector based on a workload's latency priority. What does it print?" },
+      "code": "public class Main {\n    static String pickCollector(int heapGB, boolean latencyCritical) {\n        if (!latencyCritical) {\n            return \"G1\";\n        }\n        return heapGB >= 200 ? \"ZGC\" : \"Shenandoah\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(pickCollector(16, false));\n        System.out.println(pickCollector(64, true));\n        System.out.println(pickCollector(512, true));\n    }\n}",
+      "expected": "G1\nShenandoah\nZGC",
+      "explanation": { "tr": "İlk çağrı gecikmeye duyarlı değil → G1. İkincide gecikme kritik ama heap 200 GB'ın altında (64) → Shenandoah. Üçüncüde gecikme kritik ve heap çok büyük (512 ≥ 200) → ZGC. Bu sadece öğretici bir kural; gerçek seçim her zaman ölçümle yapılmalıdır.", "en": "The first call is not latency-sensitive → G1. In the second, latency is critical but the heap is under 200 GB (64) → Shenandoah. In the third, latency is critical and the heap is very large (512 >= 200) → ZGC. This is just a teaching heuristic; real selection should always be driven by measurement." }
+    },
+    {
+      "id": "l236-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "recommendCollector(heapGB, latencyCritical) metodunu yaz: gecikme kritik değilse \"G1\"; kritikse ve heap >= 200 GB ise \"ZGC\", aksi halde \"Shenandoah\" döndür.", "en": "Write recommendCollector(heapGB, latencyCritical): if not latency-critical return \"G1\"; if critical and heap >= 200 GB return \"ZGC\", otherwise return \"Shenandoah\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // Return \"G1\", \"ZGC\" or \"Shenandoah\" based on the rules.\n    public static String recommendCollector(int heapGB, boolean latencyCritical) {\n        // TODO: implement the decision logic\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String recommendCollector(int heapGB, boolean latencyCritical) {\n        if (!latencyCritical) {\n            return \"G1\";\n        }\n        return heapGB >= 200 ? \"ZGC\" : \"Shenandoah\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void notLatencyCriticalPicksG1() {\n        assertEquals(\"G1\", Solution.recommendCollector(16, false));\n        assertEquals(\"G1\", Solution.recommendCollector(500, false));\n    }\n\n    @Test\n    void smallLatencyCriticalPicksShenandoah() {\n        assertEquals(\"Shenandoah\", Solution.recommendCollector(64, true));\n        assertEquals(\"Shenandoah\", Solution.recommendCollector(199, true));\n    }\n\n    @Test\n    void hugeLatencyCriticalPicksZGC() {\n        assertEquals(\"ZGC\", Solution.recommendCollector(200, true));\n        assertEquals(\"ZGC\", Solution.recommendCollector(1024, true));\n    }\n}\n",
+      "hint": { "tr": "Önce latencyCritical false durumunu ele al; sonra heap eşiğini (200) bir karşılaştırma ile kontrol et.", "en": "Handle the not-latency-critical case first; then check the heap threshold (200) with a comparison." },
+      "explanation": { "tr": "Önce gecikmeye duyarlı olmayan yolu döndürürüz (G1). Geriye kalan tüm durumlar gecikme kritiktir; orada heap >= 200 ise ZGC, değilse Shenandoah seçilir. 200 sınırı dahildir (>=), bu yüzden tam 200 GB ZGC verir.", "en": "We first return the non-latency-sensitive path (G1). Every remaining case is latency-critical; there we pick ZGC when heap >= 200 and Shenandoah otherwise. The 200 boundary is inclusive (>=), so exactly 200 GB yields ZGC." }
+    }
+  ]
+}

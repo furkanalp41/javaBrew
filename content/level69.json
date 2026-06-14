@@ -1,0 +1,115 @@
+{
+  "id": 69,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Değişmez (immutable) bir sınıfın beş kuralını uygulayabilmek", "en": "Apply the five rules for writing an immutable class" },
+    { "tr": "Değişmezliğin getirdiği thread-safety ve güvenli paylaşım avantajlarını açıklamak", "en": "Explain the thread-safety and safe-sharing benefits immutability provides" },
+    { "tr": "Savunmacı kopyalama ve fonksiyonel güncelleme desenleriyle değişmezliği korumak", "en": "Preserve immutability with defensive copies and functional update patterns" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Değişmez Nesne Nedir?", "en": "What Is an Immutable Object?" },
+      "body": {
+        "tr": "**Değişmez (immutable)** bir nesne, oluşturulduktan sonra durumu (state) hiçbir şekilde değişmeyen bir nesnedir. `String`, `Integer`, `BigDecimal`, `LocalDate` — JDK'nin en çok kullanılan tipleri değişmezdir.\n\nDeğişmezlik bir tasarım tercihidir ve birçok hata sınıfını kökünden yok eder. Bir nesnenin değeri asla değişmiyorsa:\n\n- Onu **özgürce paylaşabilirsin** — kimse arkandan değiştiremez.\n- Doğası gereği **thread-safe**'tir — senkronizasyon gerekmez.\n- Bir `Map` anahtarı veya `Set` elemanı olarak **güvenle** kullanılabilir.\n\nBir sınıfı değişmez yapmak için beş kurala uyulur:\n\n1. Durumu **değiştiren metot sunma** (setter yok).\n2. Sınıfın **genişletilemediğinden** emin ol (`final` sınıf, ya da private yapıcı + fabrika).\n3. Tüm alanları **`final`** yap.\n4. Tüm alanları **`private`** yap.\n5. **Değişebilir bileşenlere özel erişimi engelle** (savunmacı kopya).\n\n> [!ej 17] *Değişmezliği en aza indir.* Değişmez sınıflar değişebilir olanlardan tasarlaması, kullanması ve hakkında akıl yürütmesi daha kolaydır ve daha az hataya yol açar; aksini gerektiren güçlü bir neden yoksa sınıflarını değişmez yap.",
+        "en": "An **immutable** object is one whose state can never change after it is created. `String`, `Integer`, `BigDecimal`, `LocalDate` — the JDK's most heavily used types are immutable.\n\nImmutability is a design choice that eliminates whole categories of bugs at the root. If an object's value never changes:\n\n- You can **share it freely** — nobody can mutate it behind your back.\n- It is **thread-safe** by nature — no synchronization needed.\n- It is **safe** to use as a `Map` key or `Set` element.\n\nTo make a class immutable, follow five rules:\n\n1. **Provide no mutators** (no setters).\n2. Ensure the class **can't be extended** (`final` class, or private constructor + factory).\n3. Make all fields **`final`**.\n4. Make all fields **`private`**.\n5. **Prevent access to mutable components** (defensive copies).\n\n> [!ej 17] *Minimize mutability.* Immutable classes are easier to design, implement, use, and reason about than mutable ones, and they are less error-prone; unless there is a strong reason to do otherwise, make your classes immutable."
+      }
+    },
+    {
+      "heading": { "tr": "Bir Değişmez Sınıf Yazmak", "en": "Writing an Immutable Class" },
+      "body": {
+        "tr": "Klasik bir örnek: bir karmaşık sayı (complex number). Değiştiren metotlar yerine, **yeni bir nesne döndüren** fonksiyonel metotlar yazarız.\n\n```java\npublic final class Complex {           // 2. final sınıf\n    private final double re;           // 3 & 4. private final alanlar\n    private final double im;\n\n    public Complex(double re, double im) {\n        this.re = re;\n        this.im = im;\n    }\n\n    public double realPart() { return re; }\n    public double imaginaryPart() { return im; }\n\n    // 1. mutator yok: her işlem YENİ bir Complex döndürür\n    public Complex plus(Complex c) {\n        return new Complex(re + c.re, im + c.im);\n    }\n\n    public Complex times(Complex c) {\n        return new Complex(re * c.re - im * c.im,\n                           re * c.im + im * c.re);\n    }\n}\n```\n\nDikkat et: `plus` nesneyi **değiştirmez**, çağrıldığı nesneyi olduğu gibi bırakıp sonucu yeni bir `Complex` olarak verir. Bu, matematiksel bir işlem gibidir: `1 + 2` sonucu `3`'tür ama `1` hâlâ `1`'dir. Bu üsluba **fonksiyonel yaklaşım** denir; metot adları (`plus`, `times`) edattır, fiil değil (`add`, `multiply` gibi mutator çağrışımı yapmaz).\n\n> [!tip] Değişmez nesneler tek değerlidir: yaşamları boyunca tam olarak bir durumda kalırlar. Bu, kodu hakkında akıl yürütmeyi muazzam derecede kolaylaştırır.\n\n> [!warn] Sık karşılaşılan tuzak: alanı `final` yapmak referansı sabitler ama işaret ettiği nesneyi değil. `private final int[] data;` alanının kendisi değişmez ama dizinin **elemanları** hâlâ değiştirilebilir.",
+        "en": "A classic example: a complex number. Instead of mutators, we write functional methods that **return a new object**.\n\n```java\npublic final class Complex {           // 2. final class\n    private final double re;           // 3 & 4. private final fields\n    private final double im;\n\n    public Complex(double re, double im) {\n        this.re = re;\n        this.im = im;\n    }\n\n    public double realPart() { return re; }\n    public double imaginaryPart() { return im; }\n\n    // 1. no mutators: every operation returns a NEW Complex\n    public Complex plus(Complex c) {\n        return new Complex(re + c.re, im + c.im);\n    }\n\n    public Complex times(Complex c) {\n        return new Complex(re * c.re - im * c.im,\n                           re * c.im + im * c.re);\n    }\n}\n```\n\nNotice that `plus` does **not** modify the object; it leaves the receiver untouched and hands back the result as a new `Complex`. This is like a mathematical operation: `1 + 2` is `3`, but `1` is still `1`. This style is called the **functional approach**; the method names (`plus`, `times`) are prepositions, not verbs (they avoid the mutator connotation of `add`, `multiply`).\n\n> [!tip] Immutable objects are simple: they remain in exactly one state for their entire lifetime. That makes reasoning about your code enormously easier.\n\n> [!warn] A common trap: making a field `final` freezes the reference, not the object it points to. With `private final int[] data;` the field itself can't be reassigned, but the array's **elements** can still be changed."
+      }
+    },
+    {
+      "heading": { "tr": "Değişebilir Bileşenler & Savunmacı Kopyalar", "en": "Mutable Components & Defensive Copies" },
+      "body": {
+        "tr": "Beşinci kural en çok unutulanıdır. Sınıfın bir alanı **değişebilir** bir tipe (`int[]`, `List`, `Date`, başka bir mutable nesne) referans veriyorsa, o referansı dışarıya olduğu gibi vermek veya yapıcıda olduğu gibi saklamak değişmezliği bozar.\n\nÇözüm: yapıcıya gelen değişebilir argümanların **savunmacı kopyasını** al, ve getter'larda da içerideki nesnenin **kopyasını** döndür.\n\n```java\npublic final class Period {\n    private final int[] days;\n\n    public Period(int[] days) {\n        this.days = days.clone();          // gelen diziyi kopyala\n    }\n\n    public int[] getDays() {\n        return days.clone();               // içerideki diziyi kopyala\n    }\n}\n```\n\nKopya almazsan: çağıran kişi yapıcıya verdiği diziyi sonradan değiştirebilir veya getter'dan aldığı diziyi düzenleyerek nesnenin içini ele geçirir.\n\nAlternatif olarak, koleksiyonlar için değişmez görünümler kullanabilirsin: `List.copyOf(...)`, `Map.copyOf(...)` hem kopyalar hem de değiştirilemez bir koleksiyon döndürür.\n\n> [!note] Java 16+ ile `record`'lar değişmezliği büyük ölçüde otomatikleştirir: tüm bileşenler `private final`, sınıf `final`, ve erişimciler otomatik gelir. Yine de bir record bir `int[]` veya `List` tutuyorsa, savunmacı kopyalama için **kompakt yapıcı** yazman gerekir; record'lar bunu senin için yapmaz.\n\n> [!tip] Değişmez nesneler `equals`/`hashCode` için mükemmel adaylardır: değerleri sabit olduğundan hash kodları da sabittir, bu yüzden bir kez hesaplayıp önbelleğe alabilirsin (lazy caching).",
+        "en": "The fifth rule is the most often forgotten. If a field of your class references a **mutable** type (`int[]`, `List`, `Date`, another mutable object), handing that reference out as-is or storing it as-is in the constructor breaks immutability.\n\nThe fix: make a **defensive copy** of mutable arguments in the constructor, and also return a **copy** of the internal object from getters.\n\n```java\npublic final class Period {\n    private final int[] days;\n\n    public Period(int[] days) {\n        this.days = days.clone();          // copy the incoming array\n    }\n\n    public int[] getDays() {\n        return days.clone();               // copy the internal array\n    }\n}\n```\n\nWithout the copies: the caller could later mutate the array they passed to the constructor, or edit the array returned by the getter to reach inside the object.\n\nFor collections you can use immutable views instead: `List.copyOf(...)` and `Map.copyOf(...)` both copy and return an unmodifiable collection.\n\n> [!note] In Java 16+, `record`s automate immutability to a large degree: all components are `private final`, the class is `final`, and accessors are generated. Still, if a record holds an `int[]` or a `List`, you must write a **compact constructor** to defensively copy; records do not do it for you.\n\n> [!tip] Immutable objects are perfect candidates for `equals`/`hashCode`: since their value is fixed, their hash code is fixed too, so you can compute it once and cache it (lazy caching)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l69-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi bir sınıfı değişmez (immutable) yapma kurallarından biri DEĞİLDİR?", "en": "Which of the following is NOT one of the rules for making a class immutable?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Durumu değiştiren metot (setter) sunmamak", "en": "Provide no mutator methods (setters)" } },
+        { "id": "b", "text": { "tr": "Tüm alanları final yapmak", "en": "Make all fields final" } },
+        { "id": "c", "text": { "tr": "Sınıfı abstract yaparak alt sınıfları zorunlu kılmak", "en": "Make the class abstract to force subclassing" } },
+        { "id": "d", "text": { "tr": "Değişebilir bileşenlere dışarıdan erişimi engellemek", "en": "Prevent access to mutable components from outside" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Kural tam tersidir: sınıfın genişletilememesi gerekir (final sınıf ya da private yapıcı + fabrika). Alt sınıflara izin vermek, kötü niyetli bir alt sınıfın değişmezliği bozmasına olanak tanır.", "en": "The rule is the opposite: the class must not be extendable (a final class, or a private constructor plus factories). Allowing subclasses lets a malicious subclass break immutability." }
+    },
+    {
+      "id": "l69-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Complex.plus metodunun değişmez (fonksiyonel) doğasına dikkat et.", "en": "What does this program print? Note the immutable (functional) nature of Complex.plus." },
+      "code": "public class Main {\n    static final class Complex {\n        private final double re, im;\n        Complex(double re, double im) { this.re = re; this.im = im; }\n        Complex plus(Complex c) { return new Complex(re + c.re, im + c.im); }\n        public String toString() { return re + \"+\" + im + \"i\"; }\n    }\n\n    public static void main(String[] args) {\n        Complex a = new Complex(1, 2);\n        Complex b = new Complex(3, 4);\n        Complex sum = a.plus(b);\n        System.out.println(a);\n        System.out.println(sum);\n    }\n}",
+      "expected": "1.0+2.0i\n4.0+6.0i",
+      "hint": { "tr": "plus yeni bir nesne döndürür; a değişmez. double değerler 1.0 gibi yazılır.", "en": "plus returns a new object; a is unchanged. double values print like 1.0." },
+      "explanation": { "tr": "plus, a'yı değiştirmeden yeni bir Complex döndürür; bu yüzden a hâlâ 1.0+2.0i'dir. sum ise 4.0+6.0i olur. double değerleri her zaman ondalık nokta ile yazdırılır (1.0, 2.0 ...).", "en": "plus returns a new Complex without modifying a, so a is still 1.0+2.0i. sum becomes 4.0+6.0i. double values always print with a decimal point (1.0, 2.0, ...)." }
+    },
+    {
+      "id": "l69-fixbug-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu sınıf değişmez olmaya çalışıyor ama bir alanı dışarıya sızdırıyor. getDays() metodunu değişmezliği koruyacak şekilde düzelt.", "en": "This class tries to be immutable but leaks a field. Fix getDays() so it preserves immutability." },
+      "code": "public final class Period {\n    private final int[] days;\n    public Period(int[] days) { this.days = days.clone(); }\n    public int[] getDays() {\n        return days;   // BUG: internal array leaks\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return days.clone();", "en": "return days.clone();" } },
+        { "id": "b", "text": { "tr": "return days;", "en": "return days;" } },
+        { "id": "c", "text": { "tr": "this.days = days; return days;", "en": "this.days = days; return days;" } },
+        { "id": "d", "text": { "tr": "return new int[days.length];", "en": "return new int[days.length];" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Getter içindeki diziyi olduğu gibi döndürmek, çağıranın elemanları değiştirmesine ve nesnenin içini ele geçirmesine izin verir. days.clone() içeriğin bir kopyasını döndürerek değişmezliği korur. (d) ise verileri sıfırlar — yanlış.", "en": "Returning the internal array as-is lets the caller mutate the elements and reach inside the object. days.clone() returns a copy of the contents and preserves immutability. Option (d) zeroes out the data — wrong." }
+    },
+    {
+      "id": "l69-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Değişmez bir sınıf iskeletini tamamla: alanları erişilemez ve yeniden atanamaz yap, sınıfı genişletilemez kıl.", "en": "Complete the immutable class skeleton: make fields inaccessible and unassignable, and make the class unextendable." },
+      "code": "public {{0}} class Money {\n    {{1}} {{2}} long cents;\n    public Money(long cents) { this.cents = cents; }\n    public long cents() { return cents; }\n}",
+      "blanks": [
+        { "accepted": ["final"], "width": 7 },
+        { "accepted": ["private"], "width": 9 },
+        { "accepted": ["final"], "width": 7 }
+      ],
+      "hint": { "tr": "Sınıfı genişletilemez yapan bir anahtar kelime, alanı gizleyen bir erişim belirleyici, ve alanı yeniden atanamaz yapan bir anahtar kelime.", "en": "A keyword that makes the class unextendable, an access modifier that hides the field, and a keyword that makes the field unassignable." },
+      "explanation": { "tr": "final class genişletmeyi engeller; private alana dışarıdan doğrudan erişimi keser; final alan yapıcıdan sonra yeniden atanmasını engeller. Üçü birlikte değişmezliğin temel taşlarıdır.", "en": "final class prevents extension; private cuts direct outside access to the field; final on the field prevents reassignment after the constructor. Together they are the cornerstones of immutability." }
+    },
+    {
+      "id": "l69-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Değişmez nesnelerin doğal olarak sahip olduğu en önemli avantaj hangisidir?", "en": "Which is the most important benefit immutable objects inherently provide?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her zaman daha az bellek kullanırlar", "en": "They always use less memory" } },
+        { "id": "b", "text": { "tr": "Doğaları gereği thread-safe'tirler ve serbestçe paylaşılabilirler", "en": "They are thread-safe by nature and can be shared freely" } },
+        { "id": "c", "text": { "tr": "Garbage collector tarafından asla toplanmazlar", "en": "They are never garbage collected" } },
+        { "id": "d", "text": { "tr": "Her zaman değişebilir nesnelerden daha hızlıdırlar", "en": "They are always faster than mutable objects" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Durumları hiç değişmediği için değişmez nesnelerde senkronizasyona gerek yoktur; aynı örnek birden çok thread arasında güvenle paylaşılabilir. Bu, eşzamanlı programlamayı büyük ölçüde basitleştirir. Bellek/hız iddiaları her zaman doğru değildir (bazen ek nesneler üretilir).", "en": "Because their state never changes, immutable objects need no synchronization; the same instance can be safely shared across threads. This greatly simplifies concurrent programming. The memory/speed claims are not always true (sometimes extra objects are created)." }
+    },
+    {
+      "id": "l69-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Değişmez bir Point sınıfı yaz. withX(newX), x'i değiştirip y'yi koruyan YENİ bir Point döndürmeli; orijinal Point değişmemeli.", "en": "Write an immutable Point class. withX(newX) must return a NEW Point with the changed x and the same y; the original Point must stay unchanged." },
+      "entryClass": "Point",
+      "starter": "public final class Point {\n    private final int x;\n    private final int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public int x() { return x; }\n    public int y() { return y; }\n\n    public Point withX(int newX) {\n        // TODO: x'i newX olan, y'si aynı kalan YENI bir Point döndür\n        return null;\n    }\n}\n",
+      "solution": "public final class Point {\n    private final int x;\n    private final int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public int x() { return x; }\n    public int y() { return y; }\n\n    public Point withX(int newX) {\n        return new Point(newX, y);\n    }\n}\n",
+      "testClass": "PointTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass PointTest {\n    @Test\n    void withXReturnsNewPoint() {\n        Point p = new Point(1, 2);\n        Point q = p.withX(9);\n        assertEquals(9, q.x());\n        assertEquals(2, q.y());\n    }\n\n    @Test\n    void originalIsUnchanged() {\n        Point p = new Point(1, 2);\n        p.withX(9);\n        assertEquals(1, p.x());\n        assertEquals(2, p.y());\n    }\n\n    @Test\n    void returnsDistinctInstance() {\n        Point p = new Point(1, 2);\n        assertNotSame(p, p.withX(9));\n    }\n}\n",
+      "hint": { "tr": "Mevcut nesneyi değiştirme; yeni bir Point oluştur: new Point(newX, y).", "en": "Do not modify the current object; build a new Point: new Point(newX, y)." },
+      "explanation": { "tr": "Fonksiyonel güncelleme deseni: değiştiren metot yerine, değişmiş bir kopyayı döndüren bir 'with' metodu yazarız. y zaten alandan okunur; sadece newX ile yeni bir Point üretmek yeterlidir. Orijinal nesne dokunulmadan kalır.", "en": "The functional update pattern: instead of a mutator, we write a 'with' method that returns a changed copy. y is read straight from the field; we just build a new Point with newX. The original instance is left untouched." }
+    }
+  ]
+}

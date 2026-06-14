@@ -1,0 +1,116 @@
+{
+  "id": 199,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "BlockingQueue arayüzünün üretici/tüketici problemini nasıl çözdüğünü açıklamak", "en": "Explain how the BlockingQueue interface solves the producer/consumer problem" },
+    { "tr": "put/take ile offer/poll arasındaki bloklama farklarını ayırt etmek", "en": "Distinguish the blocking behavior of put/take from offer/poll" },
+    { "tr": "Bir BlockingQueue kullanarak güvenli bir üretici/tüketici hattı kurmak", "en": "Build a safe producer/consumer pipeline using a BlockingQueue" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Üretici/Tüketici Problemi", "en": "The Producer/Consumer Problem" },
+      "body": {
+        "tr": "Eşzamanlı programlamada çok yaygın bir desen vardır: bazı thread'ler **iş üretir** (producer), bazıları o işi **tüketir** (consumer). Aralarında paylaşılan bir tampon (buffer) bulunur. Klasik tuzaklar:\n\n- Tampon doluysa üretici **beklemeli** (yoksa veri kaybolur veya bellek taşar).\n- Tampon boşsa tüketici **beklemeli** (yoksa boş tampondan okumaya çalışır).\n- Tüm `wait()`/`notify()` koordinasyonunu elle yazmak hataya çok açıktır.\n\n`java.util.concurrent.BlockingQueue<E>` tam olarak bu koordinasyonu senin yerine yapar. Thread-safe'tir ve tampon dolu/boş olduğunda thread'leri otomatik olarak bloklar.\n\n```java\nBlockingQueue<String> queue = new ArrayBlockingQueue<>(10); // kapasite 10\n\n// Üretici thread\nqueue.put(\"görev-1\"); // tampon doluysa yer açılana kadar bekler\n\n// Tüketici thread\nString task = queue.take(); // tampon boşsa eleman gelene kadar bekler\n```\n\n> [!note] `BlockingQueue` `null` eleman kabul etmez; `null` koymaya çalışmak `NullPointerException` fırlatır. Bu bilinçli bir tasarım: `null`, `poll()`'un \"kuyruk boş\" sinyali olarak ayrılmıştır.",
+        "en": "A very common pattern in concurrent programming is: some threads **produce work** (producers) and others **consume it** (consumers). A shared buffer sits between them. The classic traps:\n\n- If the buffer is full, the producer must **wait** (otherwise data is lost or memory overflows).\n- If the buffer is empty, the consumer must **wait** (otherwise it reads from an empty buffer).\n- Writing all the `wait()`/`notify()` coordination by hand is extremely error-prone.\n\n`java.util.concurrent.BlockingQueue<E>` does exactly that coordination for you. It is thread-safe and automatically blocks threads when the buffer is full or empty.\n\n```java\nBlockingQueue<String> queue = new ArrayBlockingQueue<>(10); // capacity 10\n\n// Producer thread\nqueue.put(\"task-1\"); // blocks until space is available if the buffer is full\n\n// Consumer thread\nString task = queue.take(); // blocks until an element arrives if the buffer is empty\n```\n\n> [!note] A `BlockingQueue` does not accept `null` elements; trying to insert `null` throws `NullPointerException`. This is deliberate: `null` is reserved as the \"queue is empty\" signal of `poll()`."
+      }
+    },
+    {
+      "heading": { "tr": "Dört Davranış Ailesi", "en": "Four Families of Behavior" },
+      "body": {
+        "tr": "`BlockingQueue` eleman ekleme/çıkarma için dört farklı davranış sunar. İhtiyacına göre doğru olanı seçmek kritiktir:\n\n| İşlem | İstisna fırlatır | Özel değer döner | **Bloklar** | Zaman aşımlı |\n|---|---|---|---|---|\n| **Ekle** | `add(e)` | `offer(e)` | `put(e)` | `offer(e, t, u)` |\n| **Çıkar** | `remove()` | `poll()` | `take()` | `poll(t, u)` |\n| **İncele** | `element()` | `peek()` | — | — |\n\n- `add`/`remove`/`element`: kuyruk dolu/boşsa **istisna** fırlatır.\n- `offer`/`poll`/`peek`: bloklamaz; `offer` `false`, `poll`/`peek` `null` döner.\n- `put`/`take`: gerekirse **süresiz bloklar** — üretici/tüketici için en doğal seçim.\n- Zaman aşımlı sürümler: belirtilen süre kadar bekler, sonra `false`/`null` döner.\n\n```java\nBlockingQueue<Integer> q = new ArrayBlockingQueue<>(2);\nq.offer(1);                 // true\nq.offer(2);                 // true (kuyruk doldu)\nboolean ok = q.offer(3);    // false — bloklamadı, sadece reddetti\nInteger head = q.poll();    // 1 — kuyruğun başı\n```\n\n> [!warn] `put`/`take` çağrıları `InterruptedException` fırlatabilir; bu çağrıları `try/catch` ile sarmalı veya metot imzasına `throws InterruptedException` eklemelisin.\n\n> [!tip] Üretici/tüketici akışlarında neredeyse her zaman `put`/`take` istersin: geri-basınç (back-pressure) otomatik gelir — hızlı üretici, yavaş tüketiciyi bekleyerek belleği korur.",
+        "en": "`BlockingQueue` offers four distinct behaviors for inserting/removing elements. Picking the right one for your needs is critical:\n\n| Operation | Throws exception | Returns special value | **Blocks** | Times out |\n|---|---|---|---|---|\n| **Insert** | `add(e)` | `offer(e)` | `put(e)` | `offer(e, t, u)` |\n| **Remove** | `remove()` | `poll()` | `take()` | `poll(t, u)` |\n| **Examine** | `element()` | `peek()` | — | — |\n\n- `add`/`remove`/`element`: throw an **exception** if the queue is full/empty.\n- `offer`/`poll`/`peek`: never block; `offer` returns `false`, `poll`/`peek` return `null`.\n- `put`/`take`: **block indefinitely** if needed — the most natural choice for producer/consumer.\n- The timed versions: wait the given duration, then return `false`/`null`.\n\n```java\nBlockingQueue<Integer> q = new ArrayBlockingQueue<>(2);\nq.offer(1);                 // true\nq.offer(2);                 // true (queue is full)\nboolean ok = q.offer(3);    // false — did not block, just rejected\nInteger head = q.poll();    // 1 — the head of the queue\n```\n\n> [!warn] `put`/`take` calls can throw `InterruptedException`; you must wrap them in `try/catch` or add `throws InterruptedException` to the method signature.\n\n> [!tip] In producer/consumer flows you almost always want `put`/`take`: you get back-pressure for free — a fast producer waits for a slow consumer, protecting memory."
+      }
+    },
+    {
+      "heading": { "tr": "Implementasyonlar ve Poison Pill", "en": "Implementations and the Poison Pill" },
+      "body": {
+        "tr": "`BlockingQueue`'nun birkaç hazır implementasyonu vardır:\n\n- **`ArrayBlockingQueue`** — sabit kapasiteli, dizi tabanlı, sınırlı (bounded). Geri-basınç istediğinde idealdir.\n- **`LinkedBlockingQueue`** — opsiyonel kapasiteli, bağlı liste tabanlı. Kapasite verilmezse pratikte sınırsızdır (`Integer.MAX_VALUE`).\n- **`PriorityBlockingQueue`** — önceliğe göre sıralı, sınırsız.\n- **`SynchronousQueue`** — kapasitesi sıfır; her `put` bir `take` ile **el sıkışır** (doğrudan devir).\n- **`DelayQueue`** — elemanlar gecikme süreleri dolduğunda alınabilir.\n\nTüketiciye \"artık iş kalmadı, dur\" demenin temiz yolu **poison pill** (zehir hapı) desenidir: üretici, işini bitirince kuyruğa özel bir bitiş işareti (sentinel) koyar; tüketici bu işareti görünce döngüden çıkar.\n\n```java\nstatic final String POISON = \"__DONE__\";\n\n// Üretici\nfor (String job : jobs) queue.put(job);\nqueue.put(POISON);                  // bitiş işareti\n\n// Tüketici\nwhile (true) {\n    String job = queue.take();\n    if (job.equals(POISON)) break;  // dur\n    process(job);\n}\n```\n\n> [!tip] N tüketici varsa N adet poison pill koy; her tüketici bir tane alıp temiz şekilde sonlanır.",
+        "en": "`BlockingQueue` has several ready-made implementations:\n\n- **`ArrayBlockingQueue`** — fixed-capacity, array-backed, bounded. Ideal when you want back-pressure.\n- **`LinkedBlockingQueue`** — optional capacity, linked-list-backed. If no capacity is given it is practically unbounded (`Integer.MAX_VALUE`).\n- **`PriorityBlockingQueue`** — ordered by priority, unbounded.\n- **`SynchronousQueue`** — zero capacity; each `put` **hands off** to a `take` (direct transfer).\n- **`DelayQueue`** — elements become available once their delay expires.\n\nThe clean way to tell a consumer \"there is no more work, stop\" is the **poison pill** pattern: when the producer finishes, it puts a special sentinel value on the queue; the consumer breaks out of its loop when it sees it.\n\n```java\nstatic final String POISON = \"__DONE__\";\n\n// Producer\nfor (String job : jobs) queue.put(job);\nqueue.put(POISON);                  // end marker\n\n// Consumer\nwhile (true) {\n    String job = queue.take();\n    if (job.equals(POISON)) break;  // stop\n    process(job);\n}\n```\n\n> [!tip] If there are N consumers, put N poison pills; each consumer takes one and terminates cleanly."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l199-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sınırlı bir BlockingQueue dolu olduğunda, üreticinin yeni eleman eklemek için SÜRESİZ bloklamasını istiyorsan hangi metodu kullanmalısın?", "en": "When a bounded BlockingQueue is full, which method should the producer use to block INDEFINITELY until it can insert a new element?" },
+      "options": [
+        { "id": "a", "text": { "tr": "add(e)", "en": "add(e)" } },
+        { "id": "b", "text": { "tr": "offer(e)", "en": "offer(e)" } },
+        { "id": "c", "text": { "tr": "put(e)", "en": "put(e)" } },
+        { "id": "d", "text": { "tr": "peek()", "en": "peek()" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "put(e), yer açılana kadar süresiz bloklar. add(e) IllegalStateException fırlatır, offer(e) bloklamadan false döner, peek() ise sadece başı inceler.", "en": "put(e) blocks indefinitely until space frees up. add(e) throws IllegalStateException, offer(e) returns false without blocking, and peek() only examines the head." }
+    },
+    {
+      "id": "l199-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Tek thread; offer/poll bloklamaz.)", "en": "What does this program print? (Single thread; offer/poll do not block.)" },
+      "code": "import java.util.concurrent.ArrayBlockingQueue;\nimport java.util.concurrent.BlockingQueue;\n\npublic class Main {\n    public static void main(String[] args) {\n        BlockingQueue<Integer> q = new ArrayBlockingQueue<>(2);\n        System.out.println(q.offer(1));\n        System.out.println(q.offer(2));\n        System.out.println(q.offer(3));\n        System.out.println(q.remainingCapacity());\n        System.out.println(q.poll());\n        System.out.println(q.peek());\n        System.out.println(q.size());\n    }\n}\n",
+      "expected": "true\ntrue\nfalse\n0\n1\n2\n1",
+      "hint": { "tr": "Kapasite 2. Üçüncü offer reddedilir. poll başı çıkarır, peek başı çıkarmadan gösterir.", "en": "Capacity is 2. The third offer is rejected. poll removes the head, peek shows the head without removing it." },
+      "explanation": { "tr": "İlk iki offer true (kuyruk dolar), üçüncü offer false. remainingCapacity 0. poll() 1'i çıkarır; sonra peek() kalan başı (2) çıkarmadan gösterir, bu yüzden size() hâlâ 1.", "en": "The first two offers are true (queue fills up), the third is false. remainingCapacity is 0. poll() removes 1; then peek() shows the remaining head (2) without removing it, so size() is still 1." }
+    },
+    {
+      "id": "l199-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Üretici/tüketici hattında üretici bittiğinde tüketicinin döngüden temiz çıkmasını sağlayan yaygın desen hangisidir?", "en": "Which common pattern lets a consumer exit its loop cleanly once the producer is done in a producer/consumer pipeline?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Tüketici thread'ini Thread.stop() ile durdurmak", "en": "Stopping the consumer thread with Thread.stop()" } },
+        { "id": "b", "text": { "tr": "Kuyruğa özel bir bitiş işareti (poison pill) koymak", "en": "Putting a special end marker (poison pill) on the queue" } },
+        { "id": "c", "text": { "tr": "Kuyruğa null koymak", "en": "Putting null on the queue" } },
+        { "id": "d", "text": { "tr": "Tüketici döngüsünde sürekli queue.size() == 0 kontrol etmek", "en": "Busy-checking queue.size() == 0 in the consumer loop" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Poison pill: üretici, işini bitince özel bir sentinel değer koyar; tüketici onu görünce döngüden çıkar. Thread.stop() tehlikeli ve kaldırıldı, null kuyruğa konamaz (NPE), size()'ı sürekli kontrol etmek hem yarış koşuludur hem CPU israfıdır.", "en": "Poison pill: when the producer finishes it puts a special sentinel value; the consumer breaks when it sees it. Thread.stop() is dangerous and removed, null cannot be put on the queue (NPE), and busy-checking size() is both a race condition and wasted CPU." }
+    },
+    {
+      "id": "l199-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu üretici metodu derlenmiyor. take/put gibi metotlar InterruptedException fırlatır. Hangi düzeltme doğrudur?", "en": "This producer method does not compile. Methods like take/put throw InterruptedException. Which fix is correct?" },
+      "code": "static void produce(BlockingQueue<String> q) {\n    q.put(\"task\"); // compile error: unreported InterruptedException\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static void produce(BlockingQueue<String> q) throws InterruptedException {\n    q.put(\"task\");\n}", "en": "static void produce(BlockingQueue<String> q) throws InterruptedException {\n    q.put(\"task\");\n}" } },
+        { "id": "b", "text": { "tr": "static void produce(BlockingQueue<String> q) {\n    q.offer(\"task\", null);\n}", "en": "static void produce(BlockingQueue<String> q) {\n    q.offer(\"task\", null);\n}" } },
+        { "id": "c", "text": { "tr": "static void produce(BlockingQueue<String> q) {\n    q.put(\"task\") catch (InterruptedException e);\n}", "en": "static void produce(BlockingQueue<String> q) {\n    q.put(\"task\") catch (InterruptedException e);\n}" } },
+        { "id": "d", "text": { "tr": "static void produce(BlockingQueue<String> q) {\n    q.put(\"task\") ignore InterruptedException;\n}", "en": "static void produce(BlockingQueue<String> q) {\n    q.put(\"task\") ignore InterruptedException;\n}" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "put checked bir InterruptedException fırlatır; metoda throws InterruptedException eklemek (veya çağrıyı try/catch ile sarmak) gerekir. Diğer seçenekler geçerli Java sözdizimi değil.", "en": "put throws a checked InterruptedException; you must add throws InterruptedException to the method (or wrap the call in try/catch). The other options are not valid Java syntax." }
+    },
+    {
+      "id": "l199-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Kapasitesi 5 olan sınırlı bir kuyruk oluştur; üretici eleman eklemek için bloklayan metodu, tüketici eleman almak için bloklayan metodu kullansın.", "en": "Create a bounded queue with capacity 5; the producer uses the blocking insert method and the consumer uses the blocking remove method." },
+      "code": "BlockingQueue<String> q = new {{0}}<>(5);\nq.{{1}}(\"job\");      // bloklayan ekleme / blocking insert\nString s = q.{{2}}(); // bloklayan çıkarma / blocking remove",
+      "blanks": [
+        { "accepted": ["ArrayBlockingQueue"], "width": 20 },
+        { "accepted": ["put"], "width": 6 },
+        { "accepted": ["take"], "width": 6 }
+      ],
+      "hint": { "tr": "Sabit kapasiteli, dizi tabanlı implementasyon + bloklayan ekle (put) + bloklayan çıkar (take).", "en": "Fixed-capacity, array-backed implementation + blocking insert (put) + blocking remove (take)." },
+      "explanation": { "tr": "ArrayBlockingQueue sabit kapasiteli sınırlı bir kuyruktur; put dolunca bloklar, take boşken bloklar.", "en": "ArrayBlockingQueue is a fixed-capacity bounded queue; put blocks when full, take blocks when empty." }
+    },
+    {
+      "id": "l199-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "drainAll(queue, count) metodunu tamamla: tek tüketici olarak kuyruktan tam count adet Integer'ı take() ile al ve toplamlarını döndür. Bir üretici thread'i değerleri put() ile ekleyecek.", "en": "Complete drainAll(queue, count): as a single consumer, take() exactly count Integers from the queue and return their sum. A producer thread will put() the values." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.BlockingQueue;\n\npublic class Solution {\n    // Tüketici: kuyruktan count adet eleman al ve toplamı döndür.\n    // Consumer: take count elements from the queue and return their sum.\n    public static int drainAll(BlockingQueue<Integer> queue, int count) throws InterruptedException {\n        // TODO: count kez take() çağır ve topla / call take() count times and sum\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.concurrent.BlockingQueue;\n\npublic class Solution {\n    public static int drainAll(BlockingQueue<Integer> queue, int count) throws InterruptedException {\n        int sum = 0;\n        for (int i = 0; i < count; i++) {\n            sum += queue.take();\n        }\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.concurrent.ArrayBlockingQueue;\nimport java.util.concurrent.BlockingQueue;\n\nclass SolutionTest {\n    @Test\n    void sumsAllProducedValues() throws InterruptedException {\n        BlockingQueue<Integer> q = new ArrayBlockingQueue<>(4);\n        Thread producer = new Thread(() -> {\n            try {\n                for (int i = 1; i <= 100; i++) {\n                    q.put(i);\n                }\n            } catch (InterruptedException e) {\n                Thread.currentThread().interrupt();\n            }\n        });\n        producer.start();\n        int total = Solution.drainAll(q, 100);\n        producer.join();\n        assertEquals(5050, total);\n        assertEquals(0, q.size());\n    }\n\n    @Test\n    void handlesSmallCount() throws InterruptedException {\n        BlockingQueue<Integer> q = new ArrayBlockingQueue<>(8);\n        q.put(10);\n        q.put(20);\n        q.put(30);\n        assertEquals(60, Solution.drainAll(q, 3));\n    }\n}\n",
+      "hint": { "tr": "Bir for döngüsünde count kez queue.take() çağır; her dönen değeri bir toplam değişkenine ekle. take() boşsa bloklar, üreticiyi bekler.", "en": "In a for loop call queue.take() count times; add each returned value to a running sum. take() blocks when empty, waiting for the producer." },
+      "explanation": { "tr": "take() kuyruktan bir eleman alır ve kuyruk boşsa eleman gelene kadar bloklar — bu yüzden üreticiyi beklemek için ekstra senkronizasyona gerek yok. count kez take() çağırıp toplam döndürmek yeterli.", "en": "take() removes one element and blocks until one arrives when the queue is empty — so no extra synchronization is needed to wait for the producer. Calling take() count times and returning the sum is enough." }
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "id": 250,
+  "xpReward": 75,
+  "objectives": [
+    { "tr": "JNI'nin (Java Native Interface) ne olduğunu ve bir native metodun nasıl bildirilip yüklendiğini açıklayabilmek", "en": "Explain what JNI (the Java Native Interface) is and how a native method is declared and loaded" },
+    { "tr": "native metotların performans, taşınabilirlik ve güvenlik açısından ödünleşimlerini değerlendirebilmek", "en": "Evaluate the performance, portability and safety trade-offs of native methods" },
+    { "tr": "native koda ne zaman başvurulması (ya da başvurulmaması) gerektiğine doğru karar verebilmek", "en": "Decide correctly when to reach for native code (and when not to)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "JNI Nedir? native Anahtar Kelimesi", "en": "What Is JNI? The native Keyword" },
+      "body": {
+        "tr": "**JNI (Java Native Interface)**, Java kodunun C, C++ veya Rust gibi dillerde yazılmış **yerel (native) kodu** çağırmasını (ve native kodun da JVM'e geri çağrı yapmasını) sağlayan köprüdür. JVM bytecode çalıştırır; ama bazen işletim sistemine özgü bir yeteneğe, var olan bir C kütüphanesine ya da elle ayarlanmış bir SIMD rutinine erişmen gerekir. İşte JNI bu kapıyı açar.\n\nJava tarafında bir metodu `native` olarak işaretlersin: gövdesi **yoktur**, yerine bir noktalı virgülle biter. Gerçek uygulaması paylaşımlı bir kütüphanede (Linux'ta `.so`, Windows'ta `.dll`, macOS'ta `.dylib`) yaşar.\n\n```java\npublic class Native {\n    // Gövdesi yok! Uygulaması C tarafında.\n    public native int crunch(int[] data);\n\n    static {\n        // libcrunch.so / crunch.dll yüklenir\n        System.loadLibrary(\"crunch\");\n    }\n}\n```\n\nKütüphane **bir kez**, genellikle bir `static` başlatıcı blokta `System.loadLibrary(\"crunch\")` ile yüklenir. Dikkat: kütüphane adını **platform öneki/uzantısı olmadan** verirsin (`\"crunch\"`, `\"libcrunch.so\"` değil); JVM `System.mapLibraryName` ile platforma uygun gerçek dosya adını üretir.\n\n> [!warn] `native` bir metoda gövde yazarsan derleyici hata verir; gövdesiz **olmayan** bir metodu `native` yapmak da hatadır. native metot bildirimi her zaman `;` ile biter.",
+        "en": "**JNI (the Java Native Interface)** is the bridge that lets Java code call into **native code** written in languages like C, C++ or Rust (and lets native code call back into the JVM). The JVM runs bytecode, but sometimes you need an OS-specific capability, an existing C library, or a hand-tuned SIMD routine. JNI opens that door.\n\nOn the Java side you mark a method `native`: it has **no body** and ends with a semicolon instead. Its real implementation lives in a shared library (`.so` on Linux, `.dll` on Windows, `.dylib` on macOS).\n\n```java\npublic class Native {\n    // No body! Its implementation is on the C side.\n    public native int crunch(int[] data);\n\n    static {\n        // loads libcrunch.so / crunch.dll\n        System.loadLibrary(\"crunch\");\n    }\n}\n```\n\nThe library is loaded **once**, usually in a `static` initializer, via `System.loadLibrary(\"crunch\")`. Note: you pass the library name **without the platform prefix/extension** (`\"crunch\"`, not `\"libcrunch.so\"`); the JVM derives the real, platform-specific file name with `System.mapLibraryName`.\n\n> [!warn] Giving a `native` method a body is a compile error; so is marking a method `native` while it still **has** a body. A native method declaration always ends with a `;`."
+      }
+    },
+    {
+      "heading": { "tr": "JNI İş Akışı ve Ödünleşimler", "en": "The JNI Workflow and Its Trade-offs" },
+      "body": {
+        "tr": "Klasik bir JNI tabanlı native metodun hayata geçmesi şu adımları izler:\n\n1. Java'da metodu `native` olarak **bildir**.\n2. `javac` ile derle; modern JDK'larda `javac -h` C başlık dosyasını (`.h`) üretir (eski araç `javah` artık kaldırıldı).\n3. Üretilen imzaya uygun C/C++ **uygulamasını yaz** (her fonksiyon `JNIEXPORT ... JNICALL Java_paket_Sınıf_metot(...)` deseninde adlandırılır).\n4. Native kaynağı paylaşımlı kütüphane olarak **derle** (`.so`/`.dll`/`.dylib`).\n5. Çalışma anında `System.loadLibrary` ile **yükle** ve metodu çağır.\n\nNative koda geçişin bir **bedeli** vardır. Java <-> native sınır geçişi (marshalling, argüman dönüştürme) ek yük getirir; bu yüzden çok sayıda küçük native çağrı genelde yavaştır. Ayrıca:\n\n- **Taşınabilirlik kaybı** — \"bir kez yaz, her yerde çalıştır\" sözü bozulur; her platform için ayrı `.so`/`.dll` derlemen gerekir.\n- **Güvenlik & kararlılık** — native kod JVM'in bellek güvenliğinin dışındadır; bir segfault tüm süreci çökertir, bellek sızıntıları çöp toplayıcı tarafından temizlenmez.\n- **Hata ayıklama zorluğu** — yığın izleri (stack trace) Java/C sınırını net göstermez.\n\nModern Java'da çoğu durumda native'e gerek kalmaz: `Math`, `java.util.zip`, kriptografi gibi performans-kritik kısımlar zaten JDK içinde yüksek düzeyde optimize edilmiş (çoğu intrinsik) haldedir. Yeni projeler için JNI yerine **Java 22+ Foreign Function & Memory API (FFM, `java.lang.foreign`)** çoğu zaman daha güvenli ve ergonomik bir seçenektir.\n\n> [!ej 66] Effective Java Madde 66: **native metotları dikkatli kullan.** Taşınabilirlik, güvenlik ve hata ayıklama bedelleri yüksektir; performans için nadiren gerekçelidir çünkü JVM ve standart kütüphane sürekli hızlanır. Düşük seviyeli bir platform yeteneğine ya da var olan olgun bir native kütüphaneye erişmen gerekmedikçe native'den kaçın; gerekirse de mümkün olduğunca azını yaz.\n\n> [!tip] Yalnızca bir C kütüphanesini çağırmak (geri çağrı gerekmeden) istiyorsan, elle JNI \"glue\" kodu yazmak yerine modern FFM API'sini değerlendir; native başlık üretmeden ve C derlemeden doğrudan çağrı yapabilirsin.",
+        "en": "Bringing a classic JNI-based native method to life follows these steps:\n\n1. **Declare** the method `native` in Java.\n2. Compile with `javac`; on modern JDKs `javac -h` generates the C header (`.h`) (the old `javah` tool was removed).\n3. **Write** the C/C++ **implementation** matching the generated signature (each function is named with the `JNIEXPORT ... JNICALL Java_package_Class_method(...)` pattern).\n4. **Compile** the native source into a shared library (`.so`/`.dll`/`.dylib`).\n5. At runtime **load** it with `System.loadLibrary` and call the method.\n\nCrossing into native code has a **cost**. The Java <-> native boundary (marshalling, argument conversion) adds overhead, so many small native calls are usually slow. In addition:\n\n- **Loss of portability** — the \"write once, run anywhere\" promise breaks; you must compile a separate `.so`/`.dll` for each platform.\n- **Safety & stability** — native code lives outside the JVM's memory safety; one segfault crashes the whole process, and leaks are not reclaimed by the garbage collector.\n- **Debugging difficulty** — stack traces do not cleanly span the Java/C boundary.\n\nIn modern Java you rarely need native code: performance-critical areas like `Math`, `java.util.zip`, and cryptography are already heavily optimized inside the JDK (many as intrinsics). For new projects, the **Java 22+ Foreign Function & Memory API (FFM, `java.lang.foreign`)** is often a safer, more ergonomic alternative to JNI.\n\n> [!ej 66] Effective Java Item 66: **use native methods judiciously.** The costs in portability, safety and debuggability are high, and they are seldom justified for performance because the JVM and standard library keep getting faster. Avoid native code unless you must access a low-level platform facility or a mature existing native library — and even then, write as little of it as possible.\n\n> [!tip] If you only need to *call into* a C library (without callbacks), consider the modern FFM API instead of hand-writing JNI \"glue\" code: you can call directly without generating native headers or compiling C."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l250-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Java metodunu native olarak işaretlemek tam olarak ne anlama gelir?", "en": "What exactly does it mean to mark a Java method as native?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Metot sadece aynı paketteki sınıflar tarafından çağrılabilir", "en": "The method can only be called by classes in the same package" } },
+        { "id": "b", "text": { "tr": "Metodun gövdesi Java'da değil, paylaşımlı bir kütüphanedeki yerel (native) kodda uygulanır", "en": "The method has no Java body; its implementation lives in native code inside a shared library" } },
+        { "id": "c", "text": { "tr": "Metot çalışma zamanında otomatik olarak çok iş parçacıklı hale gelir", "en": "The method automatically becomes multi-threaded at runtime" } },
+        { "id": "d", "text": { "tr": "Metot her zaman static olmak zorundadır", "en": "The method must always be static" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "native, metodun gövdesinin Java bytecode'unda değil, JNI köprüsü aracılığıyla bağlanan yerel bir kütüphanede (örneğin C ile yazılmış .so/.dll) bulunduğunu söyler. Bu yüzden native metot bildiriminin gövdesi yoktur ve ; ile biter.", "en": "native says the method's body is not Java bytecode but native code linked via JNI (e.g. a C-written .so/.dll). That is why a native method declaration has no body and ends with a ;." }
+    },
+    {
+      "id": "l250-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Klasik bir JNI native metodunu hayata geçirmenin adımlarını doğru sıraya koy.", "en": "Put the steps of bringing a classic JNI native method to life in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "Java'da metodu 'native' olarak bildir" },
+        { "id": "s2", "text": "javac -h ile C başlık dosyasını (.h) üret" },
+        { "id": "s3", "text": "Üretilen imzaya uygun C uygulamasını yaz" },
+        { "id": "s4", "text": "Native kaynağı paylaşımlı kütüphane (.so/.dll) olarak derle" },
+        { "id": "s5", "text": "Çalışma anında System.loadLibrary ile yükle ve çağır" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Önce Java'da native metodu bildirirsin, javac -h ile başlık üretirsin, C uygulamasını yazarsın, paylaşımlı kütüphane olarak derlersin ve son olarak çalışma anında System.loadLibrary ile yükleyip çağırırsın.", "en": "First you declare the native method in Java, generate the header with javac -h, write the C implementation, compile it into a shared library, and finally load it at runtime with System.loadLibrary and call it." }
+    },
+    {
+      "id": "l250-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Bir native metot bildirip kütüphaneyi yükleyen sınıfı tamamla.", "en": "Complete the class that declares a native method and loads the library." },
+      "code": "public class Fft {\n    public {{0}} double[] transform(double[] samples);\n\n    static {\n        System.{{1}}(\"fft\");\n    }\n}",
+      "blanks": [
+        { "accepted": ["native"], "width": 8 },
+        { "accepted": ["loadLibrary"], "width": 14 }
+      ],
+      "hint": { "tr": "Biri metodu gövdesiz yerel koda bağlayan değiştiricidir; diğeri kütüphaneyi ada göre (önek/uzantı olmadan) yükleyen System metodudur.", "en": "One is the modifier that binds a body-less method to native code; the other is the System method that loads a library by name (no prefix/extension)." },
+      "explanation": { "tr": "native değiştiricisi metodu gövdesiz bırakıp uygulamayı yerel kütüphaneye bırakır. System.loadLibrary(\"fft\") platforma göre libfft.so / fft.dll dosyasını yükler; adı önek ve uzantı olmadan verirsin.", "en": "The native modifier leaves the method body-less and defers the implementation to a native library. System.loadLibrary(\"fft\") loads libfft.so / fft.dll depending on the platform; you give the name without prefix or extension." }
+    },
+    {
+      "id": "l250-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "optionsMono": true,
+      "prompt": { "tr": "Bu sınıf derlenmiyor. native metot kurallarına göre hatayı düzelt.", "en": "This class does not compile. Fix it to obey the rules for native methods." },
+      "code": "public class Hasher {\n    // Yanlış: native metoda gövde verilmiş\n    public native long hash(byte[] data) {\n        return 0L;\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public native long hash(byte[] data);", "en": "public native long hash(byte[] data);" } },
+        { "id": "b", "text": { "tr": "public long hash(byte[] data) { return 0L; }", "en": "public long hash(byte[] data) { return 0L; }" } },
+        { "id": "c", "text": { "tr": "public abstract native long hash(byte[] data);", "en": "public abstract native long hash(byte[] data);" } },
+        { "id": "d", "text": { "tr": "public native long hash(byte[] data) {}", "en": "public native long hash(byte[] data) {}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "native bir metot gövde içeremez; bildirimi ; ile bitmelidir. Uygulama yerel kütüphanede yaşar. abstract ile native birlikte kullanılamaz (b artık native değildir; d hâlâ gövde {} içerir).", "en": "A native method cannot have a body; its declaration must end with a ;. The implementation lives in the native library. native cannot be combined with abstract (b is no longer native; d still has a body {})." }
+    },
+    {
+      "id": "l250-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? System.mapLibraryName platforma özgü dosya adını üretir; bu çalıştırma Linux üzerindedir.", "en": "What does this program print? System.mapLibraryName produces the platform-specific file name; this run is on Linux." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String mapped = System.mapLibraryName(\"crunch\");\n        System.out.println(mapped);\n        System.out.println(mapped.startsWith(\"lib\"));\n        System.out.println(mapped.endsWith(\".so\"));\n    }\n}\n",
+      "expected": "libcrunch.so\ntrue\ntrue",
+      "explanation": { "tr": "System.mapLibraryName, kütüphane adına platforma uygun önek ve uzantıyı ekler. Linux'ta \"crunch\" -> \"libcrunch.so\". Bu yüzden lib ile başlar ve .so ile biter; her iki kontrol de true döner. (Windows'ta \"crunch.dll\", macOS'ta \"libcrunch.dylib\" olurdu.)", "en": "System.mapLibraryName adds the platform's prefix and extension to a library name. On Linux \"crunch\" -> \"libcrunch.so\". Hence it starts with lib and ends with .so, so both checks return true. (On Windows it would be \"crunch.dll\", on macOS \"libcrunch.dylib\".)" }
+    },
+    {
+      "id": "l250-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Gerçekçi bir JNI deseni: native bir hızlandırıcıyı yüklemeyi dene, yoksa saf Java'ya geri düş. nativeAvailable false iken sum(int[]) saf Java toplamını döndürmeli (taşma için long kullan). native gerçekten yüklenemeyeceği için saf Java yolu test edilir.", "en": "A realistic JNI pattern: try to load a native accelerator, and fall back to pure Java if it is missing. When nativeAvailable is false, sum(int[]) must return the pure-Java sum (use long to avoid overflow). Since no real native library is present, the pure-Java path is exercised." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // In real code this would be set true inside a static block after\n    // System.loadLibrary(...) succeeds. Here it is false (no native lib).\n    static boolean nativeAvailable = false;\n\n    // Pretend native fast path (never actually called in this exercise).\n    static native long nativeSum(int[] data);\n\n    public static long sum(int[] data) {\n        if (nativeAvailable) {\n            return nativeSum(data);\n        }\n        // TODO: pure-Java fallback — return the sum of all elements as a long.\n        return 0L;\n    }\n}\n",
+      "solution": "public class Solution {\n    static boolean nativeAvailable = false;\n\n    static native long nativeSum(int[] data);\n\n    public static long sum(int[] data) {\n        if (nativeAvailable) {\n            return nativeSum(data);\n        }\n        long total = 0L;\n        for (int v : data) {\n            total += v;\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsSmallArray() {\n        assertEquals(15L, Solution.sum(new int[]{1, 2, 3, 4, 5}));\n    }\n\n    @Test\n    void emptyIsZero() {\n        assertEquals(0L, Solution.sum(new int[]{}));\n    }\n\n    @Test\n    void avoidsIntOverflowWithLong() {\n        assertEquals(4_000_000_002L, Solution.sum(new int[]{2_000_000_001, 2_000_000_001}));\n    }\n}\n",
+      "hint": { "tr": "nativeAvailable false olduğu için yalnızca geri düşüş (fallback) yolu çalışır. Tüm elemanları bir long birikteçte topla; long kullanmak int taşmasını önler.", "en": "Because nativeAvailable is false, only the fallback path runs. Accumulate all elements into a long; using long avoids int overflow." },
+      "explanation": { "tr": "Bu, JNI'yi dikkatli kullanmanın pratik bir uygulamasıdır: native hız yolu varsa kullan, yoksa taşınabilir saf Java'ya geri düş. Toplamı long'ta biriktirmek, iki büyük int'in toplamının int aralığını aşmasından kaynaklanan taşmayı önler.", "en": "This is a practical application of using JNI judiciously: use the native fast path when present, otherwise fall back to portable pure Java. Accumulating the sum in a long prevents overflow when two large ints add up beyond the int range." }
+    }
+  ]
+}

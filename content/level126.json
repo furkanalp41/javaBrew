@@ -1,0 +1,98 @@
+{
+  "id": 126,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Stream sonuçlarını Collectors.toList ve toUnmodifiableList ile listeye toplamak", "en": "Collect stream results into lists with Collectors.toList and toUnmodifiableList" },
+    { "tr": "Collectors.toMap ile anahtar/değer eşlemeleri kurmak ve çakışmaları çözmek", "en": "Build key/value mappings with Collectors.toMap and resolve key collisions" },
+    { "tr": "toMap'in yinelenen anahtar tuzaklarını ve merge fonksiyonunun rolünü anlamak", "en": "Understand toMap's duplicate-key pitfalls and the role of the merge function" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "toList ile Toplamak", "en": "Collecting with toList" },
+      "body": {
+        "tr": "Bir `Stream`'i işledikten sonra sonucu genellikle somut bir koleksiyona, en sık da bir `List`'e toplarsın. Bunun için terminal işlem `collect` ile `Collectors` fabrika metotları birlikte kullanılır.\n\n```java\nimport java.util.List;\nimport java.util.stream.Collectors;\n\nList<String> names = List.of(\"ada\", \"linus\", \"grace\");\nList<String> upper = names.stream()\n    .map(String::toUpperCase)\n    .collect(Collectors.toList());\n// [ADA, LINUS, GRACE]\n```\n\nJava 16+ ile aynı şeyi daha kısa yazabilirsin: `stream.toList()`. Bu kısayol **değiştirilemez (unmodifiable)** bir liste döndürür.\n\n```java\nList<String> upper = names.stream()\n    .map(String::toUpperCase)\n    .toList();   // değiştirilemez\n```\n\n| Yöntem | Döndürdüğü liste | Değiştirilebilir mi? |\n|---|---|---|\n| `Collectors.toList()` | tipi garanti değil (genelde `ArrayList`) | evet, ama güvenme |\n| `Collectors.toUnmodifiableList()` | değiştirilemez | hayır |\n| `Stream.toList()` (16+) | değiştirilemez | hayır |\n\n> [!tip] Sonuca eklemeyecek/silmeyeceksen modern `stream.toList()` en temiz seçenektir. Listeyi sonradan mutasyona uğratacaksan `collect(Collectors.toCollection(ArrayList::new))` kullan.\n\n> [!warn] `Collectors.toList()`'in döndürdüğü listenin değiştirilebilir olduğuna **bel bağlama**; spec bunu garanti etmez. Değiştireceksen tipi açıkça belirle.",
+        "en": "After processing a `Stream` you usually collect the result into a concrete collection, most often a `List`. This is done by pairing the terminal operation `collect` with one of the `Collectors` factory methods.\n\n```java\nimport java.util.List;\nimport java.util.stream.Collectors;\n\nList<String> names = List.of(\"ada\", \"linus\", \"grace\");\nList<String> upper = names.stream()\n    .map(String::toUpperCase)\n    .collect(Collectors.toList());\n// [ADA, LINUS, GRACE]\n```\n\nSince Java 16 you can write the same thing more concisely: `stream.toList()`. This shortcut returns an **unmodifiable** list.\n\n```java\nList<String> upper = names.stream()\n    .map(String::toUpperCase)\n    .toList();   // unmodifiable\n```\n\n| Method | Returned list | Mutable? |\n|---|---|---|\n| `Collectors.toList()` | type not guaranteed (usually `ArrayList`) | yes, but don't rely on it |\n| `Collectors.toUnmodifiableList()` | unmodifiable | no |\n| `Stream.toList()` (16+) | unmodifiable | no |\n\n> [!tip] If you won't add to / remove from the result, the modern `stream.toList()` is the cleanest option. If you need to mutate the list afterward, use `collect(Collectors.toCollection(ArrayList::new))`.\n\n> [!warn] Do **not** rely on the list returned by `Collectors.toList()` being mutable; the spec does not guarantee it. If you need to mutate it, choose the type explicitly."
+      }
+    },
+    {
+      "heading": { "tr": "toMap ile Eşleme Kurmak", "en": "Building a Map with toMap" },
+      "body": {
+        "tr": "`Collectors.toMap(keyMapper, valueMapper)` her elemandan bir anahtar ve bir değer üretip bunları bir `Map`'e yerleştirir. Klasik kullanım, nesneleri bir kimliğe göre indekslemektir.\n\n```java\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\nrecord User(int id, String name) {}\n\nList<User> users = List.of(new User(1, \"Ada\"), new User(2, \"Grace\"));\n\nMap<Integer, String> byId = users.stream()\n    .collect(Collectors.toMap(User::id, User::name));\n// {1=Ada, 2=Grace}\n```\n\nAnahtar olarak elemanın kendisini, değer olarak türetilmiş bir şey istiyorsan `Function.identity()` işine yarar:\n\n```java\nMap<String, Integer> lengthByWord = Stream.of(\"a\", \"bb\", \"ccc\")\n    .collect(Collectors.toMap(Function.identity(), String::length));\n// {a=1, bb=2, ccc=3}\n```\n\n> [!note] `toMap` varsayılan olarak bir `HashMap` döndürür; bu yüzden eleman sırası korunmaz. Sıralı sonuç istiyorsan dört argümanlı aşırı yüklemeyle `LinkedHashMap::new` verebilirsin.",
+        "en": "`Collectors.toMap(keyMapper, valueMapper)` derives a key and a value from each element and puts them into a `Map`. The classic use is indexing objects by some identifier.\n\n```java\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\nrecord User(int id, String name) {}\n\nList<User> users = List.of(new User(1, \"Ada\"), new User(2, \"Grace\"));\n\nMap<Integer, String> byId = users.stream()\n    .collect(Collectors.toMap(User::id, User::name));\n// {1=Ada, 2=Grace}\n```\n\nWhen you want the element itself as the key and something derived as the value, `Function.identity()` helps:\n\n```java\nMap<String, Integer> lengthByWord = Stream.of(\"a\", \"bb\", \"ccc\")\n    .collect(Collectors.toMap(Function.identity(), String::length));\n// {a=1, bb=2, ccc=3}\n```\n\n> [!note] `toMap` returns a `HashMap` by default, so element order is not preserved. If you need ordered results, pass `LinkedHashMap::new` via the four-argument overload."
+      }
+    },
+    {
+      "heading": { "tr": "Yinelenen Anahtarlar ve Merge Fonksiyonu", "en": "Duplicate Keys and the Merge Function" },
+      "body": {
+        "tr": "İki argümanlı `toMap`'in en büyük tuzağı şudur: **aynı anahtar iki kez üretilirse** runtime'da `IllegalStateException: Duplicate key ...` fırlatır. Yani anahtarların benzersiz olacağından emin değilsen iki argümanlı sürümü kullanma.\n\n```java\nList<String> words = List.of(\"apple\", \"avocado\", \"banana\");\n\n// İlk harfe göre eşleme — 'a' iki kez! PATLAR.\nMap<Character, String> bad = words.stream()\n    .collect(Collectors.toMap(w -> w.charAt(0), w -> w));\n// IllegalStateException: Duplicate key a (...)\n```\n\nÇözüm, **üç argümanlı** aşırı yüklemedir: çakışma olduğunda iki değeri birleştiren bir `merge` (BinaryOperator) fonksiyonu verirsin.\n\n```java\n// Çakışmada eskisini koru\nMap<Character, String> keepFirst = words.stream()\n    .collect(Collectors.toMap(\n        w -> w.charAt(0),\n        w -> w,\n        (existing, replacement) -> existing));\n// {a=apple, b=banana}\n\n// Ya da değerleri birleştir\nMap<Character, String> joined = words.stream()\n    .collect(Collectors.toMap(\n        w -> w.charAt(0),\n        w -> w,\n        (a, b) -> a + \",\" + b));\n// {a=apple,avocado, b=banana}\n```\n\n> [!tip] Anahtar başına birden çok eleman *gruplamak* istiyorsan `toMap` + merge yerine genellikle `Collectors.groupingBy` daha doğru araçtır (sonraki seviyelerde göreceğiz).\n\n> [!warn] `toMap`'in `valueMapper`'ı `null` döndürürse `NullPointerException` alırsın; `Map.merge` sözleşmesi `null` değeri silme sinyali sayar. Değer olarak `null` saklaman gerekiyorsa `toMap` uygun değildir.",
+        "en": "The biggest pitfall of the two-argument `toMap` is this: **if the same key is produced twice**, it throws `IllegalStateException: Duplicate key ...` at runtime. So if you are not sure keys will be unique, do not use the two-argument version.\n\n```java\nList<String> words = List.of(\"apple\", \"avocado\", \"banana\");\n\n// Map by first letter — 'a' appears twice! BLOWS UP.\nMap<Character, String> bad = words.stream()\n    .collect(Collectors.toMap(w -> w.charAt(0), w -> w));\n// IllegalStateException: Duplicate key a (...)\n```\n\nThe fix is the **three-argument** overload: you supply a `merge` (BinaryOperator) function that combines the two values on a collision.\n\n```java\n// On collision, keep the existing one\nMap<Character, String> keepFirst = words.stream()\n    .collect(Collectors.toMap(\n        w -> w.charAt(0),\n        w -> w,\n        (existing, replacement) -> existing));\n// {a=apple, b=banana}\n\n// Or merge the values\nMap<Character, String> joined = words.stream()\n    .collect(Collectors.toMap(\n        w -> w.charAt(0),\n        w -> w,\n        (a, b) -> a + \",\" + b));\n// {a=apple,avocado, b=banana}\n```\n\n> [!tip] If you actually want to *group* multiple elements per key, `Collectors.groupingBy` is usually the right tool rather than `toMap` + merge (we'll cover it in later levels).\n\n> [!warn] If `toMap`'s `valueMapper` returns `null` you get a `NullPointerException`; the `Map.merge` contract treats a `null` value as a remove signal. If you must store `null` values, `toMap` is not suitable."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l126-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İki argümanlı Collectors.toMap çağrısında aynı anahtar iki kez üretilirse ne olur?", "en": "What happens in a two-argument Collectors.toMap call when the same key is produced twice?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İkinci değer birincinin üzerine sessizce yazılır", "en": "The second value silently overwrites the first" } },
+        { "id": "b", "text": { "tr": "Birinci değer korunur, ikincisi yok sayılır", "en": "The first value is kept and the second is ignored" } },
+        { "id": "c", "text": { "tr": "Çalışma zamanında IllegalStateException fırlatılır", "en": "An IllegalStateException is thrown at runtime" } },
+        { "id": "d", "text": { "tr": "Derleme hatası alınır", "en": "A compile-time error occurs" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Merge fonksiyonu vermediğinde toMap, yinelenen anahtarı bir hata kabul eder ve \"IllegalStateException: Duplicate key\" fırlatır. Çakışmayı yönetmek için üç argümanlı sürümü kullan.", "en": "Without a merge function, toMap treats a duplicate key as an error and throws \"IllegalStateException: Duplicate key\". Use the three-argument overload to handle collisions." }
+    },
+    {
+      "id": "l126-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"apple\", \"avocado\", \"banana\", \"cherry\");\n        Map<Character, Long> count = words.stream()\n            .collect(Collectors.toMap(\n                w -> w.charAt(0),\n                w -> 1L,\n                (a, b) -> a + b));\n        System.out.println(count.get('a'));\n        System.out.println(count.get('b'));\n        System.out.println(count.get('c'));\n    }\n}\n",
+      "expected": "2\n1\n1",
+      "explanation": { "tr": "Her kelime 1L değeriyle ilk harfine eşlenir. 'a' iki kez ('apple', 'avocado') çıkar; merge fonksiyonu (a, b) -> a + b bunları toplayıp 2 yapar. 'b' ve 'c' birer kez göründüğü için 1 kalır.", "en": "Each word maps to its first letter with value 1L. 'a' appears twice ('apple', 'avocado'); the merge function (a, b) -> a + b sums them to 2. 'b' and 'c' appear once each, so they stay 1." }
+    },
+    {
+      "id": "l126-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, ülke koduna göre şehir adlarını eşlemeye çalışıyor ama bazı kodlar tekrar ediyor ve çalışma zamanında patlıyor. Çakışmada ilk şehri koruyacak şekilde düzelt.", "en": "This code tries to map city names by country code, but some codes repeat and it blows up at runtime. Fix it so the first city is kept on a collision." },
+      "code": "Map<String, String> cityByCode = cities.stream()\n    .collect(Collectors.toMap(\n        City::code,\n        City::name));",
+      "options": [
+        { "id": "a", "text": { "tr": "Collectors.toMap(City::code, City::name, (first, second) -> first)", "en": "Collectors.toMap(City::code, City::name, (first, second) -> first)" } },
+        { "id": "b", "text": { "tr": "Collectors.toMap(City::name, City::code)", "en": "Collectors.toMap(City::name, City::code)" } },
+        { "id": "c", "text": { "tr": "Collectors.toList()", "en": "Collectors.toList()" } },
+        { "id": "d", "text": { "tr": "Collectors.toMap(City::code, City::name, (first, second) -> second)", "en": "Collectors.toMap(City::code, City::name, (first, second) -> second)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Üç argümanlı toMap, çakışma anında merge fonksiyonunu çağırır. (first, second) -> first ilk (mevcut) değeri koruduğu için ilk şehir kalır. (first, second) -> second ise sonuncuyu seçerdi.", "en": "The three-argument toMap calls the merge function on a collision. (first, second) -> first keeps the existing value, so the first city wins. (first, second) -> second would instead pick the last one." }
+    },
+    {
+      "id": "l126-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Akıştaki tam sayıları karelerine eşleyen kodu tamamla: anahtar sayının kendisi, değer karesi olsun.", "en": "Complete the code that maps integers to their squares: the key is the number itself and the value is its square." },
+      "code": "Map<Integer, Integer> squares = nums.stream()\n    .collect(Collectors.{{0}}(\n        Function.{{1}}(),\n        n -> n * n));",
+      "blanks": [
+        { "accepted": ["toMap"], "width": 8 },
+        { "accepted": ["identity"], "width": 10 }
+      ],
+      "hint": { "tr": "Map kurmak için bir Collectors metodu; anahtar elemanın kendisi olacağı için Function'ın \"kendini döndüren\" metodu lazım.", "en": "A Collectors method that builds a Map; since the key is the element itself, you need Function's \"returns its input\" method." },
+      "explanation": { "tr": "Collectors.toMap bir Map üretir. Function.identity() girdiyi olduğu gibi döndürdüğü için anahtar mapper olarak elemanın kendisini verir; n -> n de aynı işi yapardı.", "en": "Collectors.toMap produces a Map. Function.identity() returns its input unchanged, so it serves as a key mapper yielding the element itself; n -> n would do the same job." }
+    },
+    {
+      "id": "l126-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "groupByLength metodunu tamamla: verilen kelime listesinden, kelime uzunluğunu o uzunluktaki kelime SAYISINA eşleyen bir Map<Integer, Long> döndür. Boş giriş boş Map vermeli.", "en": "Complete groupByLength: from the given list of words, return a Map<Integer, Long> mapping word length to the COUNT of words of that length. Empty input should yield an empty Map." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static Map<Integer, Long> groupByLength(List<String> words) {\n        // TODO: kelime uzunluğunu o uzunluktaki kelime sayısına eşle\n        // İpucu: Collectors.toMap + merge fonksiyonu (toplama)\n        return Map.of();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static Map<Integer, Long> groupByLength(List<String> words) {\n        return words.stream()\n            .collect(Collectors.toMap(\n                String::length,\n                w -> 1L,\n                (a, b) -> a + b));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.List;\nimport java.util.Map;\n\nclass SolutionTest {\n    @Test\n    void countsByLength() {\n        Map<Integer, Long> r = Solution.groupByLength(List.of(\"a\", \"bb\", \"cc\", \"ddd\", \"ee\"));\n        assertEquals(1L, r.get(1));\n        assertEquals(3L, r.get(2));\n        assertEquals(1L, r.get(3));\n        assertEquals(3, r.size());\n    }\n\n    @Test\n    void emptyInput() {\n        assertTrue(Solution.groupByLength(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "Anahtar String::length, değer her kelime için 1L, çakışmada (a, b) -> a + b ile topla.", "en": "Key is String::length, value is 1L per word, and on collision sum with (a, b) -> a + b." },
+      "explanation": { "tr": "Her kelimeyi uzunluğuna ve 1L değerine eşleriz; aynı uzunluk tekrar gelince merge fonksiyonu sayıları toplar. Böylece uzunluk başına eleman sayısını elde ederiz.", "en": "We map each word to its length and a value of 1L; when a length repeats, the merge function sums the counts. This gives the number of elements per length." }
+    }
+  ]
+}

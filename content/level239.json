@@ -1,0 +1,118 @@
+{
+  "id": 239,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Java'da bir bellek sızıntısının ne olduğunu ve garbage collector'ın neden onu temizleyemediğini açıklayabilmek", "en": "Explain what a memory leak in Java is and why the garbage collector cannot reclaim it" },
+    { "tr": "Eski (obsolete) referansları manuel olarak null'lamak gereken durumları tanımak", "en": "Recognize the situations where obsolete references must be nulled out manually" },
+    { "tr": "Cache, listener ve ThreadLocal kaynaklı klasik sızıntıları teşhis edip önlemek", "en": "Diagnose and prevent classic leaks caused by caches, listeners and ThreadLocal" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Java'da \"Sızıntı\" Nasıl Mümkün Olur?", "en": "How Is a \"Leak\" Even Possible in Java?" },
+      "body": {
+        "tr": "Java'da garbage collector (GC) var; o zaman bellek sızıntısı nasıl olur? Anahtar nokta şu: GC, yalnızca **erişilemez (unreachable)** nesneleri toplar. Bir nesneye hâlâ canlı bir referans zinciri üzerinden ulaşılabiliyorsa GC ona dokunmaz — programın onu bir daha asla kullanmayacak olması fark etmez.\n\nJava'da bellek sızıntısı, **eski (obsolete) referans** dediğimiz, bir daha asla dereference edilmeyecek bir referansı yanlışlıkla tutmaktan doğar. Bu referans canlı kaldığı sürece nesne ve onun zincirleme tuttuğu her şey heap'te kalır.\n\n```java\npublic class Stack {\n    private Object[] elements;\n    private int size = 0;\n\n    public Object pop() {\n        if (size == 0) throw new EmptyStackException();\n        return elements[--size]; // BUG: elements[size] hâlâ referansı tutuyor\n    }\n}\n```\n\nYukarıdaki `pop` çalışınca `size` azalır ama `elements[size]` dizide kalmaya devam eder. Stack büyüyüp küçüldükçe çıkarılan nesneler GC tarafından toplanamaz çünkü dizi onları hâlâ tutar.\n\n> [!ej 7] Effective Java Madde 7: **Eski nesne referanslarını ortadan kaldırın.** Bir eleman dizi (veya başka bir kendi belleğini yöneten yapı) içinde mantıksal olarak silindiğinde, ilgili slotu `null` yaparak referansı temizleyin: `elements[size] = null;`. Böylece GC nesneyi toplayabilir ve yanlışlıkla kullanım durumunda erken bir `NullPointerException` ile hata erken yakalanır."
+      ,
+        "en": "Java has a garbage collector (GC), so how can a memory leak happen? The key point: the GC only reclaims objects that are **unreachable**. As long as an object is still reachable through a live chain of references, the GC will not touch it — it does not matter that your program will never use it again.\n\nA memory leak in Java arises from accidentally holding onto an **obsolete reference**: a reference that will never be dereferenced again. While that reference stays live, the object and everything it transitively holds remain on the heap.\n\n```java\npublic class Stack {\n    private Object[] elements;\n    private int size = 0;\n\n    public Object pop() {\n        if (size == 0) throw new EmptyStackException();\n        return elements[--size]; // BUG: elements[size] still holds the reference\n    }\n}\n```\n\nWhen `pop` runs above, `size` decreases but `elements[size]` stays in the array. As the stack grows and shrinks, the popped objects cannot be collected by the GC because the array still references them.\n\n> [!ej 7] Effective Java Item 7: **Eliminate obsolete object references.** When an element is logically removed from an array (or any structure that manages its own memory), clear the reference by nulling the slot: `elements[size] = null;`. This lets the GC reclaim the object and, if the slot is mistakenly used later, fails fast with an early `NullPointerException` instead of silently working with stale data."
+      }
+    },
+    {
+      "heading": { "tr": "Üç Klasik Sızıntı Kaynağı", "en": "Three Classic Sources of Leaks" },
+      "body": {
+        "tr": "Effective Java, kendi belleğini yöneten sınıfların ötesinde üç ana sızıntı kaynağı sayar:\n\n**1. Cache'ler.** Bir nesneyi cache'e koyup unutmak kolaydır. Anahtar artık başka hiçbir yerde kullanılmıyorsa girdi gereksiz yere yaşar. Çözüm: yaşam süresi dışarıdaki bir referansa bağlıysa `WeakHashMap` kullanın; ya da zamanla değer kaybeden girdileri arada bir temizleyin (`LinkedHashMap.removeEldestEntry`, zamanlanmış görev, vb.).\n\n```java\n// Anahtara dışarıdan erişim kalmazsa girdi otomatik silinebilir hale gelir\nMap<Key, Value> cache = new WeakHashMap<>();\n```\n\n**2. Listener'lar ve callback'ler.** API'nize callback kaydedip kaldırmayı (deregister) unutursanız birikirler. Çözüm: yalnızca zayıf referans olarak saklayın (örn. `WeakHashMap`'in anahtarları olarak).\n\n**3. ThreadLocal.** Thread pool'larda thread'ler yeniden kullanıldığından, `ThreadLocal` değerini set edip `remove()` çağırmazsanız değer thread yaşadığı sürece kalır.\n\n```java\ntry {\n    threadLocal.set(heavyContext);\n    doWork();\n} finally {\n    threadLocal.remove(); // havuzdaki thread'i kirletmeyi önler\n}\n```\n\n> [!warn] Bir bellek sızıntısı genellikle sessizdir: program yavaş yavaş daha fazla bellek tüketir, GC duraklamaları uzar ve sonunda `OutOfMemoryError` ile çöker. Bunu bir heap profiler (ör. VisualVM, JFR, Eclipse MAT) ile yakalarsınız.\n\n> [!tip] Her şeyi paranoyakça `null`'lamayın. Bu istisnadır, norm değil. En iyi savunma, değişkenleri olabildiğince **dar bir kapsamda (scope)** tanımlamaktır; kapsam bitince referans zaten yok olur."
+      ,
+        "en": "Beyond classes that manage their own memory, Effective Java lists three main sources of leaks:\n\n**1. Caches.** It is easy to put an object in a cache and forget it. If the key is no longer used anywhere else, the entry lives on needlessly. Fix: use a `WeakHashMap` when the entry's lifetime is tied to an outside reference; or periodically clean entries that lose value over time (`LinkedHashMap.removeEldestEntry`, a scheduled task, etc.).\n\n```java\n// Once the key is no longer reachable externally, the entry becomes eligible for removal\nMap<Key, Value> cache = new WeakHashMap<>();\n```\n\n**2. Listeners and callbacks.** If clients register callbacks with your API but never deregister them, they accumulate. Fix: store them only as weak references (for example, as keys in a `WeakHashMap`).\n\n**3. ThreadLocal.** Because threads are reused in thread pools, if you `set` a `ThreadLocal` value and never call `remove()`, the value lingers for the whole life of the thread.\n\n```java\ntry {\n    threadLocal.set(heavyContext);\n    doWork();\n} finally {\n    threadLocal.remove(); // avoids polluting the pooled thread\n}\n```\n\n> [!warn] A memory leak is usually silent: the program gradually consumes more memory, GC pauses grow longer, and it eventually crashes with `OutOfMemoryError`. You catch it with a heap profiler (e.g. VisualVM, JFR, Eclipse MAT).\n\n> [!tip] Do not paranoidly `null` out everything. That is the exception, not the norm. The best defense is to define variables in the **narrowest possible scope**; when the scope ends, the reference disappears on its own."
+      }
+    },
+    {
+      "heading": { "tr": "Strong, Weak ve Soft Referanslar", "en": "Strong, Weak and Soft References" },
+      "body": {
+        "tr": "Java'da referansların farklı \"güç\" seviyeleri vardır ve GC kararlarını bunlara göre verir:\n\n| Referans türü | GC davranışı | Tipik kullanım |\n|---|---|---|\n| **Strong** (normal `=`) | Erişilebilirken asla toplanmaz | Varsayılan |\n| **SoftReference** | Yalnızca bellek baskısı altında toplanır | Bellek duyarlı cache |\n| **WeakReference** | GC, başka strong referans yoksa hemen toplayabilir | Canonicalizing map, `WeakHashMap` |\n| **PhantomReference** | Toplandıktan sonra temizlik için bildirim | İleri düzey kaynak yönetimi |\n\n`WeakHashMap`, anahtarlarını `WeakReference` olarak tutar. Bir anahtara başka hiçbir yerden strong referans kalmadığında, o girdi otomatik olarak silinebilir hale gelir — cache'lerde sızıntıyı önlemenin standart yoludur.\n\n```java\nimport java.util.*;\n\nMap<Object, String> map = new WeakHashMap<>();\nObject key = new Object();\nmap.put(key, \"value\");\n// key = null;  // strong referans gidince girdi GC'ye uygun olur\n```\n\n> [!note] `finalize()` ve `Object.finalize` artık deprecated (Java 9+) ve kaldırılma yolunda. Kaynak temizliği için `try-with-resources` ve gerekirse `java.lang.ref.Cleaner` kullanın — `finalize` sızıntı ve performans sorunlarının tarihsel kaynağıdır."
+      ,
+        "en": "References in Java have different \"strength\" levels, and the GC makes its decisions based on them:\n\n| Reference type | GC behavior | Typical use |\n|---|---|---|\n| **Strong** (normal `=`) | Never collected while reachable | The default |\n| **SoftReference** | Collected only under memory pressure | Memory-sensitive cache |\n| **WeakReference** | GC may collect immediately if no strong reference remains | Canonicalizing map, `WeakHashMap` |\n| **PhantomReference** | Notified after collection for cleanup | Advanced resource management |\n\nA `WeakHashMap` holds its keys as `WeakReference`s. When no strong reference to a key remains anywhere else, that entry becomes eligible for removal automatically — the standard way to avoid leaks in caches.\n\n```java\nimport java.util.*;\n\nMap<Object, String> map = new WeakHashMap<>();\nObject key = new Object();\nmap.put(key, \"value\");\n// key = null;  // once the strong reference is gone, the entry is eligible for GC\n```\n\n> [!note] `finalize()` and `Object.finalize` are now deprecated (Java 9+) and on the path to removal. Use `try-with-resources` for resource cleanup, and `java.lang.ref.Cleaner` if needed — `finalize` is a historical source of leaks and performance problems."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l239-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Java'da, programın bir daha kullanmayacağı bir nesne neden hâlâ heap'te kalabilir?", "en": "In Java, why might an object the program will never use again still remain on the heap?" },
+      "options": [
+        { "id": "a", "text": { "tr": "GC sadece geceleri çalışır", "en": "The GC only runs at night" } },
+        { "id": "b", "text": { "tr": "Hâlâ canlı bir referans zinciri üzerinden erişilebilir olduğu için", "en": "Because it is still reachable through a live chain of references" } },
+        { "id": "c", "text": { "tr": "Nesneler asla GC tarafından toplanmaz", "en": "Objects are never collected by the GC" } },
+        { "id": "d", "text": { "tr": "Çünkü nesne final olarak işaretlenmiştir", "en": "Because the object is marked final" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "GC yalnızca erişilemez (unreachable) nesneleri toplar. Eski (obsolete) bir referans nesneye hâlâ ulaşılabilir kıldığı sürece, program onu bir daha kullanmasa bile GC ona dokunamaz.", "en": "The GC only reclaims unreachable objects. As long as an obsolete reference keeps an object reachable, the GC cannot touch it even if the program will never use it again." }
+    },
+    {
+      "id": "l239-fixbug-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu Stack.pop() metodu bellek sızıntısına yol açıyor. Sızıntıyı hangi düzeltme giderir?", "en": "This Stack.pop() method causes a memory leak. Which fix eliminates the leak?" },
+      "code": "public Object pop() {\n    if (size == 0) throw new EmptyStackException();\n    return elements[--size];\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Object result = elements[--size];\nelements[size] = null;\nreturn result;", "en": "Object result = elements[--size];\nelements[size] = null;\nreturn result;" } },
+        { "id": "b", "text": { "tr": "System.gc();\nreturn elements[--size];", "en": "System.gc();\nreturn elements[--size];" } },
+        { "id": "c", "text": { "tr": "size--;\nreturn elements[size + 1];", "en": "size--;\nreturn elements[size + 1];" } },
+        { "id": "d", "text": { "tr": "return elements[size--];", "en": "return elements[size--];" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "Eleman mantıksal olarak çıkarıldıktan sonra dizideki slotun referansını temizlemelisin.", "en": "After the element is logically removed, you must clear the reference held by the array slot." },
+      "explanation": { "tr": "Çözüm, önce değeri okumak, sonra `elements[size] = null;` ile slotu temizleyip değeri döndürmektir. `System.gc()` yalnızca bir öneridir ve referans hâlâ tutuluyorsa işe yaramaz; diğer seçenekler referansı temizlemez.", "en": "The fix is to read the value, then clear the slot with `elements[size] = null;` and return the value. `System.gc()` is only a hint and is useless while the reference is still held; the other options do not clear the reference." }
+    },
+    {
+      "id": "l239-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Yaşam süresi dışarıdaki bir anahtara bağlı olan bir cache'te sızıntıyı önlemek için hangi yapı uygundur?", "en": "Which structure is appropriate to prevent a leak in a cache whose entry lifetime is tied to an external key?" },
+      "options": [
+        { "id": "a", "text": { "tr": "HashMap", "en": "HashMap" } },
+        { "id": "b", "text": { "tr": "WeakHashMap", "en": "WeakHashMap" } },
+        { "id": "c", "text": { "tr": "ArrayList", "en": "ArrayList" } },
+        { "id": "d", "text": { "tr": "ConcurrentLinkedQueue", "en": "ConcurrentLinkedQueue" } }
+      ],
+      "correctOptionId": "b",
+      "optionsMono": true,
+      "explanation": { "tr": "`WeakHashMap` anahtarlarını zayıf (weak) referans olarak tutar. Bir anahtara başka strong referans kalmayınca girdi otomatik olarak temizlenebilir hale gelir; bu da cache'in sonsuza dek büyümesini önler.", "en": "A `WeakHashMap` holds its keys as weak references. Once no strong reference to a key remains, the entry becomes eligible for automatic removal, preventing the cache from growing forever." }
+    },
+    {
+      "id": "l239-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (WeakHashMap, System.gc()'den sonra ulaşılamayan anahtarlı girdiyi temizler.)", "en": "What does this program print? (A WeakHashMap clears the entry with an unreachable key after System.gc().)" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Map<Object, String> map = new WeakHashMap<>();\n        Object strongKey = new Object();\n        map.put(strongKey, \"kept\");\n        Object tempKey = new Object();\n        map.put(tempKey, \"dropped\");\n\n        tempKey = null; // drop the only strong reference to that key\n        System.gc();\n        Thread.sleep(100);\n        map.size(); // triggers expunging of stale entries\n\n        System.out.println(map.containsValue(\"kept\"));\n        System.out.println(map.containsKey(strongKey));\n    }\n}",
+      "expected": "true\ntrue",
+      "explanation": { "tr": "`strongKey`'e hâlâ güçlü bir referans olduğundan onun girdisi kalır; `containsValue(\"kept\")` ve `containsKey(strongKey)` ikisi de `true` döner. `tempKey` null'landığı için 'dropped' girdisi GC'den sonra silinir, ancak biz onu sorgulamıyoruz. Bu yüzden çıktı iki satır halinde `true` ve `true` olur.", "en": "Since there is still a strong reference to `strongKey`, its entry stays; both `containsValue(\"kept\")` and `containsKey(strongKey)` return `true`. The 'dropped' entry is removed after GC because `tempKey` was nulled, but we never query it. Hence the output is `true` and `true` on two lines." }
+    },
+    {
+      "id": "l239-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "ThreadLocal kullanımını bir thread pool'da sızıntısız hale getir: değeri kullandıktan sonra temizle.", "en": "Make this ThreadLocal usage leak-free in a thread pool: clear the value after using it." },
+      "code": "ThreadLocal<Context> tl = new ThreadLocal<>();\ntry {\n    tl.{{0}}(buildContext());\n    doWork();\n} finally {\n    tl.{{1}}();\n}",
+      "blanks": [
+        { "accepted": ["set"], "width": 6 },
+        { "accepted": ["remove"], "width": 8 }
+      ],
+      "hint": { "tr": "Biri değeri yerleştirir, diğeri thread'den tamamen kaldırır.", "en": "One stores the value, the other removes it entirely from the thread." },
+      "explanation": { "tr": "`set` ile değeri koyarsın; `finally` bloğunda `remove()` çağırmak, havuzdaki thread yeniden kullanıldığında eski değerin kalmasını (ve sızıntıyı) önler.", "en": "`set` stores the value; calling `remove()` in the `finally` block prevents the stale value from lingering (and leaking) when the pooled thread is reused." }
+    },
+    {
+      "id": "l239-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Kendi belleğini yöneten basit bir nesne dizisi tut. `removeLast()` son elemanı döndürmeli ANCAK dizideki eski referansı `null` yaparak sızıntıyı önlemeli. `slotIsCleared(index)` ilgili slotun null olup olmadığını döndürür.", "en": "Maintain a simple object array that manages its own memory. `removeLast()` must return the last element BUT prevent a leak by nulling the obsolete reference in the array. `slotIsCleared(index)` reports whether that slot is null." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    private final Object[] elements = new Object[16];\n    private int size = 0;\n\n    public void add(Object e) {\n        elements[size++] = e;\n    }\n\n    public Object removeLast() {\n        if (size == 0) throw new IllegalStateException(\"empty\");\n        // TODO: son elemanı döndür ama eski referansı temizle (sızıntıyı önle)\n        return elements[--size];\n    }\n\n    public boolean slotIsCleared(int index) {\n        return elements[index] == null;\n    }\n}\n",
+      "solution": "public class Solution {\n    private final Object[] elements = new Object[16];\n    private int size = 0;\n\n    public void add(Object e) {\n        elements[size++] = e;\n    }\n\n    public Object removeLast() {\n        if (size == 0) throw new IllegalStateException(\"empty\");\n        Object result = elements[--size];\n        elements[size] = null; // eliminate the obsolete reference\n        return result;\n    }\n\n    public boolean slotIsCleared(int index) {\n        return elements[index] == null;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsTheLastElement() {\n        Solution s = new Solution();\n        s.add(\"a\");\n        s.add(\"b\");\n        assertEquals(\"b\", s.removeLast());\n        assertEquals(\"a\", s.removeLast());\n    }\n\n    @Test\n    void clearsObsoleteReference() {\n        Solution s = new Solution();\n        s.add(\"x\");\n        s.add(\"y\");\n        s.removeLast();\n        assertTrue(s.slotIsCleared(1), \"popped slot must be nulled to avoid a leak\");\n        assertFalse(s.slotIsCleared(0), \"remaining element must stay\");\n    }\n\n    @Test\n    void throwsWhenEmpty() {\n        Solution s = new Solution();\n        assertThrows(IllegalStateException.class, s::removeLast);\n    }\n}\n",
+      "hint": { "tr": "Önce değeri bir yerel değişkene oku, sonra `elements[size] = null;` yap, en son değeri döndür.", "en": "First read the value into a local variable, then set `elements[size] = null;`, and finally return the value." },
+      "explanation": { "tr": "Effective Java Madde 7: eleman mantıksal olarak çıkarıldığında dizideki slotu `null` yapmalısın. Aksi halde dizi nesneye strong referans tutmaya devam eder ve GC onu toplayamaz — klasik bir bellek sızıntısı.", "en": "Effective Java Item 7: when an element is logically removed you must null the array slot. Otherwise the array keeps a strong reference to the object and the GC cannot collect it — a classic memory leak." }
+    }
+  ]
+}

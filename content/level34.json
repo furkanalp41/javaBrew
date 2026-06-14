@@ -1,0 +1,114 @@
+{
+  "id": 34,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "this anahtar sözcüğünün geçerli nesneyi temsil ettiğini anlamak", "en": "Understand that the this keyword refers to the current object" },
+    { "tr": "Alan adı ile parametre adı gölgelenmesini this ile çözmek", "en": "Resolve field/parameter shadowing using this" },
+    { "tr": "this(...) ile aynı sınıftaki başka bir kurucuyu çağırmak", "en": "Call another constructor in the same class with this(...)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "this Nedir?", "en": "What Is this?" },
+      "body": {
+        "tr": "Bir örnek (instance) metodu veya kurucu (constructor) çalışırken, **üzerinde çalıştığı nesneye** gizli bir referans tutulur. Bu referansın adı `this`'tir. Yani `this`, \"şu an üzerinde işlem yaptığım nesne\" demektir.\n\n```java\npublic class Counter {\n    int value;\n\n    void increment() {\n        this.value = this.value + 1; // this = increment'in çağrıldığı nesne\n    }\n}\n```\n\nÇoğu zaman `this`'i yazmana gerek yoktur; derleyici onu kendisi ekler. Aşağıdaki iki satır birebir aynıdır:\n\n```java\nvalue = value + 1;        // örtük (implicit) this\nthis.value = this.value + 1; // açık (explicit) this\n```\n\n> [!note] `this` yalnızca örnek bağlamında vardır. `static` metotlarda nesne yoktur, bu yüzden `static` bir metotta `this` kullanmaya çalışırsan derleme hatası alırsın.",
+        "en": "While an instance method or a constructor runs, there is a hidden reference to **the object it is operating on**. That reference is called `this`. In other words, `this` means \"the object I am currently working on\".\n\n```java\npublic class Counter {\n    int value;\n\n    void increment() {\n        this.value = this.value + 1; // this = the object increment was called on\n    }\n}\n```\n\nMost of the time you don't need to write `this`; the compiler inserts it for you. The two lines below are exactly equivalent:\n\n```java\nvalue = value + 1;            // implicit this\nthis.value = this.value + 1;  // explicit this\n```\n\n> [!note] `this` only exists in an instance context. A `static` method has no object, so trying to use `this` inside a `static` method is a compile error."
+      }
+    },
+    {
+      "heading": { "tr": "Gölgeleme (Shadowing) Sorununu Çözmek", "en": "Solving the Shadowing Problem" },
+      "body": {
+        "tr": "`this`'in en sık kullanıldığı yer **isim çakışmasıdır**. Bir parametre veya yerel değişken, aynı isimli bir alanı (field) *gölgeler* (shadow). Bu durumda çıplak isim parametreyi gösterir; alana ulaşmak için `this.` gerekir.\n\n```java\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        // x = x;  // HATA mantığı: parametreyi kendine atar, alan değişmez!\n        this.x = x;  // this.x = alan, x = parametre\n        this.y = y;\n    }\n}\n```\n\nKurucu parametrelerini alanlarla **aynı isimde** tutmak Java'da yaygın ve okunur bir alışkanlıktır; `this.` ile niyetin net olur.\n\n| Yazım | Anlamı |\n|---|---|\n| `x` | En yakın yerel/parametre (varsa) |\n| `this.x` | Her zaman örnek alanı (field) |\n\n> [!warn] `x = x;` derlenir ama hiçbir şey yapmaz; sadece parametreyi kendine atar. Bazı derleyiciler bunu uyarı olarak işaretler. Gölgeleme olduğunda `this.` yazmayı unutma.\n\n> [!tip] IDE'ler genellikle alanları parametrelerden farklı renkte gösterir; yine de okuyan herkes için `this.` niyeti açıklar.",
+        "en": "The most common use of `this` is to resolve a **name clash**. A parameter or local variable *shadows* a field with the same name. In that case the bare name refers to the parameter; to reach the field you need `this.`.\n\n```java\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        // x = x;  // the trap: assigns the parameter to itself, the field stays unchanged!\n        this.x = x;  // this.x = the field, x = the parameter\n        this.y = y;\n    }\n}\n```\n\nNaming constructor parameters **the same** as the fields is a common, readable convention in Java; `this.` makes the intent clear.\n\n| Written as | Means |\n|---|---|\n| `x` | The nearest local/parameter (if any) |\n| `this.x` | Always the instance field |\n\n> [!warn] `x = x;` compiles but does nothing; it just assigns the parameter to itself. Some compilers flag this as a warning. When shadowing occurs, don't forget to write `this.`.\n\n> [!tip] IDEs usually color fields differently from parameters; even so, `this.` clarifies intent for every reader."
+      }
+    },
+    {
+      "heading": { "tr": "this(...) ile Kurucu Zincirleme", "en": "Constructor Chaining with this(...)" },
+      "body": {
+        "tr": "`this`'in ikinci bir kullanımı vardır: bir kurucu içinde `this(...)` yazarak **aynı sınıftaki başka bir kurucuyu** çağırabilirsin. Buna *kurucu zincirleme* (constructor chaining) denir ve tekrar eden kodu önler.\n\n```java\npublic class Rectangle {\n    private final int width;\n    private final int height;\n\n    public Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    // Kare: tek değerle çağırınca diğer kurucuya yönlendir\n    public Rectangle(int side) {\n        this(side, side); // aynı sınıftaki (int, int) kurucusunu çağırır\n    }\n}\n```\n\nKurallar:\n\n- `this(...)` çağrısı, kurucunun **ilk ifadesi** olmak zorundadır (öncesinde başka kod olamaz).\n- Bir kurucuda ya `this(...)` ya da `super(...)` kullanabilirsin; ikisi birden olmaz.\n- `this(...)` ile döngü oluşturamazsın (A → B → A gibi); derleyici bunu hata olarak yakalar.\n\n> [!note] `this(...)` (kurucu çağrısı) ile `this.field` (alan erişimi) farklı şeylerdir; sadece anahtar sözcük ortaktır.",
+        "en": "`this` has a second use: inside a constructor you can write `this(...)` to call **another constructor of the same class**. This is called *constructor chaining* and it avoids duplicated code.\n\n```java\npublic class Rectangle {\n    private final int width;\n    private final int height;\n\n    public Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    // Square: when called with one value, delegate to the other constructor\n    public Rectangle(int side) {\n        this(side, side); // calls the (int, int) constructor of the same class\n    }\n}\n```\n\nRules:\n\n- The `this(...)` call must be the **first statement** in the constructor (no other code before it).\n- In a constructor you may use either `this(...)` or `super(...)`, never both.\n- You cannot form a cycle with `this(...)` (like A → B → A); the compiler catches this as an error.\n\n> [!note] `this(...)` (a constructor call) and `this.field` (field access) are different things; only the keyword is shared."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l34-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir örnek metodunun içindeki this neyi gösterir?", "en": "Inside an instance method, what does this refer to?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıfın kendisini (Class nesnesi)", "en": "The class itself (the Class object)" } },
+        { "id": "b", "text": { "tr": "Metodun üzerinde çağrıldığı nesneyi", "en": "The object the method was called on" } },
+        { "id": "c", "text": { "tr": "Üst sınıfın (superclass) nesnesini", "en": "An object of the superclass" } },
+        { "id": "d", "text": { "tr": "En son oluşturulan nesneyi", "en": "The most recently created object" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "this, metodun veya kurucunun üzerinde çalıştığı geçerli nesneye verilen gizli referanstır. static metotlarda nesne olmadığı için this yoktur.", "en": "this is the hidden reference to the current object the method or constructor is operating on. static methods have no object, so they have no this." }
+    },
+    {
+      "id": "l34-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Box {\n        int n;\n        Box(int n) {\n            n = n; // dikkat: gölgeleme\n        }\n    }\n    public static void main(String[] args) {\n        Box b = new Box(7);\n        System.out.println(b.n);\n    }\n}\n",
+      "expected": "0",
+      "hint": { "tr": "n = n; satırı alana değil, parametrenin kendisine atama yapar.", "en": "The line n = n; assigns to the parameter itself, not to the field." },
+      "explanation": { "tr": "Kurucudaki n = n; çıplak ismi gölgeleyen parametreyi gösterir, bu yüzden parametreyi kendine atar ve alanı hiç değiştirmez. int alanı varsayılan 0 olarak kalır. Doğrusu this.n = n; olmalıydı.", "en": "In the constructor n = n; uses the bare name, which refers to the shadowing parameter, so it assigns the parameter to itself and never touches the field. The int field stays at its default 0. It should have been this.n = n;." }
+    },
+    {
+      "id": "l34-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Kurucu, alanları doğru biçimde ayarlamıyor. Hangi düzeltme doğru?", "en": "The constructor does not set the fields correctly. Which fix is right?" },
+      "code": "public class User {\n    private String name;\n    public User(String name) {\n        name = name; // alan hiç güncellenmiyor\n    }\n    public String getName() { return name; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "this.name = name;", "en": "this.name = name;" } },
+        { "id": "b", "text": { "tr": "name = this.name;", "en": "name = this.name;" } },
+        { "id": "c", "text": { "tr": "this.name = this.name;", "en": "this.name = this.name;" } },
+        { "id": "d", "text": { "tr": "String name = name;", "en": "String name = name;" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Gölgeleme nedeniyle çıplak name parametreyi gösterir. Alana (field) ulaşmak için this.name yazmalısın: this.name = name; yani 'alana = parametre' atar.", "en": "Because of shadowing, the bare name refers to the parameter. To reach the field you must write this.name: this.name = name; assigns 'field = parameter'." }
+    },
+    {
+      "id": "l34-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Tek argümanlı kurucu, iki argümanlı kurucuya yönlensin. Boşlukları doldur.", "en": "Make the one-argument constructor delegate to the two-argument one. Fill in the blanks." },
+      "code": "public class Rectangle {\n    private final int width, height;\n    public Rectangle(int width, int height) {\n        {{0}}.width = width;\n        this.height = height;\n    }\n    public Rectangle(int side) {\n        {{1}}(side, side);\n    }\n}",
+      "blanks": [
+        { "accepted": ["this"], "width": 5 },
+        { "accepted": ["this"], "width": 5 }
+      ],
+      "hint": { "tr": "Alana erişmek için this.width; aynı sınıftaki başka kurucuyu çağırmak için this(...).", "en": "Use this.width to access the field; use this(...) to call another constructor in the same class." },
+      "explanation": { "tr": "this.width gölgelenen alana atar. this(side, side) ise aynı sınıftaki (int, int) kurucusunu çağırır ve kurucunun ilk ifadesi olmalıdır.", "en": "this.width assigns to the shadowed field. this(side, side) calls the (int, int) constructor of the same class and must be the first statement of the constructor." }
+    },
+    {
+      "id": "l34-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "this(...) kurucu çağrısı hakkında hangisi DOĞRUDUR?", "en": "Which statement about the this(...) constructor call is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kurucunun ilk ifadesi olmak zorundadır", "en": "It must be the first statement of the constructor" } },
+        { "id": "b", "text": { "tr": "static metotların içinden çağrılabilir", "en": "It can be called from inside static methods" } },
+        { "id": "c", "text": { "tr": "Aynı kurucuda hem this(...) hem super(...) kullanılabilir", "en": "Both this(...) and super(...) can be used in the same constructor" } },
+        { "id": "d", "text": { "tr": "Farklı bir sınıfın kurucusunu çağırır", "en": "It calls a constructor of a different class" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "this(...) aynı sınıftaki başka bir kurucuyu çağırır ve kurucunun ilk ifadesi olmalıdır. Bir kurucuda this(...) ve super(...) birlikte olamaz; static metotlarda this yoktur.", "en": "this(...) calls another constructor of the same class and must be the first statement. A constructor cannot have both this(...) and super(...); static methods have no this." }
+    },
+    {
+      "id": "l34-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Account sınıfını tamamla: kurucu, alan ile aynı isimli balance parametresini doğru atasın; deposit metodu hesaba ekleme yapsın ve this'i geri döndürsün (akıcı zincirleme için).", "en": "Complete the Account class: the constructor must correctly assign the balance parameter that shares the field's name; the deposit method must add to the account and return this (for fluent chaining)." },
+      "entryClass": "Account",
+      "starter": "public class Account {\n    private int balance;\n\n    public Account(int balance) {\n        // TODO: alanı parametre ile ayarla (gölgelemeye dikkat)\n    }\n\n    public Account deposit(int amount) {\n        // TODO: balance'a amount ekle, sonra bu nesneyi döndür\n        return null;\n    }\n\n    public int getBalance() {\n        return balance;\n    }\n}\n",
+      "solution": "public class Account {\n    private int balance;\n\n    public Account(int balance) {\n        this.balance = balance;\n    }\n\n    public Account deposit(int amount) {\n        this.balance += amount;\n        return this;\n    }\n\n    public int getBalance() {\n        return balance;\n    }\n}\n",
+      "testClass": "AccountTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass AccountTest {\n    @Test\n    void constructorSetsBalance() {\n        assertEquals(100, new Account(100).getBalance());\n    }\n\n    @Test\n    void depositAddsAndReturnsThis() {\n        Account a = new Account(50);\n        Account same = a.deposit(25);\n        assertSame(a, same);\n        assertEquals(75, a.getBalance());\n    }\n\n    @Test\n    void depositCanBeChained() {\n        Account a = new Account(0).deposit(10).deposit(5).deposit(1);\n        assertEquals(16, a.getBalance());\n    }\n}\n",
+      "hint": { "tr": "Kurucuda this.balance = balance; kullan. deposit içinde this.balance += amount; yaz ve return this; ile nesnenin kendisini döndür.", "en": "In the constructor use this.balance = balance;. In deposit write this.balance += amount; and return the object itself with return this;." },
+      "explanation": { "tr": "Kurucudaki parametre alanı gölgelediği için this.balance = balance; gerekir. deposit, this.balance'ı arttırıp return this ile çağrıldığı nesneyi döndürür; bu sayede deposit(...).deposit(...) zincirlemesi yapılabilir.", "en": "Because the parameter shadows the field, the constructor needs this.balance = balance;. deposit increments this.balance and returns the called-on object via return this, which enables deposit(...).deposit(...) chaining." }
+    }
+  ]
+}

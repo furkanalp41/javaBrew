@@ -1,0 +1,99 @@
+{
+  "id": 104,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bit alanları (bit fields) yaklaşımının neden kırılgan olduğunu açıklayabilmek", "en": "Explain why the bit-field approach is fragile" },
+    { "tr": "Enum sabitlerinden EnumSet ile tip güvenli kümeler oluşturmak", "en": "Build typesafe sets from enum constants with EnumSet" },
+    { "tr": "of, allOf, noneOf, range ve complementOf fabrika metotlarını doğru kullanmak", "en": "Correctly use the of, allOf, noneOf, range and complementOf factory methods" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Eski Yol: int Bit Alanları", "en": "The Old Way: int Bit Fields" },
+      "body": {
+        "tr": "Bir enum'un değerlerinden birkaçının aynı anda bir küme oluşturduğu durumlar çok yaygındır: bir metin biçimi **kalın** ve **altı çizili** olabilir. Java'dan önceki C dünyasından gelen klasik kalıp, her sabite `2`'nin bir kuvvetini atayıp bunları bit-OR (`|`) ile birleştirmektir. Buna **bit alanı (bit field)** denir.\n\n```java\npublic class Text {\n    public static final int STYLE_BOLD          = 1 << 0; // 1\n    public static final int STYLE_ITALIC        = 1 << 1; // 2\n    public static final int STYLE_UNDERLINE     = 1 << 2; // 4\n    public static final int STYLE_STRIKETHROUGH = 1 << 3; // 8\n\n    // Parametre tipi sadece 'int' — derleyici hiçbir şey doğrulayamaz\n    public void applyStyles(int styles) { /* ... */ }\n}\n\n// Çağrı: bitleri OR ile birleştir\ntext.applyStyles(Text.STYLE_BOLD | Text.STYLE_UNDERLINE); // 1 | 4 = 5\n```\n\nBu yaklaşım küçük ve hızlı görünür ama ciddi kusurları vardır:\n\n- **Tip güvenliği yok.** `applyStyles` bir `int` alır; `applyStyles(7)` veya başka bir enum'un sabitini geçmek de derlenir. Derleyici seni korumaz.\n- **Okunamaz çıktı.** Bir bit alanını yazdırdığında `5` görürsün, `[BOLD, UNDERLINE]` değil. Hata ayıklamak zordur.\n- **Boyutu önceden seçmek gerekir.** `int` 32, `long` 64 bayrakla sınırlıdır. Daha fazlası gerekirse API'yi değiştirmen gerekir.\n- **Üzerinde gezinmek zahmetlidir.** Hangi bayrakların açık olduğunu bulmak için elle bit maskeleme yapman gerekir.\n\n> [!warn] Bir `int` parametresi \"bir bayrak kümesi\" anlamına geliyorsa, derleyici bunu bilmez. `applyStyles(STYLE_BOLD + STYLE_BOLD)` gibi bir yazım hatası bile sessizce yanlış sonuç üretir.",
+        "en": "It is very common for several values of an enum to form a set at once: a piece of text might be **bold** and **underlined**. The classic pattern inherited from the pre-Java C world is to assign each constant a power of `2` and combine them with bitwise-OR (`|`). This is called a **bit field**.\n\n```java\npublic class Text {\n    public static final int STYLE_BOLD          = 1 << 0; // 1\n    public static final int STYLE_ITALIC        = 1 << 1; // 2\n    public static final int STYLE_UNDERLINE     = 1 << 2; // 4\n    public static final int STYLE_STRIKETHROUGH = 1 << 3; // 8\n\n    // Parameter type is just 'int' — the compiler can verify nothing\n    public void applyStyles(int styles) { /* ... */ }\n}\n\n// Call site: OR the bits together\ntext.applyStyles(Text.STYLE_BOLD | Text.STYLE_UNDERLINE); // 1 | 4 = 5\n```\n\nThis looks small and fast, but it has serious flaws:\n\n- **No type safety.** `applyStyles` takes an `int`, so `applyStyles(7)` or a constant from a completely different enum also compiles. The compiler won't protect you.\n- **Unreadable output.** Printing a bit field shows `5`, not `[BOLD, UNDERLINE]`. It is painful to debug.\n- **You must pick a width up front.** An `int` is limited to 32 flags, a `long` to 64. If you need more, you have to change the API.\n- **Iterating is awkward.** Finding which flags are set requires manual bit masking.\n\n> [!warn] If an `int` parameter is meant to mean \"a set of flags\", the compiler has no idea. Even a typo like `applyStyles(STYLE_BOLD + STYLE_BOLD)` silently produces the wrong result."
+      }
+    },
+    {
+      "heading": { "tr": "Yeni Yol: EnumSet", "en": "The New Way: EnumSet" },
+      "body": {
+        "tr": "`java.util.EnumSet`, tek bir enum tipinin sabitleriyle çalışmak için özel olarak tasarlanmış, `Set` arayüzünü uygulayan bir koleksiyondur. Dışarıdan sıradan bir `Set<E>` gibi davranır ama içeride neredeyse her zaman tek bir `long` (veya çok sabit varsa bir `long` dizisi) **bit vektörü** olarak saklanır. Yani bit alanının performansını, `Set`'in tip güvenliğini ve okunabilirliğini birlikte verir.\n\n`EnumSet`'in genel bir yapıcısı yoktur; örnekleri **statik fabrika metotlarıyla** oluşturursun:\n\n```java\nimport java.util.EnumSet;\nimport java.util.Set;\n\npublic enum Style { BOLD, ITALIC, UNDERLINE, STRIKETHROUGH }\n\n// Belirli sabitler\nSet<Style> s1 = EnumSet.of(Style.BOLD, Style.UNDERLINE);\n// Tüm sabitler\nSet<Style> all = EnumSet.allOf(Style.class);\n// Boş bir küme (sonradan eklemek için)\nSet<Style> empty = EnumSet.noneOf(Style.class);\n// Tamamlayan: verilenler DIŞINDAKİ her şey\nSet<Style> rest = EnumSet.complementOf(EnumSet.of(Style.BOLD));\n// Bildirim sırasına göre aralık (uç noktalar dahil)\nSet<Style> range = EnumSet.range(Style.BOLD, Style.UNDERLINE);\n```\n\nEn iyi pratik: parametre tipi olarak somut `EnumSet` yerine arayüz olan `Set<Style>`'ı kullan; bu API'ni esnek bırakır.\n\n```java\n// İyi: somut sınıf değil, arayüz iste\npublic void applyStyles(Set<Style> styles) { /* ... */ }\n\ntext.applyStyles(EnumSet.of(Style.BOLD, Style.UNDERLINE));\n```\n\n> [!ej 36] Effective Java Madde 36: bit alanları yerine EnumSet kullanın. EnumSet, bit alanlarının kısalığını ve performansını, enum tiplerinin tip güvenliği ve okunabilirliğiyle birleştirir.\n\n> [!tip] EnumSet bir bit vektörü üzerine kurulu olduğundan, küçük enum'lar için `contains`, `add`, `remove` ve küme işlemleri (birleşim, kesişim) son derece hızlıdır — pratikte `HashSet`'ten çok daha verimlidir.",
+        "en": "`java.util.EnumSet` is a collection that implements the `Set` interface and is purpose-built for working with the constants of a single enum type. From the outside it behaves like an ordinary `Set<E>`, but internally it is almost always stored as a single `long` (or an array of `long`s if there are many constants) used as a **bit vector**. So it gives you the performance of a bit field together with the type safety and readability of a `Set`.\n\n`EnumSet` has no public constructor; you create instances through **static factory methods**:\n\n```java\nimport java.util.EnumSet;\nimport java.util.Set;\n\npublic enum Style { BOLD, ITALIC, UNDERLINE, STRIKETHROUGH }\n\n// Specific constants\nSet<Style> s1 = EnumSet.of(Style.BOLD, Style.UNDERLINE);\n// All constants\nSet<Style> all = EnumSet.allOf(Style.class);\n// An empty set (to add to later)\nSet<Style> empty = EnumSet.noneOf(Style.class);\n// Complement: everything EXCEPT the given ones\nSet<Style> rest = EnumSet.complementOf(EnumSet.of(Style.BOLD));\n// A range in declaration order (endpoints inclusive)\nSet<Style> range = EnumSet.range(Style.BOLD, Style.UNDERLINE);\n```\n\nBest practice: use the interface `Set<Style>` as the parameter type rather than the concrete `EnumSet`; this keeps your API flexible.\n\n```java\n// Good: accept the interface, not the concrete class\npublic void applyStyles(Set<Style> styles) { /* ... */ }\n\ntext.applyStyles(EnumSet.of(Style.BOLD, Style.UNDERLINE));\n```\n\n> [!ej 36] Effective Java Item 36: use EnumSet instead of bit fields. EnumSet combines the conciseness and performance of bit fields with the type safety and readability of enum types.\n\n> [!tip] Because EnumSet is built on a bit vector, `contains`, `add`, `remove` and set operations (union, intersection) are extremely fast for small enums — in practice far more efficient than `HashSet`."
+      }
+    },
+    {
+      "heading": { "tr": "İterasyon Sırası ve Küme İşlemleri", "en": "Iteration Order and Set Operations" },
+      "body": {
+        "tr": "`EnumSet` elemanlarını her zaman **doğal sıraya** göre, yani enum sabitlerinin **bildirildiği sırada** (ordinal sırası) gezer. Bu nedenle çıktısı tahmin edilebilir ve testlerde güvenle kullanılabilir — `HashSet`'in karışık sırasının aksine.\n\n```java\nenum Day { MON, TUE, WED, THU, FRI, SAT, SUN }\n\nSet<Day> set = EnumSet.of(Day.FRI, Day.MON, Day.WED);\nSystem.out.println(set); // [MON, WED, FRI]  ← bildirim sırası\n```\n\nKüme işlemleri standart `Set` metotlarıyla yapılır. `EnumSet` bunları bit işlemleriyle uyguladığı için çok hızlıdır:\n\n```java\nSet<Day> weekdays = EnumSet.range(Day.MON, Day.FRI);\nSet<Day> weekend  = EnumSet.of(Day.SAT, Day.SUN);\n\nSet<Day> all = EnumSet.copyOf(weekdays);\nall.addAll(weekend);     // birleşim (union)\n\nSet<Day> common = EnumSet.copyOf(weekdays);\ncommon.retainAll(EnumSet.of(Day.FRI, Day.SAT)); // kesişim → [FRI]\n```\n\n> [!note] `EnumSet` `null` eleman kabul etmez; `add(null)` `NullPointerException` fırlatır. Ayrıca değiştirilebilir (mutable) bir koleksiyondur — değişmez bir kopya istersen onu `Set.copyOf(...)` veya `Collections.unmodifiableSet(...)` ile sarmalayabilirsin.\n\n> [!tip] Bir `EnumSet`'i kopyalamak için `EnumSet.copyOf(otherEnumSet)` kullan; verilen koleksiyon zaten bir EnumSet ise bu işlem neredeyse anlık çalışır.",
+        "en": "`EnumSet` always iterates its elements in their **natural order**, i.e. the order in which the enum constants are **declared** (ordinal order). This makes its output predictable and safe to rely on in tests — unlike the scrambled order of a `HashSet`.\n\n```java\nenum Day { MON, TUE, WED, THU, FRI, SAT, SUN }\n\nSet<Day> set = EnumSet.of(Day.FRI, Day.MON, Day.WED);\nSystem.out.println(set); // [MON, WED, FRI]  ← declaration order\n```\n\nSet operations are done with the standard `Set` methods. Because `EnumSet` implements them with bitwise operations, they are very fast:\n\n```java\nSet<Day> weekdays = EnumSet.range(Day.MON, Day.FRI);\nSet<Day> weekend  = EnumSet.of(Day.SAT, Day.SUN);\n\nSet<Day> all = EnumSet.copyOf(weekdays);\nall.addAll(weekend);     // union\n\nSet<Day> common = EnumSet.copyOf(weekdays);\ncommon.retainAll(EnumSet.of(Day.FRI, Day.SAT)); // intersection → [FRI]\n```\n\n> [!note] `EnumSet` does not accept `null` elements; `add(null)` throws `NullPointerException`. It is also a mutable collection — if you want an immutable copy, wrap it with `Set.copyOf(...)` or `Collections.unmodifiableSet(...)`.\n\n> [!tip] To copy an `EnumSet`, use `EnumSet.copyOf(otherEnumSet)`; when the given collection is already an EnumSet this runs almost instantly."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l104-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 36, enum bayraklarının bir kümesini temsil etmek için neyi önerir?", "en": "Effective Java Item 36 recommends what for representing a set of enum flags?" },
+      "options": [
+        { "id": "a", "text": { "tr": "int sabitleri ve bit-OR (bit alanları)", "en": "int constants and bitwise-OR (bit fields)" } },
+        { "id": "b", "text": { "tr": "EnumSet", "en": "EnumSet" } },
+        { "id": "c", "text": { "tr": "Enum sabitlerinden oluşan bir HashSet", "en": "A HashSet of enum constants" } },
+        { "id": "d", "text": { "tr": "Her bayrak için ayrı bir boolean alanı", "en": "A separate boolean field per flag" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "EnumSet, bit alanlarının kısalık ve performansını, enum'ların tip güvenliği ve okunabilirliğiyle birleştirir. İçeride bir bit vektörü kullandığı için HashSet'ten daha verimlidir.", "en": "EnumSet combines the conciseness and performance of bit fields with the type safety and readability of enums. Because it uses a bit vector internally, it is more efficient than a HashSet." }
+    },
+    {
+      "id": "l104-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? EnumSet'in iterasyon sırasına dikkat et.", "en": "What does this program print? Mind EnumSet's iteration order." },
+      "code": "import java.util.EnumSet;\nimport java.util.Set;\n\npublic class Main {\n    enum Day { MON, TUE, WED, THU, FRI, SAT, SUN }\n    public static void main(String[] args) {\n        Set<Day> s = EnumSet.of(Day.FRI, Day.MON, Day.WED);\n        System.out.println(s);\n        System.out.println(EnumSet.complementOf(EnumSet.range(Day.MON, Day.FRI)));\n    }\n}\n",
+      "expected": "[MON, WED, FRI]\n[SAT, SUN]",
+      "hint": { "tr": "EnumSet her zaman bildirim (ordinal) sırasında gezer; complementOf verilenler dışındaki sabitleri verir.", "en": "EnumSet always iterates in declaration (ordinal) order; complementOf yields the constants outside the given ones." },
+      "explanation": { "tr": "Argümanları hangi sırada verirsen ver, EnumSet bildirim sırasını korur: [MON, WED, FRI]. range(MON, FRI) hafta içini kapsar; tamamlayanı hafta sonudur: [SAT, SUN].", "en": "No matter the order of arguments, EnumSet keeps declaration order: [MON, WED, FRI]. range(MON, FRI) covers the weekdays; its complement is the weekend: [SAT, SUN]." }
+    },
+    {
+      "id": "l104-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: boş bir EnumSet oluştur, ardından BOLD ekle.", "en": "Fill in the blanks: create an empty EnumSet, then add BOLD." },
+      "code": "enum Style { BOLD, ITALIC, UNDERLINE }\nSet<Style> styles = EnumSet.{{0}}(Style.{{1}});\nstyles.add(Style.BOLD);",
+      "blanks": [
+        { "accepted": ["noneOf"], "width": 8 },
+        { "accepted": ["class"], "width": 7 }
+      ],
+      "hint": { "tr": "Boş bir küme için noneOf fabrika metodunu kullanırsın; argümanı enum'un Class nesnesidir.", "en": "For an empty set you use the noneOf factory method; its argument is the enum's Class object." },
+      "explanation": { "tr": "EnumSet.noneOf(Style.class) verilen enum tipi için boş bir küme döndürür. Eleman tipini bilmesi gerektiği için Class nesnesini alır.", "en": "EnumSet.noneOf(Style.class) returns an empty set for the given enum type. It takes the Class object because it must know the element type." }
+    },
+    {
+      "id": "l104-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod derlenmiyor. EnumSet'in genel bir yapıcısı olmadığını hatırla. Doğru düzeltmeyi seç.", "en": "This code does not compile. Recall that EnumSet has no public constructor. Pick the correct fix." },
+      "code": "enum Color { RED, GREEN, BLUE }\nSet<Color> set = new EnumSet<>();\nset.add(Color.RED);",
+      "options": [
+        { "id": "a", "text": { "tr": "Set<Color> set = new EnumSet<Color>();", "en": "Set<Color> set = new EnumSet<Color>();" } },
+        { "id": "b", "text": { "tr": "Set<Color> set = EnumSet.noneOf(Color.class);", "en": "Set<Color> set = EnumSet.noneOf(Color.class);" } },
+        { "id": "c", "text": { "tr": "Set<Color> set = EnumSet.of();", "en": "Set<Color> set = EnumSet.of();" } },
+        { "id": "d", "text": { "tr": "Set<Color> set = new HashSet<>(Color.class);", "en": "Set<Color> set = new HashSet<>(Color.class);" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "EnumSet'in genel yapıcısı yoktur; örnekler statik fabrika metotlarıyla oluşturulur. Boş ama değiştirilebilir bir küme için EnumSet.noneOf(Color.class) kullanılır. EnumSet.of() argümansız çağrılamaz.", "en": "EnumSet has no public constructor; instances are created via static factory methods. For an empty but mutable set, use EnumSet.noneOf(Color.class). EnumSet.of() cannot be called with no arguments." }
+    },
+    {
+      "id": "l104-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "permissionsFor metodunu tamamla: isAdmin true ise tüm Permission sabitlerini içeren bir Set döndür; aksi halde sadece READ içeren bir Set döndür. EnumSet kullan.", "en": "Complete permissionsFor: if isAdmin is true, return a Set containing all Permission constants; otherwise return a Set containing only READ. Use EnumSet." },
+      "entryClass": "Solution",
+      "starter": "import java.util.EnumSet;\nimport java.util.Set;\n\npublic class Solution {\n    public enum Permission { READ, WRITE, DELETE }\n\n    public static Set<Permission> permissionsFor(boolean isAdmin) {\n        // TODO: admin ise tüm izinler, değilse sadece READ\n        return null;\n    }\n}\n",
+      "solution": "import java.util.EnumSet;\nimport java.util.Set;\n\npublic class Solution {\n    public enum Permission { READ, WRITE, DELETE }\n\n    public static Set<Permission> permissionsFor(boolean isAdmin) {\n        if (isAdmin) {\n            return EnumSet.allOf(Permission.class);\n        }\n        return EnumSet.of(Permission.READ);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.EnumSet;\nimport java.util.Set;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void adminGetsAll() {\n        assertEquals(EnumSet.allOf(Solution.Permission.class), Solution.permissionsFor(true));\n    }\n\n    @Test\n    void nonAdminGetsReadOnly() {\n        assertEquals(EnumSet.of(Solution.Permission.READ), Solution.permissionsFor(false));\n    }\n\n    @Test\n    void usesEnumSet() {\n        Set<Solution.Permission> p = Solution.permissionsFor(false);\n        assertTrue(p instanceof EnumSet);\n    }\n}\n",
+      "hint": { "tr": "Tüm sabitler için EnumSet.allOf(Permission.class), tek sabit için EnumSet.of(Permission.READ) kullan.", "en": "Use EnumSet.allOf(Permission.class) for all constants, and EnumSet.of(Permission.READ) for a single constant." },
+      "explanation": { "tr": "EnumSet.allOf bir enum'un tüm sabitlerini içeren bir küme verir; EnumSet.of belirli sabitleri içeren bir küme oluşturur. Her ikisi de tip güvenli ve okunabilir, ham int bayraklarından çok daha iyidir.", "en": "EnumSet.allOf gives a set containing all constants of an enum; EnumSet.of builds a set of specific constants. Both are typesafe and readable, far better than raw int flags." }
+    }
+  ]
+}

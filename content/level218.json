@@ -1,0 +1,123 @@
+{
+  "id": 218,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Sabit havuzunun (constant pool) sınıf dosyasındaki rolünü ve yapısını açıklamak", "en": "Explain the role and structure of the constant pool within a class file" },
+    { "tr": "Sembolik referanslar ile doğrudan referanslar arasındaki farkı ve çözümlemeyi (resolution) kavramak", "en": "Grasp the difference between symbolic and direct references, and how resolution works" },
+    { "tr": "String havuzu, ldc ve intern() davranışını sabit havuzu üzerinden açıklamak", "en": "Explain the String pool, ldc, and intern() behavior in terms of the constant pool" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sabit Havuzu Nedir?", "en": "What Is the Constant Pool?" },
+      "body": {
+        "tr": "Her `.class` dosyasının içinde, başlıktan (sihirli sayı + sürüm) hemen sonra gelen **constant_pool** adında bir tablo bulunur. Bu tablo, sınıfın ihtiyaç duyduğu **tüm sembolik bilgileri** tek bir merkezi yerde toplar: string ve sayısal değişmezler, tip adları, alan ve metot adları, imzalar (descriptor) ve diğer sınıflara/metotlara yapılan referanslar.\n\nBytecode komutları sabitlere değerlerini gömerek değil, sabit havuzundaki bir **indekse** atıfta bulunarak çalışır. Örneğin `\"Java\"` string'ini yüklemek için bytecode `ldc #7` der; burada `#7`, havuzdaki 7. girdidir. Bu sayede aynı değişmez onlarca kez kullanılsa bile dosyada **bir kez** saklanır.\n\nÖnemli kurallar:\n\n- Havuz **1'den** indekslenir; **0 indeksi geçersizdir** ve \"referans yok\" anlamına ayrılmıştır.\n- Her girdi bir **tag (etiket) baytı** ile başlar ve tag, girdinin türünü belirler (`CONSTANT_Utf8`, `CONSTANT_Class`, `CONSTANT_Methodref` ...).\n- `CONSTANT_Long` ve `CONSTANT_Double` girdileri **iki** havuz slotu kaplar — yani bir `long` sabiti `#5` ise, bir sonraki kullanılabilir indeks `#7`'dir.\n\n> [!note] Sabit havuzunu kendi gözlerinle görmek için: `javac Foo.java && javap -v Foo`. Çıktının `Constant pool:` bölümü tüm girdileri numaralarıyla listeler.",
+        "en": "Inside every `.class` file, right after the header (magic number + version), sits a table called the **constant_pool**. This table gathers **all of the symbolic information** the class needs into one central place: string and numeric literals, type names, field and method names, signatures (descriptors), and references to other classes/methods.\n\nBytecode instructions do not embed constants by value; instead they refer to an **index** into the constant pool. For example, to load the string `\"Java\"` the bytecode says `ldc #7`, where `#7` is the 7th entry in the pool. As a result, even if the same literal appears dozens of times, it is stored **once** in the file.\n\nKey rules:\n\n- The pool is indexed **from 1**; **index 0 is invalid** and reserved to mean \"no reference\".\n- Each entry starts with a **tag byte** that determines the entry's kind (`CONSTANT_Utf8`, `CONSTANT_Class`, `CONSTANT_Methodref` ...).\n- `CONSTANT_Long` and `CONSTANT_Double` entries take up **two** pool slots — so if a `long` constant is `#5`, the next usable index is `#7`.\n\n> [!note] To see the constant pool with your own eyes: `javac Foo.java && javap -v Foo`. The `Constant pool:` section of the output lists every entry with its number."
+      }
+    },
+    {
+      "heading": { "tr": "Girdi Türleri & Sembolik Referanslar", "en": "Entry Kinds & Symbolic References" },
+      "body": {
+        "tr": "Havuz girdileri iki büyük gruba ayrılır: **ham değerler** ve **sembolik referanslar**.\n\n| Tag | Anlamı | İçeriği |\n|---|---|---|\n| `Utf8` | Ham karakter dizisi | Tüm adların/string'lerin yapı taşı |\n| `Integer` / `Float` | 4 baytlık sayısal sabit | `int` / `float` değeri |\n| `Long` / `Double` | 8 baytlık sayısal sabit | iki slot kaplar |\n| `Class` | Bir tipe sembolik referans | bir `Utf8`'e indeks (ikili ad) |\n| `String` | String sabiti | bir `Utf8`'e indeks |\n| `NameAndType` | ad + descriptor çifti | iki `Utf8`'e indeks |\n| `Fieldref` / `Methodref` | Alan/metot referansı | `Class` + `NameAndType`'a indeks |\n\nDikkat edilecek nokta: girdiler **birbirine zincirlenir**. Örneğin `System.out.println` çağrısı için havuzda bir `Methodref` girdisi vardır; bu `Methodref` bir `Class` girdisine (`java/io/PrintStream`) ve bir `NameAndType` girdisine (`println` + `(Ljava/lang/String;)V`) işaret eder; bu ikisi de en sonunda `Utf8` girdilerine iner.\n\nİşte tam da bu nedenle bunlara **sembolik referans** denir: dosyada `PrintStream.println`'in **bellek adresi** değil, **adı ve imzası** saklanır. JVM henüz hangi gerçek metodun çağrılacağını bilmez — sadece onu tarif eden metni saklar.\n\n```java\npublic class Greeter {\n    void hi() {\n        System.out.println(\"hello\");\n    }\n}\n```\n\nYukarıdaki minik sınıf bile derlendiğinde havuzda `Greeter`, `java/lang/Object`, `java/io/PrintStream`, `System.out` (Fieldref), `println` (Methodref), `\"hello\"` (String) gibi onlarca girdi üretir.\n\n> [!tip] Java 7+ ile gelen `invokedynamic` için `CONSTANT_InvokeDynamic`, `CONSTANT_MethodHandle` ve `CONSTANT_MethodType` girdileri de eklenir; lambda'lar ve string birleştirme bunları yoğun kullanır.",
+        "en": "Pool entries fall into two broad groups: **raw values** and **symbolic references**.\n\n| Tag | Meaning | Contents |\n|---|---|---|\n| `Utf8` | Raw character sequence | The building block of all names/strings |\n| `Integer` / `Float` | 4-byte numeric constant | an `int` / `float` value |\n| `Long` / `Double` | 8-byte numeric constant | takes two slots |\n| `Class` | Symbolic reference to a type | index to a `Utf8` (binary name) |\n| `String` | String constant | index to a `Utf8` |\n| `NameAndType` | name + descriptor pair | two indices to `Utf8` |\n| `Fieldref` / `Methodref` | Field/method reference | indices to a `Class` + `NameAndType` |\n\nThe thing to notice: entries are **chained to one another**. For a `System.out.println` call, the pool holds a `Methodref` entry; that `Methodref` points to a `Class` entry (`java/io/PrintStream`) and a `NameAndType` entry (`println` + `(Ljava/lang/String;)V`), both of which ultimately bottom out in `Utf8` entries.\n\nThis is exactly why these are called **symbolic references**: the file stores the **name and signature** of `PrintStream.println`, not its **memory address**. The JVM does not yet know which concrete method will be invoked — it only stores the text that describes it.\n\n```java\npublic class Greeter {\n    void hi() {\n        System.out.println(\"hello\");\n    }\n}\n```\n\nEven the tiny class above, once compiled, produces dozens of pool entries such as `Greeter`, `java/lang/Object`, `java/io/PrintStream`, `System.out` (Fieldref), `println` (Methodref), and `\"hello\"` (String).\n\n> [!tip] For `invokedynamic` (Java 7+), the entries `CONSTANT_InvokeDynamic`, `CONSTANT_MethodHandle`, and `CONSTANT_MethodType` are also added; lambdas and string concatenation lean heavily on these."
+      }
+    },
+    {
+      "heading": { "tr": "Çözümleme & Çalışma-Anı Sabit Havuzu", "en": "Resolution & the Run-Time Constant Pool" },
+      "body": {
+        "tr": "Sınıf yüklendiğinde, dosyadaki statik `constant_pool`'dan JVM bellekte bir **çalışma-anı sabit havuzu (run-time constant pool)** oluşturur. Başlangıçta tüm referanslar hâlâ semboliktir.\n\nBir bytecode komutu bir sembolik referansı ilk kez kullandığında, JVM **çözümleme (resolution)** yapar: sembolik referansı (ad + imza) arar, gerçek sınıfı/alanı/metodu bulur ve onu somut bir **doğrudan referansa** (örneğin bir bellek konumu veya metot tablosu indeksi) dönüştürür. Çözümleme sonucu **önbelleğe alınır**, böylece aynı referans tekrar tekrar çözümlenmez (tembel/lazy çözümleme).\n\n**String'ler ise özeldir.** Bir `CONSTANT_String` girdisi çözümlendiğinde, JVM string'i **string havuzuna (string pool)** ekler. Aynı içerikteki tüm derleme-anı string değişmezleri **aynı** havuz nesnesine işaret eder. İşte `==` davranışının sebebi budur:\n\n```java\nString a = \"Java\";          // havuzdaki nesne\nString b = \"Java\";          // aynı havuz nesnesi\nString c = new String(\"Java\"); // YENİ heap nesnesi\n\na == b          // true  — ikisi de havuzdaki tek nesne\na == c          // false — c ayrı bir nesne\na == c.intern() // true  — intern() havuzdaki kanonik nesneyi döndürür\n```\n\nDerleyici, sabit ifadeleri (`\"Ja\" + \"va\"`) **derleme anında katlar (constant folding)** ve sonucu havuza tek bir `\"Java\"` olarak koyar. Ancak değişkenlerle yapılan birleştirme (`part + \"va\"`) **çalışma anında** yeni bir nesne üretir — bu yüzden havuzdaki değişmezle `==` karşılaştırması `false` döner.\n\n> [!warn] String'leri içerik olarak karşılaştırırken her zaman `equals()` kullan. `==` referans kimliğini test eder ve havuz davranışı sezgilere aykırı sonuçlar verebilir.\n\n> [!tip] `intern()` bir String'i alıp havuzdaki kanonik kopyasını döndürür; havuzda yoksa ekler. Çok sayıda tekrar eden string'i belleğe sığdırmak için kullanışlıdır, ama abartılırsa havuzu şişirir.",
+        "en": "When a class is loaded, the JVM builds a **run-time constant pool** in memory from the static `constant_pool` in the file. Initially all references are still symbolic.\n\nThe first time a bytecode instruction uses a symbolic reference, the JVM performs **resolution**: it looks up the symbolic reference (name + signature), finds the actual class/field/method, and turns it into a concrete **direct reference** (e.g. a memory location or a method-table index). The result of resolution is **cached**, so the same reference is not resolved over and over (lazy resolution).\n\n**Strings are special.** When a `CONSTANT_String` entry is resolved, the JVM adds the string to the **string pool**. All compile-time string literals with the same contents point to the **same** pooled object. This is the reason behind `==` behavior:\n\n```java\nString a = \"Java\";          // the pooled object\nString b = \"Java\";          // the same pooled object\nString c = new String(\"Java\"); // a NEW heap object\n\na == b          // true  — both are the single pooled object\na == c          // false — c is a separate object\na == c.intern() // true  — intern() returns the canonical pooled object\n```\n\nThe compiler **folds constant expressions** (`\"Ja\" + \"va\"`) **at compile time** (constant folding) and places the result in the pool as a single `\"Java\"`. But concatenation involving variables (`part + \"va\"`) produces a new object **at run time** — which is why `==` against the pooled literal returns `false`.\n\n> [!warn] Always use `equals()` when comparing strings by content. `==` tests reference identity, and the pooling behavior can give counter-intuitive results.\n\n> [!tip] `intern()` takes a String and returns its canonical copy from the pool, adding it if absent. It is handy for fitting many repeated strings into memory, but overusing it bloats the pool."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l218-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sabit havuzundaki bir Methodref girdisi temel olarak neyi saklar?", "en": "What does a Methodref entry in the constant pool fundamentally store?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çağrılacak metodun derlenmiş bellek adresini", "en": "The compiled memory address of the method to call" } },
+        { "id": "b", "text": { "tr": "Metodun sınıfına, adına ve descriptor'ına sembolik referansı", "en": "A symbolic reference: the method's class, name and descriptor" } },
+        { "id": "c", "text": { "tr": "Metot gövdesinin tüm bytecode'unu", "en": "The entire bytecode of the method body" } },
+        { "id": "d", "text": { "tr": "Metodun çalışma-anı dönüş değerini", "en": "The method's run-time return value" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Methodref sembolik bir referanstır: bir Class girdisine ve bir NameAndType girdisine işaret eder. Gerçek adres ancak çözümleme (resolution) sırasında çalışma anında bulunur.", "en": "A Methodref is a symbolic reference: it points to a Class entry and a NameAndType entry. The actual address is only found at run time during resolution." }
+    },
+    {
+      "id": "l218-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sabit havuzu indeksleri hakkında hangisi DOĞRUDUR?", "en": "Which statement about constant pool indices is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Havuz 0'dan indekslenir ve her girdi tam olarak bir slot kaplar", "en": "The pool is indexed from 0 and every entry takes exactly one slot" } },
+        { "id": "b", "text": { "tr": "Havuz 1'den indekslenir; Long ve Double girdileri iki slot kaplar", "en": "The pool is indexed from 1; Long and Double entries take two slots" } },
+        { "id": "c", "text": { "tr": "Havuz 1'den indekslenir ve tüm girdiler eşit boyuttadır", "en": "The pool is indexed from 1 and all entries are the same size" } },
+        { "id": "d", "text": { "tr": "Havuz 0'dan indekslenir; 0 indeksi ilk Utf8 girdisini tutar", "en": "The pool is indexed from 0; index 0 holds the first Utf8 entry" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Havuz 1'den başlar; 0 indeksi 'referans yok' için ayrılmıştır. Ünlü bir tarihsel tuhaflık olarak CONSTANT_Long ve CONSTANT_Double iki ardışık slot kaplar.", "en": "The pool starts at 1; index 0 is reserved to mean 'no reference'. As a famous historical quirk, CONSTANT_Long and CONSTANT_Double occupy two consecutive slots." }
+    },
+    {
+      "id": "l218-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? String havuzunu ve intern() davranışını düşün.", "en": "What does this program print? Think about the String pool and intern() behavior." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String a = \"Java\";\n        String b = \"Java\";\n        String c = new String(\"Java\");\n        System.out.println(a == b);\n        System.out.println(a == c);\n        System.out.println(a == c.intern());\n    }\n}",
+      "expected": "true\nfalse\ntrue",
+      "hint": { "tr": "Değişmez string'ler aynı havuz nesnesini paylaşır; new String(...) ise her zaman yeni bir heap nesnesi üretir.", "en": "String literals share the same pooled object; new String(...) always produces a fresh heap object." },
+      "explanation": { "tr": "a ve b aynı havuz nesnesidir (true). c, new ile yapıldığı için ayrı bir nesnedir (false). c.intern() havuzdaki kanonik 'Java' nesnesini döndürür ve bu da a ile aynıdır (true).", "en": "a and b are the same pooled object (true). c is a separate object because it was made with new (false). c.intern() returns the canonical pooled 'Java', which is the same as a (true)." }
+    },
+    {
+      "id": "l218-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Derleme-anı katlama (constant folding) ile çalışma-anı birleştirme arasındaki farkı düşünerek çıktıyı tahmin et.", "en": "Predict the output, reasoning about compile-time constant folding versus run-time concatenation." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String a = \"Ja\" + \"va\";\n        String part = \"Ja\";\n        String b = part + \"va\";\n        System.out.println(a == \"Java\");\n        System.out.println(b == \"Java\");\n        System.out.println(a.equals(b));\n    }\n}",
+      "expected": "true\nfalse\ntrue",
+      "hint": { "tr": "Sabit ifadeler derleme anında tek bir havuz değişmezine katlanır; bir değişken içeren ifade çalışma anında yeni bir nesne kurar.", "en": "Constant expressions fold into a single pooled literal at compile time; an expression that includes a variable builds a new object at run time." },
+      "explanation": { "tr": "\"Ja\" + \"va\" derleme anında \"Java\"'ya katlanır, bu yüzden a havuzdaki nesnedir (true). part + \"va\" çalışma anında yeni bir nesne üretir, bu yüzden == false döner. İçerikleri eşit olduğundan equals true döner.", "en": "\"Ja\" + \"va\" is folded to \"Java\" at compile time, so a is the pooled object (true). part + \"va\" builds a new object at run time, so == is false. Their contents are equal, so equals is true." }
+    },
+    {
+      "id": "l218-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir sembolik metot referansının doğrudan referansa dönüşme adımlarını sıraya koy.", "en": "Order the steps by which a symbolic method reference becomes a direct reference." },
+      "lines": [
+        { "id": "s1", "text": "javac kaynak kodu derler ve havuza bir Methodref (sembolik referans) yazar" },
+        { "id": "s2", "text": "JVM sınıfı yükler ve çalışma-anı sabit havuzunu kurar" },
+        { "id": "s3", "text": "Bir bytecode komutu (örn. invokevirtual #15) referansı ilk kez kullanır" },
+        { "id": "s4", "text": "JVM çözümleme yapar: gerçek metodu bulur ve doğrudan referansa çevirir" },
+        { "id": "s5", "text": "Çözümlenmiş doğrudan referans önbelleğe alınır ve sonraki çağrılarda yeniden kullanılır" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Derleyici sembolik referansı üretir, JVM havuzu kurar, ilk kullanımda tembel çözümleme gerçek metodu bulur, sonuç önbelleğe alınır.", "en": "The compiler emits the symbolic reference, the JVM builds the pool, lazy resolution on first use finds the real method, and the result is cached." }
+    },
+    {
+      "id": "l218-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sabit havuzunu insan-okunur biçimde dökmek için komutları tamamla.", "en": "Complete the commands that dump the constant pool in human-readable form." },
+      "code": "{{0}} Greeter.java\n{{1}} -v Greeter",
+      "blanks": [
+        { "accepted": ["javac"], "width": 7 },
+        { "accepted": ["javap"], "width": 7 }
+      ],
+      "hint": { "tr": "Biri kaynağı .class'a derler, diğeri (-v ile ayrıntılı) bytecode ve sabit havuzunu çözer/gösterir.", "en": "One compiles the source into a .class; the other (verbose with -v) disassembles and shows the bytecode and constant pool." },
+      "explanation": { "tr": "javac kaynağı derler; javap -v sınıfı çözümleyip 'Constant pool:' bölümünü tüm girdileriyle gösterir.", "en": "javac compiles the source; javap -v disassembles the class and shows the 'Constant pool:' section with every entry." }
+    },
+    {
+      "id": "l218-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sameInPool(a, b) metodunu, a ve b interning sonrası AYNI havuz nesnesine işaret ediyorsa true döndürecek şekilde tamamla. İpucu: intern() ve == kullan.", "en": "Complete sameInPool(a, b) so it returns true when a and b denote the SAME pooled object after interning. Hint: use intern() and ==." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    /**\n     * Returns true if a and b point to the same pooled String\n     * instance after interning.\n     */\n    public static boolean sameInPool(String a, String b) {\n        // TODO: intern both and compare references with ==\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static boolean sameInPool(String a, String b) {\n        return a.intern() == b.intern();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void equalContentsSharePool() {\n        assertTrue(Solution.sameInPool(new String(\"hi\"), new String(\"hi\")));\n    }\n\n    @Test\n    void differentContents() {\n        assertFalse(Solution.sameInPool(\"hi\", \"bye\"));\n    }\n\n    @Test\n    void literalAndConstructedMatch() {\n        String built = new StringBuilder(\"Ja\").append(\"va\").toString();\n        assertTrue(Solution.sameInPool(\"Java\", built));\n    }\n}\n",
+      "hint": { "tr": "intern() bir string'in havuzdaki kanonik kopyasını döndürür; eşit içerikli iki string için aynı referans gelir, bu yüzden == true olur.", "en": "intern() returns a string's canonical pooled copy; for two equal-content strings the same reference comes back, so == is true." },
+      "explanation": { "tr": "a.intern() == b.intern() ifadesi her iki string'i de havuza indirger. İçerikleri eşitse intern() aynı kanonik nesneyi döndürür, dolayısıyla == referans karşılaştırması true verir.", "en": "a.intern() == b.intern() reduces both strings to the pool. If their contents are equal, intern() returns the same canonical object, so the == reference comparison is true." }
+    }
+  ]
+}

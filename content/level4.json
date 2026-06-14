@@ -1,0 +1,113 @@
+{
+  "id": 4,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir .class dosyasının içinde bytecode bulunduğunu ve bunun JVM için bir talimat akışı olduğunu kavramak", "en": "Understand that a .class file holds bytecode, an instruction stream for the JVM" },
+    { "tr": "javap aracıyla bir sınıfı sökmeyi (disassemble) ve çıktısını okumayı öğrenmek", "en": "Learn to disassemble a class with javap and read its output" },
+    { "tr": "JVM'in yığın (stack) tabanlı bir makine olduğunu ve sabit havuzu (constant pool) kavramını tanımak", "en": "Recognize that the JVM is a stack-based machine and grasp the constant pool" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": ".class Dosyasının İçinde Ne Var?", "en": "What Is Inside a .class File?" },
+      "body": {
+        "tr": "Önceki seviyede `javac Hello.java` çalıştırınca `Hello.class` üretildiğini gördük. Peki bu dosyanın içinde ne var? Cevap: **bytecode**.\n\nBytecode, JVM'in anladığı kompakt, ikilik (binary) bir talimat dizisidir. İnsan için okunabilir değildir; bir metin editörüyle açarsan anlamsız karakterler görürsün. Ama bu talimatlar belirli bir formata sahiptir ve her `.class` dosyası şunları içerir:\n\n- Bir **magic number**: ilk 4 bayt her zaman `0xCAFEBABE`'dir (Java'nın imzası).\n- Sınıf dosyası **sürümü** (hangi Java versiyonu derledi).\n- **Sabit havuzu (constant pool)**: string'ler, sınıf/metot adları gibi sembolik başvurular.\n- Alanlar, metotlar ve her metodun **bytecode talimatları**.\n\n> [!note] Bytecode, kaynak kodun makine koduna (CPU talimatlarına) çevrilmeden önceki **ara temsilidir**. Aynı `.class` dosyası Windows, Linux ve macOS'taki JVM'lerde değişmeden çalışır.\n\n> [!tip] `0xCAFEBABE` bir şaka değildir; gerçekten her geçerli `.class` dosyasının ilk baytlarıdır. Bir dosyanın gerçekten bir Java sınıfı olup olmadığını bu imzadan anlayabilirsin.",
+        "en": "In the previous level we saw that running `javac Hello.java` produced `Hello.class`. So what is inside that file? The answer: **bytecode**.\n\nBytecode is a compact, binary sequence of instructions that the JVM understands. It is not human-readable; if you open it in a text editor you will see gibberish. But these instructions follow a precise format, and every `.class` file contains:\n\n- A **magic number**: the first 4 bytes are always `0xCAFEBABE` (Java's signature).\n- The class file **version** (which Java release compiled it).\n- The **constant pool**: symbolic references such as strings and class/method names.\n- The fields, methods, and the **bytecode instructions** of each method.\n\n> [!note] Bytecode is the **intermediate representation** of your source, before it is translated into machine code (CPU instructions). The same `.class` file runs unchanged on the JVMs of Windows, Linux and macOS.\n\n> [!tip] `0xCAFEBABE` is not a joke; it really is the first bytes of every valid `.class` file. You can tell whether a file is genuinely a Java class from this signature."
+      }
+    },
+    {
+      "heading": { "tr": "javap ile Sınıfı Sökmek", "en": "Disassembling with javap" },
+      "body": {
+        "tr": "Bytecode'u gözle okumak için JDK ile gelen **`javap`** (Java disassembler) aracını kullanırız. `javap` bir `.class` dosyasını alır ve içeriğini okunabilir metne çevirir.\n\nEn yaygın iki kullanım:\n\n```bash\njavap Hello                 # genel imzaları (API) listeler\njavap -c Hello             # her metodun bytecode talimatlarını gösterir\n```\n\nÖrnek bir sınıfı ele alalım:\n\n```java\npublic class Adder {\n    public static int add(int a, int b) {\n        return a + b;\n    }\n}\n```\n\n`javac Adder.java` sonrası `javap -c Adder` çalıştırınca `add` metodu için kabaca şunu görürsün:\n\n```text\npublic static int add(int, int);\n  Code:\n     0: iload_0      // ilk argümanı (a) yığına it\n     1: iload_1      // ikinci argümanı (b) yığına it\n     2: iadd         // tepedeki iki int'i topla\n     3: ireturn      // sonucu döndür\n```\n\nFaydalı bayraklar:\n\n| Bayrak | Ne yapar |\n|---|---|\n| `-c` | Metotları bytecode'a söker |\n| `-p` | private üyeleri de gösterir |\n| `-v` | Ayrıntılı: sabit havuzu, sürüm, bayraklar |\n| `-s` | İç tip imzalarını (descriptors) yazar |\n\n> [!tip] `javap -v` çıktısının başında `minor version` / `major version` satırlarını ve `Constant pool:` bölümünü görürsün; bunlar `.class` dosyasının iskeletidir.",
+        "en": "To read bytecode with your eyes, we use **`javap`** (the Java disassembler) that ships with the JDK. `javap` takes a `.class` file and turns its contents into readable text.\n\nThe two most common usages:\n\n```bash\njavap Hello                 # lists the public signatures (the API)\njavap -c Hello             # shows the bytecode instructions of each method\n```\n\nConsider an example class:\n\n```java\npublic class Adder {\n    public static int add(int a, int b) {\n        return a + b;\n    }\n}\n```\n\nAfter `javac Adder.java`, running `javap -c Adder` shows roughly this for the `add` method:\n\n```text\npublic static int add(int, int);\n  Code:\n     0: iload_0      // push the first argument (a) onto the stack\n     1: iload_1      // push the second argument (b) onto the stack\n     2: iadd         // add the top two ints\n     3: ireturn      // return the result\n```\n\nUseful flags:\n\n| Flag | What it does |\n|---|---|\n| `-c` | Disassembles methods into bytecode |\n| `-p` | Also shows private members |\n| `-v` | Verbose: constant pool, version, flags |\n| `-s` | Prints internal type signatures (descriptors) |\n\n> [!tip] At the top of `javap -v` output you will see the `minor version` / `major version` lines and the `Constant pool:` section; these are the skeleton of the `.class` file."
+      }
+    },
+    {
+      "heading": { "tr": "JVM Bir Yığın Makinesidir", "en": "The JVM Is a Stack Machine" },
+      "body": {
+        "tr": "Yukarıdaki `iload`, `iadd`, `ireturn` talimatları rastgele değil. JVM bir **yığın tabanlı makinedir (stack machine)**: çoğu talimat değerleri bir **işlenen yığınına (operand stack)** iter ya da yığından çeker.\n\n`a + b` ifadesinin nasıl yürütüldüğüne adım adım bakalım:\n\n1. `iload_0` → `a`'yı yığına iter. Yığın: `[a]`\n2. `iload_1` → `b`'yi yığına iter. Yığın: `[a, b]`\n3. `iadd` → tepedeki iki değeri çeker, toplar, sonucu iter. Yığın: `[a+b]`\n4. `ireturn` → tepedeki int'i döndürür.\n\nTalimat adlarındaki ön ekler tipi belirtir: `i` = int, `l` = long, `f` = float, `d` = double, `a` = referans (adres). Örneğin `aload_0` bir nesne referansını, `iadd` ise iki int'i toplar.\n\n```java\npublic class Demo {\n    public static void main(String[] args) {\n        System.out.println(2 + 3);\n    }\n}\n```\n\nBu programda `2 + 3` ifadesi **derleme zamanında** sabit katlama (constant folding) ile `5`'e indirgenebilir; bu yüzden bytecode'da bazen doğrudan `iconst_5` görürsün. Bytecode'a bakmak, derleyicinin kodun için ne yaptığını anlamanın en dürüst yoludur.\n\n> [!note] Bytecode'u her gün okumayacaksın, ama bir performans sorusunu, bir aşırı yükleme (overload) seçimini veya `+` ile string birleştirmenin perde arkasını tartışırken `javap` tartışmayı bitiren araçtır.\n\n> [!warn] Bytecode'u okumak öğreticidir, ama ona göre kod yazmaya çalışma (\"mikro-optimizasyon\"). JIT derleyicisi çalışma anında bytecode'u zaten agresifçe optimize eder; önce okunabilir kod yaz.",
+        "en": "The `iload`, `iadd`, `ireturn` instructions above are not arbitrary. The JVM is a **stack-based machine**: most instructions push values onto, or pop them from, an **operand stack**.\n\nLet's trace how the expression `a + b` is executed step by step:\n\n1. `iload_0` → pushes `a`. Stack: `[a]`\n2. `iload_1` → pushes `b`. Stack: `[a, b]`\n3. `iadd` → pops the top two values, adds them, pushes the result. Stack: `[a+b]`\n4. `ireturn` → returns the int on top.\n\nThe prefixes in instruction names denote the type: `i` = int, `l` = long, `f` = float, `d` = double, `a` = reference (address). For instance `aload_0` loads an object reference, while `iadd` adds two ints.\n\n```java\npublic class Demo {\n    public static void main(String[] args) {\n        System.out.println(2 + 3);\n    }\n}\n```\n\nIn this program the expression `2 + 3` can be reduced to `5` at **compile time** by constant folding; that is why in the bytecode you sometimes see a direct `iconst_5`. Looking at bytecode is the most honest way to understand what the compiler actually did with your code.\n\n> [!note] You will not read bytecode every day, but when arguing about a performance question, an overload resolution choice, or what string concatenation with `+` does under the hood, `javap` is the tool that ends the debate.\n\n> [!warn] Reading bytecode is instructive, but do not write code to match it (\"micro-optimization\"). The JIT compiler already optimizes bytecode aggressively at runtime; write readable code first."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l4-mcq-magic",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Her geçerli .class dosyasının ilk 4 baytı (magic number) nedir?", "en": "What are the first 4 bytes (the magic number) of every valid .class file?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "0xDEADBEEF", "en": "0xDEADBEEF" } },
+        { "id": "b", "text": { "tr": "0xCAFEBABE", "en": "0xCAFEBABE" } },
+        { "id": "c", "text": { "tr": "0xFEEDFACE", "en": "0xFEEDFACE" } },
+        { "id": "d", "text": { "tr": "0x4A415641", "en": "0x4A415641" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her .class dosyası 0xCAFEBABE imzasıyla başlar; JVM dosyayı yüklerken önce bunu doğrular.", "en": "Every .class file starts with the 0xCAFEBABE signature; the JVM verifies it first when loading the file." }
+    },
+    {
+      "id": "l4-mcq-javap",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir metodun bytecode talimatlarını görmek için hangi komutu çalıştırırsın?", "en": "Which command do you run to see a method's bytecode instructions?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "javac -c Adder", "en": "javac -c Adder" } },
+        { "id": "b", "text": { "tr": "java -c Adder", "en": "java -c Adder" } },
+        { "id": "c", "text": { "tr": "javap -c Adder", "en": "javap -c Adder" } },
+        { "id": "d", "text": { "tr": "javadoc -c Adder", "en": "javadoc -c Adder" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "javap sökücüdür (disassembler); -c bayrağı her metodun bytecode'unu yazdırır. javac derler, java çalıştırır.", "en": "javap is the disassembler; the -c flag prints each method's bytecode. javac compiles and java runs." }
+    },
+    {
+      "id": "l4-fill-prefixes",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bytecode talimat ön eklerini tamamla: iki int'i topla ve sonucu döndür.", "en": "Complete the bytecode instruction prefixes: add two ints and return the result." },
+      "code": "0: iload_0\n1: iload_1\n2: {{0}}add\n3: {{1}}return",
+      "blanks": [
+        { "accepted": ["i"], "width": 3 },
+        { "accepted": ["i"], "width": 3 }
+      ],
+      "hint": { "tr": "int işlemleri için ön ek 'i' harfidir (l=long, f=float, d=double, a=referans).", "en": "The prefix for int operations is the letter 'i' (l=long, f=float, d=double, a=reference)." },
+      "explanation": { "tr": "int değerleri toplamak iadd, bir int döndürmek ireturn ile yapılır. 'i' ön eki int tipini belirtir.", "en": "Adding ints uses iadd and returning an int uses ireturn. The 'i' prefix denotes the int type." }
+    },
+    {
+      "id": "l4-order-stack",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "a + b ifadesi için bytecode talimatlarını yürütülme sırasına koy.", "en": "Put the bytecode instructions for the expression a + b in execution order." },
+      "lines": [
+        { "id": "i0", "text": "iload_0   // push a" },
+        { "id": "i1", "text": "iload_1   // push b" },
+        { "id": "i2", "text": "iadd      // pop a, b; push a+b" },
+        { "id": "i3", "text": "ireturn   // return the top int" }
+      ],
+      "correctOrder": ["i0", "i1", "i2", "i3"],
+      "explanation": { "tr": "Önce iki işlenen yığına itilir, sonra iadd ikisini çekip toplar ve sonucu iter, en son ireturn tepedeki değeri döndürür.", "en": "First the two operands are pushed onto the stack, then iadd pops both and pushes the sum, and finally ireturn returns the value on top." }
+    },
+    {
+      "id": "l4-predict-fold",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Derleyici sabit ifadeleri katlar, ama sonuç aynıdır.)", "en": "What does this program print? (The compiler folds constant expressions, but the result is the same.)" },
+      "code": "public class Main {\n    static int add(int a, int b) {\n        return a + b;\n    }\n    public static void main(String[] args) {\n        int x = add(2, 3);\n        System.out.println(x);\n        System.out.println(10 - 4 * 2);\n    }\n}\n",
+      "expected": "5\n2",
+      "explanation": { "tr": "add(2, 3) yığında 2 ve 3'ü iter, iadd ile toplar → 5. İkinci satırda çarpma önceliklidir: 4 * 2 = 8, 10 - 8 = 2. Bu ifade derleme zamanında 2'ye katlanır.", "en": "add(2, 3) pushes 2 and 3, adds them with iadd → 5. On the second line multiplication has higher precedence: 4 * 2 = 8, 10 - 8 = 2. That expression is folded to 2 at compile time." }
+    },
+    {
+      "id": "l4-code-multiply",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "multiply(int a, int b) metodunu, javap çıktısında imul talimatına karşılık gelecek şekilde a ile b'nin çarpımını döndürecek biçimde tamamla.", "en": "Complete multiply(int a, int b) so it returns the product of a and b — which corresponds to the imul instruction in javap output." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int multiply(int a, int b) {\n        // TODO: a ile b'nin çarpımını döndür (bytecode'da imul)\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int multiply(int a, int b) {\n        return a * b;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void multipliesPositives() {\n        assertEquals(12, Solution.multiply(3, 4));\n    }\n    @Test\n    void handlesZero() {\n        assertEquals(0, Solution.multiply(0, 99));\n    }\n    @Test\n    void handlesNegatives() {\n        assertEquals(-15, Solution.multiply(-3, 5));\n    }\n}\n",
+      "hint": { "tr": "İki int'i çarpan operatör * ; bytecode'da bu imul talimatına derlenir.", "en": "The operator that multiplies two ints is * ; in bytecode it compiles to the imul instruction." },
+      "explanation": { "tr": "return a * b; ifadesi iload_0, iload_1, imul, ireturn talimatlarına derlenir — tıpkı toplamadaki iadd gibi, ama çarpma için imul kullanılır.", "en": "return a * b; compiles to iload_0, iload_1, imul, ireturn — just like iadd for addition, but multiplication uses imul." }
+    }
+  ]
+}

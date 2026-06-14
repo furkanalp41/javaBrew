@@ -1,0 +1,114 @@
+{
+  "id": 217,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir .class dosyasının başındaki sihirli sayıyı (magic) ve minor/major sürüm alanlarını tanıyabilmek", "en": "Recognize the magic number and the minor/major version fields at the head of a .class file" },
+    { "tr": "ClassFile yapısının ana bölümlerini (constant pool, access flags, fields, methods, attributes) doğru sırada listeleyebilmek", "en": "List the main sections of the ClassFile structure (constant pool, access flags, fields, methods, attributes) in their correct order" },
+    { "tr": "major sürüm numarasını JDK sürümüne eşleyip 'class file version' uyumsuzluğu hatalarını yorumlayabilmek", "en": "Map a major version number to a JDK release and interpret 'class file version' mismatch errors" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sihirli Sayı ve Sürüm", "en": "Magic Number and Version" },
+      "body": {
+        "tr": "Derlenmiş her Java sınıfı tek bir `.class` dosyasıdır ve bu dosya **big-endian** (en anlamlı bayt önce) sıralı, sıkı tanımlanmış bir ikili (binary) formattır. JVM bir sınıfı yüklerken dosyayı baştan sona, alan alan okur.\n\nDosyanın ilk 4 baytı her zaman aynıdır: **`0xCAFEBABE`**. Bu, JVM'in \"bu gerçekten bir class dosyası mı?\" diye baktığı **magic number**'dır. Eşleşmezse JVM dosyayı reddeder ve bir `ClassFormatError` fırlatır.\n\nHemen ardından **iki sürüm alanı** gelir, her biri 2 baytlık işaretsiz (`u2`) bir tam sayıdır:\n\n```text\nu4  magic            // her zaman 0xCAFEBABE\nu2  minor_version    // çoğunlukla 0\nu2  major_version    // 65 = Java 21\n```\n\n`major_version` dosyanın hangi Java sürümüyle derlendiğini söyler. JDK'lar Java 1.1'den beri **45**'ten başlayıp her sürümde **bir** artar: Java 8 = 52, Java 11 = 55, Java 17 = 61, **Java 21 = 65**. (Genel kural: `major = JDK_sürümü + 44`.)\n\n> [!note] `minor_version` neredeyse her zaman `0`'dır. Tek istisna, Java 12+ ile gelen **preview** özellikleridir: önizleme özelliği kullanan bir sınıf `minor_version = 0xFFFF` ile işaretlenir, böylece JVM onu yalnızca `--enable-preview` ile çalıştırır.\n\n> [!tip] Bir dosyanın ilk baytlarını görmek istersen `xxd Hello.class | head -1` komutu `cafebabe 0000 0041 ...` çıktısı verir; buradaki `0041` onaltılık 65, yani Java 21.",
+        "en": "Every compiled Java class is a single `.class` file, and that file is a strictly defined **big-endian** (most-significant byte first) binary format. When the JVM loads a class it reads the file from start to finish, field by field.\n\nThe first 4 bytes are always the same: **`0xCAFEBABE`**. This is the **magic number** the JVM checks to ask \"is this really a class file?\". If it does not match, the JVM rejects the file and throws a `ClassFormatError`.\n\nImmediately after come **two version fields**, each a 2-byte unsigned (`u2`) integer:\n\n```text\nu4  magic            // always 0xCAFEBABE\nu2  minor_version    // usually 0\nu2  major_version    // 65 = Java 21\n```\n\nThe `major_version` tells you which Java version compiled the file. Since Java 1.1 the numbers start at **45** and go up by **one** every release: Java 8 = 52, Java 11 = 55, Java 17 = 61, **Java 21 = 65**. (Rule of thumb: `major = JDK_version + 44`.)\n\n> [!note] `minor_version` is almost always `0`. The one exception is **preview** features from Java 12+: a class that uses a preview feature is flagged with `minor_version = 0xFFFF`, so the JVM runs it only under `--enable-preview`.\n\n> [!tip] To see a file's first bytes, `xxd Hello.class | head -1` prints `cafebabe 0000 0041 ...`; the `0041` is hex 65, i.e. Java 21."
+      }
+    },
+    {
+      "heading": { "tr": "ClassFile Yapısının Anatomisi", "en": "Anatomy of the ClassFile Structure" },
+      "body": {
+        "tr": "JVM Spesifikasyonu (JVMS §4.1) bütün dosyayı tek bir `ClassFile` yapısı olarak tanımlar. Alanlar **kesin bir sırada** gelir; JVM dosyayı tam olarak bu sırayla ayrıştırır:\n\n| Sıra | Alan | Tür | Anlamı |\n|---|---|---|---|\n| 1 | `magic` | u4 | `0xCAFEBABE` |\n| 2 | `minor_version` | u2 | Alt sürüm |\n| 3 | `major_version` | u2 | Ana sürüm (65 = 21) |\n| 4 | `constant_pool_count` | u2 | Havuz boyutu + 1 |\n| 5 | `constant_pool[]` | tablo | Sabitler havuzu |\n| 6 | `access_flags` | u2 | public, final, abstract... |\n| 7 | `this_class` | u2 | Bu sınıfın havuz indeksi |\n| 8 | `super_class` | u2 | Üst sınıfın havuz indeksi |\n| 9 | `interfaces[]` | tablo | Uygulanan arayüzler |\n| 10 | `fields[]` | tablo | Alan tanımları |\n| 11 | `methods[]` | tablo | Metot tanımları (bytecode dâhil) |\n| 12 | `attributes[]` | tablo | Sınıf düzeyi öznitelikler |\n\n**Constant pool**, dosyanın kalbidir: tüm string değişmezleri, sınıf/metot/alan adları ve tipleri burada bir kez saklanır; dosyanın geri kalanı onlara **indeksle** atıfta bulunur. Bu yüzden `this_class` ve `super_class` doğrudan ad değil, havuza bir `u2` indekstir.\n\n> [!warn] `constant_pool_count` gerçek giriş sayısından **bir fazladır** ve havuz **1'den** indekslenir (0 geçersizdir). Ayrıca `long` ve `double` sabitleri havuzda **iki** slot kaplar — bu, JVMS'in en sık atlanan tuzaklarından biridir.\n\nHer `method_info` kendi içinde `Code` özniteliğini taşır; gerçek **bytecode** (örneğin `iconst_1`, `invokevirtual`) işte oradadır. Yani metotların makine talimatları sınıf dosyasının en üst düzeyinde değil, metotların öznitelikleri içinde yuvalanmıştır.",
+        "en": "The JVM Specification (JVMS §4.1) describes the whole file as one `ClassFile` structure. The fields appear in a **fixed order**, and the JVM parses the file in exactly that order:\n\n| Order | Field | Type | Meaning |\n|---|---|---|---|\n| 1 | `magic` | u4 | `0xCAFEBABE` |\n| 2 | `minor_version` | u2 | Minor version |\n| 3 | `major_version` | u2 | Major version (65 = 21) |\n| 4 | `constant_pool_count` | u2 | Pool size + 1 |\n| 5 | `constant_pool[]` | table | The constant pool |\n| 6 | `access_flags` | u2 | public, final, abstract... |\n| 7 | `this_class` | u2 | Pool index of this class |\n| 8 | `super_class` | u2 | Pool index of the superclass |\n| 9 | `interfaces[]` | table | Implemented interfaces |\n| 10 | `fields[]` | table | Field declarations |\n| 11 | `methods[]` | table | Method declarations (incl. bytecode) |\n| 12 | `attributes[]` | table | Class-level attributes |\n\nThe **constant pool** is the heart of the file: every string literal, every class/method/field name and type is stored here once, and the rest of the file refers to them by **index**. That is why `this_class` and `super_class` are not names but a `u2` index into the pool.\n\n> [!warn] `constant_pool_count` is **one more** than the real number of entries, and the pool is indexed **from 1** (0 is invalid). Also, `long` and `double` constants take **two** slots in the pool — one of the most frequently missed traps in the JVMS.\n\nEach `method_info` carries its own `Code` attribute; the actual **bytecode** (e.g. `iconst_1`, `invokevirtual`) lives there. So a method's machine instructions are not at the top level of the class file but nested inside the method's attributes."
+      }
+    },
+    {
+      "heading": { "tr": "Sürüm Uyumsuzluğunu Yorumlamak", "en": "Interpreting Version Mismatches" },
+      "body": {
+        "tr": "JVM **geriye dönük** uyumludur ama **ileriye dönük değildir**: yeni bir JVM eski sınıfları çalıştırabilir, fakat eski bir JVM kendi desteklediğinden daha **büyük** bir `major_version` görürse sınıfı reddeder. Tipik hata mesajı şudur:\n\n```text\njava.lang.UnsupportedClassVersionError: com/acme/App has been compiled by a\nmore recent version of the Java Runtime (class file version 65.0), this version\nof the Java Runtime only recognizes class file versions up to 61.0\n```\n\nMesajdaki sayılar doğrudan `major.minor`'dır: `65.0` derleyicinin **Java 21** ürettiğini, `61.0` ise çalıştırmaya çalıştığın JVM'in en fazla **Java 17** anladığını söyler. Yani Java 21 ile derleyip Java 17 üzerinde çalıştırmaya çalışmışsın.\n\nÇözüm yolları:\n- Çalıştırma ortamını yükselt (Java 21 JVM kullan), **veya**\n- Daha düşük bir hedefe derle: `javac --release 17 App.java`.\n\nİşte sık karşılaşılan eşleme tablosu:\n\n| major | JDK | major | JDK |\n|---|---|---|---|\n| 52 | Java 8 | 61 | Java 17 |\n| 55 | Java 11 | 62 | Java 18 |\n| 59 | Java 15 | 63 | Java 19 |\n| 60 | Java 16 | **65** | **Java 21** |\n\n> [!tip] `--release N` bayrağı yalnızca `major_version`'ı değil, aynı zamanda derleme sırasında görünen **API'leri** de o sürüme kısıtlar; bu yüzden eski JVM'ler için derlerken `-source/-target` ikilisi yerine her zaman `--release` tercih et.\n\n> [!note] `minor_version`'daki `.0` neredeyse her zaman sabittir. Hata mesajında `65.65535` görürsen, sınıf bir **preview** özelliğiyle derlenmiş demektir ve onu yalnızca aynı ana sürümün `--enable-preview` modunda çalıştırabilirsin.",
+        "en": "The JVM is **backward** compatible but **not forward** compatible: a newer JVM can run older classes, but if an older JVM sees a `major_version` **higher** than it supports, it rejects the class. The typical error is:\n\n```text\njava.lang.UnsupportedClassVersionError: com/acme/App has been compiled by a\nmore recent version of the Java Runtime (class file version 65.0), this version\nof the Java Runtime only recognizes class file versions up to 61.0\n```\n\nThe numbers in the message are exactly `major.minor`: `65.0` says the compiler produced **Java 21**, while `61.0` says the JVM you are trying to run on understands at most **Java 17**. In other words you compiled with Java 21 and tried to run on Java 17.\n\nWays to fix it:\n- Upgrade the runtime (use a Java 21 JVM), **or**\n- Compile to a lower target: `javac --release 17 App.java`.\n\nHere is a handy mapping table:\n\n| major | JDK | major | JDK |\n|---|---|---|---|\n| 52 | Java 8 | 61 | Java 17 |\n| 55 | Java 11 | 62 | Java 18 |\n| 59 | Java 15 | 63 | Java 19 |\n| 60 | Java 16 | **65** | **Java 21** |\n\n> [!tip] The `--release N` flag constrains not only the `major_version` but also the **APIs** visible at compile time to that release; so when compiling for older JVMs always prefer `--release` over the `-source/-target` pair.\n\n> [!note] The `.0` in `minor_version` is almost always fixed. If you ever see `65.65535` in the message, the class was compiled with a **preview** feature and can only run on the same major version in `--enable-preview` mode."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l217-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Her geçerli .class dosyasının ilk 4 baytı (magic number) nedir?", "en": "What are the first 4 bytes (the magic number) of every valid .class file?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "0xDEADBEEF", "en": "0xDEADBEEF" } },
+        { "id": "b", "text": { "tr": "0xCAFEBABE", "en": "0xCAFEBABE" } },
+        { "id": "c", "text": { "tr": "0xFEEDFACE", "en": "0xFEEDFACE" } },
+        { "id": "d", "text": { "tr": "0x0000FFFF", "en": "0x0000FFFF" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her class dosyası dört baytlık 0xCAFEBABE magic number'ı ile başlar. JVM bu imzayı dosyanın gerçekten bir sınıf dosyası olduğunu doğrulamak için kullanır; eşleşmezse ClassFormatError fırlatır. 0xDEADBEEF ve 0xFEEDFACE başka bağlamlarda kullanılan tanınmış sabitlerdir ama class dosyası imzası değildir.", "en": "Every class file begins with the four-byte magic number 0xCAFEBABE. The JVM uses this signature to verify the file really is a class file; if it does not match it throws a ClassFormatError. 0xDEADBEEF and 0xFEEDFACE are well-known constants used in other contexts but are not the class-file signature." }
+    },
+    {
+      "id": "l217-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Bir JVM şu hatayı veriyor: 'class file version 65.0 ... only recognizes class file versions up to 61.0'. Sorun nedir?", "en": "A JVM reports: 'class file version 65.0 ... only recognizes class file versions up to 61.0'. What is wrong?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıf Java 21 ile derlenmiş ama çalıştırılan JVM en fazla Java 17 anlıyor", "en": "The class was compiled with Java 21 but the running JVM understands at most Java 17" } },
+        { "id": "b", "text": { "tr": "Sınıf Java 17 ile derlenmiş ama çalıştırılan JVM yalnızca Java 21 anlıyor", "en": "The class was compiled with Java 17 but the running JVM only understands Java 21" } },
+        { "id": "c", "text": { "tr": "Dosyanın magic number'ı bozulmuş", "en": "The file's magic number is corrupted" } },
+        { "id": "d", "text": { "tr": "constant pool çok büyük olduğu için JVM onu okuyamıyor", "en": "The constant pool is too large for the JVM to read" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "major sürüm 65 Java 21'e, 61 ise Java 17'ye karşılık gelir. JVM geriye dönük uyumludur ama ileriye dönük değildir: eski bir JVM, desteklediğinden daha büyük bir major_version (65 > 61) gördüğünde UnsupportedClassVersionError fırlatır. Çözüm ya Java 21 JVM kullanmak ya da javac --release 17 ile derlemektir.", "en": "Major version 65 corresponds to Java 21 and 61 to Java 17. The JVM is backward but not forward compatible: an older JVM that sees a major_version higher than it supports (65 > 61) throws an UnsupportedClassVersionError. The fix is to either use a Java 21 JVM or compile with javac --release 17." }
+    },
+    {
+      "id": "l217-order-1",
+      "type": "orderLines",
+      "prompt": { "tr": "JVMS'e göre bir ClassFile yapısının baştaki alanlarını doğru sıraya koy.", "en": "Put the leading fields of a ClassFile structure in the correct order per the JVMS." },
+      "xp": 25,
+      "lines": [
+        { "id": "f1", "text": "magic  (u4)  = 0xCAFEBABE" },
+        { "id": "f2", "text": "minor_version (u2)" },
+        { "id": "f3", "text": "major_version (u2)" },
+        { "id": "f4", "text": "constant_pool_count (u2) + constant_pool[]" },
+        { "id": "f5", "text": "access_flags (u2)" },
+        { "id": "f6", "text": "this_class (u2)  +  super_class (u2)" }
+      ],
+      "correctOrder": ["f1", "f2", "f3", "f4", "f5", "f6"],
+      "explanation": { "tr": "ClassFile sabit bir sırayla başlar: magic, sonra minor_version ve major_version, ardından constant_pool (önce sayısı), sonra access_flags ve nihayet this_class/super_class. Sürüm alanlarının magic'ten hemen sonra ve constant pool'dan önce gelmesi kritiktir; çünkü JVM havuzu ayrıştırmadan önce dosyanın sürümünü doğrular.", "en": "A ClassFile begins in a fixed order: magic, then minor_version and major_version, then the constant_pool (its count first), then access_flags, and finally this_class/super_class. It is critical that the version fields come right after magic and before the constant pool, because the JVM validates the file's version before parsing the pool." }
+    },
+    {
+      "id": "l217-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Sürüm bilgisini doldur. major_version Java 21 için kaçtır ve major sayısını JDK sürümüne çeviren formül nedir?", "en": "Fill in the version facts. What major_version is Java 21, and what formula maps a major number to its JDK version?" },
+      "code": "magic         = 0xCAFEBABE\nmajor_version = {{0}}        // Java 21\n// formula:  JDK_version = major_version - {{1}}",
+      "blanks": [
+        { "accepted": ["65"], "width": 5 },
+        { "accepted": ["44"], "width": 5 }
+      ],
+      "hint": { "tr": "Java 8 = 52, Java 11 = 55, Java 17 = 61. Her sürüm artışı major'ı bir artırır; Java 21 için bir önceki LTS olan 17'den (61) dört fazla.", "en": "Java 8 = 52, Java 11 = 55, Java 17 = 61. Each release bumps major by one; Java 21 is four above the previous LTS, 17 (61)." },
+      "explanation": { "tr": "Java 21'in major_version'ı 65'tir. Numaralandırma Java 1.1'de 45'ten başlar ve her sürümde bir artar, böylece JDK_version = major_version - 44 olur (65 - 44 = 21). Bu yüzden Java 8 = 52, Java 17 = 61 ve Java 21 = 65.", "en": "Java 21's major_version is 65. The numbering starts at 45 for Java 1.1 and increases by one each release, so JDK_version = major_version - 44 (65 - 44 = 21). That is why Java 8 = 52, Java 17 = 61, and Java 21 = 65." }
+    },
+    {
+      "id": "l217-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program bir .class dosyasının ilk baytlarını simüle eden bir bayt dizisini okuyup magic ve major sürümü çözer. Ne yazdırır?", "en": "This program reads a byte array simulating the head of a .class file and decodes the magic and the major version. What does it print?" },
+      "code": "import java.nio.ByteBuffer;\n\npublic class Main {\n    public static void main(String[] args) {\n        // magic=0xCAFEBABE, minor=0x0000, major=0x0041\n        byte[] header = {\n            (byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE,\n            0x00, 0x00,\n            0x00, 0x41\n        };\n        ByteBuffer buf = ByteBuffer.wrap(header); // big-endian by default\n        int magic = buf.getInt();\n        int minor = buf.getShort() & 0xFFFF;\n        int major = buf.getShort() & 0xFFFF;\n        System.out.println(Integer.toHexString(magic));\n        System.out.println(\"minor=\" + minor);\n        System.out.println(\"major=\" + major);\n        System.out.println(\"jdk=\" + (major - 44));\n    }\n}\n",
+      "expected": "cafebabe\nminor=0\nmajor=65\njdk=21",
+      "explanation": { "tr": "ByteBuffer varsayılan olarak big-endian okur. İlk 4 bayt 0xCAFEBABE'i bir int olarak verir; Integer.toHexString onu 'cafebabe' yazar. Sonraki iki bayt minor=0, ardından 0x0041 = 65 major sürümünü verir (& 0xFFFF işaretsiz olarak yorumlar). major - 44 = 21, yani Java 21.", "en": "ByteBuffer reads big-endian by default. The first 4 bytes give 0xCAFEBABE as an int, and Integer.toHexString prints it as 'cafebabe'. The next two bytes give minor=0, then 0x0041 = 65 as the major version (& 0xFFFF interprets it as unsigned). major - 44 = 21, i.e. Java 21." }
+    },
+    {
+      "id": "l217-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "ClassFileHeader.jdkVersion(byte[] header) metodunu yaz. İlk 4 bayt magic 0xCAFEBABE değilse IllegalArgumentException(\"bad magic\") fırlat. Aksi halde 7. ve 8. baytlardan (0-tabanlı 6 ve 7) oluşan büyük-endian işaretsiz major_version'ı okuyup karşılık gelen JDK sürümünü (major - 44) döndür.", "en": "Write ClassFileHeader.jdkVersion(byte[] header). If the first 4 bytes are not the magic 0xCAFEBABE, throw IllegalArgumentException(\"bad magic\"). Otherwise read the big-endian unsigned major_version from bytes 7 and 8 (0-based indices 6 and 7) and return the corresponding JDK version (major - 44)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int jdkVersion(byte[] header) {\n        // TODO: magic'i doğrula (0xCAFEBABE), aksi halde IllegalArgumentException(\"bad magic\")\n        // TODO: indeks 6-7'deki big-endian u2 major_version'ı oku ve major - 44 döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int jdkVersion(byte[] header) {\n        int magic = ((header[0] & 0xFF) << 24)\n                  | ((header[1] & 0xFF) << 16)\n                  | ((header[2] & 0xFF) << 8)\n                  |  (header[3] & 0xFF);\n        if (magic != 0xCAFEBABE) {\n            throw new IllegalArgumentException(\"bad magic\");\n        }\n        int major = ((header[6] & 0xFF) << 8) | (header[7] & 0xFF);\n        return major - 44;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    private static byte[] header(int major) {\n        return new byte[] {\n            (byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE,\n            0x00, 0x00,\n            (byte) ((major >> 8) & 0xFF), (byte) (major & 0xFF)\n        };\n    }\n\n    @Test\n    void java21() {\n        assertEquals(21, Solution.jdkVersion(header(65)));\n    }\n\n    @Test\n    void java17() {\n        assertEquals(17, Solution.jdkVersion(header(61)));\n    }\n\n    @Test\n    void java8() {\n        assertEquals(8, Solution.jdkVersion(header(52)));\n    }\n\n    @Test\n    void rejectsBadMagic() {\n        byte[] bad = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41 };\n        IllegalArgumentException ex = assertThrows(\n            IllegalArgumentException.class, () -> Solution.jdkVersion(bad));\n        assertEquals(\"bad magic\", ex.getMessage());\n    }\n}\n",
+      "hint": { "tr": "Her baytı & 0xFF ile işaretsiz yap. magic için dört baytı <<24, <<16, <<8 ve 0 ile kaydırıp birleştir; major için indeks 6'yı <<8 ile, indeks 7'yi olduğu gibi birleştir. Karşılaştırmayı 0xCAFEBABE int değişmeziyle yap.", "en": "Make each byte unsigned with & 0xFF. For magic, shift the four bytes by <<24, <<16, <<8 and 0 and OR them; for major, OR index 6 shifted <<8 with index 7. Compare against the int literal 0xCAFEBABE." },
+      "explanation": { "tr": "Bayt'lar Java'da işaretlidir, bu yüzden her birini & 0xFF ile işaretsize çevirip big-endian sırayla kaydırarak birleştirmek gerekir. magic 0xCAFEBABE değilse dosya geçersizdir ve IllegalArgumentException fırlatılır. major_version indeks 6-7'de iki baytlık işaretsiz bir değerdir; JDK sürümü major - 44 ile bulunur (örn. 65 - 44 = 21).", "en": "Bytes are signed in Java, so each must be made unsigned with & 0xFF and combined with big-endian shifts. If magic is not 0xCAFEBABE the file is invalid and an IllegalArgumentException is thrown. The major_version is a two-byte unsigned value at indices 6-7; the JDK version is major - 44 (e.g. 65 - 44 = 21)." }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "id": 213,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Sanal iş parçacıklarının platform thread'lerinden nasıl ve neden farklı olduğunu açıklayabilmek", "en": "Explain how and why virtual threads differ from platform threads" },
+    { "tr": "Thread.ofVirtual ve newVirtualThreadPerTaskExecutor ile sanal thread oluşturup yönetebilmek", "en": "Create and manage virtual threads with Thread.ofVirtual and newVirtualThreadPerTaskExecutor" },
+    { "tr": "Pinning, havuzlama ve ThreadLocal gibi tuzaklardan kaçınmak", "en": "Avoid pitfalls such as pinning, pooling, and ThreadLocal misuse" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sanal İş Parçacığı Nedir?", "en": "What Is a Virtual Thread?" },
+      "body": {
+        "tr": "Java 21 ile kalıcı hale gelen **sanal iş parçacıkları (virtual threads, JEP 444)**, JVM tarafından yönetilen son derece hafif thread'lerdir. Klasik bir **platform thread'i** doğrudan bir işletim sistemi (OS) thread'ine eşlenir; OS thread'leri ise pahalıdır (her biri ~1 MB stack, yavaş bağlam değişimi). Bu yüzden uygulamalar genellikle birkaç bin thread'ten fazlasını kaldıramaz.\n\nSanal thread'ler ise OS thread'lerine **1'e 1 eşlenmez**. Birçok sanal thread, az sayıdaki **taşıyıcı (carrier)** platform thread'i üzerinde çalışır. Bir sanal thread G/Ç için **bloklandığında**, JVM onu taşıyıcıdan **söker (unmount)** ve taşıyıcıyı başka bir sanal thread'e verir. Böylece **milyonlarca** sanal thread'i aynı anda barındırabilirsin.\n\n| Özellik | Platform thread | Sanal thread |\n|---|---|---|\n| Eşleme | 1 ↔ 1 OS thread | M ↔ N (taşıyıcılar) |\n| Maliyet | Pahalı (~1 MB) | Çok ucuz (~birkaç KB) |\n| Ölçek | Binlerce | Milyonlarca |\n| Bloklanma | OS thread'i meşgul eder | Taşıyıcıyı serbest bırakır |\n| Havuzlamak | Mantıklı | **Gereksiz/yanlış** |\n\n> [!note] Sanal thread'ler `Thread` sınıfının birer örneğidir. API'leri aynıdır; mevcut kodun çoğu değişmeden çalışır. Yeni bir programlama modeli değil, ucuz bir thread modelidir.\n\n> [!tip] Sanal thread'lerin amacı **throughput** (verim) artırmaktır, tek bir görevi hızlandırmak değil. \"Thread başına istek\" (thread-per-request) tarzı sunucuları, reaktif kodun karmaşıklığı olmadan ölçeklemeni sağlar.",
+        "en": "Made permanent in Java 21, **virtual threads (JEP 444)** are extremely lightweight threads managed by the JVM. A classic **platform thread** maps directly onto an operating-system (OS) thread, and OS threads are expensive (~1 MB stack each, slow context switches). That is why applications usually cannot afford more than a few thousand threads.\n\nVirtual threads are **not mapped 1-to-1** onto OS threads. Many virtual threads run on a small pool of **carrier** platform threads. When a virtual thread **blocks** on I/O, the JVM **unmounts** it from its carrier and hands that carrier to another virtual thread. This lets you have **millions** of virtual threads alive at once.\n\n| Property | Platform thread | Virtual thread |\n|---|---|---|\n| Mapping | 1 ↔ 1 OS thread | M ↔ N (carriers) |\n| Cost | Expensive (~1 MB) | Very cheap (~a few KB) |\n| Scale | Thousands | Millions |\n| Blocking | Ties up an OS thread | Frees the carrier |\n| Pooling | Reasonable | **Unnecessary/wrong** |\n\n> [!note] Virtual threads are instances of `Thread`. Their API is identical, so most existing code runs unchanged. This is not a new programming model, just a cheap thread model.\n\n> [!tip] The goal of virtual threads is to raise **throughput**, not to speed up a single task. They let you scale thread-per-request servers without the complexity of reactive code."
+      }
+    },
+    {
+      "heading": { "tr": "Sanal Thread Oluşturmak", "en": "Creating Virtual Threads" },
+      "body": {
+        "tr": "Sanal thread oluşturmanın birkaç yolu vardır. En yaygın ve önerilen yol, her görev için bir sanal thread üreten bir **Executor** kullanmaktır.\n\n**1) `Thread.ofVirtual()` builder'ı** — tek bir thread için:\n\n```java\nThread t = Thread.ofVirtual()\n                 .name(\"worker\")\n                 .start(() -> System.out.println(\"merhaba\"));\nt.join();\n```\n\n**2) `Thread.startVirtualThread(Runnable)`** — kısayol:\n\n```java\nThread t = Thread.startVirtualThread(() -> doWork());\nt.join();\n```\n\n**3) `Executors.newVirtualThreadPerTaskExecutor()`** — gerçek kodda tercih edilen yol. Her gönderilen göreve **yeni** bir sanal thread atar; havuz yoktur. `try-with-resources` ile kullanıldığında `close()` tüm görevlerin bitmesini bekler (kapanışta `join` gibi davranır):\n\n```java\ntry (var executor = Executors.newVirtualThreadPerTaskExecutor()) {\n    List<Future<Integer>> futures = new ArrayList<>();\n    for (int i = 0; i < 10_000; i++) {\n        int n = i;\n        futures.add(executor.submit(() -> fetch(n)));   // 10.000 sanal thread!\n    }\n    for (var f : futures) System.out.println(f.get());\n}   // executor.close() tüm görevleri bekler\n```\n\nBir thread'in sanal olup olmadığını `Thread.currentThread().isVirtual()` ile kontrol edebilirsin.\n\n> [!warn] Sanal thread'ler **isimsizdir** (boş isim) varsayılan olarak. Çıktıya thread adı basıyorsan, builder ile `.name(...)` vermezsen boş string görürsün.\n\n> [!tip] Sanal thread'leri **havuzlama!** Onlar ucuz ve tek kullanımlıktır. `newFixedThreadPool` yerine `newVirtualThreadPerTaskExecutor` kullan; havuz, sanal thread'lerin tüm ölçek avantajını yok eder.",
+        "en": "There are several ways to create virtual threads. The most common and recommended approach is an **Executor** that spawns one virtual thread per task.\n\n**1) The `Thread.ofVirtual()` builder** — for a single thread:\n\n```java\nThread t = Thread.ofVirtual()\n                 .name(\"worker\")\n                 .start(() -> System.out.println(\"hello\"));\nt.join();\n```\n\n**2) `Thread.startVirtualThread(Runnable)`** — a shortcut:\n\n```java\nThread t = Thread.startVirtualThread(() -> doWork());\nt.join();\n```\n\n**3) `Executors.newVirtualThreadPerTaskExecutor()`** — the preferred way in real code. It assigns a **new** virtual thread to every submitted task; there is no pool. Used with `try-with-resources`, `close()` waits for all tasks to finish (it behaves like a `join` on shutdown):\n\n```java\ntry (var executor = Executors.newVirtualThreadPerTaskExecutor()) {\n    List<Future<Integer>> futures = new ArrayList<>();\n    for (int i = 0; i < 10_000; i++) {\n        int n = i;\n        futures.add(executor.submit(() -> fetch(n)));   // 10,000 virtual threads!\n    }\n    for (var f : futures) System.out.println(f.get());\n}   // executor.close() waits for every task\n```\n\nYou can check whether a thread is virtual with `Thread.currentThread().isVirtual()`.\n\n> [!warn] Virtual threads are **unnamed** (empty name) by default. If you print the thread name and did not set `.name(...)` on the builder, you will see an empty string.\n\n> [!tip] Do **not pool** virtual threads. They are cheap and disposable. Use `newVirtualThreadPerTaskExecutor` instead of `newFixedThreadPool`; pooling destroys the entire scalability benefit of virtual threads."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzaklar: Pinning, ThreadLocal ve CPU İşi", "en": "Pitfalls: Pinning, ThreadLocal & CPU Work" },
+      "body": {
+        "tr": "Sanal thread'ler sihirli değildir. Birkaç tuzağı bilmek gerekir.\n\n**Pinning (sabitlenme).** Bir sanal thread bloklandığında normalde taşıyıcısından sökülür. Ancak iki durumda **sökülemez** ve taşıyıcı thread'i bloklar:\n\n- Bir `synchronized` blok/metot içinde bloklanmak.\n- Bir yerel (native) metot ya da yabancı fonksiyon çağrısı içinde bloklanmak.\n\nÇok sayıda thread aynı anda pinlenirse taşıyıcılar tükenir ve ölçek avantajı kaybolur. **Çözüm:** uzun bloklanan kritik bölümlerde `synchronized` yerine `java.util.concurrent.locks.ReentrantLock` kullan.\n\n```java\n// pinning'e yol açabilir:\nsynchronized (lock) { var data = blockingIo(); }\n\n// pinning'e yol açmaz:\nlock.lock();\ntry { var data = blockingIo(); } finally { lock.unlock(); }\n```\n\n**CPU yoğun iş.** Sanal thread'ler **G/Ç-bağımlı** (I/O-bound) görevler içindir. Saf hesaplama (CPU-bound) işinde avantaj sağlamazlar; çünkü orada bloklanma yoktur ve çekirdek sayısı sınırdır. Böyle işlerde sınırlı boyutlu bir platform-thread havuzu hâlâ uygundur.\n\n**ThreadLocal.** Sanal thread'ler ThreadLocal'ı destekler ama her birinde bir kopya olur; milyonlarca thread × büyük ThreadLocal = bellek sorunu. Bağlamı paylaşmak için Java 21'in önizleme özelliği `ScopedValue` daha iyi bir seçenektir.\n\n> [!warn] `synchronized` içinde bloklanan G/Ç çağrıları taşıyıcıyı **pinler**. Yüksek eşzamanlılıkta bunu `ReentrantLock` ile değiştir.\n\n> [!tip] Karar kuralı: **çok sayıda G/Ç bekleyen görev → sanal thread**; **az sayıda CPU-yoğun görev → sınırlı platform-thread havuzu**.",
+        "en": "Virtual threads are not magic. You must know a few pitfalls.\n\n**Pinning.** When a virtual thread blocks, it is normally unmounted from its carrier. But in two cases it **cannot** be unmounted and instead blocks the carrier thread:\n\n- Blocking inside a `synchronized` block/method.\n- Blocking inside a native method or foreign function call.\n\nIf many threads are pinned at once, carriers run out and the scalability benefit is lost. **Fix:** in long-blocking critical sections, use `java.util.concurrent.locks.ReentrantLock` instead of `synchronized`.\n\n```java\n// can cause pinning:\nsynchronized (lock) { var data = blockingIo(); }\n\n// does not cause pinning:\nlock.lock();\ntry { var data = blockingIo(); } finally { lock.unlock(); }\n```\n\n**CPU-intensive work.** Virtual threads are for **I/O-bound** tasks. They give no advantage for pure computation (CPU-bound) work, because there is no blocking there and you are limited by core count. For such work, a bounded platform-thread pool is still appropriate.\n\n**ThreadLocal.** Virtual threads support ThreadLocal, but each one gets its own copy; millions of threads × a large ThreadLocal = a memory problem. To share context, Java 21's preview feature `ScopedValue` is a better option.\n\n> [!warn] Blocking I/O calls inside `synchronized` **pin** the carrier. Under high concurrency, replace it with `ReentrantLock`.\n\n> [!tip] Rule of thumb: **many I/O-waiting tasks → virtual threads**; **a few CPU-heavy tasks → a bounded platform-thread pool**."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l213-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sanal thread'ler özellikle hangi tür görevlerde en büyük faydayı sağlar?", "en": "For which kind of task do virtual threads provide the biggest benefit?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yoğun matematik hesaplaması yapan, hiç bloklanmayan CPU-bağımlı görevler", "en": "CPU-bound tasks doing heavy math that never block" } },
+        { "id": "b", "text": { "tr": "Çoğunlukla ağ/disk G/Ç bekleyen, çok sayıda eşzamanlı görev", "en": "Large numbers of concurrent tasks that mostly wait on network/disk I/O" } },
+        { "id": "c", "text": { "tr": "Tek bir görevin tek başına çalışma süresini kısaltmak", "en": "Shortening the wall-clock time of a single task running alone" } },
+        { "id": "d", "text": { "tr": "GPU üzerinde paralel grafik işleme", "en": "Parallel graphics processing on the GPU" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sanal thread'ler bloklanınca taşıyıcılarından sökülür, böylece az sayıda OS thread'i ile binlerce G/Ç-bekleyen görevi barındırabilirsin. Throughput'u artırırlar; tek bir CPU-bağımlı görevi hızlandırmazlar.", "en": "When a virtual thread blocks it is unmounted from its carrier, so a handful of OS threads can host thousands of I/O-waiting tasks. They raise throughput; they do not speed up a single CPU-bound task." }
+    },
+    {
+      "id": "l213-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.concurrent.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        int total = 0;\n        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int i = 1; i <= 5; i++) {\n                final int n = i;\n                futures.add(executor.submit(() -> n * n));\n            }\n            for (Future<Integer> f : futures) {\n                total += f.get();\n            }\n        }\n        System.out.println(\"total = \" + total);\n        System.out.println(\"virtual = \" + Thread.ofVirtual().unstarted(() -> {}).isVirtual());\n    }\n}\n",
+      "expected": "total = 55\nvirtual = true",
+      "hint": { "tr": "Future.get() sırayla sonuçları toplar; 1²+2²+...+5². isVirtual() sanal thread için true döner.", "en": "Future.get() collects results in order; 1²+2²+...+5². isVirtual() returns true for a virtual thread." },
+      "explanation": { "tr": "Her görev n*n döndürür ve sonuçlar futures listesi sırasıyla toplanır: 1+4+9+16+25 = 55. ofVirtual().unstarted(...) bir sanal thread üretir, dolayısıyla isVirtual() true'dur. Sonuçları gönderim sırasına göre topladığımız için çıktı deterministiktir.", "en": "Each task returns n*n and results are summed in the order of the futures list: 1+4+9+16+25 = 55. ofVirtual().unstarted(...) produces a virtual thread, so isVirtual() is true. Because we collect results in submission order, the output is deterministic." }
+    },
+    {
+      "id": "l213-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "join() çağrıları çıktıyı deterministik yapar. Bu program ne yazdırır?", "en": "The join() calls make the output deterministic. What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Runnable task = () -> {\n            Thread t = Thread.currentThread();\n            String name = t.getName().isEmpty() ? \"<none>\" : t.getName();\n            System.out.println(t.isVirtual() + \" \" + name);\n        };\n        Thread v = Thread.ofVirtual().start(task);\n        v.join();\n        Thread p = Thread.ofPlatform().name(\"classic\").start(task);\n        p.join();\n    }\n}\n",
+      "expected": "true <none>\nfalse classic",
+      "hint": { "tr": "Sanal thread'ler varsayılan olarak isimsizdir (boş isim). Platform thread'ine isim verdik.", "en": "Virtual threads are unnamed (empty name) by default. We gave the platform thread a name." },
+      "explanation": { "tr": "İlk thread isim verilmeden oluşturulan bir sanal thread olduğu için isVirtual() true ve adı boştur → \"<none>\". İkincisi adı \"classic\" olan bir platform thread'idir → isVirtual() false. Her start sonrası join() çağrıldığı için sıralama garanti edilir.", "en": "The first thread is a virtual thread created without a name, so isVirtual() is true and its name is empty → \"<none>\". The second is a platform thread named \"classic\", so isVirtual() is false. Because join() follows each start, the ordering is guaranteed." }
+    },
+    {
+      "id": "l213-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod sanal thread'lerin ölçek avantajını yok ediyor. En iyi düzeltme hangisidir?", "en": "This code destroys the scalability benefit of virtual threads. Which is the best fix?" },
+      "code": "// 100_000 G/Ç-bağımlı görevi çalıştırmak istiyoruz\nvar executor = Executors.newFixedThreadPool(200);\nfor (var task : tasks) {\n    executor.submit(task);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Executors.newVirtualThreadPerTaskExecutor() kullan (havuz boyutu vermeden, görev başına bir sanal thread).", "en": "Use Executors.newVirtualThreadPerTaskExecutor() (no pool size; one virtual thread per task)." } },
+        { "id": "b", "text": { "tr": "Havuz boyutunu newFixedThreadPool(100_000) yaparak 100.000 platform thread'i ayır.", "en": "Raise the pool size to newFixedThreadPool(100_000) to allocate 100,000 platform threads." } },
+        { "id": "c", "text": { "tr": "Her görevi Thread.ofVirtual() ile sarıp sonra havuza submit et.", "en": "Wrap each task with Thread.ofVirtual() and then submit it to the pool." } },
+        { "id": "d", "text": { "tr": "newCachedThreadPool() kullan; o da sınırsız platform thread oluşturur.", "en": "Use newCachedThreadPool(); it also creates unbounded platform threads." } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sanal thread'ler havuzlanmaz. newVirtualThreadPerTaskExecutor her göreve yeni, ucuz bir sanal thread atar ve G/Ç bloklanmasında taşıyıcıyı serbest bırakır. 100.000 platform thread'i ayırmak (b) bellek/OS sınırlarını aşar; (c) yine de sınırlı havuzda sıkışır; newCachedThreadPool (d) sınırsız pahalı platform thread'i üretip OOM riskine yol açar.", "en": "Virtual threads are not pooled. newVirtualThreadPerTaskExecutor gives each task a fresh, cheap virtual thread and frees the carrier on I/O blocking. Allocating 100,000 platform threads (b) blows past memory/OS limits; (c) still bottlenecks on the bounded pool; newCachedThreadPool (d) spawns unbounded expensive platform threads, risking OOM." }
+    },
+    {
+      "id": "l213-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sanal thread oluşturmanın iki yolunu tamamla.", "en": "Complete two ways to create a virtual thread." },
+      "code": "// 1) builder ile tek thread\nThread t = Thread.{{0}}().start(() -> work());\n\n// 2) görev başına sanal thread veren executor\nvar executor = Executors.{{1}}();",
+      "blanks": [
+        { "accepted": ["ofVirtual"], "width": 12 },
+        { "accepted": ["newVirtualThreadPerTaskExecutor"], "width": 34 }
+      ],
+      "hint": { "tr": "Biri Thread.of... ile başlayan bir builder; diğeri Executors üzerinde 'PerTask' içeren bir fabrika metodudur.", "en": "One is a builder starting with Thread.of...; the other is a factory on Executors whose name contains 'PerTask'." },
+      "explanation": { "tr": "Thread.ofVirtual() bir builder döndürür; start(Runnable) ile sanal thread'i başlatır. Executors.newVirtualThreadPerTaskExecutor() ise her gönderilen göreve yeni bir sanal thread atayan bir ExecutorService verir.", "en": "Thread.ofVirtual() returns a builder; start(Runnable) launches the virtual thread. Executors.newVirtualThreadPerTaskExecutor() returns an ExecutorService that assigns a fresh virtual thread to each submitted task." }
+    },
+    {
+      "id": "l213-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir sanal thread'in G/Ç'de bloklandığındaki yaşam döngüsünü doğru sıraya koy.", "en": "Order the lifecycle of a virtual thread that blocks on I/O." },
+      "lines": [
+        { "id": "a", "text": "Görev bir sanal thread'e atanır ve bir taşıyıcı (carrier) thread'e mount edilir" },
+        { "id": "b", "text": "Sanal thread bloklanan bir G/Ç çağrısına ulaşır" },
+        { "id": "c", "text": "JVM sanal thread'i taşıyıcıdan unmount eder; taşıyıcı başka bir sanal thread'e geçer" },
+        { "id": "d", "text": "G/Ç tamamlanır; sanal thread (boştaki) bir taşıyıcıya yeniden mount edilir ve devam eder" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Sanal thread bir taşıyıcıya mount edilerek çalışır. Bloklanan G/Ç'ye ulaştığında JVM onu unmount eder ve taşıyıcıyı serbest bırakır; böylece taşıyıcı başka işler yapar. G/Ç bitince sanal thread yeniden bir taşıyıcıya mount edilip kaldığı yerden devam eder.", "en": "A virtual thread runs by being mounted on a carrier. When it hits blocking I/O the JVM unmounts it and frees the carrier, so the carrier can do other work. Once the I/O completes, the virtual thread is remounted on a carrier and resumes where it left off." }
+    },
+    {
+      "id": "l213-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "mapConcurrently'i tamamla: her girdi değerini ayrı bir sanal thread üzerinde op ile dönüştür ve sonuçları GİRDİ SIRASINA göre döndür. Görev başına bir sanal thread veren executor'ı kullan.", "en": "Complete mapConcurrently: transform each input value with op on its own virtual thread and return the results in INPUT ORDER. Use the one-virtual-thread-per-task executor." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.ArrayList;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\nimport java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static List<Integer> mapConcurrently(List<Integer> inputs, IntUnaryOperator op) throws Exception {\n        // TODO: her değeri bir sanal thread'de op ile işle, sonuçları girdi sırasında döndür\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.ArrayList;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\nimport java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static List<Integer> mapConcurrently(List<Integer> inputs, IntUnaryOperator op) throws Exception {\n        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int value : inputs) {\n                futures.add(executor.submit(() -> op.applyAsInt(value)));\n            }\n            List<Integer> results = new ArrayList<>();\n            for (Future<Integer> f : futures) {\n                results.add(f.get());\n            }\n            return results;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void mapsInInputOrder() throws Exception {\n        var out = Solution.mapConcurrently(List.of(1, 2, 3, 4), x -> x * 10);\n        assertEquals(List.of(10, 20, 30, 40), out);\n    }\n\n    @Test\n    void handlesEmptyInput() throws Exception {\n        assertEquals(List.of(), Solution.mapConcurrently(List.of(), x -> x + 1));\n    }\n\n    @Test\n    void appliesTheOperator() throws Exception {\n        var out = Solution.mapConcurrently(List.of(5, 6), x -> x * x);\n        assertEquals(List.of(25, 36), out);\n    }\n}\n",
+      "hint": { "tr": "try-with-resources içinde newVirtualThreadPerTaskExecutor aç. Önce tüm görevleri submit edip Future'ları bir listede topla; sonra aynı sırada f.get() ile sonuçları al.", "en": "Open newVirtualThreadPerTaskExecutor in a try-with-resources. Submit all tasks first, collecting the Futures into a list; then read results with f.get() in the same order." },
+      "explanation": { "tr": "Görev başına bir sanal thread veren executor'ı try-with-resources içinde açarsın. Tüm görevleri submit edip Future'ları sırayla saklarsın; ardından aynı sırada f.get() çağırarak sonuçları girdi sırasında toplarsın. Bloklanma sırasında sanal thread'ler taşıyıcılarını serbest bıraktığı için bu desen çok yüksek eşzamanlılığa ölçeklenir.", "en": "You open the per-task virtual-thread executor in a try-with-resources. You submit all tasks and store their Futures in order, then call f.get() in the same order to collect results in input order. Because virtual threads release their carriers while blocked, this pattern scales to very high concurrency." }
+    }
+  ]
+}

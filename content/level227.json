@@ -1,0 +1,122 @@
+{
+  "id": 227,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bağlama (linking) fazının üç alt adımını sırasıyla açıklayabilmek: doğrulama, hazırlık ve çözümleme.", "en": "Explain the three sub-steps of the linking phase in order: verification, preparation and resolution." },
+    { "tr": "Hazırlık adımında statik alanların başlatıcılar değil, varsayılan (zero) değerlerini aldığını anlamak.", "en": "Understand that during preparation static fields get their default (zero) values, not their initializers." },
+    { "tr": "Sembolik referansların ne zaman ve nasıl çözüldüğünü (lazy vs eager) ve hangi LinkageError'ların oluştuğunu bilmek.", "en": "Know when and how symbolic references are resolved (lazy vs eager) and which LinkageErrors can arise." }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bağlama Fazı: Üç Adım", "en": "The Linking Phase: Three Steps" },
+      "body": {
+        "tr": "Bir sınıf JVM'e **yüklendikten** (loading) sonra ama **başlatılmadan** (`<clinit>` çalışmadan) önce, JVM onu kullanıma hazır hale getirir. Bu ara faz **bağlamadır (linking)** ve JVM Spesifikasyonu'na göre üç sıralı alt adımdan oluşur:\n\n1. **Doğrulama (Verification)** — bytecode'un güvenli ve iyi biçimlendirilmiş olduğunu kanıtlar.\n2. **Hazırlık (Preparation)** — statik alanlara bellek ayırır ve onlara **varsayılan** değerlerini verir.\n3. **Çözümleme (Resolution)** — sabit havuzundaki (constant pool) sembolik referansları doğrudan referanslara çevirir.\n\nLoading → **Verification → Preparation → Resolution** → Initialization akışında, bağlama tam ortadadır. Doğrulama ve hazırlık her zaman bu sırayla gerçekleşir; çözümleme ise spesifikasyon gereği **ertelenebilir (lazy)**.\n\n```text\n[Load]  ->  [ Verify -> Prepare -> Resolve ]  ->  [ Initialize <clinit> ]\n               \\_________ linking _________/\n```\n\n> [!note] JVMS terminolojisinde \"linking\", C/C++'taki bağlayıcıdan (linker) farklıdır: burada amaç sınıfı çalışmaya hazır, doğrulanmış bir duruma getirmektir.",
+        "en": "After a class is **loaded** but before it is **initialized** (before `<clinit>` runs), the JVM makes it ready for use. This intermediate phase is **linking**, and per the JVM Specification it consists of three ordered sub-steps:\n\n1. **Verification** — proves the bytecode is safe and well-formed.\n2. **Preparation** — allocates memory for static fields and gives them their **default** values.\n3. **Resolution** — turns symbolic references in the constant pool into direct references.\n\nIn the flow Loading → **Verification → Preparation → Resolution** → Initialization, linking sits squarely in the middle. Verification and preparation always happen in that order; resolution, by spec, may be **deferred (lazy)**.\n\n```text\n[Load]  ->  [ Verify -> Prepare -> Resolve ]  ->  [ Initialize <clinit> ]\n               \\_________ linking _________/\n```\n\n> [!note] In JVMS terminology, \"linking\" is unlike the linker in C/C++: here the goal is to bring a class to a verified, ready-to-run state."
+      }
+    },
+    {
+      "heading": { "tr": "Doğrulama: Bytecode Güvenliği", "en": "Verification: Bytecode Safety" },
+      "body": {
+        "tr": "Java derleyicisine güvenmek yetmez — JVM herhangi bir kaynaktan gelen `.class` baytlarını çalıştırabilir (elle yazılmış, bozulmuş ya da kötü niyetli bytecode dahil). **Doğrulama**, yürütmenin JVM'i çökertemeyeceğini ve bellek güvenliğini bozamayacağını garantiler. Doğrulayıcının kontrol ettiklerinden bazıları:\n\n- Operand yığını (operand stack) her zaman tutarlı bir derinlik ve tiple kullanılır; taşma/alt taşma olmaz.\n- Yerel değişkenlere (local variables) yazılmadan önce okunmaz.\n- Atlamalar (jumps) yalnızca aynı metot içindeki geçerli komut sınırlarına gider.\n- `final` sınıflar genişletilmemiş, `final` metotlar geçersiz kılınmamıştır.\n- Tip uyumluluğu: bir `String` beklenen yere `int` konmaz.\n\nModern JDK'lar **tip kontrolü (type checking)** ile doğrulama yapar: derleyici, `StackMapTable` öznitelikleri ekler ve doğrulayıcı bunları tek geçişte kontrol eder; bu, eski **tip çıkarımı (type inference)** yaklaşımından çok daha hızlıdır.\n\n```java\n// Bozuk veya uyumsuz bytecode doğrulamada reddedilir:\n// Exception in thread \"main\" java.lang.VerifyError: ...\n```\n\n> [!warn] Doğrulama başarısız olursa `java.lang.VerifyError` (bir `LinkageError`) fırlatılır. Bu, derleme zamanı hatası değil, **çalışma zamanı** bağlama hatasıdır.\n\n> [!tip] `-Xverify:none` (artık kullanımdan kaldırıldı / `-XX:-BytecodeVerification`) doğrulamayı kapatabilir; ama bu, güvenlik kalkanını indirmek demektir — üretimde asla yapma.",
+        "en": "Trusting the Java compiler is not enough — the JVM can run `.class` bytes from any source (including hand-written, corrupted, or malicious bytecode). **Verification** guarantees that execution cannot crash the JVM or violate memory safety. Some of what the verifier checks:\n\n- The operand stack is always used at a consistent depth and type; no overflow/underflow.\n- Local variables are not read before being written.\n- Jumps land only on valid instruction boundaries within the same method.\n- `final` classes are not extended and `final` methods are not overridden.\n- Type compatibility: you can't put an `int` where a `String` is expected.\n\nModern JDKs verify via **type checking**: the compiler emits `StackMapTable` attributes and the verifier checks them in a single pass — far faster than the old **type inference** approach.\n\n```java\n// Corrupted or type-mismatched bytecode is rejected during verification:\n// Exception in thread \"main\" java.lang.VerifyError: ...\n```\n\n> [!warn] If verification fails, a `java.lang.VerifyError` (a `LinkageError`) is thrown. This is a **runtime** linking error, not a compile-time one.\n\n> [!tip] `-Xverify:none` (now deprecated / `-XX:-BytecodeVerification`) can disable verification, but that lowers a security shield — never do this in production."
+      }
+    },
+    {
+      "heading": { "tr": "Hazırlık: Statik Alanlar İçin Varsayılanlar", "en": "Preparation: Defaults for Static Fields" },
+      "body": {
+        "tr": "**Hazırlık (preparation)** adımında JVM, sınıfın `static` alanları için bellek ayırır ve onlara **varsayılan (zero) değerlerini** verir — başlatıcı ifadelerini (initializer) çalıştırmaz! Atamalar ve statik bloklar yalnızca daha sonra, **başlatma (initialization)** adımında `<clinit>` içinde çalışır.\n\n| Tip | Hazırlık sonrası varsayılan |\n|---|---|\n| `int`, `short`, `byte`, `long` | `0` |\n| `float`, `double` | `0.0` |\n| `char` | `'\\u0000'` |\n| `boolean` | `false` |\n| referans (`String`, dizi, nesne) | `null` |\n\n```java\nstatic int counter = 42;     // hazırlıkta 0, başlatmada 42\nstatic String name = \"Ada\";  // hazırlıkta null, başlatmada \"Ada\"\n```\n\nTek istisna: derleme zamanı sabitleri. `static final int X = 7;` gibi bir alan, derleyici tarafından `ConstantValue` özniteliği olarak gömülür; bu yüzden \"42\" değil, \"7\" hazırlık adımında doğrudan verilir.\n\n> [!note] Hazırlık, herhangi bir kullanıcı kodu **çalıştırmaz**. Bu yüzden bir alanın başlatıcısı yan etki (örneğin yazdırma) içeriyorsa, o yan etki hazırlıkta değil, başlatmada gerçekleşir.",
+        "en": "During **preparation**, the JVM allocates memory for the class's `static` fields and gives them their **default (zero) values** — it does NOT run their initializer expressions! Assignments and static blocks only run later, during **initialization**, inside `<clinit>`.\n\n| Type | Default after preparation |\n|---|---|\n| `int`, `short`, `byte`, `long` | `0` |\n| `float`, `double` | `0.0` |\n| `char` | `'\\u0000'` |\n| `boolean` | `false` |\n| reference (`String`, array, object) | `null` |\n\n```java\nstatic int counter = 42;     // 0 at preparation, 42 at initialization\nstatic String name = \"Ada\";  // null at preparation, \"Ada\" at initialization\n```\n\nThe one exception: compile-time constants. A field like `static final int X = 7;` is inlined by the compiler as a `ConstantValue` attribute, so it is given `7` directly during preparation — not later.\n\n> [!note] Preparation runs no user code. So if a field's initializer has a side effect (such as printing), that side effect happens at initialization, not at preparation."
+      }
+    },
+    {
+      "heading": { "tr": "Çözümleme: Sembolikten Doğrudana", "en": "Resolution: From Symbolic to Direct" },
+      "body": {
+        "tr": "Derlenmiş bir `.class` dosyasında, başka sınıflara/metotlara/alanlara yapılan tüm referanslar **sembolik (symbolic)** olarak, sabit havuzunda (constant pool) ad ve descriptor dizileri biçiminde saklanır. Örneğin `System.out.println(\"hi\")` çağrısı `java/io/PrintStream.println:(Ljava/lang/String;)V` gibi bir metot sembolik referansıdır.\n\n**Çözümleme (resolution)**, bu sembolik referansları **doğrudan referanslara** (gerçek bellek konumları, metot tabloları indeksleri vb.) çevirir. Bu süreç şunları yapar:\n\n- Hedef sınıfı yükler (gerekiyorsa).\n- Alan/metodun var olduğunu ve erişilebilir olduğunu doğrular.\n- İlk başarılı çözümlemeyi önbelleğe alır (idempotent: aynı sonuç tekrar kullanılır).\n\nHotSpot çözümlemeyi **lazy (tembel)** yapar: bir sembolik referans yalnızca onu kullanan bytecode (örn. `invokevirtual`, `getstatic`) **ilk kez** çalıştırıldığında çözülür. Spesifikasyon eager (önceden) çözümlemeye de izin verir, ama o zaman bile hatalar yalnızca referans gerçekten kullanılacakmış gibi rapor edilmelidir.\n\nÇözümleme sırasında oluşabilecek `LinkageError` türleri:\n\n| Hata | Ne zaman |\n|---|---|\n| `NoClassDefFoundError` | Derlemede vardı, çalışmada sınıf bulunamadı |\n| `NoSuchMethodError` | Metot imzası artık yok (örn. kütüphane sürümü değişti) |\n| `NoSuchFieldError` | Alan artık yok |\n| `IllegalAccessError` | `private`/paket-özel bir üyeye erişim |\n| `IncompatibleClassChangeError` | Sınıf, arayüz/sınıf beklentisiyle çelişiyor |\n\n```java\n// A.class, B.B() metodunu çağıracak şekilde derlendi.\n// Çalışma anında B yeniden derlenip metot kaldırıldıysa:\n//   Exception in thread \"main\" java.lang.NoSuchMethodError: B.greet()\n```\n\n> [!tip] Bu hatalar **çalışma zamanında** ortaya çıkar; çünkü Java ayrı derleme (separate compilation) yapar. Derlerken var olan bir API, çalışırken farklı bir JAR sürümüyle yokken `NoSuchMethodError` görürsün — \"JAR hell\"in klasik nedeni.\n\n> [!warn] `NoClassDefFoundError`, `ClassNotFoundException` ile karıştırılmamalı: ilki bir `Error` (bağlama/çözümleme anında), ikincisi açık `Class.forName(...)` çağrısından gelen bir `Exception`'dır.",
+        "en": "In a compiled `.class` file, every reference to other classes/methods/fields is stored **symbolically** in the constant pool, as name and descriptor strings. For example, the call `System.out.println(\"hi\")` is a method symbolic reference like `java/io/PrintStream.println:(Ljava/lang/String;)V`.\n\n**Resolution** turns these symbolic references into **direct references** (real memory locations, method-table indices, etc.). The process:\n\n- Loads the target class (if needed).\n- Checks the field/method exists and is accessible.\n- Caches the first successful resolution (idempotent: the same result is reused).\n\nHotSpot does resolution **lazily**: a symbolic reference is resolved only the **first time** the bytecode that uses it (e.g. `invokevirtual`, `getstatic`) executes. The spec also permits eager resolution, but even then errors must be reported as if the reference were about to be used.\n\n`LinkageError` types that can occur during resolution:\n\n| Error | When |\n|---|---|\n| `NoClassDefFoundError` | Present at compile time, class missing at runtime |\n| `NoSuchMethodError` | The method signature no longer exists (e.g. library version changed) |\n| `NoSuchFieldError` | The field no longer exists |\n| `IllegalAccessError` | Access to a `private`/package-private member |\n| `IncompatibleClassChangeError` | A class clashes with the interface/class expectation |\n\n```java\n// A.class was compiled to call method B.greet().\n// If B is recompiled at runtime with that method removed:\n//   Exception in thread \"main\" java.lang.NoSuchMethodError: B.greet()\n```\n\n> [!tip] These errors surface **at runtime** because Java does separate compilation. An API that existed when you compiled but is absent in a different JAR version at runtime gives a `NoSuchMethodError` — the classic cause of \"JAR hell\".\n\n> [!warn] `NoClassDefFoundError` should not be confused with `ClassNotFoundException`: the former is an `Error` (during linking/resolution), the latter an `Exception` from an explicit `Class.forName(...)` call."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l227-mcq-order",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bağlama (linking) fazının üç alt adımı doğru sırayla hangisidir?", "en": "What are the three sub-steps of the linking phase, in the correct order?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çözümleme → Doğrulama → Hazırlık", "en": "Resolution → Verification → Preparation" } },
+        { "id": "b", "text": { "tr": "Doğrulama → Hazırlık → Çözümleme", "en": "Verification → Preparation → Resolution" } },
+        { "id": "c", "text": { "tr": "Hazırlık → Doğrulama → Başlatma", "en": "Preparation → Verification → Initialization" } },
+        { "id": "d", "text": { "tr": "Yükleme → Çözümleme → Doğrulama", "en": "Loading → Resolution → Verification" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bağlama her zaman Doğrulama, Hazırlık ve sonra Çözümleme sırasıyla ilerler. Yükleme bağlamadan önce, başlatma ise sonra gelir.", "en": "Linking always proceeds as Verification, Preparation, then Resolution. Loading comes before linking and initialization after it." }
+    },
+    {
+      "id": "l227-predict-prepare",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Hazırlık ve başlatma arasındaki farkı düşün.", "en": "What does this program print? Think about the difference between preparation and initialization." },
+      "code": "public class Main {\n    static int counter = 42;\n    static String name = \"Ada\";\n    static boolean ready = true;\n\n    public static void main(String[] args) {\n        // After preparation these would be 0 / null / false.\n        // By the time main runs, the class is already initialized.\n        System.out.println(counter);\n        System.out.println(name);\n        System.out.println(ready);\n    }\n}\n",
+      "expected": "42\nAda\ntrue",
+      "hint": { "tr": "main çalıştığında sınıf zaten başlatılmıştır; varsayılanlar değil, başlatıcılar geçerlidir.", "en": "By the time main runs the class is already initialized; the initializers, not the defaults, apply." },
+      "explanation": { "tr": "Hazırlıkta counter=0, name=null, ready=false olurdu. Ancak başlatma (clinit) bittikten sonra main çağrılır; bu yüzden başlatıcı değerleri yazdırılır.", "en": "At preparation they would be counter=0, name=null, ready=false. But main is called after initialization (clinit) completes, so the initializer values are printed." }
+    },
+    {
+      "id": "l227-mcq-error",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "A sınıfı, B.greet() metodunu çağıracak şekilde derlendi. Çalışma anında B'nin yeni sürümünde greet() kaldırılmış. A çalıştırılınca ne olur?", "en": "Class A was compiled to call B.greet(). At runtime B's new version no longer has greet(). What happens when A runs?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Derleme yeniden başarısız olur (compile error)", "en": "Compilation fails again (compile error)" } },
+        { "id": "b", "text": { "tr": "Çözümlemede java.lang.NoSuchMethodError fırlatılır", "en": "java.lang.NoSuchMethodError is thrown during resolution" } },
+        { "id": "c", "text": { "tr": "greet() sessizce no-op olarak çalışır", "en": "greet() silently runs as a no-op" } },
+        { "id": "d", "text": { "tr": "JVM B'yi otomatik olarak eski sürüme döndürür", "en": "The JVM automatically reverts B to its old version" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sembolik referans çözülmeye çalışılınca metot bulunamaz ve bir LinkageError olan NoSuchMethodError fırlatılır. Bu çalışma zamanı hatasıdır; derleme zaten A için geçmişti.", "en": "When the symbolic reference is resolved the method is not found, so NoSuchMethodError (a LinkageError) is thrown. This is a runtime error; compilation already succeeded for A." }
+    },
+    {
+      "id": "l227-fill-defaults",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Hazırlık adımından hemen sonra, başlatma çalışmadan önce bu statik alanların değerleri nedir?", "en": "Immediately after preparation, before initialization runs, what are these static fields' values?" },
+      "code": "static int   x = 10;     // -> {{0}}\nstatic boolean ok = true; // -> {{1}}\nstatic String s = \"hi\";  // -> {{2}}",
+      "blanks": [
+        { "accepted": ["0"], "width": 6 },
+        { "accepted": ["false"], "width": 7 },
+        { "accepted": ["null"], "width": 6 }
+      ],
+      "hint": { "tr": "Hazırlık başlatıcıları çalıştırmaz; sadece varsayılan (zero) değerleri verir.", "en": "Preparation does not run initializers; it only assigns default (zero) values." },
+      "explanation": { "tr": "Hazırlıkta sayısal alanlar 0, boolean false, referanslar null olur. 10, true ve \"hi\" atamaları yalnızca başlatmada (clinit) gerçekleşir.", "en": "At preparation numeric fields are 0, booleans false, references null. The assignments to 10, true and \"hi\" happen only at initialization (clinit)." }
+    },
+    {
+      "id": "l227-fixbug-error-name",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bir sınıf derlemede vardı ama çalışma anında classpath'te bulunamadı. Bağlama/çözümlemede hangi tür fırlatılır? Yakalama bloğunu doğru tiple düzelt.", "en": "A class existed at compile time but is missing from the classpath at runtime. Which type is thrown during linking/resolution? Fix the catch block to the correct type." },
+      "code": "try {\n    new Missing();\n} catch (ClassNotFoundException e) {\n    System.out.println(\"missing\");\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "} catch (NoClassDefFoundError e) {", "en": "} catch (NoClassDefFoundError e) {" } },
+        { "id": "b", "text": { "tr": "} catch (NoSuchFieldError e) {", "en": "} catch (NoSuchFieldError e) {" } },
+        { "id": "c", "text": { "tr": "} catch (NumberFormatException e) {", "en": "} catch (NumberFormatException e) {" } },
+        { "id": "d", "text": { "tr": "} catch (IllegalAccessError e) {", "en": "} catch (IllegalAccessError e) {" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bağlama/çözümleme sırasında eksik sınıf NoClassDefFoundError (bir Error) verir; ClassNotFoundException yalnızca açık Class.forName() gibi yansıma çağrılarından gelir ve burada derlenmez/yakalanmaz.", "en": "A missing class during linking/resolution yields NoClassDefFoundError (an Error); ClassNotFoundException comes only from explicit reflective calls like Class.forName() and won't apply here." }
+    },
+    {
+      "id": "l227-code-defaults",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "Hazırlık adımının her ilkel/referans tip için verdiği varsayılan değerleri model alan defaultsLine() metodunu tamamla. Tam olarak \"0|false|null\" döndürmeli (int varsayılanı | boolean varsayılanı | String varsayılanı).", "en": "Complete defaultsLine() to model the default values that preparation assigns for each primitive/reference type. It must return exactly \"0|false|null\" (int default | boolean default | String default)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static int i;        // prepared to default\n    static boolean b;    // prepared to default\n    static String s;     // prepared to default\n\n    public static String defaultsLine() {\n        // TODO: build \"<i>|<b>|<s>\" using the prepared default values\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    static int i;        // prepared to default\n    static boolean b;    // prepared to default\n    static String s;     // prepared to default\n\n    public static String defaultsLine() {\n        return i + \"|\" + b + \"|\" + s;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void preparedDefaults() {\n        assertEquals(\"0|false|null\", Solution.defaultsLine());\n    }\n}\n",
+      "hint": { "tr": "Bu alanlara açık değer atamadık; bu yüzden int 0, boolean false, String null kalır. String birleştirmede null \"null\" olur.", "en": "We assigned no explicit values; so int stays 0, boolean false, String null. In string concatenation null becomes \"null\"." },
+      "explanation": { "tr": "Hazırlıkta statik alanlar varsayılanlarını alır: i=0, b=false, s=null. Hiç başlatıcı yazmadığımız için bu değerler kalır; birleştirince \"0|false|null\" elde edilir.", "en": "At preparation static fields get their defaults: i=0, b=false, s=null. Since we wrote no initializers these values remain; concatenated they yield \"0|false|null\"." }
+    }
+  ]
+}

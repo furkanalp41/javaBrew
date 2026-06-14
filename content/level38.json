@@ -1,0 +1,114 @@
+{
+  "id": 38,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Statik fabrika metodunun ne olduğunu ve yapıcıdan farkını açıklayabilmek", "en": "Explain what a static factory method is and how it differs from a constructor" },
+    { "tr": "Statik fabrikaların avantajlarını ve sınırlarını tanımak", "en": "Recognize the advantages and limitations of static factories" },
+    { "tr": "Yaygın adlandırma kurallarını uygulayarak kendi fabrika metodunu yazabilmek", "en": "Write your own factory method following the common naming conventions" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Statik Fabrika Metodu Nedir?", "en": "What Is a Static Factory Method?" },
+      "body": {
+        "tr": "Bir sınıftan örnek elde etmenin en bilinen yolu **public yapıcıdır** (`new Foo()`). Ama tek yol bu değil. Bir sınıf, kendi örneğini döndüren bir **static metot** sunabilir; buna **statik fabrika metodu** (static factory method) denir.\n\n```java\npublic final class Color {\n    private final int rgb;\n\n    private Color(int rgb) {        // yapıcı private\n        this.rgb = rgb;\n    }\n\n    // statik fabrika metodu\n    public static Color of(int rgb) {\n        return new Color(rgb);\n    }\n}\n```\n\nKullanımı `new` yerine metot çağrısıdır:\n\n```java\nColor c = Color.of(0xFF0000);   // new Color(...) yerine\n```\n\nJDK bu deseni her yerde kullanır:\n\n```java\nInteger i = Integer.valueOf(42);\nList<String> list = List.of(\"a\", \"b\");\nOptional<String> opt = Optional.of(\"hi\");\nboolean b = Boolean.valueOf(\"true\");\n```\n\n> [!note] Burada bahsettiğimiz şey **Tasarım Desenleri** kitabındaki *Factory Method* deseni DEĞİLDİR. \"Statik fabrika metodu\" sadece, örnek döndüren static bir metodu ifade eder.",
+        "en": "The best-known way to obtain an instance of a class is a **public constructor** (`new Foo()`). But it is not the only way. A class can provide a **static method** that returns an instance of the class; this is called a **static factory method**.\n\n```java\npublic final class Color {\n    private final int rgb;\n\n    private Color(int rgb) {        // constructor is private\n        this.rgb = rgb;\n    }\n\n    // static factory method\n    public static Color of(int rgb) {\n        return new Color(rgb);\n    }\n}\n```\n\nYou call it as a method instead of using `new`:\n\n```java\nColor c = Color.of(0xFF0000);   // instead of new Color(...)\n```\n\nThe JDK uses this pattern everywhere:\n\n```java\nInteger i = Integer.valueOf(42);\nList<String> list = List.of(\"a\", \"b\");\nOptional<String> opt = Optional.of(\"hi\");\nboolean b = Boolean.valueOf(\"true\");\n```\n\n> [!note] This is NOT the *Factory Method* pattern from the *Design Patterns* book. A \"static factory method\" simply means a static method that returns an instance."
+      }
+    },
+    {
+      "heading": { "tr": "Neden Yapıcı Yerine Fabrika? (Avantajlar)", "en": "Why a Factory Instead of a Constructor? (Advantages)" },
+      "body": {
+        "tr": "Statik fabrika metotlarının yapıcılara göre beş büyük avantajı vardır:\n\n1. **İsimleri vardır.** `BigInteger(int, int, Random)` ne döndürdüğünü anlatmaz; `BigInteger.probablePrime(...)` anlatır. Yapıcılar sınıf adıyla aynı isimde olmak zorundadır, fabrikalar ise anlamlı isim alabilir.\n2. **Her çağrıda yeni nesne oluşturmak zorunda değildirler.** Önceden oluşturulmuş bir örneği önbellekten döndürebilirler. `Boolean.valueOf(true)` asla yeni nesne yaratmaz. Buna *instance-controlled* sınıf denir (singleton, noninstantiable, ya da `a == b` ⟺ `a.equals(b)` garantisi).\n3. **Dönüş tipinin herhangi bir alt tipini döndürebilirler.** Böylece somut sınıfı gizleyip arayüz döndürebilirsin (örn. `Collections.unmodifiableList(...)`).\n4. **Dönen nesnenin sınıfı, girdilere göre değişebilir.** `EnumSet.of(...)`, eleman sayısına göre `RegularEnumSet` veya `JumboEnumSet` döndürür; çağıran bunu bilmez.\n5. **Yazıldığı anda dönüş tipinin sınıfı henüz var olmak zorunda değildir.** Bu, **servis sağlayıcı çatıları** (JDBC gibi) için temeldir.\n\n```java\n// 1) anlamlı isim:\nBigInteger prime = BigInteger.probablePrime(256, new Random());\n// 2) önbellekleme — yeni nesne yok:\nBoolean t = Boolean.valueOf(true);\n// 3) arayüz dönüşü, somut tip gizli:\nList<Integer> nums = List.of(1, 2, 3);\n```\n\n> [!ej 1] Yapıcılar yerine **statik fabrika metotlarını düşün**: isimleri olabilir, her seferinde yeni nesne yaratmak zorunda değildirler, dönüş tipinin alt tiplerini döndürebilirler, ve dönen sınıf parametrelere göre değişebilir. Birçok durumda bir public yapıcıdan daha esnektirler.",
+        "en": "Static factory methods have five major advantages over constructors:\n\n1. **They have names.** `BigInteger(int, int, Random)` does not say what it returns; `BigInteger.probablePrime(...)` does. Constructors must share the class's name, while factories can take a meaningful name.\n2. **They are not required to create a new object on each call.** They can return a preconstructed, cached instance. `Boolean.valueOf(true)` never creates a new object. Such a class is *instance-controlled* (a singleton, noninstantiable, or one that guarantees `a == b` ⟺ `a.equals(b)`).\n3. **They can return an object of any subtype of their return type.** This lets you hide the concrete class and return an interface instead (e.g. `Collections.unmodifiableList(...)`).\n4. **The class of the returned object can vary by input.** `EnumSet.of(...)` returns a `RegularEnumSet` or a `JumboEnumSet` depending on size; the caller never knows.\n5. **The class of the returned object need not exist when the method is written.** This underlies **service provider frameworks** such as JDBC.\n\n```java\n// 1) meaningful name:\nBigInteger prime = BigInteger.probablePrime(256, new Random());\n// 2) caching — no new object:\nBoolean t = Boolean.valueOf(true);\n// 3) interface return, concrete type hidden:\nList<Integer> nums = List.of(1, 2, 3);\n```\n\n> [!ej 1] **Consider static factory methods** instead of constructors: they can have names, they need not create a new object on each call, they can return subtypes of their return type, and the returned class can vary by parameters. In many situations they are more flexible than a public constructor."
+      }
+    },
+    {
+      "heading": { "tr": "Sınırlar ve Adlandırma Kuralları", "en": "Limitations and Naming Conventions" },
+      "body": {
+        "tr": "Statik fabrikaların iki temel sınırı vardır:\n\n- **Yalnızca public veya protected yapıcısı olmayan bir sınıf alt sınıflanamaz.** Yapıcıyı `private` yapıp sadece fabrika sunarsan, o sınıftan `extends` ile türetilemez. (Bu, kompozisyonu kalıtıma tercih etmeye zorladığı için çoğu zaman bir avantajdır.)\n- **Fabrika metotlarını bulmak zordur.** Javadoc, yapıcıları öne çıkarır ama fabrika metotları diğer static metotların arasına karışır. Bu yüzden **yerleşik adlandırma kurallarına** uymak önemlidir:\n\n| İsim | Anlamı |\n|---|---|\n| `of` | Birden çok parametreyi alıp bir örnek toplar: `List.of(a, b, c)` |\n| `valueOf` | `from`/`of`'un daha ayrıntılı hali: `Integer.valueOf(\"5\")` |\n| `from` | Tek parametreden tür dönüşümü: `Date.from(instant)` |\n| `instance` / `getInstance` | Önbellek ya da singleton örneği döndürür |\n| `create` / `newInstance` | Her çağrıda yeni örnek döndürür |\n| `getType` / `newType` | Farklı bir sınıfta tanımlı fabrika: `Files.getFileStore(p)` |\n\n```java\npublic final class Temperature {\n    private final double celsius;\n    private Temperature(double celsius) { this.celsius = celsius; }\n\n    public static Temperature ofCelsius(double c)   { return new Temperature(c); }\n    public static Temperature ofFahrenheit(double f) { return new Temperature((f - 32) * 5 / 9); }\n    public double celsius() { return celsius; }\n}\n```\n\nİki yapıcı aynı imzaya (`double`) sahip olamazdı; ama iki **isimli** fabrika bunu rahatça çözer.\n\n> [!tip] Bir sınıf hem public yapıcı hem statik fabrika sunabilir. JDK'de yaygındır; ama yeni bir API tasarlarken önce fabrikaları değerlendir.\n\n> [!warn] Statik fabrikalar **yapıcının yerini almaz**; sadece bir alternatiftir. Her sınıfı fabrikaya çevirmek gereksiz karmaşıklık yaratır — esnekliğe ihtiyacın olduğunda kullan.",
+        "en": "Static factories have two main limitations:\n\n- **A class with no public or protected constructor cannot be subclassed.** If you make the constructor `private` and expose only a factory, that class cannot be extended via `extends`. (This is often a blessing, because it nudges you toward composition over inheritance.)\n- **Factory methods are hard to find.** Javadoc highlights constructors, but factory methods blend in with other static methods. That is why following **established naming conventions** matters:\n\n| Name | Meaning |\n|---|---|\n| `of` | Aggregates several parameters into one instance: `List.of(a, b, c)` |\n| `valueOf` | A more verbose form of `from`/`of`: `Integer.valueOf(\"5\")` |\n| `from` | A type-conversion from a single parameter: `Date.from(instant)` |\n| `instance` / `getInstance` | Returns a cached or singleton instance |\n| `create` / `newInstance` | Returns a new instance on each call |\n| `getType` / `newType` | A factory defined in a different class: `Files.getFileStore(p)` |\n\n```java\npublic final class Temperature {\n    private final double celsius;\n    private Temperature(double celsius) { this.celsius = celsius; }\n\n    public static Temperature ofCelsius(double c)   { return new Temperature(c); }\n    public static Temperature ofFahrenheit(double f) { return new Temperature((f - 32) * 5 / 9); }\n    public double celsius() { return celsius; }\n}\n```\n\nTwo constructors could not share the same signature (`double`); but two **named** factories solve it easily.\n\n> [!tip] A class can offer both a public constructor and a static factory. This is common in the JDK; but when designing a new API, weigh the factories first.\n\n> [!warn] Static factories do **not** replace constructors; they are an alternative. Turning every class into a factory adds needless complexity — use them when you need the flexibility."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l38-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Statik fabrika metotlarının yapıcılara göre AVANTAJLARINDAN biri AŞAĞIDAKİLERDEN hangisi DEĞİLDİR?", "en": "Which of the following is NOT an advantage of static factory methods over constructors?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Anlamlı isimleri olabilir", "en": "They can have meaningful names" } },
+        { "id": "b", "text": { "tr": "Her çağrıda yeni nesne yaratmak zorunda değildirler", "en": "They need not create a new object on each call" } },
+        { "id": "c", "text": { "tr": "Dönüş tipinin bir alt tipini döndürebilirler", "en": "They can return a subtype of their return type" } },
+        { "id": "d", "text": { "tr": "Sadece fabrika sunan bir sınıf kolayca alt sınıflanabilir", "en": "A class exposing only a factory is easy to subclass" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "İlk üçü gerçek avantajdır. Aksine, public/protected yapıcısı olmayan bir sınıf alt sınıflanamaz — bu bir avantaj değil, sınırdır.", "en": "The first three are real advantages. On the contrary, a class with no public/protected constructor cannot be subclassed — that is a limitation, not an advantage." }
+    },
+    {
+      "id": "l38-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Tek bir parametreden tür dönüşümü yapan bir statik fabrika için yerleşik kurala göre hangi isim uygundur?", "en": "By convention, which name fits a static factory that performs a type-conversion from a single parameter?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Date.from(instant)", "en": "Date.from(instant)" } },
+        { "id": "b", "text": { "tr": "Date.create(instant)", "en": "Date.create(instant)" } },
+        { "id": "c", "text": { "tr": "Date.build(instant)", "en": "Date.build(instant)" } },
+        { "id": "d", "text": { "tr": "Date.make(instant)", "en": "Date.make(instant)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "from, tek bir parametreyi alıp aynı türe dönüştüren fabrikalar için kullanılır: Date.from(instant). create yeni örnek üretmeyi vurgular; build/make standart değildir.", "en": "from is used for factories that take a single argument and convert it to the type: Date.from(instant). create emphasizes producing a new instance; build/make are not standard." }
+    },
+    {
+      "id": "l38-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        Boolean a = Boolean.valueOf(true);\n        Boolean b = Boolean.valueOf(true);\n        System.out.println(a == b);\n\n        List<String> xs = List.of(\"x\", \"y\");\n        System.out.println(xs.size());\n        System.out.println(xs.get(0));\n    }\n}\n",
+      "expected": "true\n2\nx",
+      "hint": { "tr": "Boolean.valueOf önbelleklenmiş örnekleri döndürür; List.of değişmez bir liste oluşturur.", "en": "Boolean.valueOf returns cached instances; List.of builds an immutable list." },
+      "explanation": { "tr": "Boolean.valueOf(true) her zaman aynı önbelleklenmiş Boolean.TRUE örneğini döndürür, bu yüzden a == b true olur. List.of(\"x\", \"y\") iki elemanlı bir liste verir; size() 2, get(0) ise \"x\"tir.", "en": "Boolean.valueOf(true) always returns the same cached Boolean.TRUE instance, so a == b is true. List.of(\"x\", \"y\") yields a two-element list; size() is 2 and get(0) is \"x\"." }
+    },
+    {
+      "id": "l38-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki sınıf yalnızca statik fabrika ile oluşturulmak isteniyor ama dışarıdan new ile de örneklenebiliyor. Bunu engellemek için en doğru düzeltme hangisi?", "en": "The class below is meant to be created only via its static factory, but it can still be instantiated with new from outside. Which fix correctly prevents that?" },
+      "code": "public final class Id {\n    private final long value;\n\n    public Id(long value) {        // <-- sorun burada\n        this.value = value;\n    }\n\n    public static Id of(long value) {\n        return new Id(value);\n    }\n}\n",
+      "options": [
+        { "id": "a", "text": { "tr": "private Id(long value) { this.value = value; }", "en": "private Id(long value) { this.value = value; }" } },
+        { "id": "b", "text": { "tr": "static Id(long value) { this.value = value; }", "en": "static Id(long value) { this.value = value; }" } },
+        { "id": "c", "text": { "tr": "public static Id(long value) { this.value = value; }", "en": "public static Id(long value) { this.value = value; }" } },
+        { "id": "d", "text": { "tr": "protected Id(long value) { this.value = value; }", "en": "protected Id(long value) { this.value = value; }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Yapıcıyı private yapmak, dışarıdan new Id(...) çağrısını engeller ve örnek oluşturmayı yalnızca statik fabrika of(...) üzerinden zorlar. Yapıcılar static olamaz (b, c geçersizdir); protected ise alt sınıflara/aynı pakete açık bırakır.", "en": "Making the constructor private blocks new Id(...) from outside and forces instantiation through the static factory of(...). Constructors cannot be static (b, c are invalid); protected would still expose it to subclasses/the same package." }
+    },
+    {
+      "id": "l38-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Yapıcıyı gizleyip yalnızca statik fabrika sunan deseni tamamla.", "en": "Complete the pattern that hides the constructor and exposes only a static factory." },
+      "code": "public final class Point {\n    private final int x, y;\n\n    {{0}} Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public {{1}} Point of(int x, int y) {\n        return new Point(x, y);\n    }\n}\n",
+      "blanks": [
+        { "accepted": ["private"], "width": 8 },
+        { "accepted": ["static"], "width": 8 }
+      ],
+      "hint": { "tr": "Yapıcı dışarıya kapalı olmalı; fabrika ise örnek oluşturmadan çağrılabilmeli.", "en": "The constructor must be closed to the outside; the factory must be callable without an instance." },
+      "explanation": { "tr": "Yapıcı private yapılır ki sadece sınıf içinden çağrılsın; fabrika static olur ki Point.of(...) şeklinde örnek olmadan çağrılabilsin.", "en": "The constructor is made private so it is only callable from within the class; the factory is static so it can be called as Point.of(...) without an instance." }
+    },
+    {
+      "id": "l38-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Money sınıfına iki statik fabrika ekle: ofCents(long cents) ve ofDollars(long dollars) (1 dolar = 100 sent). cents() metodu toplam sent değerini döndürmeli. Yapıcı zaten private.", "en": "Add two static factories to Money: ofCents(long cents) and ofDollars(long dollars) (1 dollar = 100 cents). The cents() method must return the total cents. The constructor is already private." },
+      "entryClass": "Money",
+      "starter": "public final class Money {\n    private final long cents;\n\n    private Money(long cents) {\n        this.cents = cents;\n    }\n\n    // TODO: ofCents fabrikasını yaz\n\n    // TODO: ofDollars fabrikasını yaz\n\n    public long cents() {\n        return cents;\n    }\n}\n",
+      "solution": "public final class Money {\n    private final long cents;\n\n    private Money(long cents) {\n        this.cents = cents;\n    }\n\n    public static Money ofCents(long cents) {\n        return new Money(cents);\n    }\n\n    public static Money ofDollars(long dollars) {\n        return new Money(dollars * 100);\n    }\n\n    public long cents() {\n        return cents;\n    }\n}\n",
+      "testClass": "MoneyTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass MoneyTest {\n    @Test\n    void ofCentsKeepsValue() {\n        assertEquals(250L, Money.ofCents(250).cents());\n    }\n\n    @Test\n    void ofDollarsConvertsToCents() {\n        assertEquals(500L, Money.ofDollars(5).cents());\n    }\n\n    @Test\n    void zeroDollars() {\n        assertEquals(0L, Money.ofDollars(0).cents());\n    }\n}\n",
+      "hint": { "tr": "Her fabrika static olmalı ve new Money(...) çağırmalı. ofDollars, dolar değerini 100 ile çarpmalı.", "en": "Each factory must be static and call new Money(...). ofDollars should multiply the dollar value by 100." },
+      "explanation": { "tr": "İki isimli static fabrika, aynı long parametresini farklı anlamlarla (sent vs dolar) almayı sağlar — bu, iki yapıcının yapamayacağı bir şeydir çünkü aynı imzaya sahip olurlardı.", "en": "Two named static factories let the same long parameter carry different meanings (cents vs dollars) — something two constructors could not do, since they would share the same signature." }
+    }
+  ]
+}

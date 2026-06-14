@@ -1,0 +1,111 @@
+{
+  "id": 265,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Instant'ı zaman çizgisi üzerinde tek bir an (makine zamanı) olarak anlamak", "en": "Understand Instant as a single point on the timeline (machine time)" },
+    { "tr": "Duration ile iki an arasındaki süreyi hesaplamak ve biçimlendirmek", "en": "Compute and format the elapsed time between two instants with Duration" },
+    { "tr": "Instant ile Duration'ı toplama, çıkarma ve karşılaştırmada birlikte kullanmak", "en": "Combine Instant and Duration for arithmetic and comparison" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Instant: Zaman Çizgisinde Bir An", "en": "Instant: A Point on the Timeline" },
+      "body": {
+        "tr": "`Instant`, zaman çizgisi üzerinde **tek bir anı** temsil eder. İçinde saat dilimi, takvim veya \"yıl/ay/gün\" gibi insana özgü kavramlar yoktur; sadece **epoch** (1970-01-01T00:00:00Z, yani UTC) anından itibaren geçen saniye ve nanosaniye sayısını tutar. Bu yüzden ona **makine zamanı** denir: loglara zaman damgası basmak, olayları sıralamak ve süre ölçmek için idealdir.\n\n```java\nimport java.time.Instant;\n\nInstant now = Instant.now();                 // şu anki an (UTC)\nInstant epoch = Instant.EPOCH;               // 1970-01-01T00:00:00Z\nInstant t = Instant.ofEpochSecond(60);       // epoch + 60 saniye\n\nlong secs = t.getEpochSecond();              // 60\nint nanos = t.getNano();                     // 0\nSystem.out.println(t);                       // 1970-01-01T00:01:00Z\n```\n\n`Instant.toString()` her zaman **ISO-8601** biçiminde, sonunda `Z` ile (Zulu = UTC) yazar. `Instant` **değişmezdir** (immutable): `plus`/`minus` gibi metotlar mevcut nesneyi değiştirmez, **yeni** bir `Instant` döndürür.\n\n> [!note] `Instant` insan takvimi bilmez. Kullanıcıya \"14 Haziran, Salı, saat 15:30\" göstermek istiyorsan bir saat dilimi uygulayıp `ZonedDateTime`/`LocalDateTime`'a geçmen gerekir (sonraki seviyeler).\n\n> [!tip] Kullanıcıya gösterilecek tarihler için `LocalDate`/`ZonedDateTime`, iki olay arasını ölçmek ve depolamak için `Instant` kullan. \"Ne zaman oldu?\" sorusunun makine cevabı `Instant`'tır.",
+        "en": "An `Instant` represents **a single point** on the timeline. It carries no time zone, calendar, or human notions like \"year/month/day\"; it only stores the number of seconds and nanoseconds since the **epoch** (1970-01-01T00:00:00Z, i.e. UTC). That is why it is called **machine time**: it is ideal for stamping logs, ordering events, and measuring durations.\n\n```java\nimport java.time.Instant;\n\nInstant now = Instant.now();                 // the current instant (UTC)\nInstant epoch = Instant.EPOCH;               // 1970-01-01T00:00:00Z\nInstant t = Instant.ofEpochSecond(60);       // epoch + 60 seconds\n\nlong secs = t.getEpochSecond();              // 60\nint nanos = t.getNano();                     // 0\nSystem.out.println(t);                       // 1970-01-01T00:01:00Z\n```\n\n`Instant.toString()` always prints in **ISO-8601** form, ending with `Z` (Zulu = UTC). An `Instant` is **immutable**: methods like `plus`/`minus` never mutate the receiver, they return a **new** `Instant`.\n\n> [!note] `Instant` knows nothing about a human calendar. To show a user \"Tuesday, June 14, 15:30\" you must apply a time zone and move to `ZonedDateTime`/`LocalDateTime` (later levels).\n\n> [!tip] Use `LocalDate`/`ZonedDateTime` for dates shown to people, and `Instant` to measure and store the gap between two events. The machine answer to \"when did it happen?\" is an `Instant`."
+      }
+    },
+    {
+      "heading": { "tr": "Duration: İki An Arasındaki Süre", "en": "Duration: The Time Between Two Instants" },
+      "body": {
+        "tr": "`Duration`, **saniye ve nanosaniye** cinsinden ölçülen, zaman bazlı bir miktardır (\"3 saat 20 dakika\" gibi). Negatif de olabilir. En çok iki `Instant` arasındaki farkı temsil etmek için kullanılır.\n\n```java\nimport java.time.Duration;\nimport java.time.Instant;\n\nInstant start = Instant.ofEpochSecond(0);\nInstant end   = Instant.ofEpochSecond(3600);\n\nDuration d = Duration.between(start, end);    // start'tan end'e\nSystem.out.println(d);                        // PT1H\nSystem.out.println(d.toMinutes());            // 60\nSystem.out.println(d.getSeconds());           // 3600\n\nDuration twoH = Duration.ofHours(2);\nDuration combo = d.plus(twoH);                // PT3H\n```\n\n`Duration.toString()` ISO-8601 süre biçimini kullanır: `PT` (period-time) ile başlar, ardından `H`, `M`, `S` gelir — örneğin `PT1H30M`, `PT45S`, sıfır için `PT0S`. Üretim niteliğinde metotlar Java 9+ ile geldi: `toDays`, `toHours`, `toMinutesPart`, `toSecondsPart`, `toMillis`, `toNanos`.\n\n| Metot | Anlamı |\n|---|---|\n| `Duration.between(a, b)` | a'dan b'ye süre (b - a) |\n| `Duration.ofSeconds(n)` / `ofMinutes` / `ofHours` | Fabrika metotları |\n| `d.toMinutes()` | Toplam dakika sayısı |\n| `d.toMinutesPart()` | Saatten arta kalan dakika (0-59) |\n| `d.isNegative()` / `isZero()` | İşaret kontrolü |\n| `d.negated()` / `abs()` | İşaret çevirme / mutlak değer |\n\n> [!warn] `getSeconds()` **toplam saniyeyi** döndürür; `toSecondsPart()` ise dakikadan arta kalan saniye kısmını (0-59) verir. İkisini karıştırmak klasik bir hatadır.\n\n> [!warn] Süre ölçmek için `System.currentTimeMillis()` farkı yerine `Instant`+`Duration` kullan; kod niyetini açıkça anlatır. Yüksek hassasiyetli kıyaslama (benchmark) içinse duvar saatinden etkilenmeyen `System.nanoTime()` doğru araçtır.",
+        "en": "A `Duration` is a time-based amount measured in **seconds and nanoseconds** (like \"3 hours 20 minutes\"). It can be negative. It is most often used to represent the difference between two `Instant`s.\n\n```java\nimport java.time.Duration;\nimport java.time.Instant;\n\nInstant start = Instant.ofEpochSecond(0);\nInstant end   = Instant.ofEpochSecond(3600);\n\nDuration d = Duration.between(start, end);    // from start to end\nSystem.out.println(d);                        // PT1H\nSystem.out.println(d.toMinutes());            // 60\nSystem.out.println(d.getSeconds());           // 3600\n\nDuration twoH = Duration.ofHours(2);\nDuration combo = d.plus(twoH);                // PT3H\n```\n\n`Duration.toString()` uses the ISO-8601 duration format: it starts with `PT` (period-time), followed by `H`, `M`, `S` — e.g. `PT1H30M`, `PT45S`, and `PT0S` for zero. The handy part-extraction methods arrived in Java 9+: `toDays`, `toHours`, `toMinutesPart`, `toSecondsPart`, `toMillis`, `toNanos`.\n\n| Method | Meaning |\n|---|---|\n| `Duration.between(a, b)` | duration from a to b (b - a) |\n| `Duration.ofSeconds(n)` / `ofMinutes` / `ofHours` | factory methods |\n| `d.toMinutes()` | total number of minutes |\n| `d.toMinutesPart()` | minutes left over from the hours (0-59) |\n| `d.isNegative()` / `isZero()` | sign checks |\n| `d.negated()` / `abs()` | flip sign / absolute value |\n\n> [!warn] `getSeconds()` returns the **total seconds**; `toSecondsPart()` returns only the seconds left over from the minute (0-59). Mixing the two is a classic bug.\n\n> [!warn] To measure elapsed time prefer `Instant`+`Duration` over subtracting `System.currentTimeMillis()`; it states intent clearly. For high-precision benchmarking, the wall-clock-immune `System.nanoTime()` is the right tool."
+      }
+    },
+    {
+      "heading": { "tr": "Instant + Duration Aritmetiği ve Karşılaştırma", "en": "Instant + Duration Arithmetic and Comparison" },
+      "body": {
+        "tr": "`Instant` ve `Duration` birlikte temiz bir cebir oluşturur: bir `Instant`'a bir `Duration` eklersen yeni bir `Instant` elde edersin.\n\n```java\nimport java.time.Duration;\nimport java.time.Instant;\n\nInstant t0 = Instant.ofEpochSecond(1000);\nInstant t1 = t0.plus(Duration.ofMinutes(5));   // 1000 + 300 = 1300\nInstant t2 = t0.plusSeconds(30);               // kısayol\nInstant t3 = t0.minus(Duration.ofSeconds(100));// 900\n\nSystem.out.println(t1.getEpochSecond());       // 1300\nSystem.out.println(t0.isBefore(t1));           // true\nSystem.out.println(t1.isAfter(t0));            // true\nSystem.out.println(t0.compareTo(t1));          // negatif (t0 < t1)\n```\n\nKarşılaştırma için `isBefore`, `isAfter` ve `compareTo` kullan; `Instant` doğal sıralamaya (zaman çizgisi sırası) sahiptir, bu yüzden `Comparable<Instant>`'tır. `equals` ise alan-bazlı çalışır: aynı saniye **ve** ayni nanosaniye gerekir.\n\nBir işlemin ne kadar sürdüğünü ölçmenin standart deseni:\n\n```java\nInstant start = Instant.now();\n// ... iş ...\nDuration elapsed = Duration.between(start, Instant.now());\nif (elapsed.compareTo(Duration.ofSeconds(1)) > 0) {\n    System.out.println(\"Yavaş: \" + elapsed.toMillis() + \" ms\");\n}\n```\n\n> [!tip] İki `Duration`'ı `compareTo` ile kıyaslarsın: `a.compareTo(b) > 0` ⇒ a daha uzun. Eşik kontrolleri için bu desen çok yaygındır.\n\n> [!note] `Instant.plus(...)` gün ve daha küçük birimleri kabul eder ama `ChronoUnit.MONTHS` gibi takvim birimlerini **reddeder** (`UnsupportedTemporalTypeException` fırlatır), çünkü ay/yıl uzunluğu takvime ve saat dilimine bağlıdır — makine zamanında böyle bir kavram yoktur.",
+        "en": "`Instant` and `Duration` form a clean algebra together: adding a `Duration` to an `Instant` yields a new `Instant`.\n\n```java\nimport java.time.Duration;\nimport java.time.Instant;\n\nInstant t0 = Instant.ofEpochSecond(1000);\nInstant t1 = t0.plus(Duration.ofMinutes(5));   // 1000 + 300 = 1300\nInstant t2 = t0.plusSeconds(30);               // shortcut\nInstant t3 = t0.minus(Duration.ofSeconds(100));// 900\n\nSystem.out.println(t1.getEpochSecond());       // 1300\nSystem.out.println(t0.isBefore(t1));           // true\nSystem.out.println(t1.isAfter(t0));            // true\nSystem.out.println(t0.compareTo(t1));          // negative (t0 < t1)\n```\n\nFor comparison use `isBefore`, `isAfter`, and `compareTo`; `Instant` has a natural ordering (timeline order), so it is `Comparable<Instant>`. `equals`, on the other hand, is field-based: it needs the same second **and** the same nanosecond.\n\nThe standard pattern for measuring how long an operation took:\n\n```java\nInstant start = Instant.now();\n// ... work ...\nDuration elapsed = Duration.between(start, Instant.now());\nif (elapsed.compareTo(Duration.ofSeconds(1)) > 0) {\n    System.out.println(\"Slow: \" + elapsed.toMillis() + \" ms\");\n}\n```\n\n> [!tip] You compare two `Duration`s with `compareTo`: `a.compareTo(b) > 0` ⇒ a is longer. This pattern is everywhere for threshold checks.\n\n> [!note] `Instant.plus(...)` accepts day-and-smaller units but **rejects** calendar units like `ChronoUnit.MONTHS` (it throws `UnsupportedTemporalTypeException`), because the length of a month/year depends on the calendar and zone — a notion that does not exist in machine time."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l265-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir olayın ne zaman gerçekleştiğini (makine zamanı, saat dilimi olmadan) tek bir an olarak depolamak için hangisi en uygundur?", "en": "Which type is best for storing the single point in time when an event happened (machine time, with no time zone)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "LocalDate", "en": "LocalDate" } },
+        { "id": "b", "text": { "tr": "Instant", "en": "Instant" } },
+        { "id": "c", "text": { "tr": "Duration", "en": "Duration" } },
+        { "id": "d", "text": { "tr": "Period", "en": "Period" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Instant, epoch'tan beri geçen saniye/nanosaniyeyi tutan, saat diliminden bağımsız bir andır — makine zamanı için doğru tiptir. Duration bir süredir (iki an arası), LocalDate ise saat dilimsiz bir takvim tarihidir.", "en": "Instant is a zone-independent point holding seconds/nanos since the epoch — the right type for machine time. Duration is an elapsed amount (between two instants), and LocalDate is a calendar date without a time zone." }
+    },
+    {
+      "id": "l265-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.time.Duration;\nimport java.time.Instant;\n\npublic class Main {\n    public static void main(String[] args) {\n        Instant start = Instant.ofEpochSecond(0);\n        Instant end = Instant.ofEpochSecond(5400);\n        Duration d = Duration.between(start, end);\n        System.out.println(d);\n        System.out.println(d.toMinutes());\n        System.out.println(d.toMinutesPart());\n    }\n}\n",
+      "expected": "PT1H30M\n90\n30",
+      "hint": { "tr": "5400 saniye = 90 dakika = 1 saat 30 dakika. toMinutes() toplam dakikayı, toMinutesPart() saatten arta kalanı verir.", "en": "5400 seconds = 90 minutes = 1 hour 30 minutes. toMinutes() is the total, toMinutesPart() is the remainder after the hour." },
+      "explanation": { "tr": "Duration ISO-8601 ile PT1H30M biçiminde yazılır. toMinutes() toplam dakikayı (90), toMinutesPart() ise saatten arta kalan dakikayı (30) verir.", "en": "A Duration prints as PT1H30M in ISO-8601. toMinutes() returns the total minutes (90) while toMinutesPart() returns the minutes left over from the hour (30)." }
+    },
+    {
+      "id": "l265-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Instant değişmezdir. Bu program ne yazdırır?", "en": "Instant is immutable. What does this program print?" },
+      "code": "import java.time.Duration;\nimport java.time.Instant;\n\npublic class Main {\n    public static void main(String[] args) {\n        Instant t0 = Instant.ofEpochSecond(1000);\n        Instant t1 = t0.plus(Duration.ofMinutes(5));\n        System.out.println(t0.getEpochSecond());\n        System.out.println(t1.getEpochSecond());\n        System.out.println(t0.isBefore(t1));\n    }\n}\n",
+      "expected": "1000\n1300\ntrue",
+      "hint": { "tr": "plus yeni bir Instant döndürür, t0'ı değiştirmez. 5 dakika = 300 saniye.", "en": "plus returns a new Instant and does not mutate t0. 5 minutes = 300 seconds." },
+      "explanation": { "tr": "plus() mevcut Instant'ı değiştirmez; t0 hâlâ 1000'dir. t1 = 1000 + 300 = 1300. t0 zaman çizgisinde t1'den önce olduğu için isBefore true döndürür.", "en": "plus() does not mutate the existing Instant; t0 is still 1000. t1 = 1000 + 300 = 1300. Since t0 is earlier on the timeline, isBefore returns true." }
+    },
+    {
+      "id": "l265-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "İki Instant arasının 1 saniyeden uzun olup olmadığını kontrol etmek istiyoruz, ama bu kod derlenmiyor. Doğru düzeltme hangisi?", "en": "We want to check whether the gap between two Instants is longer than 1 second, but this code does not compile. Which fix is correct?" },
+      "code": "Duration d = Duration.between(start, end);\nif (d > Duration.ofSeconds(1)) {\n    System.out.println(\"slow\");\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "if (d.compareTo(Duration.ofSeconds(1)) > 0) {", "en": "if (d.compareTo(Duration.ofSeconds(1)) > 0) {" } },
+        { "id": "b", "text": { "tr": "if (d.getSeconds() > Duration.ofSeconds(1)) {", "en": "if (d.getSeconds() > Duration.ofSeconds(1)) {" } },
+        { "id": "c", "text": { "tr": "if (d.isAfter(Duration.ofSeconds(1))) {", "en": "if (d.isAfter(Duration.ofSeconds(1))) {" } },
+        { "id": "d", "text": { "tr": "if (d.equals(Duration.ofSeconds(1)) > 0) {", "en": "if (d.equals(Duration.ofSeconds(1)) > 0) {" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "> operatörü nesnelerde çalışmaz. Duration, Comparable'dır; compareTo kullanılır: sonuç > 0 ise d daha uzundur. isAfter Duration'da yoktur (o Instant'a aittir), equals ise boolean döndürür.", "en": "The > operator does not work on objects. Duration is Comparable, so use compareTo: a result > 0 means d is longer. isAfter does not exist on Duration (that belongs to Instant), and equals returns a boolean." }
+    },
+    {
+      "id": "l265-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İki an arasındaki süreyi hesaplayan ve toplam saniyeyi yazdıran kodu tamamla.", "en": "Complete the code that computes the duration between two instants and prints the total seconds." },
+      "code": "Instant a = Instant.ofEpochSecond(100);\nInstant b = Instant.ofEpochSecond(160);\nDuration d = Duration.{{0}}(a, b);\nSystem.out.println(d.{{1}}());  // 60",
+      "blanks": [
+        { "accepted": ["between"], "width": 10 },
+        { "accepted": ["getSeconds"], "width": 12 }
+      ],
+      "hint": { "tr": "Bir fabrika metodu iki Instant alır; bir örnek metodu toplam saniyeyi (long) döndürür.", "en": "One factory method takes two Instants; an instance method returns the total seconds (a long)." },
+      "explanation": { "tr": "Duration.between(a, b), b - a süresini verir (PT1M). getSeconds() bu sürenin toplam saniyesini (60) döndürür.", "en": "Duration.between(a, b) gives the duration b - a (PT1M). getSeconds() returns its total seconds (60)." }
+    },
+    {
+      "id": "l265-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki Instant alan ve aralarında geçen süreyi tam saniye olarak (long) döndüren elapsedSeconds(start, end) metodunu yaz. Sonuç negatif olmamalı: yön ne olursa olsun mutlak farkı döndür.", "en": "Write elapsedSeconds(start, end) that returns the elapsed time between two Instants as whole seconds (a long). The result must never be negative: return the absolute gap regardless of order." },
+      "entryClass": "Solution",
+      "starter": "import java.time.Duration;\nimport java.time.Instant;\n\npublic class Solution {\n    public static long elapsedSeconds(Instant start, Instant end) {\n        // TODO: start ve end arasindaki sureyi mutlak saniye olarak dondur\n        return 0;\n    }\n}\n",
+      "solution": "import java.time.Duration;\nimport java.time.Instant;\n\npublic class Solution {\n    public static long elapsedSeconds(Instant start, Instant end) {\n        return Duration.between(start, end).abs().getSeconds();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import java.time.Instant;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void forwardGap() {\n        assertEquals(60L, Solution.elapsedSeconds(Instant.ofEpochSecond(100), Instant.ofEpochSecond(160)));\n    }\n\n    @Test\n    void backwardGapIsAbsolute() {\n        assertEquals(60L, Solution.elapsedSeconds(Instant.ofEpochSecond(160), Instant.ofEpochSecond(100)));\n    }\n\n    @Test\n    void sameInstantIsZero() {\n        Instant t = Instant.ofEpochSecond(5000);\n        assertEquals(0L, Solution.elapsedSeconds(t, t));\n    }\n}\n",
+      "hint": { "tr": "Duration.between(start, end) negatif olabilir; abs() ile mutlak değer al, sonra getSeconds() ile toplam saniyeyi döndür.", "en": "Duration.between(start, end) can be negative; take abs() then getSeconds() for the total seconds." },
+      "explanation": { "tr": "Duration.between(start, end) yönlü bir süre verir; sıra ters olursa negatif olur. abs() ile mutlak değeri alıp getSeconds() ile toplam saniyeyi döndürmek her iki yönde de doğru sonucu verir.", "en": "Duration.between(start, end) gives a directed duration that is negative if the order is reversed. Taking abs() and then getSeconds() returns the correct total in both directions." }
+    }
+  ]
+}

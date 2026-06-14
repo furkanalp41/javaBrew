@@ -1,0 +1,117 @@
+{
+  "id": 238,
+  "xpReward": 75,
+  "objectives": [
+    { "tr": "Dört referans gücünü (strong, soft, weak, phantom) ve GC'nin her birine nasıl davrandığını ayırt etmek", "en": "Distinguish the four reference strengths (strong, soft, weak, phantom) and how the GC treats each" },
+    { "tr": "WeakReference, SoftReference ve ReferenceQueue'yu doğru senaryolarda kullanmak", "en": "Use WeakReference, SoftReference and ReferenceQueue in the right scenarios" },
+    { "tr": "finalize() yerine PhantomReference + ReferenceQueue ile güvenli temizlik yapmayı kavramak", "en": "Grasp why PhantomReference + ReferenceQueue replaces finalize() for safe cleanup" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Erişilebilirlik ve Dört Referans Gücü", "en": "Reachability and the Four Reference Strengths" },
+      "body": {
+        "tr": "Çöp toplayıcı (GC) bir nesneyi yalnızca o nesne **erişilemez** (unreachable) hale geldiğinde geri kazanabilir. Şimdiye kadar tek bir tür referans kullandın: sıradan bir alan ya da değişken. Buna **strong reference (güçlü referans)** denir ve GC, güçlü bir referansla ulaşılabilen hiçbir nesneyi asla toplamaz.\n\n`java.lang.ref` paketi üç **referans nesnesi** sınıfı sunar; bunlar başka bir nesneyi (referent) GC'nin gözünde daha zayıf biçimde tutarlar. Erişilebilirlik en güçlüden en zayıfa şöyle sıralanır:\n\n| Güç | Sınıf | GC ne zaman temizler | Tipik kullanım |\n|---|---|---|---|\n| **strong** | (sıradan değişken) | asla (erişilebilirken) | normal nesneler |\n| **soft** | `SoftReference` | yalnızca bellek darda kalınca | bellek duyarlı önbellek |\n| **weak** | `WeakReference` | bir sonraki GC döngüsünde | kanonikleştiren haritalar, metadata |\n| **phantom** | `PhantomReference` | nesne finalize edildikten sonra | finalize() yerine temizlik |\n\nEğer bir nesneye yalnızca soft/weak/phantom referanslarla ulaşılabiliyorsa, sırasıyla **softly / weakly / phantom reachable** olarak adlandırılır. GC, daha güçlü hiçbir yol kalmadığında bu zayıf referansları temizleme (clear) hakkına sahiptir.\n\n```java\nimport java.lang.ref.WeakReference;\n\nObject strong = new Object();              // strongly reachable\nWeakReference<Object> weak = new WeakReference<>(strong);\n\nSystem.out.println(weak.get() != null);    // true: hâlâ strong referans var\nstrong = null;                              // tek strong yol koptu\n// Bir GC'den sonra weak.get() null dönebilir.\n```\n\n> [!note] `weak.get()` her zaman ya referent'i ya da `null` döndürür; yarı temizlenmiş bir nesne asla göremezsin. Bu yüzden dönen değeri bir kez güçlü bir yerel değişkene atayıp ardından kullanmak gerekir.",
+        "en": "The garbage collector (GC) can only reclaim an object once it becomes **unreachable**. Until now you have used a single kind of reference: an ordinary field or variable. That is a **strong reference**, and the GC never collects an object reachable through one.\n\nThe `java.lang.ref` package offers three **reference object** classes that hold another object (the referent) more weakly in the eyes of the GC. Reachability runs from strongest to weakest:\n\n| Strength | Class | When the GC clears it | Typical use |\n|---|---|---|---|\n| **strong** | (ordinary variable) | never (while reachable) | normal objects |\n| **soft** | `SoftReference` | only under memory pressure | memory-sensitive cache |\n| **weak** | `WeakReference` | at the next GC cycle | canonicalizing maps, metadata |\n| **phantom** | `PhantomReference` | after the object is finalized | cleanup instead of finalize() |\n\nIf an object is reachable *only* through soft/weak/phantom references, it is called **softly / weakly / phantom reachable** respectively. The GC is entitled to clear those weaker references once no stronger path remains.\n\n```java\nimport java.lang.ref.WeakReference;\n\nObject strong = new Object();              // strongly reachable\nWeakReference<Object> weak = new WeakReference<>(strong);\n\nSystem.out.println(weak.get() != null);    // true: a strong ref still exists\nstrong = null;                              // the only strong path is gone\n// After a GC, weak.get() may return null.\n```\n\n> [!note] `weak.get()` always returns either the referent or `null`; you never see a half-collected object. So you should assign the returned value to a strong local once and then use it."
+      }
+    },
+    {
+      "heading": { "tr": "Soft ve Weak: Önbellek mi, Kanonikleştirme mi?", "en": "Soft vs Weak: Cache or Canonicalization?" },
+      "body": {
+        "tr": "**SoftReference**, GC'ye \"belleğe gerçekten ihtiyacın olana kadar bu nesneyi tut\" der. JVM, `OutOfMemoryError` fırlatmadan önce ulaşılabilen tüm soft referansları temizlemek zorundadır. Bu davranış onu **bellek duyarlı önbellekler** için doğru araç yapar: bol bellekte değerler hayatta kalır, baskı artınca atılır.\n\n**WeakReference** çok daha agresiftir: referent'e başka güçlü yol kalmadığı anda bir sonraki GC onu temizleyebilir; bellek baskısını beklemez. Bu yüzden weak referanslar **önbellek için kötü** ama **anahtarın ömrüne bağlı metadata** için idealdir. Klasik örnek `WeakHashMap`'tir: anahtara başka yerden erişilemediğinde girdi otomatik düşer.\n\n```java\nimport java.util.WeakHashMap;\nimport java.util.Map;\n\nMap<Object, String> meta = new WeakHashMap<>();\nObject key = new Object();\nmeta.put(key, \"data\");\nSystem.out.println(meta.containsKey(key)); // true\nkey = null;   // anahtara başka strong yol kalmadı\n// GC sonrası girdi WeakHashMap'ten kaybolur.\n```\n\nDoğru aracı seçmek için kendine sor: *Nesneyi mümkün olduğunca uzun mu tutmak istiyorum (soft), yoksa başka kimse istemediği an gitmesini mi istiyorum (weak)?*\n\n> [!warn] `SoftReference`'ı önbellek dışında kullanma. GC, soft referansları yalnızca baskı altında temizler; gereksiz yere kullanırsan nesneler beklediğinden çok daha uzun yaşar ve sızıntı gibi görünür.\n\n> [!tip] `WeakHashMap` anahtarları zayıf tutar, **değerleri değil**. Eğer değer dolaylı olarak kendi anahtarına güçlü bir referans tutuyorsa, anahtar asla zayıf erişilebilir olamaz ve girdi hiç temizlenmez — gizli bir bellek sızıntısı.",
+        "en": "A **SoftReference** tells the GC \"keep this object until you truly need the memory.\" The JVM is required to clear all reachable soft references before throwing `OutOfMemoryError`. That behavior makes it the right tool for **memory-sensitive caches**: values survive when memory is plentiful and are discarded under pressure.\n\nA **WeakReference** is far more aggressive: as soon as no strong path to the referent remains, the next GC may clear it without waiting for memory pressure. That makes weak references **bad for caches** but ideal for **metadata tied to a key's lifetime**. The classic example is `WeakHashMap`: when the key is no longer reachable elsewhere, the entry drops automatically.\n\n```java\nimport java.util.WeakHashMap;\nimport java.util.Map;\n\nMap<Object, String> meta = new WeakHashMap<>();\nObject key = new Object();\nmeta.put(key, \"data\");\nSystem.out.println(meta.containsKey(key)); // true\nkey = null;   // no strong path to the key remains\n// After a GC the entry disappears from the WeakHashMap.\n```\n\nTo pick the right tool, ask yourself: *do I want to keep the object as long as possible (soft), or do I want it gone the moment nobody else wants it (weak)?*\n\n> [!warn] Do not use `SoftReference` outside a cache. The GC clears soft references only under pressure; using one needlessly keeps objects alive far longer than expected and looks like a leak.\n\n> [!tip] `WeakHashMap` holds its keys weakly, **not its values**. If a value indirectly holds a strong reference back to its own key, the key can never become weakly reachable and the entry is never cleared — a sneaky memory leak."
+      }
+    },
+    {
+      "heading": { "tr": "ReferenceQueue ve PhantomReference ile Temizlik", "en": "Cleanup with ReferenceQueue and PhantomReference" },
+      "body": {
+        "tr": "Bir referent temizlendiğinde haberdar olmak istersen, referans nesnesini bir **`ReferenceQueue`** ile kaydedersin. GC referansı temizledikten sonra onu kuyruğa **enqueue** eder; sen de `queue.poll()` veya `queue.remove()` ile çıkarıp ona bağlı temizliği yaparsın.\n\n```java\nimport java.lang.ref.*;\n\nReferenceQueue<Object> q = new ReferenceQueue<>();\nObject obj = new Object();\nWeakReference<Object> ref = new WeakReference<>(obj, q);\n\nobj = null;            // tek strong yol koptu\nSystem.gc();           // bir öneri; garanti değil\nReference<?> dead = q.remove();  // referans temizlenince geri döner\nSystem.out.println(dead == ref); // true\n```\n\n**PhantomReference** en zayıf olandır ve özeldir: `get()` metodu **her zaman `null` döndürür**. Amacı referent'e erişmek değil, nesnenin finalize edilip artık diriltilemeyecek (resurrection imkânsız) hale geldiğini öğrenmektir. Phantom referans yalnızca bir `ReferenceQueue` ile anlamlıdır; çünkü tek sinyali kuyruğa girmesidir.\n\nPhantom referanslar, hatalı ve öngörülemez olan `Object.finalize()`'ın yerini alır: native bellek serbest bırakma, dosya tanıtıcısı kapatma gibi **deterministik post-mortem temizlik** için kullanılır. Modern Java'da bunu elle yazmak yerine **`java.lang.ref.Cleaner`** kullanırsın; Cleaner perde arkasında tam olarak PhantomReference + ReferenceQueue + ayrı bir iş parçacığı çalıştırır.\n\n```java\nimport java.lang.ref.Cleaner;\n\nstatic final Cleaner CLEANER = Cleaner.create();\n\nRunnable cleanup = () -> System.out.println(\"native handle freed\");\nObject resource = new Object();\nCLEANER.register(resource, cleanup); // resource erişilemez olunca cleanup çalışır\n```\n\n> [!warn] Cleaner'a verdiğin temizlik lambda'sı, korumaya çalıştığın nesneye **güçlü referans tutmamalıdır**; aksi halde nesne asla erişilemez olamaz ve temizlik hiç tetiklenmez. Bu yüzden temizlik durumu genellikle ayrı, statik iç içe bir sınıfta tutulur.\n\n> [!note] `finalize()` Java 9'dan beri kullanımdan kaldırılmıştır (deprecated) ve modern sürümlerde tamamen kaldırılma yolundadır. Kaynak temizliği için tercih sırası: önce `try-with-resources` (AutoCloseable), bir güvenlik ağı gerekiyorsa `Cleaner`.",
+        "en": "If you want to be notified when a referent is cleared, you register the reference object with a **`ReferenceQueue`**. After the GC clears the reference it **enqueues** it onto the queue; you then take it out with `queue.poll()` or `queue.remove()` and run the cleanup associated with it.\n\n```java\nimport java.lang.ref.*;\n\nReferenceQueue<Object> q = new ReferenceQueue<>();\nObject obj = new Object();\nWeakReference<Object> ref = new WeakReference<>(obj, q);\n\nobj = null;            // the only strong path is gone\nSystem.gc();           // a hint, not a guarantee\nReference<?> dead = q.remove();  // returns once the reference is cleared\nSystem.out.println(dead == ref); // true\n```\n\nA **PhantomReference** is the weakest and is special: its `get()` method **always returns `null`**. Its purpose is not to access the referent but to learn that the object has been finalized and can no longer be resurrected. A phantom reference only makes sense with a `ReferenceQueue`, because its only signal is being enqueued.\n\nPhantom references replace the broken, unpredictable `Object.finalize()`: they are used for **deterministic post-mortem cleanup** such as freeing native memory or closing file handles. In modern Java, instead of wiring this by hand you use **`java.lang.ref.Cleaner`**, which behind the scenes runs exactly a PhantomReference + ReferenceQueue + a dedicated thread.\n\n```java\nimport java.lang.ref.Cleaner;\n\nstatic final Cleaner CLEANER = Cleaner.create();\n\nRunnable cleanup = () -> System.out.println(\"native handle freed\");\nObject resource = new Object();\nCLEANER.register(resource, cleanup); // cleanup runs once resource is unreachable\n```\n\n> [!warn] The cleanup lambda you hand to a Cleaner must **not hold a strong reference** to the object you are trying to protect; otherwise the object can never become unreachable and the cleanup never fires. That is why the cleanup state is usually kept in a separate, static nested class.\n\n> [!note] `finalize()` has been deprecated since Java 9 and is on its way to full removal in modern releases. The preferred order for resource cleanup is: `try-with-resources` (AutoCloseable) first, and a `Cleaner` only if you need a safety net."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l238-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bellek baskısı altına girene kadar nesneyi mümkün olduğunca uzun tutması GARANTİ edilen referans türü hangisidir?", "en": "Which reference type is GUARANTEED to keep its object as long as possible until memory pressure occurs?" },
+      "options": [
+        { "id": "a", "text": { "tr": "WeakReference", "en": "WeakReference" } },
+        { "id": "b", "text": { "tr": "SoftReference", "en": "SoftReference" } },
+        { "id": "c", "text": { "tr": "PhantomReference", "en": "PhantomReference" } },
+        { "id": "d", "text": { "tr": "Sıradan (strong) değişken", "en": "An ordinary (strong) variable" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "SoftReference, JVM tarafından yalnızca bellek darda kaldığında temizlenir ve OutOfMemoryError'dan önce tüm soft referanslar temizlenmek zorundadır. WeakReference ise baskı beklemeden bir sonraki GC'de temizlenebilir; bu yüzden önbellek için SoftReference tercih edilir.", "en": "A SoftReference is cleared by the JVM only when memory is tight, and all soft references must be cleared before an OutOfMemoryError is thrown. A WeakReference can be cleared at the next GC without waiting for pressure, so SoftReference is preferred for caches." }
+    },
+    {
+      "id": "l238-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "PhantomReference üzerinde get() çağırırsan ne döner?", "en": "What does calling get() on a PhantomReference return?" },
+      "code": "PhantomReference<Object> ref =\n    new PhantomReference<>(obj, queue);\nObject x = ref.get();",
+      "options": [
+        { "id": "a", "text": { "tr": "referent (asıl nesne)", "en": "the referent (the actual object)" } },
+        { "id": "b", "text": { "tr": "Her zaman null", "en": "Always null" } },
+        { "id": "c", "text": { "tr": "Nesnenin bir kopyası", "en": "A copy of the object" } },
+        { "id": "d", "text": { "tr": "IllegalStateException fırlatır", "en": "Throws IllegalStateException" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "PhantomReference.get() tanım gereği her zaman null döndürür. Phantom referansın amacı referent'e erişmek değil, nesnenin finalize edildiğini ve kuyruğa eklendiğini öğrenerek deterministik temizlik yapmaktır.", "en": "PhantomReference.get() returns null by definition. The purpose of a phantom reference is not to access the referent but to learn (via enqueueing) that the object has been finalized, enabling deterministic cleanup." }
+    },
+    {
+      "id": "l238-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (İpucu: WeakReference, referenti hâlâ güçlü bir değişken tutarken temizlenmez.)", "en": "What does this program print? (Hint: a WeakReference is not cleared while a strong variable still holds the referent.)" },
+      "code": "import java.lang.ref.WeakReference;\n\npublic class Main {\n    public static void main(String[] args) {\n        String s = new String(\"brew\");\n        WeakReference<String> w = new WeakReference<>(s);\n        System.out.println(w.get() != null);\n        System.out.println(w.get().equals(s));\n        s = null;\n        System.out.println(\"done\");\n    }\n}",
+      "expected": "true\ntrue\ndone",
+      "explanation": { "tr": "s hâlâ güçlü bir referans tuttuğu için w.get() null değildir (true) ve s ile eşittir (true). s'i null yapmak GC'yi zorlamaz; biz GC çağırmadığımız ve çıktıda w.get() okumadığımız için sonuç deterministiktir ve son satır 'done' yazar.", "en": "Because s still holds a strong reference, w.get() is non-null (true) and equals s (true). Setting s to null does not force a GC; since we never call GC nor read w.get() afterward, the output is deterministic and the last line prints 'done'." }
+    },
+    {
+      "id": "l238-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Referans türlerini en GÜÇLÜ'den en ZAYIF'a doğru sırala (GC için).", "en": "Order the reference kinds from STRONGEST to WEAKEST (from the GC's point of view)." },
+      "lines": [
+        { "id": "st", "text": "strong reference (ordinary variable)" },
+        { "id": "so", "text": "SoftReference" },
+        { "id": "we", "text": "WeakReference" },
+        { "id": "ph", "text": "PhantomReference" }
+      ],
+      "correctOrder": ["st", "so", "we", "ph"],
+      "explanation": { "tr": "Erişilebilirlik güçten zayıfa: strong > soft > weak > phantom. GC sırasıyla önce phantom, sonra weak, baskı altında soft referansları temizler; strong referanslar erişilebilirken asla.", "en": "Reachability from strong to weak: strong > soft > weak > phantom. The GC clears phantom first, then weak, then soft under pressure; strong references are never cleared while reachable." }
+    },
+    {
+      "id": "l238-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu önbellek WeakReference kullanıyor ama girdiler hemen kayboluyor. Bellek duyarlı bir önbellek için doğru düzeltme hangisidir?", "en": "This cache uses WeakReference but entries vanish immediately. What is the correct fix for a memory-sensitive cache?" },
+      "code": "Map<String, WeakReference<byte[]>> cache = new HashMap<>();\ncache.put(key, new WeakReference<>(loadBigBlob(key)));",
+      "options": [
+        { "id": "a", "text": { "tr": "Map<String, SoftReference<byte[]>> cache = new HashMap<>();\ncache.put(key, new SoftReference<>(loadBigBlob(key)));", "en": "Map<String, SoftReference<byte[]>> cache = new HashMap<>();\ncache.put(key, new SoftReference<>(loadBigBlob(key)));" } },
+        { "id": "b", "text": { "tr": "Map<String, PhantomReference<byte[]>> cache = new HashMap<>();\ncache.put(key, new PhantomReference<>(loadBigBlob(key), null));", "en": "Map<String, PhantomReference<byte[]>> cache = new HashMap<>();\ncache.put(key, new PhantomReference<>(loadBigBlob(key), null));" } },
+        { "id": "c", "text": { "tr": "cache.put(key, new WeakReference<>(loadBigBlob(key), queue));", "en": "cache.put(key, new WeakReference<>(loadBigBlob(key), queue));" } },
+        { "id": "d", "text": { "tr": "System.gc(); cache.put(key, new WeakReference<>(loadBigBlob(key)));", "en": "System.gc(); cache.put(key, new WeakReference<>(loadBigBlob(key)));" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "WeakReference, başka güçlü yol kalmadığı an bir sonraki GC'de temizlenir; bu yüzden önbellek girdileri hemen kaybolur. Bellek duyarlı önbellek için SoftReference doğru araçtır: değerler yalnızca bellek darda kalınca atılır.", "en": "A WeakReference is cleared at the next GC as soon as no strong path remains, so cache entries vanish immediately. For a memory-sensitive cache, SoftReference is the right tool: values are discarded only under memory pressure." }
+    },
+    {
+      "id": "l238-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "isCleared(ref) metodunu yaz: verilen Reference temizlenmişse (referent kaybolmuşsa) true, hâlâ ulaşılabilirse false döndür. WeakReference.get() == null kontrolünü kullan.", "en": "Write isCleared(ref): return true if the given Reference has been cleared (its referent is gone), false if it is still reachable. Use the WeakReference.get() == null check." },
+      "entryClass": "Solution",
+      "starter": "import java.lang.ref.Reference;\n\npublic class Solution {\n    // Return true if the reference has been cleared (get() is null).\n    public static boolean isCleared(Reference<?> ref) {\n        // TODO: implement\n        return false;\n    }\n}\n",
+      "solution": "import java.lang.ref.Reference;\n\npublic class Solution {\n    public static boolean isCleared(Reference<?> ref) {\n        return ref.get() == null;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.lang.ref.WeakReference;\nimport java.lang.ref.PhantomReference;\nimport java.lang.ref.ReferenceQueue;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void liveWeakRefIsNotCleared() {\n        Object o = new Object();\n        WeakReference<Object> w = new WeakReference<>(o);\n        assertFalse(Solution.isCleared(w));\n    }\n\n    @Test\n    void manuallyClearedRefIsCleared() {\n        Object o = new Object();\n        WeakReference<Object> w = new WeakReference<>(o);\n        w.clear();\n        assertTrue(Solution.isCleared(w));\n    }\n\n    @Test\n    void phantomRefIsAlwaysCleared() {\n        Object o = new Object();\n        ReferenceQueue<Object> q = new ReferenceQueue<>();\n        PhantomReference<Object> p = new PhantomReference<>(o, q);\n        // PhantomReference.get() always returns null.\n        assertTrue(Solution.isCleared(p));\n    }\n}\n",
+      "hint": { "tr": "Reference.get() temizlenmiş bir referans için null döndürür; tek satırlık bir karşılaştırma yeterli.", "en": "Reference.get() returns null for a cleared reference; a single-line comparison is enough." },
+      "explanation": { "tr": "Bir referansın temizlenip temizlenmediğini get() == null ile anlarsın. PhantomReference için get() her zaman null döndüğünden testte de true beklenir; bu, phantom referansların referent erişimi için değil sinyal için olduğunu gösterir.", "en": "You detect whether a reference is cleared via get() == null. For a PhantomReference, get() always returns null, so the test expects true too, illustrating that phantom references are for signaling, not for accessing the referent." }
+    }
+  ]
+}

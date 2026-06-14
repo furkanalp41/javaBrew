@@ -1,0 +1,110 @@
+{
+  "id": 19,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "İki boyutlu dizileri (matrisleri) bildirmeyi, oluşturmayı ve indekslemeyi öğrenmek", "en": "Learn to declare, create and index two-dimensional arrays (matrices)" },
+    { "tr": "İç içe döngülerle bir matris üzerinde gezinmek", "en": "Traverse a matrix with nested loops" },
+    { "tr": "Düzensiz (jagged) dizilerin neden satır uzunluklarının farklı olabileceğini anlamak", "en": "Understand why jagged arrays can have rows of different lengths" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Dizinin Dizisi: 2B Diziler", "en": "An Array of Arrays: 2D Arrays" },
+      "body": {
+        "tr": "Java'da \"çok boyutlu\" dizi diye ayrı bir tip yoktur; bir 2B dizi aslında **dizilerin dizisidir**. `int[][]` ifadesini \"`int[]` öğelerinden oluşan bir dizi\" diye okuyabilirsin. Bu yüzden dış dizinin her elemanı, kendisi bir dizidir.\n\n```java\nint[][] grid = new int[3][4]; // 3 satır, her satır 4 sütun\n```\n\nBu bildirim `grid.length == 3` (satır sayısı) ve `grid[0].length == 4` (sütun sayısı) anlamına gelir. Bir hücreye `[satır][sütun]` ile erişirsin:\n\n```java\ngrid[0][0] = 7;      // sol üst hücre\ngrid[2][3] = 9;      // sağ alt hücre\nSystem.out.println(grid[0][0]); // 7\n```\n\nSayısal tipler için tüm hücreler varsayılan olarak `0`, `boolean` için `false`, nesne tipleri için `null` ile başlar.\n\n> [!tip] `[]` köşeli parantezlerini tip tarafına yazmayı tercih et: `int[][] grid` daha okunaklıdır. `int grid[][]` da geçerlidir ama önerilmez.\n\n> [!note] İlk indeks (satır) her zaman dış diziyi, ikinci indeks (sütun) iç diziyi seçer. `grid[satır][sütun]` sırasını karıştırma!",
+        "en": "Java has no separate \"multidimensional\" array type; a 2D array is really an **array of arrays**. Read `int[][]` as \"an array whose elements are `int[]`\". Because of this, each element of the outer array is itself an array.\n\n```java\nint[][] grid = new int[3][4]; // 3 rows, each row has 4 columns\n```\n\nThis declaration means `grid.length == 3` (number of rows) and `grid[0].length == 4` (number of columns). You reach a cell with `[row][col]`:\n\n```java\ngrid[0][0] = 7;      // top-left cell\ngrid[2][3] = 9;      // bottom-right cell\nSystem.out.println(grid[0][0]); // 7\n```\n\nFor numeric types every cell starts at `0`, for `boolean` at `false`, and for object types at `null`.\n\n> [!tip] Prefer putting the `[]` brackets on the type side: `int[][] grid` reads more clearly. `int grid[][]` is also legal but discouraged.\n\n> [!note] The first index (row) always selects the outer array, the second index (column) selects the inner array. Don't swap the `grid[row][col]` order!"
+      }
+    },
+    {
+      "heading": { "tr": "İç İçe Döngülerle Gezinme", "en": "Traversing with Nested Loops" },
+      "body": {
+        "tr": "Bir matrisin her hücresini ziyaret etmek için **iç içe döngü** kullanırız: dış döngü satırlarda, iç döngü sütunlarda ilerler. Satır uzunluğunu sabit varsaymak yerine her zaman `row.length` kullanmak en güvenli yoldur.\n\n```java\nint[][] grid = { {1, 2, 3}, {4, 5, 6} };\nfor (int r = 0; r < grid.length; r++) {\n    for (int c = 0; c < grid[r].length; c++) {\n        System.out.print(grid[r][c] + \" \");\n    }\n    System.out.println();\n}\n// 1 2 3\n// 4 5 6\n```\n\nYukarıdaki `{ {1, 2, 3}, {4, 5, 6} }` bir **dizi başlatıcıdır**: `new int[][]` yazmadan satırları doğrudan listeleriz.\n\nDeğere ihtiyacın olup indekse ihtiyacın yoksa, **for-each** daha temizdir:\n\n```java\nint sum = 0;\nfor (int[] row : grid) {        // her satır bir int[]\n    for (int value : row) {     // satırdaki her int\n        sum += value;\n    }\n}\nSystem.out.println(sum); // 21\n```\n\n> [!warn] `grid[r].length` yerine `grid.length` kullanmak klasik bir hatadır. İç döngüde **satırın** uzunluğunu (`grid[r].length`) kullan, yoksa kare olmayan dizilerde `ArrayIndexOutOfBoundsException` alırsın.",
+        "en": "To visit every cell of a matrix we use a **nested loop**: the outer loop walks the rows, the inner loop walks the columns. Rather than assuming a fixed row length, the safest approach is to always use `row.length`.\n\n```java\nint[][] grid = { {1, 2, 3}, {4, 5, 6} };\nfor (int r = 0; r < grid.length; r++) {\n    for (int c = 0; c < grid[r].length; c++) {\n        System.out.print(grid[r][c] + \" \");\n    }\n    System.out.println();\n}\n// 1 2 3\n// 4 5 6\n```\n\nThe `{ {1, 2, 3}, {4, 5, 6} }` above is an **array initializer**: we list the rows directly without writing `new int[][]`.\n\nWhen you need the value but not the index, **for-each** is cleaner:\n\n```java\nint sum = 0;\nfor (int[] row : grid) {        // each row is an int[]\n    for (int value : row) {     // each int in the row\n        sum += value;\n    }\n}\nSystem.out.println(sum); // 21\n```\n\n> [!warn] Using `grid.length` where you meant `grid[r].length` is a classic bug. In the inner loop use the length of the **row** (`grid[r].length`), otherwise you get an `ArrayIndexOutOfBoundsException` on non-square arrays."
+      }
+    },
+    {
+      "heading": { "tr": "Düzensiz (Jagged) Diziler", "en": "Jagged Arrays" },
+      "body": {
+        "tr": "2B dizi gerçekte dizilerin dizisi olduğu için, her satır **farklı uzunlukta** olabilir. Buna **düzensiz (jagged) dizi** denir. Sadece satır sayısını belirtip her satırı ayrı oluşturursun:\n\n```java\nint[][] tri = new int[3][]; // 3 satır, sütun sayısı henüz belirsiz\ntri[0] = new int[] {1};\ntri[1] = new int[] {1, 2};\ntri[2] = new int[] {1, 2, 3};\nSystem.out.println(tri[2].length); // 3\nSystem.out.println(tri[0].length); // 1\n```\n\nİkinci boyutu boş bırakmak (`new int[3][]`) zorunludur; ilk boyutu boş bırakamazsın. `new int[][]` (her ikisi de boş) geçersizdir.\n\nİkiden fazla boyut da mümkündür; `int[][][]` üç boyutlu bir küptür, ama pratikte nadiren gerekir.\n\n```java\nint[][][] cube = new int[2][2][2];\ncube[1][0][1] = 5;\n```\n\n> [!tip] Java'da \"dikdörtgen\" bir matris bile (`new int[3][4]`) aslında bir jagged dizidir; sadece tüm satırlar tesadüfen aynı uzunluktadır. Bu yüzden `arr[r].length` her zaman doğru cevaptır.\n\n> [!note] `Arrays.toString(grid)` iç dizilerin adreslerini basar; çok boyutlu diziyi okunabilir biçimde yazdırmak için `Arrays.deepToString(grid)` kullan.",
+        "en": "Because a 2D array is really an array of arrays, each row can have a **different length**. This is called a **jagged array**. You specify only the number of rows and then create each row separately:\n\n```java\nint[][] tri = new int[3][]; // 3 rows, column count not yet decided\ntri[0] = new int[] {1};\ntri[1] = new int[] {1, 2};\ntri[2] = new int[] {1, 2, 3};\nSystem.out.println(tri[2].length); // 3\nSystem.out.println(tri[0].length); // 1\n```\n\nLeaving the second dimension empty (`new int[3][]`) is required; you cannot leave the first dimension empty. `new int[][]` (both empty) is illegal.\n\nMore than two dimensions are possible too; `int[][][]` is a three-dimensional cube, but you rarely need it in practice.\n\n```java\nint[][][] cube = new int[2][2][2];\ncube[1][0][1] = 5;\n```\n\n> [!tip] Even a \"rectangular\" matrix in Java (`new int[3][4]`) is actually a jagged array; it just happens that all rows have the same length. That is why `arr[r].length` is always the right answer.\n\n> [!note] `Arrays.toString(grid)` prints the addresses of the inner arrays; to print a multidimensional array readably use `Arrays.deepToString(grid)`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l19-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`new int[3][4]` ile oluşturulan bir dizide `grid.length` ve `grid[0].length` kaçtır?", "en": "For an array created with `new int[3][4]`, what are `grid.length` and `grid[0].length`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "grid.length = 4, grid[0].length = 3", "en": "grid.length = 4, grid[0].length = 3" } },
+        { "id": "b", "text": { "tr": "grid.length = 3, grid[0].length = 4", "en": "grid.length = 3, grid[0].length = 4" } },
+        { "id": "c", "text": { "tr": "grid.length = 12, grid[0].length = 12", "en": "grid.length = 12, grid[0].length = 12" } },
+        { "id": "d", "text": { "tr": "grid.length = 7, grid[0].length = 7", "en": "grid.length = 7, grid[0].length = 7" } }
+      ],
+      "correctOptionId": "b",
+      "hint": { "tr": "İlk boyut satır sayısı, ikinci boyut sütun sayısıdır.", "en": "The first dimension is the row count, the second is the column count." },
+      "explanation": { "tr": "`new int[3][4]` dış dizinin 3 elemanı (satır) olduğunu, her satırın da 4 elemanı (sütun) olduğunu söyler. Yani `grid.length` 3, `grid[0].length` 4'tür.", "en": "`new int[3][4]` means the outer array has 3 elements (rows) and each row has 4 elements (columns). So `grid.length` is 3 and `grid[0].length` is 4." }
+    },
+    {
+      "id": "l19-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int[][] grid = { {1, 2, 3}, {4, 5, 6} };\n        int sum = 0;\n        for (int[] row : grid) {\n            for (int value : row) {\n                sum += value;\n            }\n        }\n        System.out.println(sum);\n    }\n}",
+      "expected": "21",
+      "hint": { "tr": "Tüm hücreleri topla: 1+2+3+4+5+6.", "en": "Add up every cell: 1+2+3+4+5+6." },
+      "explanation": { "tr": "İç içe for-each tüm hücreleri gezer ve toplar: 1+2+3+4+5+6 = 21.", "en": "The nested for-each visits every cell and sums them: 1+2+3+4+5+6 = 21." }
+    },
+    {
+      "id": "l19-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu düzensiz dizi programı ne yazdırır?", "en": "What does this jagged-array program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int[][] tri = new int[3][];\n        tri[0] = new int[] {1};\n        tri[1] = new int[] {1, 2};\n        tri[2] = new int[] {1, 2, 3};\n        for (int r = 0; r < tri.length; r++) {\n            System.out.println(tri[r].length);\n        }\n    }\n}",
+      "expected": "1\n2\n3",
+      "hint": { "tr": "Her satırın uzunluğu farklıdır; sırayla yazdırılır.", "en": "Each row has a different length; they print in order." },
+      "explanation": { "tr": "Düzensiz dizide satırlar farklı uzunlukta olabilir. Satır uzunlukları sırayla 1, 2 ve 3'tür, her biri ayrı satıra yazdırılır.", "en": "In a jagged array rows can have different lengths. The row lengths are 1, 2 and 3, each printed on its own line." }
+    },
+    {
+      "id": "l19-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod düzensiz bir dizide `ArrayIndexOutOfBoundsException` fırlatıyor. İç döngüyü düzelt.", "en": "This code throws `ArrayIndexOutOfBoundsException` on a jagged array. Fix the inner loop." },
+      "code": "int[][] grid = { {1}, {1, 2}, {1, 2, 3} };\nfor (int r = 0; r < grid.length; r++) {\n    for (int c = 0; c < grid.length; c++) {\n        System.out.print(grid[r][c]);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "for (int c = 0; c < grid[r].length; c++)", "en": "for (int c = 0; c < grid[r].length; c++)" } },
+        { "id": "b", "text": { "tr": "for (int c = 0; c <= grid.length; c++)", "en": "for (int c = 0; c <= grid.length; c++)" } },
+        { "id": "c", "text": { "tr": "for (int c = 0; c < grid[0].length; c++)", "en": "for (int c = 0; c < grid[0].length; c++)" } },
+        { "id": "d", "text": { "tr": "for (int c = 1; c < grid.length; c++)", "en": "for (int c = 1; c < grid.length; c++)" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "İç döngü, dizinin değil, geçerli satırın uzunluğunu kullanmalı.", "en": "The inner loop must use the length of the current row, not of the array." },
+      "explanation": { "tr": "İç döngü sütunlarda gezmeli, bu yüzden `grid[r].length` (geçerli satırın uzunluğu) doğru sınırdır. `grid.length` satır sayısıdır; `grid[0].length` ise sadece ilk satırın uzunluğudur ve daha kısa satırlar için fazla büyük olur.", "en": "The inner loop walks columns, so `grid[r].length` (the current row's length) is the correct bound. `grid.length` is the row count; `grid[0].length` is only the first row's length and is too large for shorter rows." }
+    },
+    {
+      "id": "l19-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir matrisi okunabilir biçimde yazdıran ifadeyi tamamla.", "en": "Complete the statement that prints a matrix readably." },
+      "code": "int[][] grid = { {1, 2}, {3, 4} };\nSystem.out.println(Arrays.{{0}}(grid)); // [[1, 2], [3, 4]]",
+      "blanks": [
+        { "accepted": ["deepToString"], "width": 14 }
+      ],
+      "hint": { "tr": "`toString` iç dizi adreslerini basar; iç içe yapı için derin bir sürüm gerekir.", "en": "`toString` prints inner array addresses; you need a deep version for nested structures." },
+      "explanation": { "tr": "`Arrays.deepToString` iç içe dizileri özyinelemeli olarak gezerek `[[1, 2], [3, 4]]` gibi okunabilir bir çıktı üretir; `Arrays.toString` ise sadece iç dizilerin adreslerini basardı.", "en": "`Arrays.deepToString` recursively walks nested arrays to produce readable output like `[[1, 2], [3, 4]]`; `Arrays.toString` would only print the inner arrays' addresses." }
+    },
+    {
+      "id": "l19-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Bir `int[][]` matrisin tüm elemanlarının toplamını döndüren `sum` metodunu tamamla. Satırlar farklı uzunlukta olabilir (jagged).", "en": "Complete the `sum` method that returns the total of all elements of an `int[][]` matrix. Rows may have different lengths (jagged)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int sum(int[][] matrix) {\n        // TODO: tüm hücreleri topla ve döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int sum(int[][] matrix) {\n        int total = 0;\n        for (int[] row : matrix) {\n            for (int value : row) {\n                total += value;\n            }\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsRectangular() {\n        int[][] grid = { {1, 2, 3}, {4, 5, 6} };\n        assertEquals(21, Solution.sum(grid));\n    }\n\n    @Test\n    void sumsJagged() {\n        int[][] tri = { {1}, {1, 2}, {1, 2, 3} };\n        assertEquals(10, Solution.sum(tri));\n    }\n\n    @Test\n    void handlesEmpty() {\n        assertEquals(0, Solution.sum(new int[0][]));\n    }\n}\n",
+      "hint": { "tr": "İç içe for-each kullan: dış döngü `int[] row`, iç döngü `int value`. Her satırın kendi uzunluğunu kullandığı için jagged dizilerde de çalışır.", "en": "Use a nested for-each: outer loop `int[] row`, inner loop `int value`. It works on jagged arrays too because each row uses its own length." },
+      "explanation": { "tr": "İç içe for-each her satırı kendi uzunluğunca gezer, bu yüzden hem dikdörtgen hem de düzensiz dizilerde güvenle çalışır ve tüm elemanları toplar.", "en": "The nested for-each iterates each row to its own length, so it works safely on both rectangular and jagged arrays while summing all elements." }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": 23,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir yerel değişkenin kapsamını (scope) ve ömrünü (lifetime) tanımlayabilmek", "en": "Define the scope and lifetime of a local variable" },
+    { "tr": "Blok kapsamı, gölgeleme ve değişkenleri ilk kullanımda bildirme kuralını uygulamak", "en": "Apply block scope, shadowing, and the rule of declaring variables at first use" },
+    { "tr": "Yerel değişken kapsamını en aza indirerek daha okunabilir ve hatasız kod yazmak", "en": "Minimize local variable scope to write more readable and bug-free code" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Kapsam ve Ömür Nedir?", "en": "What Are Scope and Lifetime?" },
+      "body": {
+        "tr": "Bir değişkenin **kapsamı (scope)**, kodun o değişkene ismiyle erişebildiği bölgesidir; **ömrü (lifetime)** ise değişkenin bellekte var olduğu süredir. Yerel değişkenler için bu ikisi neredeyse aynıdır.\n\nJava'da yerel değişkenler **blok kapsamlıdır**: bir değişken, bildirildiği `{ }` bloğunun içinde, bildirim noktasından bloğun sonuna kadar görünür. Blok bitince değişken kapsamdan çıkar ve artık erişilemez.\n\n```java\nvoid demo() {\n    int a = 1;          // a'nın kapsamı burada başlar\n    {\n        int b = 2;      // b sadece bu iç blokta görünür\n        System.out.println(a + b); // a ve b erişilebilir\n    }\n    // System.out.println(b); // HATA: b kapsam dışı\n    System.out.println(a);     // a hâlâ erişilebilir\n}\n```\n\nYerel değişkenler **otomatik olarak** bir başlangıç değeri almaz. Alanların (fields) aksine, kullanılmadan önce mutlaka atanmalıdırlar; aksi halde derleyici hata verir.\n\n> [!warn] Yerel bir değişkeni atamadan kullanmaya çalışmak derleme hatasıdır: `variable x might not have been initialized`. Alanlar 0/null/false ile varsayılır ama yerel değişkenler varsayılmaz.",
+        "en": "A variable's **scope** is the region of code that can refer to it by name; its **lifetime** is how long the variable exists in memory. For local variables these two are almost identical.\n\nIn Java local variables are **block-scoped**: a variable is visible inside the `{ }` block where it is declared, from the point of declaration to the end of that block. Once the block ends, the variable goes out of scope and is no longer reachable.\n\n```java\nvoid demo() {\n    int a = 1;          // a's scope begins here\n    {\n        int b = 2;      // b is only visible in this inner block\n        System.out.println(a + b); // a and b are reachable\n    }\n    // System.out.println(b); // ERROR: b is out of scope\n    System.out.println(a);     // a is still reachable\n}\n```\n\nLocal variables are **not** given a default value automatically. Unlike fields, they must be assigned before use; otherwise the compiler rejects the code.\n\n> [!warn] Using a local variable before assigning it is a compile error: `variable x might not have been initialized`. Fields default to 0/null/false, but local variables do not."
+      }
+    },
+    {
+      "heading": { "tr": "Döngü Değişkenleri ve Gölgeleme", "en": "Loop Variables and Shadowing" },
+      "body": {
+        "tr": "Bir `for` döngüsünün başlık kısmında bildirilen değişkenin kapsamı sadece o döngüdür. Bu, döngü değişkenini döngü dışında sızdırmadığın için yararlıdır:\n\n```java\nfor (int i = 0; i < 3; i++) {\n    System.out.print(i);   // i sadece döngü içinde geçerli\n}\n// System.out.print(i);    // HATA: i kapsam dışı\n```\n\n`for-each` döngüsü de aynı şekilde davranır ve her yineleme için taze bir değişken sağlar.\n\n**Gölgeleme (shadowing)**, iç bir kapsamda dıştaki bir değişkenle aynı isimde yeni bir değişken bildirdiğinde olur. İçteki isim dıştakini *gölgeler*; o blokta isim artık içteki değişkene gönderme yapar.\n\n```java\nint x = 10;\nif (true) {\n    int x = 20;        // dıştaki x'i gölgeler (DERLENİR ama kafa karıştırıcı)\n    System.out.println(x); // 20\n}\nSystem.out.println(x);     // 10\n```\n\nDikkat: aynı blokta aynı ismi iki kez bildiremezsin; bu derleme hatasıdır. Gölgeleme yalnızca **iç içe** kapsamlarda mümkündür.\n\n> [!tip] Gölgelemeden kaçın. Aynı ismi yeniden kullanmak yerine açıklayıcı, ayrı isimler seç; böylece hangi değişkene baktığın hiç şüpheli olmaz.",
+        "en": "A variable declared in the header of a `for` loop is scoped to that loop only. This is helpful because you do not leak the loop variable beyond the loop:\n\n```java\nfor (int i = 0; i < 3; i++) {\n    System.out.print(i);   // i is valid only inside the loop\n}\n// System.out.print(i);    // ERROR: i is out of scope\n```\n\nThe `for-each` loop behaves the same way, giving a fresh variable for each iteration.\n\n**Shadowing** happens when you declare a new variable in an inner scope with the same name as one in an outer scope. The inner name *shadows* the outer one; within that block the name now refers to the inner variable.\n\n```java\nint x = 10;\nif (true) {\n    int x = 20;        // shadows the outer x (COMPILES but confusing)\n    System.out.println(x); // 20\n}\nSystem.out.println(x);     // 10\n```\n\nNote: you cannot declare the same name twice in the same block; that is a compile error. Shadowing is only possible across **nested** scopes.\n\n> [!tip] Avoid shadowing. Instead of reusing a name, pick descriptive, distinct names so it is never ambiguous which variable you are looking at."
+      }
+    },
+    {
+      "heading": { "tr": "Kapsamı En Aza İndirmek", "en": "Minimizing Scope" },
+      "body": {
+        "tr": "İyi bir kural: bir değişkeni **ilk kullanıldığı yerde** bildir ve mümkün olan en dar kapsamda tut. Değişkeni metodun en başında bildirip çok sonra kullanmak, okuyanın değişkenin amacını ve geçerli değerini takip etmesini zorlaştırır.\n\n```java\n// Kötü: i çok geniş bir kapsamda yaşıyor\nint i;\n// ... onlarca satır ...\nfor (i = 0; i < n; i++) { /* ... */ }\n\n// İyi: i sadece ihtiyaç duyulan yerde var\nfor (int i = 0; i < n; i++) { /* ... */ }\n```\n\nNeredeyse her yerel değişkeni bir başlangıç değeriyle birlikte bildir. Eğer bir değişkeni anlamlı bir değerle başlatacak yeterli bilgi henüz yoksa, o bildirimi bilgi gelene kadar ertelemelisin.\n\nKapsamı daraltmanın faydaları:\n\n- **Okunabilirlik:** Bir değişkenin nerede kullanıldığını görmek için az satır taramak yeterlidir.\n- **Hata azalması:** Dar kapsam, yanlış yerde yanlış değişkene erişme veya eski bir değeri yeniden kullanma riskini düşürür.\n- **Yeniden kullanım yanılgısı yok:** Bir değişkeni \"sonra lazım olur\" diye geniş tutmak çoğu zaman gizli hatalara yol açar.\n\n> [!ej 57] Yerel değişkenlerin kapsamını en aza indirin. Bir yerel değişkeni ilk kullanıldığı yerde bildirin, hemen anlamlı bir değerle başlatın ve metotları küçük ve odaklı tutarak değişkenlerin ömrünü kısaltın. Geniş kapsam, hem okunabilirliği düşürür hem de hata olasılığını artırır.",
+        "en": "A good rule: declare a variable **where it is first used**, and keep it in the narrowest scope possible. Declaring a variable at the top of a method and using it much later makes it hard for a reader to track the variable's purpose and current value.\n\n```java\n// Bad: i lives in a very wide scope\nint i;\n// ... dozens of lines ...\nfor (i = 0; i < n; i++) { /* ... */ }\n\n// Good: i exists only where it is needed\nfor (int i = 0; i < n; i++) { /* ... */ }\n```\n\nDeclare almost every local variable together with an initial value. If you do not yet have enough information to initialize a variable sensibly, you should postpone the declaration until you do.\n\nBenefits of narrowing scope:\n\n- **Readability:** You scan only a few lines to see where a variable is used.\n- **Fewer bugs:** A narrow scope lowers the risk of touching the wrong variable in the wrong place, or reusing a stale value.\n- **No false reuse:** Keeping a variable wide \"because we might need it later\" often leads to hidden bugs.\n\n> [!ej 57] Minimize the scope of local variables. Declare a local variable where it is first used, initialize it with a meaningful value right away, and keep methods small and focused so variable lifetimes stay short. Wide scope hurts readability and increases the chance of bugs."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l23-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir yerel değişkenin kapsamı (scope) ne anlama gelir?", "en": "What does the scope of a local variable mean?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Değişkenin tuttuğu değer", "en": "The value the variable holds" } },
+        { "id": "b", "text": { "tr": "Kodun, değişkene ismiyle erişebildiği bölge", "en": "The region of code that can refer to the variable by name" } },
+        { "id": "c", "text": { "tr": "Değişkenin kapladığı bayt sayısı", "en": "The number of bytes the variable occupies" } },
+        { "id": "d", "text": { "tr": "Değişkenin bildirildiği dosyanın adı", "en": "The name of the file the variable is declared in" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Kapsam, bir ismin görünür olduğu kod bölgesidir. Yerel değişkenler için bu, bildirildikleri bloğun bildirim noktasından sonuna kadar olan kısmıdır.", "en": "Scope is the region of code where a name is visible. For local variables that runs from the point of declaration to the end of the enclosing block." }
+    },
+    {
+      "id": "l23-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? Gölgelemeye dikkat et.", "en": "What does this program print? Watch the shadowing." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int x = 10;\n        {\n            int y = 5;\n            x = x + y;\n        }\n        for (int i = 0; i < 2; i++) {\n            int x2 = i * 100;\n            System.out.println(x + x2);\n        }\n        System.out.println(x);\n    }\n}\n",
+      "expected": "15\n115\n15",
+      "hint": { "tr": "İç bloktaki y, x'i 15 yapar. Döngüdeki x2 her yinelemede yeniden bildirilir; x değişmez.", "en": "y in the inner block makes x 15. x2 in the loop is re-declared each iteration; x never changes." },
+      "explanation": { "tr": "İç blok x'i 10+5=15 yapar. Döngüde i=0 iken x2=0 → 15, i=1 iken x2=100 → 115 yazılır. x hiç değişmediği için son satır 15 yazar.", "en": "The inner block makes x 10+5=15. In the loop, i=0 gives x2=0 → 15, and i=1 gives x2=100 → 115. Since x never changes, the last line prints 15." }
+    },
+    {
+      "id": "l23-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, döngü değişkeni 'i' döngü dışında kullanıldığı için derlenmiyor. Onu düzelten seçeneği bul.", "en": "This code does not compile because the loop variable 'i' is used outside the loop. Pick the option that fixes it." },
+      "code": "int sum = 0;\nfor (int i = 1; i <= 3; i++) {\n    sum += i;\n}\nSystem.out.println(\"last i = \" + i);",
+      "options": [
+        { "id": "a", "text": { "tr": "i'yi döngüden ÖNCE bildir: int i; sonra for (i = 1; ...) ve döngüden sonra i kullanılabilir", "en": "Declare i BEFORE the loop: int i; then for (i = 1; ...) so i is usable after the loop" } },
+        { "id": "b", "text": { "tr": "println satırından 'i' yi tamamen kaldır", "en": "Remove 'i' from the println line entirely" } },
+        { "id": "c", "text": { "tr": "for döngüsünü while döngüsüne çevir ama i'yi yine döngü içinde bildir", "en": "Turn the for loop into a while loop but still declare i inside the loop" } },
+        { "id": "d", "text": { "tr": "i yerine sum'ı yazdır: System.out.println(sum)", "en": "Print sum instead of i: System.out.println(sum)" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Soru, döngüden sonra 'i' değerine erişmek istiyor. Bunun için i'nin kapsamı döngüyü içermelidir.", "en": "The task wants to access 'i' after the loop, so i's scope must include the code after the loop." },
+      "explanation": { "tr": "for başlığında bildirilen i sadece döngüye aittir. 'i' değerine döngüden sonra ihtiyaç varsa onu döngüden önce bildirmen gerekir. Diğer seçenekler derlemeyi düzeltir ama 'last i' değerini yazdırma amacını bozar.", "en": "An i declared in the for header is scoped to the loop. If you need i after the loop, you must declare it before the loop. The other options compile but defeat the goal of printing the 'last i' value." }
+    },
+    {
+      "id": "l23-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: 'message' değişkenini ilk kullanıldığı yerde, bir başlangıç değeriyle bildir.", "en": "Fill in the blanks: declare 'message' at first use, with an initial value." },
+      "code": "{{0}} message = \"hi\";\nSystem.out.println(message.{{1}}());",
+      "blanks": [
+        { "accepted": ["String"], "width": 8 },
+        { "accepted": ["length"], "width": 8 }
+      ],
+      "hint": { "tr": "Metin tipi büyük harfle başlar; bir String'in karakter sayısını length() verir.", "en": "The text type starts with a capital letter; a String's character count comes from length()." },
+      "explanation": { "tr": "Değişkeni ilk kullanıldığı satırda 'String message = \"hi\";' diye bildirip hemen başlatmak EJ Item 57'nin önerdiği yaklaşımdır. message.length() ise 2 değerini döndürür.", "en": "Declaring and initializing the variable at first use with 'String message = \"hi\";' is exactly what EJ Item 57 recommends. message.length() returns 2." }
+    },
+    {
+      "id": "l23-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir toplam hesaplayan döngüyü, kapsamı en aza indiren (değişkenleri ilk kullanımda bildiren) sırayla diz.", "en": "Order a sum loop so that scope is minimized (variables declared at first use)." },
+      "lines": [
+        { "id": "a", "text": "int[] nums = {1, 2, 3};" },
+        { "id": "b", "text": "int total = 0;" },
+        { "id": "c", "text": "for (int n : nums) {" },
+        { "id": "d", "text": "    total += n;" },
+        { "id": "e", "text": "}" },
+        { "id": "f", "text": "System.out.println(total);" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e", "f"],
+      "explanation": { "tr": "Önce diziyi tanımlarsın, akümülatör 'total'i hemen 0 ile başlatırsın, sonra for-each döngüsünde 'n' her elemanı tutar (en dar kapsam), total'i artırırsın, bloğu kapatırsın ve sonucu yazdırırsın.", "en": "First define the array, initialize the accumulator 'total' to 0 right away, then in the for-each loop 'n' holds each element (narrowest scope), add to total, close the block, and print the result." }
+    },
+    {
+      "id": "l23-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "sumPositives(int[] nums) metodunu tamamla: dizideki yalnızca pozitif (>0) sayıların toplamını döndür. Değişkenleri en dar kapsamda, ilk kullanımda bildir.", "en": "Complete sumPositives(int[] nums): return the sum of only the positive (>0) numbers in the array. Declare variables at first use, in the narrowest scope." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int sumPositives(int[] nums) {\n        // TODO: pozitif sayıların toplamını döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int sumPositives(int[] nums) {\n        int total = 0;\n        for (int n : nums) {\n            if (n > 0) {\n                total += n;\n            }\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void mixedValues() {\n        assertEquals(6, Solution.sumPositives(new int[]{1, -5, 2, -3, 3}));\n    }\n\n    @Test\n    void allNegative() {\n        assertEquals(0, Solution.sumPositives(new int[]{-1, -2, -3}));\n    }\n\n    @Test\n    void emptyArray() {\n        assertEquals(0, Solution.sumPositives(new int[]{}));\n    }\n\n    @Test\n    void zeroIsNotPositive() {\n        assertEquals(7, Solution.sumPositives(new int[]{0, 7, 0}));\n    }\n}\n",
+      "hint": { "tr": "Akümülatörü (total) döngüden önce 0 ile başlat; döngü içinde sadece n > 0 olanları ekle. Döngü değişkeni n'i for-each başlığında bildir.", "en": "Initialize the accumulator (total) to 0 before the loop; inside, add only those with n > 0. Declare the loop variable n in the for-each header." },
+      "explanation": { "tr": "total döngüden önce 0 ile başlatılır (ilk kullanımda, anlamlı değerle). for-each, n'i en dar kapsamda tutar. Sadece n > 0 olduğunda total'e eklenir; 0 pozitif sayılmaz.", "en": "total is initialized to 0 right before the loop (at first use, with a meaningful value). The for-each keeps n in the narrowest scope. We add to total only when n > 0; zero does not count as positive." }
+    }
+  ]
+}

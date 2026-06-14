@@ -1,0 +1,115 @@
+{
+  "id": 165,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir hatanın detay mesajına hangi bilgilerin yazılması gerektiğini bilmek", "en": "Know what information belongs in an exception's detail message" },
+    { "tr": "Yararlı detay mesajları kuran exception'lar yazmak", "en": "Write exceptions that build useful detail messages" },
+    { "tr": "Hassas verileri sızdırmadan tanılanabilir hata mesajları üretmek", "en": "Produce diagnosable failure messages without leaking sensitive data" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Detay Mesajı Neden Önemli?", "en": "Why the Detail Message Matters" },
+      "body": {
+        "tr": "Bir program çöktüğünde elinde genellikle tek bir şey kalır: stack trace ve onun en üstündeki **detay mesajı** (`exception.getMessage()`). Üretimde hatayı yeniden üretmek çoğu zaman imkansızdır; sebebi mevcut olan tek kanıttan, yani log'a düşen bu metinden çıkarman gerekir.\n\nBu yüzden bir istisna fırlatırken detay mesajı, **hatayı tetikleyen tüm parametrelerin ve alanların değerlerini** içermelidir. \"index out of bounds\" yazan bir mesaj neredeyse hiçbir şey söylemez; \"Index: 7, Size: 5\" yazan bir mesaj sorunu anında anlatır.\n\n```java\n// Zayıf: ne oldu belli değil\nthrow new IndexOutOfBoundsException(\"bad index\");\n\n// İyi: hatayı yakalayan tüm değerler içeride\nthrow new IndexOutOfBoundsException(\n    \"Index: \" + index + \", Size: \" + size);\n```\n\n> [!ej 75] Detay mesajlarına hata yakalama bilgisini dahil et. Bir hatayı kolayca analiz etmek için, istisnanın detay mesajı hatayı tetikleyen tüm parametrelerin ve alanların değerlerini içermelidir.",
+        "en": "When a program fails, you are usually left with a single artifact: the stack trace and, at the top of it, the **detail message** (`exception.getMessage()`). In production the failure is often impossible to reproduce; you must diagnose its cause from the only evidence you have, which is that text in the log.\n\nFor that reason, when you throw an exception its detail message should contain **the values of all parameters and fields that contributed to the failure**. A message that says \"index out of bounds\" tells you almost nothing; a message that says \"Index: 7, Size: 5\" explains the problem instantly.\n\n```java\n// Weak: no idea what happened\nthrow new IndexOutOfBoundsException(\"bad index\");\n\n// Good: every value that captured the failure is inside\nthrow new IndexOutOfBoundsException(\n    \"Index: \" + index + \", Size: \" + size);\n```\n\n> [!ej 75] Include failure-capture information in detail messages. To capture a failure, the detail message of an exception should contain the values of all parameters and fields that contributed to the exception."
+      }
+    },
+    {
+      "heading": { "tr": "İyi Mesajlar Kurmak", "en": "Building Good Messages" },
+      "body": {
+        "tr": "Detay mesajı son kullanıcıya gösterilen bir **kullanıcı mesajı değildir**. Hedef kitlesi, hatayı inceleyen geliştiricidir. O yüzden okunaklı bir cümleden çok, ilgili değerlerin net biçimde yazılması önemlidir.\n\nHata yakalama bilgisini sağlamanın temiz bir yolu, bu bilgiyi **yapıcıda zorunlu kılmaktır**. Sadece bir `String` mesaj alan bir yapıcı yerine, ilgili değerleri parametre olarak alıp mesajı kendisi kuran bir yapıcı yaz:\n\n```java\npublic class OutOfRangeException extends RuntimeException {\n    private final int lowerBound;\n    private final int upperBound;\n    private final int value;\n\n    public OutOfRangeException(int lowerBound, int upperBound, int value) {\n        // Detay mesajını yakalama bilgisinden kur\n        super(\"value=\" + value + \" not in [\" + lowerBound + \", \" + upperBound + \"]\");\n        this.lowerBound = lowerBound;\n        this.upperBound = upperBound;\n        this.value = value;\n    }\n\n    public int value()      { return value; }\n    public int lowerBound() { return lowerBound; }\n    public int upperBound() { return upperBound; }\n}\n```\n\nBöyle bir tasarım iki kazanç sağlar: çağıran kişi hata yakalama bilgisini vermeyi **unutamaz**, ve değerler ayrı alanlar olarak da saklandığı için programatik kurtarma yapan kod (`catch` bloğu) onlara `getMessage()`'i ayrıştırmak zorunda kalmadan erişebilir.\n\n> [!tip] Mesajı yapıcıda otomatik kurmak, her `throw` yerinde aynı string'i elle yazmaktan hem daha az hatalı hem de tutarlıdır.\n\n> [!warn] `getMessage()`'in tüm açıklamayı içermesi gerekmez. Stack trace zaten dosya/satır bilgisini taşır; mesajda kaynak kodda zaten görünen sabit metinleri tekrarlama.",
+        "en": "A detail message is **not a user-facing message**. Its audience is the engineer investigating the failure. So the clear inclusion of relevant values matters far more than a readable prose sentence.\n\nA clean way to guarantee failure-capture information is to **require it in the constructor**. Instead of a constructor that takes only a `String` message, write one that accepts the relevant values as parameters and builds the message itself:\n\n```java\npublic class OutOfRangeException extends RuntimeException {\n    private final int lowerBound;\n    private final int upperBound;\n    private final int value;\n\n    public OutOfRangeException(int lowerBound, int upperBound, int value) {\n        // Build the detail message from the capture information\n        super(\"value=\" + value + \" not in [\" + lowerBound + \", \" + upperBound + \"]\");\n        this.lowerBound = lowerBound;\n        this.upperBound = upperBound;\n        this.value = value;\n    }\n\n    public int value()      { return value; }\n    public int lowerBound() { return lowerBound; }\n    public int upperBound() { return upperBound; }\n}\n```\n\nThis design gives you two wins: the caller **cannot forget** to supply the failure-capture information, and because the values are also stored as separate fields, code that performs programmatic recovery (a `catch` block) can read them without parsing `getMessage()`.\n\n> [!tip] Building the message automatically in the constructor is less error-prone and more consistent than hand-writing the same string at every `throw` site.\n\n> [!warn] `getMessage()` does not need to contain the full explanation. The stack trace already carries file/line info; do not repeat constant text in the message that is already visible in the source code."
+      }
+    },
+    {
+      "heading": { "tr": "Güvenlik ve Kapsam", "en": "Security and Scope" },
+      "body": {
+        "tr": "Hata yakalama bilgisini eklemek demek, **her şeyi** mesaja dökmek demek değildir. Parolalar, şifreleme anahtarları ve kişisel veriler asla detay mesajına yazılmamalıdır; çünkü loglar genellikle pek çok kişiye açıktır ve uzun süre saklanır.\n\nKarşılaştır:\n\n```java\n// TEHLİKELİ: parola log'a sızar\nthrow new AuthException(\"login failed for password: \" + password);\n\n// GÜVENLİ: tanı için yeterli, hassas veri yok\nthrow new AuthException(\"login failed for user: \" + username);\n```\n\nDoğru denge, **hatayı tanılamaya yetecek kadar** bilgi vermek ama gizli verileri dışarıda tutmaktır. Çoğu zaman bir kimlik (kullanıcı adı, kayıt id'si) yeterlidir; değerin kendisi gizliyse uzunluğu veya türü gibi hassas olmayan bir özelliğini yazabilirsin.\n\nSon olarak: detay mesajı ile **kullanıcıya gösterilen mesajı** birbirinden ayrı tut. Kullanıcı mesajları yerelleştirilir ve okunaklı olmalıdır; detay mesajları ise sabit ve teknik kalabilir.",
+        "en": "Including failure-capture information does not mean dumping **everything** into the message. Passwords, encryption keys, and personal data must never appear in a detail message, because logs are often readable by many people and retained for a long time.\n\nCompare:\n\n```java\n// DANGEROUS: the password leaks into the log\nthrow new AuthException(\"login failed for password: \" + password);\n\n// SAFE: enough to diagnose, no sensitive data\nthrow new AuthException(\"login failed for user: \" + username);\n```\n\nThe right balance is to provide **enough information to diagnose** the failure while keeping secrets out. Often an identifier (a username, a record id) is enough; if the value itself is secret you can log a non-sensitive property of it, such as its length or type.\n\nFinally: keep the detail message separate from the **message shown to the user**. User-facing messages are localized and must read well; detail messages can stay fixed and technical."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l165-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Item 75'e göre bir istisnanın detay mesajı ne içermelidir?", "en": "According to Effective Java Item 75, what should an exception's detail message contain?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kullanıcıya gösterilecek, yerelleştirilmiş bir özür metni", "en": "A localized apology to show the end user" } },
+        { "id": "b", "text": { "tr": "Hatayı tetikleyen tüm parametre ve alanların değerleri", "en": "The values of all parameters and fields that contributed to the failure" } },
+        { "id": "c", "text": { "tr": "Sadece istisna sınıfının adı", "en": "Only the name of the exception class" } },
+        { "id": "d", "text": { "tr": "İlgili tüm parolalar ve gizli anahtarlar", "en": "All relevant passwords and secret keys" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Detay mesajının hedef kitlesi hatayı inceleyen geliştiricidir; hatayı yakalamak için tetikleyen tüm değerleri içermelidir. Parolalar gibi gizli veriler ise asla yazılmamalıdır.", "en": "The audience of a detail message is the engineer investigating the failure; to capture it, the message should include the values that triggered it. Secrets like passwords must never be included." }
+    },
+    {
+      "id": "l165-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki yaklaşımlardan hangisi hata yakalama bilgisinin verilmesini en güvenilir şekilde GARANTİ eder?", "en": "Which approach most reliably GUARANTEES that failure-capture information is supplied?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yalnızca String mesaj alan bir yapıcı sunmak ve çağıranların doğru metni yazmasına güvenmek", "en": "Offering only a String-message constructor and trusting callers to write the right text" } },
+        { "id": "b", "text": { "tr": "İlgili değerleri parametre alan ve mesajı kendisi kuran bir yapıcı sunmak", "en": "Offering a constructor that takes the relevant values and builds the message itself" } },
+        { "id": "c", "text": { "tr": "Mesajı boş bırakıp her şeyi log dosyasına yazmak", "en": "Leaving the message empty and logging everything elsewhere" } },
+        { "id": "d", "text": { "tr": "Detay mesajını getMessage() çağrıldığında rastgele üretmek", "en": "Generating the detail message randomly when getMessage() is called" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "İlgili değerleri parametre olarak alan bir yapıcı, çağıranın hata bilgisini vermeyi unutmasını imkansız kılar ve değerleri alanlarda saklayarak programatik erişime de izin verir.", "en": "A constructor that takes the relevant values as parameters makes it impossible for the caller to forget the capture information, and storing the values in fields also enables programmatic access." }
+    },
+    {
+      "id": "l165-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static int get(int[] a, int i) {\n        if (i < 0 || i >= a.length) {\n            throw new IndexOutOfBoundsException(\n                \"Index: \" + i + \", Size: \" + a.length);\n        }\n        return a[i];\n    }\n\n    public static void main(String[] args) {\n        int[] data = {10, 20, 30};\n        try {\n            get(data, 5);\n        } catch (IndexOutOfBoundsException e) {\n            System.out.println(e.getMessage());\n        }\n    }\n}\n",
+      "expected": "Index: 5, Size: 3",
+      "hint": { "tr": "getMessage(), yapıcıya verilen String'i geri döndürür. Burada birleştirilen değerler i=5 ve a.length=3.", "en": "getMessage() returns the String passed to the constructor. The concatenated values here are i=5 and a.length=3." },
+      "explanation": { "tr": "İstisna, hata yakalama bilgisini içeren bir mesajla fırlatılır: index 5 ve dizi boyutu 3. getMessage() tam olarak bu metni döndürür.", "en": "The exception is thrown with a message that contains the failure-capture information: index 5 and array size 3. getMessage() returns exactly that text." }
+    },
+    {
+      "id": "l165-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu istisna mesajı tanı için yararsız ve aynı zamanda güvenlik açığı içeriyor. Mesajı düzelt.", "en": "This exception message is useless for diagnosis and also a security risk. Fix the message." },
+      "code": "void login(String user, String password) {\n    if (!check(user, password)) {\n        throw new AuthException(\n            \"login failed; password=\" + password);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "throw new AuthException(\"error\");", "en": "throw new AuthException(\"error\");" } },
+        { "id": "b", "text": { "tr": "throw new AuthException(\"login failed for user: \" + user);", "en": "throw new AuthException(\"login failed for user: \" + user);" } },
+        { "id": "c", "text": { "tr": "throw new AuthException(\"login failed; password length=\" + password);", "en": "throw new AuthException(\"login failed; password length=\" + password);" } },
+        { "id": "d", "text": { "tr": "throw new AuthException();", "en": "throw new AuthException();" } }
+      ],
+      "correctOptionId": "b",
+      "optionsMono": true,
+      "hint": { "tr": "Hatayı tanılamaya yetecek bir kimlik ver, ama gizli veriyi (parola) asla yazma.", "en": "Provide an identifier sufficient to diagnose the failure, but never log the secret value (the password)." },
+      "explanation": { "tr": "Kullanıcı adı hatayı tanılamak için yeterli yakalama bilgisidir ve hassas değildir. Parolayı (veya parola uzunluğunu) loglamak gizli veriyi sızdırır; \"error\" ise hiçbir bilgi taşımaz.", "en": "The username is sufficient, non-sensitive capture information to diagnose the failure. Logging the password (or even its length string) leaks secret data; \"error\" carries no information at all." }
+    },
+    {
+      "id": "l165-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Yapıcının, hata yakalama bilgisinden detay mesajını kuracak şekilde boşlukları doldur.", "en": "Fill the blanks so the constructor builds the detail message from the failure-capture information." },
+      "code": "public class OutOfRangeException extends RuntimeException {\n    private final int value;\n    public OutOfRangeException(int low, int high, int value) {\n        {{0}}(\"value=\" + value + \" not in [\" + low + \", \" + high + \"]\");\n        this.value = {{1}};\n    }\n}",
+      "blanks": [
+        { "accepted": ["super"], "width": 7 },
+        { "accepted": ["value"], "width": 7 }
+      ],
+      "hint": { "tr": "Detay mesajını üst sınıfın (RuntimeException) yapıcısına geçirirsin; sonra parametreyi alana atarsın.", "en": "You pass the detail message to the superclass (RuntimeException) constructor; then assign the parameter to the field." },
+      "explanation": { "tr": "super(...) çağrısı mesajı Throwable'a iletir, böylece getMessage() onu döndürür. Değeri ayrıca alanda saklamak, catch bloklarının programatik erişimine olanak verir.", "en": "The super(...) call passes the message up to Throwable, so getMessage() returns it. Storing the value in a field additionally enables programmatic access from catch blocks." }
+    },
+    {
+      "id": "l165-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "OutOfRangeException sınıfını tamamla: yapıcı low, high ve value alsın; detay mesajını tam olarak \"value=<value> not in [<low>, <high>]\" biçiminde kursun ve value değerini value() metoduyla erişilebilir kılsın.", "en": "Complete the OutOfRangeException class: the constructor takes low, high and value; it must build the detail message exactly as \"value=<value> not in [<low>, <high>]\" and expose value through a value() method." },
+      "entryClass": "OutOfRangeException",
+      "starter": "public class OutOfRangeException extends RuntimeException {\n    private final int value;\n\n    public OutOfRangeException(int low, int high, int value) {\n        // TODO: detay mesajını yakalama bilgisinden kur ve value alanını ata\n        super(\"\");\n        this.value = 0;\n    }\n\n    public int value() {\n        return value;\n    }\n}\n",
+      "solution": "public class OutOfRangeException extends RuntimeException {\n    private final int value;\n\n    public OutOfRangeException(int low, int high, int value) {\n        super(\"value=\" + value + \" not in [\" + low + \", \" + high + \"]\");\n        this.value = value;\n    }\n\n    public int value() {\n        return value;\n    }\n}\n",
+      "testClass": "OutOfRangeExceptionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass OutOfRangeExceptionTest {\n    @Test\n    void messageContainsCaptureInfo() {\n        OutOfRangeException e = new OutOfRangeException(0, 10, 17);\n        assertEquals(\"value=17 not in [0, 10]\", e.getMessage());\n    }\n\n    @Test\n    void exposesValueProgrammatically() {\n        OutOfRangeException e = new OutOfRangeException(1, 5, 9);\n        assertEquals(9, e.value());\n    }\n\n    @Test\n    void isRuntimeException() {\n        assertTrue(new OutOfRangeException(0, 1, 2) instanceof RuntimeException);\n    }\n}\n",
+      "hint": { "tr": "super(...) çağrısını String birleştirme ile kur ve this.value = value; ile alanı ata. Mesajdaki boşluklara ve köşeli parantezlere dikkat et.", "en": "Build the super(...) call with String concatenation and assign the field with this.value = value;. Mind the spaces and brackets in the message." },
+      "explanation": { "tr": "Yapıcı, mesajı yakalama bilgisinden otomatik kurar (super(...)), böylece çağıran bunu unutamaz; ayrıca value alanda saklanarak getMessage() ayrıştırmadan programatik erişim sağlanır.", "en": "The constructor builds the message from the capture information automatically (super(...)), so callers cannot forget it; storing value in a field also gives programmatic access without parsing getMessage()." }
+    }
+  ]
+}

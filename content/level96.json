@@ -1,0 +1,118 @@
+{
+  "id": 96,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "List.of, Set.of ve Map.of ile değişmez koleksiyonlar oluşturmak", "en": "Create immutable collections with List.of, Set.of and Map.of" },
+    { "tr": "Değiştirme denemelerinin UnsupportedOperationException fırlattığını anlamak", "en": "Understand that modification attempts throw UnsupportedOperationException" },
+    { "tr": "of fabrikalarının null ve yinelenen eleman kurallarını tanımak", "en": "Recognize the null and duplicate-element rules of the of factories" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Değişmez Koleksiyonlar Nedir?", "en": "What Are Immutable Collections?" },
+      "body": {
+        "tr": "Java 9 ile gelen **statik fabrika metotları** (`List.of`, `Set.of`, `Map.of`) tek satırda **değişmez (immutable)** koleksiyonlar üretir. Oluşturulduktan sonra eleman ekleyemez, çıkaramaz veya değiştiremezsin.\n\n```java\nList<String> colors = List.of(\"red\", \"green\", \"blue\");\nSet<Integer> primes = Set.of(2, 3, 5, 7);\nMap<String, Integer> ages = Map.of(\"Ada\", 36, \"Linus\", 54);\n```\n\nEski yöntemle karşılaştır:\n\n```java\n// Eski, ayrıntılı yöntem\nList<String> old = new ArrayList<>();\nold.add(\"red\");\nold.add(\"green\");\nold.add(\"blue\");\n```\n\nFabrika metotları daha kısa, daha okunaklı ve thread-safe'tir; çünkü hiç değişmezler.\n\n> [!tip] Değişmez koleksiyonlar paylaşmaya güvenlidir: birden çok iş parçacığı aynı listeyi senkronizasyon olmadan okuyabilir.",
+        "en": "The **static factory methods** introduced in Java 9 (`List.of`, `Set.of`, `Map.of`) produce **immutable** collections in a single line. Once created, you cannot add, remove or change any element.\n\n```java\nList<String> colors = List.of(\"red\", \"green\", \"blue\");\nSet<Integer> primes = Set.of(2, 3, 5, 7);\nMap<String, Integer> ages = Map.of(\"Ada\", 36, \"Linus\", 54);\n```\n\nCompare with the old way:\n\n```java\n// Old, verbose way\nList<String> old = new ArrayList<>();\nold.add(\"red\");\nold.add(\"green\");\nold.add(\"blue\");\n```\n\nThe factory methods are shorter, more readable and thread-safe, because they never change.\n\n> [!tip] Immutable collections are safe to share: multiple threads can read the same list without any synchronization."
+      }
+    },
+    {
+      "heading": { "tr": "Değiştirmeye Çalışınca Ne Olur?", "en": "What Happens If You Try to Modify?" },
+      "body": {
+        "tr": "Değişmez bir koleksiyonu değiştirmeye çalışan her metot çağrısı **çalışma anında** `UnsupportedOperationException` fırlatır. Derleyici buna izin verir; hata yalnızca çalışırken ortaya çıkar.\n\n```java\nList<String> colors = List.of(\"red\", \"green\");\ncolors.add(\"blue\");   // UnsupportedOperationException!\ncolors.set(0, \"pink\"); // UnsupportedOperationException!\ncolors.clear();        // UnsupportedOperationException!\n```\n\nBu durum `set`, `remove`, `put`, `clear` gibi tüm değiştirici metotlar için geçerlidir.\n\n> [!warn] `Collections.unmodifiableList(...)` bir listenin yalnızca-okunur **görünümünü** döndürür; ama alttaki orijinal liste hâlâ değiştirilebilir. `List.of` ise gerçekten kendi içinde değişmezdir.\n\n> [!note] Java 10'dan itibaren `List.copyOf(existing)` ile var olan bir koleksiyondan değişmez bir kopya alabilirsin.",
+        "en": "Any method call that tries to mutate an immutable collection throws `UnsupportedOperationException` **at runtime**. The compiler allows it; the error only surfaces while running.\n\n```java\nList<String> colors = List.of(\"red\", \"green\");\ncolors.add(\"blue\");   // UnsupportedOperationException!\ncolors.set(0, \"pink\"); // UnsupportedOperationException!\ncolors.clear();        // UnsupportedOperationException!\n```\n\nThis applies to every mutating method such as `set`, `remove`, `put` and `clear`.\n\n> [!warn] `Collections.unmodifiableList(...)` returns a read-only **view** of a list, but the underlying original list can still be modified. `List.of` is genuinely immutable in itself.\n\n> [!note] Since Java 10 you can take an immutable copy of an existing collection with `List.copyOf(existing)`."
+      }
+    },
+    {
+      "heading": { "tr": "null ve Yinelenen Eleman Kuralları", "en": "Null and Duplicate Rules" },
+      "body": {
+        "tr": "`of` fabrikalarının katı kuralları vardır ve bunlar ihlal edilirse hemen istisna fırlatılır:\n\n| Durum | Sonuç |\n|---|---|\n| `List.of(\"a\", null)` | `NullPointerException` |\n| `Set.of(1, 1)` | `IllegalArgumentException` (yinelenen) |\n| `Map.of(\"k\", 1, \"k\", 2)` | `IllegalArgumentException` (yinelenen anahtar) |\n| `Map.of(\"k\", null)` | `NullPointerException` |\n\n`Set.of` ve `Map.of`, yinelenen eleman/anahtar bulursa sessizce yutmaz; `IllegalArgumentException` fırlatır. Bu, hataları erken yakalamana yardım eder.\n\n```java\nSet.of(1, 2, 2);            // IllegalArgumentException\nList.of(\"x\", null);         // NullPointerException\n```\n\n`Map.of` en fazla 10 anahtar-değer çifti alır. Daha fazlası için `Map.ofEntries(...)` kullan:\n\n```java\nMap<String, Integer> m = Map.ofEntries(\n    Map.entry(\"a\", 1),\n    Map.entry(\"b\", 2)\n);\n```\n\n> [!tip] Bu fabrikalar null kabul etmez. Bir koleksiyonda gerçekten null saklaman gerekiyorsa `ArrayList` veya `HashMap` gibi değiştirilebilir türleri kullan.",
+        "en": "The `of` factories have strict rules, and violating them throws immediately:\n\n| Case | Result |\n|---|---|\n| `List.of(\"a\", null)` | `NullPointerException` |\n| `Set.of(1, 1)` | `IllegalArgumentException` (duplicate) |\n| `Map.of(\"k\", 1, \"k\", 2)` | `IllegalArgumentException` (duplicate key) |\n| `Map.of(\"k\", null)` | `NullPointerException` |\n\n`Set.of` and `Map.of` do not silently swallow a duplicate element/key; they throw `IllegalArgumentException`. This helps you catch mistakes early.\n\n```java\nSet.of(1, 2, 2);            // IllegalArgumentException\nList.of(\"x\", null);         // NullPointerException\n```\n\n`Map.of` takes at most 10 key-value pairs. For more, use `Map.ofEntries(...)`:\n\n```java\nMap<String, Integer> m = Map.ofEntries(\n    Map.entry(\"a\", 1),\n    Map.entry(\"b\", 2)\n);\n```\n\n> [!tip] These factories reject null. If you genuinely need to store null in a collection, use mutable types like `ArrayList` or `HashMap`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l96-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "List.of(...) ile oluşturulan bir listeye add() çağırınca ne olur?", "en": "What happens when you call add() on a list created with List.of(...)?" },
+      "code": "List<String> xs = List.of(\"a\", \"b\");\nxs.add(\"c\");",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Liste [a, b, c] olur", "en": "The list becomes [a, b, c]" } },
+        { "id": "b", "text": { "tr": "Derleme hatası verir", "en": "It is a compile error" } },
+        { "id": "c", "text": { "tr": "UnsupportedOperationException fırlatır", "en": "It throws UnsupportedOperationException" } },
+        { "id": "d", "text": { "tr": "Sessizce hiçbir şey yapmaz", "en": "It silently does nothing" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "List.of değişmez bir liste üretir; ekleme/çıkarma/değiştirme çalışma anında UnsupportedOperationException fırlatır. Kod derlenir, hata yalnızca çalışırken görülür.", "en": "List.of produces an immutable list; adding/removing/changing throws UnsupportedOperationException at runtime. The code compiles; the error only appears at runtime." }
+    },
+    {
+      "id": "l96-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki ifadelerden hangisi bir istisna fırlatmadan ÇALIŞIR?", "en": "Which of the following runs WITHOUT throwing an exception?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Set.of(1, 2, 2)", "en": "Set.of(1, 2, 2)" } },
+        { "id": "b", "text": { "tr": "List.of(\"a\", null)", "en": "List.of(\"a\", null)" } },
+        { "id": "c", "text": { "tr": "Map.of(\"k\", 1, \"k\", 2)", "en": "Map.of(\"k\", 1, \"k\", 2)" } },
+        { "id": "d", "text": { "tr": "Set.of(1, 2, 3)", "en": "Set.of(1, 2, 3)" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "Set.of(1,2,2) yinelenen eleman yüzünden IllegalArgumentException, List.of(\"a\",null) null yüzünden NullPointerException, Map.of yinelenen anahtar yüzünden IllegalArgumentException fırlatır. Yalnızca Set.of(1,2,3) sorunsuz çalışır.", "en": "Set.of(1,2,2) throws IllegalArgumentException for the duplicate, List.of(\"a\",null) throws NullPointerException for null, Map.of with a duplicate key throws IllegalArgumentException. Only Set.of(1,2,3) runs cleanly." }
+    },
+    {
+      "id": "l96-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> colors = List.of(\"red\", \"green\", \"blue\");\n        try {\n            colors.set(0, \"pink\");\n            System.out.println(colors.get(0));\n        } catch (UnsupportedOperationException e) {\n            System.out.println(\"immutable\");\n        }\n        System.out.println(colors.size());\n    }\n}\n",
+      "expected": "immutable\n3",
+      "hint": { "tr": "List.of değişmezdir; set() çağrısı bir istisna fırlatır.", "en": "List.of is immutable; the set() call throws an exception." },
+      "explanation": { "tr": "set(0, \"pink\") değişmez listeyi değiştiremez ve UnsupportedOperationException fırlatır; catch bloğu \"immutable\" yazar. Liste değişmediği için boyutu hâlâ 3'tür.", "en": "set(0, \"pink\") cannot modify the immutable list and throws UnsupportedOperationException; the catch block prints \"immutable\". Since the list is unchanged, its size is still 3." }
+    },
+    {
+      "id": "l96-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Üç değişmez koleksiyon oluşturan fabrika metotlarını tamamla.", "en": "Complete the factory methods that create three immutable collections." },
+      "code": "List<Integer> nums = List.{{0}}(1, 2, 3);\nSet<String> tags = Set.{{1}}(\"a\", \"b\");\nMap<String, Integer> m = Map.{{2}}(\"x\", 1);",
+      "blanks": [
+        { "accepted": ["of"], "width": 5 },
+        { "accepted": ["of"], "width": 5 },
+        { "accepted": ["of"], "width": 5 }
+      ],
+      "hint": { "tr": "Java 9 fabrika metotlarının üçü de aynı kısa adı paylaşır.", "en": "All three Java 9 factory methods share the same short name." },
+      "explanation": { "tr": "List.of, Set.of ve Map.of statik fabrika metotları tek satırda değişmez koleksiyonlar üretir.", "en": "The static factory methods List.of, Set.of and Map.of create immutable collections in a single line." }
+    },
+    {
+      "id": "l96-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod çalışma anında UnsupportedOperationException fırlatıyor. Listeye yeni eleman eklenebilmesi için en uygun düzeltme hangisi?", "en": "This code throws UnsupportedOperationException at runtime. Which fix lets new elements be added to the list?" },
+      "code": "List<String> names = List.of(\"Ada\", \"Linus\");\nnames.add(\"Grace\");",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<String> names = new ArrayList<>(List.of(\"Ada\", \"Linus\"));\nnames.add(\"Grace\");", "en": "List<String> names = new ArrayList<>(List.of(\"Ada\", \"Linus\"));\nnames.add(\"Grace\");" } },
+        { "id": "b", "text": { "tr": "List<String> names = List.of(\"Ada\", \"Linus\");\nnames.set(2, \"Grace\");", "en": "List<String> names = List.of(\"Ada\", \"Linus\");\nnames.set(2, \"Grace\");" } },
+        { "id": "c", "text": { "tr": "List<String> names = List.copyOf(List.of(\"Ada\", \"Linus\"));\nnames.add(\"Grace\");", "en": "List<String> names = List.copyOf(List.of(\"Ada\", \"Linus\"));\nnames.add(\"Grace\");" } },
+        { "id": "d", "text": { "tr": "final List<String> names = List.of(\"Ada\", \"Linus\");\nnames.add(\"Grace\");", "en": "final List<String> names = List.of(\"Ada\", \"Linus\");\nnames.add(\"Grace\");" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "List.of değişmezdir, eleman ekleyemezsin. Değiştirilebilir bir kopya istiyorsan içeriği new ArrayList<>(...) içine sararsın. copyOf yine değişmez verir; final yalnızca referansı sabitler, listeyi değil.", "en": "List.of is immutable, you cannot add to it. For a mutable copy, wrap the contents in new ArrayList<>(...). copyOf still returns an immutable list; final only fixes the reference, not the list contents." }
+    },
+    {
+      "id": "l96-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "toImmutable(List<String> input) metodunu, girdideki elemanlardan oluşan DEĞİŞMEZ bir liste döndürecek şekilde tamamla. Döndürülen listeye add() çağrısı UnsupportedOperationException fırlatmalı.", "en": "Complete toImmutable(List<String> input) so it returns an IMMUTABLE list of the input's elements. Calling add() on the returned list must throw UnsupportedOperationException." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static List<String> toImmutable(List<String> input) {\n        // TODO: input'tan değişmez bir liste döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static List<String> toImmutable(List<String> input) {\n        return List.copyOf(input);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void keepsElements() {\n        List<String> result = Solution.toImmutable(List.of(\"a\", \"b\", \"c\"));\n        assertEquals(List.of(\"a\", \"b\", \"c\"), result);\n    }\n\n    @Test\n    void isImmutable() {\n        List<String> result = Solution.toImmutable(List.of(\"x\"));\n        assertThrows(UnsupportedOperationException.class, () -> result.add(\"y\"));\n    }\n}\n",
+      "hint": { "tr": "Java 10'daki List.copyOf, var olan bir koleksiyondan değişmez bir liste üretir.", "en": "Java 10's List.copyOf creates an immutable list from an existing collection." },
+      "explanation": { "tr": "List.copyOf(input) girdinin elemanlarını içeren değişmez bir liste döndürür. add() gibi değiştirici çağrılar UnsupportedOperationException fırlatır.", "en": "List.copyOf(input) returns an immutable list containing the input's elements. Mutating calls like add() throw UnsupportedOperationException." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 55,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir arayüzün (interface) bir tipi nasıl tanımladığını ve bir sınıfın onu implements ile nasıl uyguladığını açıklayabilmek", "en": "Explain how an interface defines a type and how a class fulfills it with implements" },
+    { "tr": "Çoklu arayüz uygulamasının, tek kalıtımın kısıtını nasıl aştığını ve mixin tarzı yetenekleri kavramak", "en": "Understand how implementing multiple interfaces overcomes single inheritance and enables mixin-style capabilities" },
+    { "tr": "Arayüzleri yalnızca tip tanımlamak için kullanmak; sabit (constant) arayüzü anti-deseninden kaçınmak", "en": "Use interfaces only to define types and avoid the constant-interface anti-pattern" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Arayüz: Bir Sözleşme", "en": "An Interface: A Contract" },
+      "body": {
+        "tr": "Bir **arayüz (interface)** bir sözleşmedir: *ne* yapılacağını söyler, *nasıl* yapılacağını söylemez. Bir arayüzü uygulayan (implements) her sınıf, arayüzün soyut metotlarını sağlamayı taahhüt eder.\n\n```java\npublic interface Shape {\n    double area();        // implicitly public abstract\n    double perimeter();\n}\n\npublic class Circle implements Shape {\n    private final double radius;\n\n    public Circle(double radius) { this.radius = radius; }\n\n    @Override public double area()      { return Math.PI * radius * radius; }\n    @Override public double perimeter() { return 2 * Math.PI * radius; }\n}\n```\n\nArayüzdeki metotlar otomatik olarak `public abstract`'tır; bu niteleyicileri yazmaya gerek yoktur. Bir arayüzü uygulayan sınıf, soyut metotların **hepsini** geçersiz kılmak (override) zorundadır; aksi halde sınıfın kendisi `abstract` olmalıdır.\n\n> [!tip] Geçersiz kıldığın metotlara `@Override` ekle. İmza yanlışsa derleyici seni uyarır; arayüze gerçekten uyduğunu garanti eder.",
+        "en": "An **interface** is a contract: it says *what* must be done, not *how*. Every class that `implements` an interface promises to supply the interface's abstract methods.\n\n```java\npublic interface Shape {\n    double area();        // implicitly public abstract\n    double perimeter();\n}\n\npublic class Circle implements Shape {\n    private final double radius;\n\n    public Circle(double radius) { this.radius = radius; }\n\n    @Override public double area()      { return Math.PI * radius * radius; }\n    @Override public double perimeter() { return 2 * Math.PI * radius; }\n}\n```\n\nMethods in an interface are automatically `public abstract`; you never need to write those modifiers. A class that implements an interface must override **all** of its abstract methods; otherwise the class itself has to be declared `abstract`.\n\n> [!tip] Add `@Override` to the methods you implement. If the signature is wrong the compiler catches it, guaranteeing you really satisfy the interface."
+      }
+    },
+    {
+      "heading": { "tr": "Tip Olarak Arayüz & Çoklu Uygulama", "en": "Interface as a Type & Multiple Implementation" },
+      "body": {
+        "tr": "Bir arayüz bir **tiptir**. Değişkeni, parametreyi ya da dönüş değerini arayüz tipiyle bildirebilir; çalışma anında herhangi bir somut uygulamasını koyabilirsin. Bu, kodu uygulamaya değil, sözleşmeye bağlar.\n\n```java\nList<Shape> shapes = List.of(new Circle(2), new Square(3));\nfor (Shape s : shapes) {           // referans tipi: Shape\n    System.out.println(s.area());  // dinamik gönderim doğru area()'yı çağırır\n}\n```\n\nBir sınıf **tek bir** sınıftan kalıtım alabilir (`extends`), ama **birden çok** arayüzü uygulayabilir. Bu, arayüzleri isteğe bağlı yetenekler ekleyen *mixin*'ler olarak kullanmaya olanak tanır:\n\n```java\npublic class Track implements Comparable<Track>, Iterable<Note> {\n    @Override public int compareTo(Track other) { /* ... */ return 0; }\n    @Override public Iterator<Note> iterator()  { /* ... */ return List.<Note>of().iterator(); }\n}\n```\n\nArayüzler ayrıca soy ağacının her yerine \"karışabilen\" tipler tanımlar: birbiriyle ilgisiz iki sınıf aynı arayüzü uygulayıp tek bir API üzerinden kullanılabilir.\n\n> [!ej 22] Arayüzleri yalnızca **tip tanımlamak** için kullan. Bir arayüzü uygulamak, müşterilerine o sınıfın örnekleriyle *ne yapabileceklerini* söyleyen bir tiptir; başka bir amaçla arayüz tanımlamak uygun değildir.\n\n> [!warn] `implements` ile birden çok arayüz uygularken aralarına virgül koy: `class C implements A, B`. `extends` ise sınıflar için tektir.",
+        "en": "An interface is a **type**. You can declare a variable, parameter, or return value with the interface type and plug in any concrete implementation at runtime. This binds your code to the contract, not to an implementation.\n\n```java\nList<Shape> shapes = List.of(new Circle(2), new Square(3));\nfor (Shape s : shapes) {           // reference type: Shape\n    System.out.println(s.area());  // dynamic dispatch calls the right area()\n}\n```\n\nA class can inherit from only **one** class (`extends`), but it can implement **many** interfaces. This lets you use interfaces as *mixins* that add optional capabilities:\n\n```java\npublic class Track implements Comparable<Track>, Iterable<Note> {\n    @Override public int compareTo(Track other) { /* ... */ return 0; }\n    @Override public Iterator<Note> iterator()  { /* ... */ return List.<Note>of().iterator(); }\n}\n```\n\nInterfaces also let you define types that mix in anywhere in the hierarchy: two unrelated classes can implement the same interface and be used through a single API.\n\n> [!ej 22] Use interfaces **only to define types**. Implementing an interface gives clients a type that says *what they can do* with instances of the class; defining an interface for any other purpose is inappropriate.\n\n> [!warn] When implementing several interfaces with `implements`, separate them with commas: `class C implements A, B`. `extends` for classes is single."
+      }
+    },
+    {
+      "heading": { "tr": "Sabit Arayüz Anti-Deseni", "en": "The Constant-Interface Anti-Pattern" },
+      "body": {
+        "tr": "Sadece sabitler içeren bir arayüz tanımlayıp sınıfların onu uygulaması (implements) cazip görünür ama yanlıştır. Buna **sabit arayüzü (constant interface)** anti-deseni denir:\n\n```java\n// BÖYLE YAPMA — sabit arayüzü anti-deseni\npublic interface PhysicalConstants {\n    double AVOGADROS_NUMBER = 6.022_140_76e23;\n    double BOLTZMANN_CONSTANT = 1.380_649e-23;\n}\n```\n\nNeden kötü? Bu sabitler sınıfının **uygulama ayrıntısıdır**, ama arayüzü uygulamak onları sınıfın **public API**'sine sızdırır. Alt sınıflar bile bu sabitlerle kirlenir ve onlardan kurtulamazsın (geriye dönük uyumluluk).\n\nBunun yerine bir **yardımcı sınıf (utility class)** kullan:\n\n```java\npublic final class PhysicalConstants {\n    private PhysicalConstants() {}  // örneklenemez\n    public static final double AVOGADROS_NUMBER = 6.022_140_76e23;\n    public static final double BOLTZMANN_CONSTANT = 1.380_649e-23;\n}\n// kullanım: PhysicalConstants.AVOGADROS_NUMBER\n```\n\nArayüzdeki alanlar her zaman örtük olarak `public static final`'dır. Bu yüzden arayüzde sabit yazabilirsin, ama sabitleri *paylaşmak* için arayüz uydurma — yardımcı sınıf, enum ya da ilgili sınıfın içinde `public static final` alan kullan.\n\n> [!note] `java.lang.Integer.MIN_VALUE` gibi sabitler, ilgili sınıfın içinde `public static final` alan olarak yaşar — ayrı bir sabit arayüzünde değil.",
+        "en": "It looks tempting to define an interface that holds only constants and have classes `implements` it, but it is wrong. This is the **constant-interface** anti-pattern:\n\n```java\n// DON'T DO THIS — constant interface anti-pattern\npublic interface PhysicalConstants {\n    double AVOGADROS_NUMBER = 6.022_140_76e23;\n    double BOLTZMANN_CONSTANT = 1.380_649e-23;\n}\n```\n\nWhy is it bad? These constants are an **implementation detail** of a class, yet implementing the interface leaks them into the class's **public API**. Even subclasses are polluted with the constants, and you can never remove them (backward compatibility).\n\nUse a **utility class** instead:\n\n```java\npublic final class PhysicalConstants {\n    private PhysicalConstants() {}  // noninstantiable\n    public static final double AVOGADROS_NUMBER = 6.022_140_76e23;\n    public static final double BOLTZMANN_CONSTANT = 1.380_649e-23;\n}\n// usage: PhysicalConstants.AVOGADROS_NUMBER\n```\n\nFields in an interface are always implicitly `public static final`, so you *can* write a constant in an interface, but don't invent an interface just to *share* constants — use a utility class, an enum, or a `public static final` field in the relevant class.\n\n> [!note] Constants like `java.lang.Integer.MIN_VALUE` live as `public static final` fields inside the relevant class, not in a separate constant interface."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l55-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir arayüzdeki bir metodun (default veya static olmayan) örtük niteleyicileri nelerdir?", "en": "What are the implicit modifiers of a (non-default, non-static) method in an interface?" },
+      "options": [
+        { "id": "a", "text": { "tr": "private final", "en": "private final" } },
+        { "id": "b", "text": { "tr": "public abstract", "en": "public abstract" } },
+        { "id": "c", "text": { "tr": "protected static", "en": "protected static" } },
+        { "id": "d", "text": { "tr": "public final", "en": "public final" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Arayüzdeki sıradan metotlar her zaman örtük olarak public ve abstract'tır; bu niteleyicileri yazmana gerek yoktur ve uygulayan sınıf onları geçersiz kılmalıdır.", "en": "Ordinary interface methods are always implicitly public and abstract; you need not write those modifiers, and an implementing class must override them." }
+    },
+    {
+      "id": "l55-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    interface Greeter {\n        String greet(String name);\n    }\n\n    static class Polite implements Greeter {\n        @Override public String greet(String name) {\n            return \"Hello, \" + name + \"!\";\n        }\n    }\n\n    static class Casual implements Greeter {\n        @Override public String greet(String name) {\n            return \"Hey \" + name;\n        }\n    }\n\n    static String announce(Greeter g) {\n        return g.greet(\"Ada\");\n    }\n\n    public static void main(String[] args) {\n        System.out.println(announce(new Polite()));\n        System.out.println(announce(new Casual()));\n    }\n}",
+      "expected": "Hello, Ada!\nHey Ada",
+      "explanation": { "tr": "announce metodu parametresini Greeter tipiyle bildirir, bu yüzden somut sınıfı umursamaz. Dinamik gönderim, geçirilen nesnenin gerçek tipine göre doğru greet() metodunu çağırır: önce Polite, sonra Casual.", "en": "announce declares its parameter with the Greeter type, so it does not care about the concrete class. Dynamic dispatch calls the correct greet() based on the runtime type of the passed object: Polite first, then Casual." }
+    },
+    {
+      "id": "l55-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sınıf bir arayüzü uyguladığını iddia ediyor ama derlenmiyor. Doğru düzeltmeyi seç.", "en": "This class claims to implement an interface but does not compile. Pick the correct fix." },
+      "code": "interface Counter {\n    int next();\n}\n\nclass Tick extends Counter {\n    private int n = 0;\n    public int next() { return ++n; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "class Tick implements Counter {", "en": "class Tick implements Counter {" } },
+        { "id": "b", "text": { "tr": "class Tick inherits Counter {", "en": "class Tick inherits Counter {" } },
+        { "id": "c", "text": { "tr": "interface Tick extends Counter {", "en": "interface Tick extends Counter {" } },
+        { "id": "d", "text": { "tr": "class Tick = Counter {", "en": "class Tick = Counter {" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bir sınıf bir arayüzü extends ile değil implements ile uygular. extends yalnızca bir sınıftan miras almak (ya da arayüzlerin başka arayüzlerden türemesi) içindir.", "en": "A class fulfills an interface with implements, not extends. extends is only for inheriting from a class (or for one interface deriving from another)." }
+    },
+    {
+      "id": "l55-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 22'ye göre, yalnızca sabitler içeren bir arayüz tanımlayıp sınıfların onu uygulaması neden kötü bir fikirdir?", "en": "Per Effective Java Item 22, why is defining a constant-only interface and having classes implement it a bad idea?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Arayüzler sabit içeremez, kod derlenmez.", "en": "Interfaces cannot hold constants, so the code won't compile." } },
+        { "id": "b", "text": { "tr": "Sabitler, sınıfın bir uygulama ayrıntısı olmasına rağmen public API'sine sızar ve kaldırılamaz.", "en": "The constants leak into the class's public API even though they are an implementation detail, and can't be removed." } },
+        { "id": "c", "text": { "tr": "Bir sınıf yalnızca tek bir arayüz uygulayabilir, bu da sabit paylaşımını engeller.", "en": "A class can implement only one interface, which blocks sharing constants." } },
+        { "id": "d", "text": { "tr": "Arayüzdeki sabitler static değildir, bu yüzden örnek başına kopyalanır.", "en": "Constants in interfaces aren't static, so they are copied per instance." } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Arayüzü uygulamak, kullanımı sınıfın iç meselesi olan sabitleri sınıfın public API'sinin parçası yapar; alt sınıflar dahil kirlenir ve geriye dönük uyumluluk yüzünden geri alınamaz. Sabitler için yardımcı sınıf, enum ya da public static final alan kullan.", "en": "Implementing the interface makes constants whose use is an internal matter part of the class's public API; subclasses are polluted too, and it can't be undone due to backward compatibility. Use a utility class, an enum, or a public static final field for constants." }
+    },
+    {
+      "id": "l55-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir sözleşmeyi (arayüz) tanımlayıp ona göre programlama adımlarını mantıksal sıraya koy.", "en": "Order the steps of defining a contract (interface) and programming to it." },
+      "lines": [
+        { "id": "a", "text": "interface Shape { double area(); }" },
+        { "id": "b", "text": "class Circle implements Shape { public double area() { return 3.14; } }" },
+        { "id": "c", "text": "Shape s = new Circle();" },
+        { "id": "d", "text": "System.out.println(s.area());" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Önce sözleşmeyi (arayüz) tanımlarsın, sonra bir sınıf onu uygular, ardından arayüz tipiyle bir referans tutar ve metodu sözleşme üzerinden çağırırsın.", "en": "First you define the contract (interface), then a class implements it, then you hold a reference with the interface type, and finally call the method through the contract." }
+    },
+    {
+      "id": "l55-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Sayısal bir değer üreten kaynakları soyutlayan bir tip oluştur. Aşağıdaki Source arayüzünü uygulayan ve yapıcısında verilen değeri döndüren bir Constant sınıfı yaz. sumAll metodu, verilen Source listesindeki tüm value() değerlerinin toplamını döndürmeli ve parametresini somut sınıfa değil arayüz tipine göre almalı.", "en": "Create a type that abstracts sources producing a numeric value. Write a Constant class that implements the given Source interface and returns the value passed to its constructor. The sumAll method must return the sum of all value() results in the given list of Sources, taking its parameter by the interface type rather than a concrete class." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    interface Source {\n        int value();\n    }\n\n    static class Constant implements Source {\n        private final int v;\n        Constant(int v) { this.v = v; }\n        // TODO: implement value()\n        public int value() { return 0; }\n    }\n\n    // TODO: sum every source's value(); take a List<Source>\n    static int sumAll(List<Source> sources) {\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    interface Source {\n        int value();\n    }\n\n    static class Constant implements Source {\n        private final int v;\n        Constant(int v) { this.v = v; }\n        @Override public int value() { return v; }\n    }\n\n    static int sumAll(List<Source> sources) {\n        int total = 0;\n        for (Source s : sources) {\n            total += s.value();\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void constantReturnsItsValue() {\n        Solution.Source s = new Solution.Constant(42);\n        assertEquals(42, s.value());\n    }\n\n    @Test\n    void sumAllAddsEveryValue() {\n        List<Solution.Source> list = List.of(\n            new Solution.Constant(1),\n            new Solution.Constant(2),\n            new Solution.Constant(3)\n        );\n        assertEquals(6, Solution.sumAll(list));\n    }\n\n    @Test\n    void sumAllOfEmptyIsZero() {\n        assertEquals(0, Solution.sumAll(List.of()));\n    }\n}\n",
+      "hint": { "tr": "value() yapıcıda saklanan v alanını döndürmeli. sumAll içinde List<Source> üzerinde for-each ile gez ve her elemanın value() değerini topla.", "en": "value() should return the stored field v. In sumAll, iterate the List<Source> with a for-each and add each element's value()." },
+      "explanation": { "tr": "Constant, Source sözleşmesini yerine getirip yapıcısındaki değeri döndürür. sumAll parametresini Source arayüz tipiyle aldığından, gelecekte herhangi bir Source uygulamasıyla da çalışır; koda esneklik kazandıran şey budur.", "en": "Constant fulfills the Source contract by returning the value from its constructor. Because sumAll takes its parameter by the Source interface type, it works with any future Source implementation too; that is what makes the code flexible." }
+    }
+  ]
+}

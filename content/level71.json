@@ -1,0 +1,118 @@
+{
+  "id": 71,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Generics'in derleme zamanında tip güvenliği nasıl sağladığını açıklayabilmek", "en": "Explain how generics provide compile-time type safety" },
+    { "tr": "Ham (raw) tiplerin neden tehlikeli olduğunu ve nelerden vazgeçtiğini anlamak", "en": "Understand why raw types are dangerous and what you give up by using them" },
+    { "tr": "List<Object> ile List<?> arasındaki farkı ayırt edebilmek", "en": "Distinguish between List<Object> and List<?> (the unbounded wildcard)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Generics Olmadan Hayat", "en": "Life Without Generics" },
+      "body": {
+        "tr": "Java 5'ten önce koleksiyonlar tip parametresi taşımazdı. Bir `List`'e her şeyi atabilir, çıkarırken de `Object` alır ve elle `cast` yapardın:\n\n```java\nList stamps = new ArrayList();   // ham tip\nstamps.add(\"Mavi pul\");\nstamps.add(42);                   // hata YOK — ama yanlış!\n\nString s = (String) stamps.get(1); // ClassCastException — ÇALIŞMA ANINDA\n```\n\nSorun şu: derleyici `stamps`'in ne tuttuğunu bilmediği için yanlış tipte bir eleman eklemeni durduramaz. Hata, kodu çalıştırıp o satıra gelene kadar **gizli kalır**. Genellikle hatayı ekleyen kod ile patlayan kod birbirinden çok uzaktadır.\n\n**Generics** (Java 5+) bu bilgiyi tipin kendisine taşır. `List<Stamp>` dediğinde, derleyici bu listeye yalnızca `Stamp` konabileceğini bilir ve `get` çağrısında otomatik olarak doğru tipi verir:\n\n```java\nList<String> stamps = new ArrayList<>();\nstamps.add(\"Mavi pul\");\nstamps.add(42);   // ❌ DERLEME HATASI — anında yakalanır\nString s = stamps.get(0);  // cast gerekmez\n```\n\n> [!tip] Genel kural: bir hata çalışma anında değil **derleme anında** yakalanırsa daha iyidir. Generics, koleksiyon hatalarını IDE'de kırmızı çizgiye dönüştürür."
+        ,
+        "en": "Before Java 5, collections carried no type parameter. You could put anything into a `List`, and when you took it back out you got an `Object` and had to `cast` by hand:\n\n```java\nList stamps = new ArrayList();   // raw type\nstamps.add(\"Blue stamp\");\nstamps.add(42);                   // NO error — but wrong!\n\nString s = (String) stamps.get(1); // ClassCastException — AT RUNTIME\n```\n\nThe problem: because the compiler does not know what `stamps` holds, it cannot stop you from adding the wrong type. The bug stays **hidden** until you run the code and reach that line. The code that inserts the bad value is usually far from the code that blows up.\n\n**Generics** (Java 5+) move that knowledge into the type itself. When you write `List<Stamp>`, the compiler knows only `Stamp` can go in, and on `get` it hands you the right type automatically:\n\n```java\nList<String> stamps = new ArrayList<>();\nstamps.add(\"Blue stamp\");\nstamps.add(42);   // ❌ COMPILE ERROR — caught immediately\nString s = stamps.get(0);  // no cast needed\n```\n\n> [!tip] The golden rule: a bug caught at **compile time** beats one caught at runtime. Generics turn collection bugs into red squiggles in your IDE."
+      }
+    },
+    {
+      "heading": { "tr": "Ham Tipler: List vs List<Object> vs List<?>", "en": "Raw Types: List vs List<Object> vs List<?>" },
+      "body": {
+        "tr": "`List` (tip parametresiz) bir **ham tiptir** (raw type). Geriye dönük uyumluluk için hâlâ derlenir, ama tip güvenliğinden tamamen vazgeçer. Üç farklı şeyi karıştırma:\n\n| Yazım | Anlamı | Tip güvenli mi? |\n|---|---|---|\n| `List` | Ham tip — denetim yok | ❌ Hayır |\n| `List<Object>` | \"Herhangi bir nesne tutan liste\" | ✅ Evet |\n| `List<?>` | \"Bilinmeyen bir tip tutan liste\" | ✅ Evet |\n\n`List` ile `List<Object>` arasındaki fark inceliklidir ama önemlidir. `List<String>` bir `List<Object>` **değildir** (generic'ler değişmez/invariant'tır), ama `List<String>`'i ham `List` yerine geçirebilirsin. İşte ham tipin tip güvenliğini nasıl kaybettirdiği:\n\n```java\nstatic void unsafeAdd(List list, Object o) {\n    list.add(o);              // sadece uyarı verir, derlenir\n}\n\nList<String> strings = new ArrayList<>();\nunsafeAdd(strings, Integer.valueOf(42)); // ham tip kabul ediyor\nString s = strings.get(0);   // ClassCastException — çalışma anında!\n```\n\nAynısını `List<Object>` ile yazarsan `unsafeAdd(strings, ...)` çağrısı **derlenmez**, çünkü `List<String>`, `List<Object>` değildir. Yani ham tip, derleyicinin seni koruyabileceği bir noktayı sessizce kapatır.\n\n> [!ej 26] *Don't use raw types.* Ham tipler tip güvenliğini ve generic'lerin sunduğu ifade gücünü kaybeder; sadece eski API'lerle uyumluluk için vardır. Yeni kodda asla `List` yazma — `List<String>` veya en azından `List<?>` yaz."
+        ,
+        "en": "`List` (with no type parameter) is a **raw type**. It still compiles for backward compatibility, but it throws away type safety entirely. Don't confuse three different things:\n\n| Form | Meaning | Type-safe? |\n|---|---|---|\n| `List` | Raw type — no checking | ❌ No |\n| `List<Object>` | \"a list that holds any object\" | ✅ Yes |\n| `List<?>` | \"a list that holds some unknown type\" | ✅ Yes |\n\nThe difference between `List` and `List<Object>` is subtle but real. `List<String>` is **not** a `List<Object>` (generics are invariant), but you can pass a `List<String>` where a raw `List` is expected. Here's how a raw type loses you type safety:\n\n```java\nstatic void unsafeAdd(List list, Object o) {\n    list.add(o);              // only a warning, still compiles\n}\n\nList<String> strings = new ArrayList<>();\nunsafeAdd(strings, Integer.valueOf(42)); // raw type accepts it\nString s = strings.get(0);   // ClassCastException — at runtime!\n```\n\nWrite the same with `List<Object>` and the `unsafeAdd(strings, ...)` call **won't compile**, because `List<String>` is not a `List<Object>`. So the raw type quietly disables a spot where the compiler could have protected you.\n\n> [!ej 26] *Don't use raw types.* Raw types forfeit the type safety and expressiveness that generics provide; they exist only for compatibility with legacy APIs. In new code, never write `List` — write `List<String>`, or at least `List<?>`."
+      }
+    },
+    {
+      "heading": { "tr": "Ham Tipe İzin Verilen Yerler & Çıkarsama", "en": "Where Raw Types Are Allowed & Inference" },
+      "body": {
+        "tr": "Tip güvenli ama elemanlarını bilmen gerekmediği durumlarda **sınırsız joker karakter** `List<?>`'i kullan. `List<?>`'e (null hariç) hiçbir eleman ekleyemezsin — bu kısıtlama tam olarak tip güvenliğini sağlayan şeydir:\n\n```java\nstatic int size(List<?> list) {  // herhangi bir liste kabul eder, güvenli\n    return list.size();\n}\n```\n\nHam tipe **izin verilen** iki istisna vardır, çünkü generic tip bilgisi çalışma anında silinir (type erasure):\n\n1. **Sınıf değişmezleri (class literals):** `List.class` yazılır, `List<String>.class` değil.\n2. **instanceof operatörü:** `if (o instanceof Set)` yazılır; `o instanceof Set<String>` geçersizdir.\n\n```java\nif (o instanceof Set) {        // ham tip — burada doğru kullanım\n    Set<?> s = (Set<?>) o;     // ama hemen joker'e daralt\n    // ...\n}\n```\n\nModern Java'da sağ taraftaki tip parametrelerini **elmas operatörü** `<>` ile yazmana gerek yoktur; derleyici çıkarsar (Java 7+):\n\n```java\nMap<String, List<Integer>> m = new HashMap<>();  // <> = çıkarsanan tip\nvar names = new ArrayList<String>();              // var ile de tip korunur\n```\n\n> [!warn] `var` kullansan bile sağ tarafa tip parametresini yazmazsan ham tip elde edersin: `var x = new ArrayList();` → `x` artık `ArrayList` (ham) olur. Tip güvenliğini istiyorsan `new ArrayList<String>()` yaz.\n\n> [!note] Elmas operatörü `<>` ile ham tip aynı şey değildir. `new ArrayList<>()` tip güvenlidir (parametre çıkarsanır); `new ArrayList()` ham tiptir (parametre yoktur)."
+        ,
+        "en": "When you want type safety but don't need to know the element type, use the **unbounded wildcard** `List<?>`. You can't add any element (except `null`) to a `List<?>` — that restriction is exactly what makes it type-safe:\n\n```java\nstatic int size(List<?> list) {  // accepts any list, safely\n    return list.size();\n}\n```\n\nThere are two places where raw types are **allowed**, because generic type information is erased at runtime (type erasure):\n\n1. **Class literals:** you write `List.class`, not `List<String>.class`.\n2. **The instanceof operator:** you write `if (o instanceof Set)`; `o instanceof Set<String>` is illegal.\n\n```java\nif (o instanceof Set) {        // raw type — correct usage here\n    Set<?> s = (Set<?>) o;     // but immediately narrow to a wildcard\n    // ...\n}\n```\n\nIn modern Java you don't have to repeat the type parameters on the right side — use the **diamond operator** `<>` and the compiler infers them (Java 7+):\n\n```java\nMap<String, List<Integer>> m = new HashMap<>();  // <> = inferred type\nvar names = new ArrayList<String>();              // var keeps the type too\n```\n\n> [!warn] Even with `var`, if you omit the type parameter on the right you get a raw type: `var x = new ArrayList();` → `x` is now `ArrayList` (raw). For type safety write `new ArrayList<String>()`.\n\n> [!note] The diamond operator `<>` and a raw type are not the same. `new ArrayList<>()` is type-safe (the parameter is inferred); `new ArrayList()` is raw (there is no parameter)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l71-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Ham tip `List` kullanmanın temel sakıncası nedir?", "en": "What is the main downside of using the raw type `List`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Daha yavaş çalışır, çünkü ekstra cast yapar", "en": "It runs slower because of extra casts" } },
+        { "id": "b", "text": { "tr": "Derleme zamanı tip güvenliğini kaybeder; hatalar çalışma anına ertelenir", "en": "It forfeits compile-time type safety; errors are deferred to runtime" } },
+        { "id": "c", "text": { "tr": "Hiç derlenmez, sadece syntax hatası verir", "en": "It does not compile at all, only a syntax error" } },
+        { "id": "d", "text": { "tr": "Belleği iki katına çıkarır", "en": "It doubles memory usage" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Ham tipler geriye dönük uyumluluk için derlenir ama derleyici eleman tipini bilmediği için yanlış eklemeleri durduramaz. Sonuç: ClassCastException çalışma anında patlar.", "en": "Raw types compile for backward compatibility, but since the compiler doesn't know the element type it cannot stop wrong insertions. The result: a ClassCastException blows up at runtime." }
+    },
+    {
+      "id": "l71-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki ifadelerden hangisi `List<?>` (sınırsız joker) için DOĞRUDUR?", "en": "Which statement is TRUE about `List<?>` (the unbounded wildcard)?" },
+      "code": "List<?> list = new ArrayList<String>();",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "list.add(\"x\") derlenir", "en": "list.add(\"x\") compiles" } },
+        { "id": "b", "text": { "tr": "list.add(null) hariç hiçbir eleman eklenemez", "en": "no element except list.add(null) can be added" } },
+        { "id": "c", "text": { "tr": "list ham tiptir, tip güvensizdir", "en": "list is a raw type and is type-unsafe" } },
+        { "id": "d", "text": { "tr": "list.get(0) bir String döndürür", "en": "list.get(0) returns a String" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Derleyici `?`'in hangi tip olduğunu bilmediğinden, null dışında hiçbir şey eklenemez. get(0) ise Object döndürür. Bu kısıtlama sayesinde `List<?>` ham tipin aksine tip güvenlidir.", "en": "Because the compiler doesn't know what `?` is, nothing but null can be added. get(0) returns Object. That restriction makes `List<?>` type-safe, unlike a raw type." }
+    },
+    {
+      "id": "l71-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? (Ham tip kullanımına dikkat et.)", "en": "What does this program print? (Watch the raw-type usage.)" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List raw = new ArrayList();\n        raw.add(\"hello\");\n        raw.add(123);\n        Object a = raw.get(0);\n        Object b = raw.get(1);\n        System.out.println(a.getClass().getSimpleName());\n        System.out.println(b.getClass().getSimpleName());\n        System.out.println(raw.size());\n    }\n}",
+      "expected": "String\nInteger\n2",
+      "hint": { "tr": "Ham listeye hem String hem int (auto-boxing ile Integer) eklenebilir; get(...) Object döndürür ama gerçek sınıf korunur.", "en": "A raw list accepts both a String and an int (auto-boxed to Integer); get(...) returns Object but the real class is preserved." },
+      "explanation": { "tr": "Ham tip her şeyi kabul eder. 123 auto-boxing ile Integer olur. getClass() çalışma anındaki gerçek sınıfı döndürür: String ve Integer. Liste 2 eleman tutar.", "en": "A raw type accepts anything. 123 is auto-boxed to Integer. getClass() returns the real runtime class: String and Integer. The list holds 2 elements." }
+    },
+    {
+      "id": "l71-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot ham tip kullanıyor ve çalışma anında ClassCastException'a yol açabiliyor. Tip güvenli hale getir.", "en": "This method uses a raw type and can cause a ClassCastException at runtime. Make it type-safe." },
+      "code": "static int totalLength(List names) {\n    int total = 0;\n    for (Object o : names) {\n        String s = (String) o;   // riskli cast\n        total += s.length();\n    }\n    return total;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "static int totalLength(List<String> names) {\n    int total = 0;\n    for (String s : names) {\n        total += s.length();\n    }\n    return total;\n}", "en": "static int totalLength(List<String> names) {\n    int total = 0;\n    for (String s : names) {\n        total += s.length();\n    }\n    return total;\n}" } },
+        { "id": "b", "text": { "tr": "static int totalLength(List<Object> names) {\n    int total = 0;\n    for (Object o : names) {\n        total += ((String) o).length();\n    }\n    return total;\n}", "en": "static int totalLength(List<Object> names) {\n    int total = 0;\n    for (Object o : names) {\n        total += ((String) o).length();\n    }\n    return total;\n}" } },
+        { "id": "c", "text": { "tr": "static int totalLength(List<?> names) {\n    int total = 0;\n    for (Object o : names) {\n        total += ((String) o).length();\n    }\n    return total;\n}", "en": "static int totalLength(List<?> names) {\n    int total = 0;\n    for (Object o : names) {\n        total += ((String) o).length();\n    }\n    return total;\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Tip parametresini `List<String>` yaparak derleyici elemanların String olduğunu garanti eder; cast tamamen kalkar ve yanlış tip eklenmesi derleme hatası olur. b ve c hâlâ tehlikeli cast içeriyor.", "en": "Making the parameter `List<String>` lets the compiler guarantee the elements are Strings; the cast disappears entirely and inserting the wrong type becomes a compile error. b and c still contain a dangerous cast." }
+    },
+    {
+      "id": "l71-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Tip güvenli, çıkarsamalı bir map oluşturmayı tamamla. (1) elmas operatörünü kullan.", "en": "Complete a type-safe, inferred map creation. (1) use the diamond operator." },
+      "code": "Map<String, Integer> ages = new HashMap{{0}}();\nages.put(\"Ada\", {{1}});",
+      "blanks": [
+        { "accepted": ["<>"], "width": 4 },
+        { "accepted": ["36", "30", "0", "1"], "width": 5 }
+      ],
+      "hint": { "tr": "Sağ tarafta tip parametrelerini tekrar yazmana gerek yok; <> çıkarsamayı tetikler. İkinci boşluk herhangi bir int değeridir.", "en": "You don't need to repeat the type parameters on the right; <> triggers inference. The second blank is any int value." },
+      "explanation": { "tr": "`new HashMap<>()` elmas operatörü sayesinde tip parametrelerini soldan çıkarsar ve ham tipten kaçınır. put'a Integer'a auto-box edilecek bir int verilir.", "en": "`new HashMap<>()` infers the type parameters from the left via the diamond operator and avoids a raw type. put receives an int that auto-boxes to Integer." }
+    },
+    {
+      "id": "l71-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`countMatches` metodunu yaz: verilen `List<String>` içinde tam olarak `target` ile eşit (equals) kaç eleman olduğunu döndür. Ham tip KULLANMA; generic tipleri doğru yaz.", "en": "Write `countMatches`: return how many elements of the given `List<String>` are equal (equals) to `target`. Do NOT use raw types; write the generic types correctly." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static int countMatches(List<String> items, String target) {\n        // TODO: target ile eşit eleman sayısını döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static int countMatches(List<String> items, String target) {\n        int count = 0;\n        for (String s : items) {\n            if (s.equals(target)) {\n                count++;\n            }\n        }\n        return count;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsRepeats() {\n        assertEquals(3, Solution.countMatches(List.of(\"a\", \"b\", \"a\", \"c\", \"a\"), \"a\"));\n    }\n\n    @Test\n    void noMatch() {\n        assertEquals(0, Solution.countMatches(List.of(\"x\", \"y\"), \"z\"));\n    }\n\n    @Test\n    void emptyList() {\n        assertEquals(0, Solution.countMatches(List.of(), \"a\"));\n    }\n}\n",
+      "hint": { "tr": "Parametre zaten List<String> olduğu için for-each ile String alırsın; cast'e gerek yok. equals ile karşılaştır.", "en": "Since the parameter is already List<String>, a for-each gives you a String; no cast needed. Compare with equals." },
+      "explanation": { "tr": "Generic tip List<String> sayesinde döngü değişkeni doğrudan String'tir, hiç cast gerekmez. Bu, ham tipe göre hem daha güvenli hem de daha okunabilirdir.", "en": "Thanks to the generic type List<String>, the loop variable is directly a String with no cast required. This is both safer and more readable than a raw type." }
+    }
+  ]
+}

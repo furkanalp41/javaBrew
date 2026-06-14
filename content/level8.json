@@ -1,0 +1,118 @@
+{
+  "id": 8,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "char ve boolean ilkel tiplerinin nasıl saklandığını ve davrandığını anlamak", "en": "Understand how the char and boolean primitive types are stored and behave" },
+    { "tr": "Genişleten (otomatik) ve daraltan (açık cast) dönüşümler arasındaki farkı ayırt etmek", "en": "Distinguish between widening (automatic) and narrowing (explicit cast) conversions" },
+    { "tr": "Daraltan dönüşümlerdeki veri kaybı ve taşma tuzaklarını fark etmek", "en": "Recognize data loss and overflow pitfalls in narrowing conversions" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "char: Aslında Bir Sayı", "en": "char: Really a Number" },
+      "body": {
+        "tr": "Java'da `char` tek bir Unicode (UTF-16) karakter birimini tutan **16 bitlik işaretsiz** bir ilkel tiptir. Aralığı `0`'dan `65535`'e kadardır — negatif değer yoktur. Karakter değişmezleri tek tırnak içinde yazılır: `'A'`, `'9'`, `'\\n'`.\n\nÖnemli olan şu: `char` özünde sayısal bir tiptir. Her karakterin bir kod noktası (code point) vardır ve onu doğrudan aritmetikte kullanabilirsin.\n\n```java\nchar c = 'A';\nint code = c;          // 65 (genişleten dönüşüm, cast gerekmez)\nchar next = (char) (c + 1); // 'B' — c + 1 önce int olur, sonra cast\nSystem.out.println(code);   // 65\nSystem.out.println(next);   // B\n```\n\n`c + 1` ifadesinde `char` önce `int`'e yükseltilir, sonuç `int` olur. Tekrar `char`'a koymak için açık cast şarttır.\n\n> [!tip] `'0'` karakterinden gerçek rakam değerine geçmek için `'9' - '0'` gibi çıkarma yapabilirsin; sonuç `9` olur. Bu, karakter→rakam dönüşümünün klasik yoludur.",
+        "en": "In Java, `char` is a **16-bit unsigned** primitive type that holds a single Unicode (UTF-16) code unit. Its range is `0` to `65535` — there are no negative values. Character literals are written in single quotes: `'A'`, `'9'`, `'\\n'`.\n\nThe key idea: `char` is fundamentally a numeric type. Every character has a code point, and you can use it directly in arithmetic.\n\n```java\nchar c = 'A';\nint code = c;          // 65 (widening conversion, no cast needed)\nchar next = (char) (c + 1); // 'B' — c + 1 becomes int first, then cast\nSystem.out.println(code);   // 65\nSystem.out.println(next);   // B\n```\n\nIn the expression `c + 1`, the `char` is first promoted to `int`, so the result is an `int`. Putting it back into a `char` requires an explicit cast.\n\n> [!tip] To go from the character `'0'` to its actual digit value, subtract like `'9' - '0'`, which yields `9`. This is the classic char-to-digit conversion."
+      }
+    },
+    {
+      "heading": { "tr": "boolean: Sadece true ve false", "en": "boolean: Only true and false" },
+      "body": {
+        "tr": "`boolean` tipi yalnızca iki değer alır: `true` ve `false`. Diğer dillerin aksine Java'da `boolean` **bir sayı değildir** ve sayılarla arasında dönüşüm yoktur.\n\n```java\nboolean ok = true;\n// int x = ok;        // DERLENMEZ: boolean -> int dönüşümü yok\n// boolean b = 1;     // DERLENMEZ: int -> boolean dönüşümü yok\nif (ok) System.out.println(\"çalışır\");\n```\n\nC ve C++'tan gelenler için en sık tuzak: koşullarda sayı kullanmaya çalışmak. Java'da `if (someInt)` derlenmez; `if (someInt != 0)` yazmak gerekir.\n\nAyrıca atama ile karşılaştırmayı karıştırma tehlikesi Java'da büyük ölçüde ortadan kalkar:\n\n```java\nint n = 5;\n// if (n = 0) {}   // DERLENMEZ: atama int üretir, boolean değil\nif (n == 0) {}     // doğru: == bir boolean üretir\n```\n\n> [!warn] `boolean` ile herhangi bir sayısal tip arasında ne genişleten ne de daraltan dönüşüm vardır. `(boolean)` veya `(int)` ile cast etmeye çalışmak bile derleme hatasıdır.",
+        "en": "The `boolean` type takes only two values: `true` and `false`. Unlike some other languages, in Java a `boolean` is **not a number**, and there is no conversion between booleans and numbers.\n\n```java\nboolean ok = true;\n// int x = ok;        // WON'T COMPILE: no boolean -> int conversion\n// boolean b = 1;     // WON'T COMPILE: no int -> boolean conversion\nif (ok) System.out.println(\"runs\");\n```\n\nThe most common trap for people coming from C/C++ is trying to use a number in a condition. In Java `if (someInt)` does not compile; you must write `if (someInt != 0)`.\n\nThe danger of confusing assignment with comparison is also largely eliminated in Java:\n\n```java\nint n = 5;\n// if (n = 0) {}   // WON'T COMPILE: assignment yields int, not boolean\nif (n == 0) {}     // correct: == produces a boolean\n```\n\n> [!warn] There is neither a widening nor a narrowing conversion between `boolean` and any numeric type. Even trying to cast with `(boolean)` or `(int)` is a compile error."
+      }
+    },
+    {
+      "heading": { "tr": "Genişletme vs Daraltma", "en": "Widening vs Narrowing" },
+      "body": {
+        "tr": "Java'daki sayısal ilkel dönüşümler iki gruba ayrılır:\n\n- **Genişleten (widening) dönüşüm**: küçük bir tipten büyük bir tipe geçiş. Otomatiktir, cast gerekmez ve genelde bilgi kaybı olmaz.\n- **Daraltan (narrowing) dönüşüm**: büyük bir tipten küçük bir tipe geçiş. **Açık cast** `(tip)` gerektirir, çünkü bilgi kaybedebilir.\n\nGenişleme yönü: `byte → short → int → long → float → double` (ve `char → int`).\n\n```java\nint i = 100;\ndouble d = i;        // genişleten: 100.0, cast gerekmez\nlong big = 9_999_999_999L;\nint truncated = (int) big;   // daraltan: taşma! cast şart\ndouble pi = 3.99;\nint n = (int) pi;            // daraltan: 3 (ondalık atılır, yuvarlama YOK)\nSystem.out.println(n);       // 3\n```\n\nDaraltma fazla bitleri **keser** (truncate), yuvarlamaz. `double`'dan `int`'e geçerken ondalık kısım tamamen atılır.\n\n| Dönüşüm | Yön | Cast? | Risk |\n|---|---|---|---|\n| `int → long` | genişleten | hayır | yok |\n| `int → double` | genişleten | hayır | büyük long'larda hassasiyet |\n| `long → int` | daraltan | evet | taşma / kesme |\n| `double → int` | daraltan | evet | ondalık kaybı |\n| `int → byte` | daraltan | evet | düşük bitler kalır |\n\n> [!note] `long → float` ve `long → double` teknik olarak genişleten sayılır (cast gerekmez), ama çok büyük değerlerde **hassasiyet kaybı** olabilir; bu yüzden \"genişleten = her zaman güvenli\" demek tamamen doğru değildir.",
+        "en": "Numeric primitive conversions in Java fall into two groups:\n\n- **Widening conversion**: going from a smaller type to a larger one. It is automatic, needs no cast, and usually loses no information.\n- **Narrowing conversion**: going from a larger type to a smaller one. It requires an **explicit cast** `(type)`, because it may lose information.\n\nThe widening direction is: `byte → short → int → long → float → double` (and `char → int`).\n\n```java\nint i = 100;\ndouble d = i;        // widening: 100.0, no cast needed\nlong big = 9_999_999_999L;\nint truncated = (int) big;   // narrowing: overflow! cast required\ndouble pi = 3.99;\nint n = (int) pi;            // narrowing: 3 (decimal dropped, NO rounding)\nSystem.out.println(n);       // 3\n```\n\nNarrowing **truncates** the extra bits, it does not round. Going from `double` to `int`, the fractional part is dropped entirely.\n\n| Conversion | Direction | Cast? | Risk |\n|---|---|---|---|\n| `int → long` | widening | no | none |\n| `int → double` | widening | no | precision for large longs |\n| `long → int` | narrowing | yes | overflow / truncation |\n| `double → int` | narrowing | yes | loss of fraction |\n| `int → byte` | narrowing | yes | only low bits kept |\n\n> [!note] `long → float` and `long → double` count as widening (no cast required), yet for very large values they can lose **precision**; so it is not entirely true that \"widening = always safe\"."
+      }
+    },
+    {
+      "heading": { "tr": "Cast'in İncelikleri", "en": "Subtleties of Casting" },
+      "body": {
+        "tr": "Cast operatörü `(int)` yalnızca tek bir değere uygulanır ve `+`, `*` gibi operatörlerden **daha yüksek önceliklidir**. Bu yüzden parantezler kritik:\n\n```java\ndouble x = 7.0, y = 2.0;\nint a = (int) x / (int) y;   // (int)x=7, (int)y=2 -> 7/2 = 3\nint b = (int) (x / y);       // 7.0/2.0=3.5 -> (int)3.5 = 3\nSystem.out.println(a + \" \" + b); // 3 3\n```\n\nBir başka klasik tuzak: tamsayı bölmesi. İki `int`'i bölmek `int` üretir; sonucu `double`'a almak için **bölmeden önce** en az bir tarafı cast etmelisin:\n\n```java\nint p = 7, q = 2;\ndouble wrong = p / q;        // 7/2=3 (int bölme!) -> 3.0\ndouble right = (double) p / q; // 3.5 (p önce double olur)\nSystem.out.println(wrong);   // 3.0\nSystem.out.println(right);   // 3.5\n```\n\n`byte` daraltmasında yalnızca en düşük 8 bit kalır. Örneğin `(byte) 300` değeri `44` olur, çünkü `300 = 256 + 44` ve 8 bit yalnızca `0..255`'i temsil eder (işaretli olduğundan üst bit işaret olur).\n\n> [!tip] Bir kayan nokta değerini en yakın tamsayıya **yuvarlamak** istiyorsan cast yerine `Math.round(x)` kullan; `(int) 3.99` sana `3` verir ama `Math.round(3.99)` sana `4` verir.",
+        "en": "The cast operator `(int)` applies to only a single value and binds **more tightly** than operators like `+` or `*`. That is why parentheses matter:\n\n```java\ndouble x = 7.0, y = 2.0;\nint a = (int) x / (int) y;   // (int)x=7, (int)y=2 -> 7/2 = 3\nint b = (int) (x / y);       // 7.0/2.0=3.5 -> (int)3.5 = 3\nSystem.out.println(a + \" \" + b); // 3 3\n```\n\nAnother classic trap is integer division. Dividing two `int`s yields an `int`; to get a `double` result you must cast at least one side **before** dividing:\n\n```java\nint p = 7, q = 2;\ndouble wrong = p / q;        // 7/2=3 (int division!) -> 3.0\ndouble right = (double) p / q; // 3.5 (p becomes double first)\nSystem.out.println(wrong);   // 3.0\nSystem.out.println(right);   // 3.5\n```\n\nWhen narrowing to `byte`, only the lowest 8 bits are kept. For example `(byte) 300` becomes `44`, because `300 = 256 + 44` and 8 bits represent only `0..255` (and since it is signed, the top bit becomes the sign).\n\n> [!tip] If you want to **round** a floating-point value to the nearest integer, use `Math.round(x)` instead of a cast; `(int) 3.99` gives you `3`, but `Math.round(3.99)` gives you `4`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l8-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki dönüşümlerden hangisi açık (explicit) bir cast GEREKTİRİR?", "en": "Which of the following conversions REQUIRES an explicit cast?" },
+      "options": [
+        { "id": "a", "text": { "tr": "int değeri long'a", "en": "int to long" } },
+        { "id": "b", "text": { "tr": "char değeri int'e", "en": "char to int" } },
+        { "id": "c", "text": { "tr": "double değeri int'e", "en": "double to int" } },
+        { "id": "d", "text": { "tr": "int değeri double'a", "en": "int to double" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "double -> int bir daraltan dönüşümdür ve bilgi kaybına yol açabileceği için açık cast şarttır. Diğer üçü genişleten dönüşümdür ve otomatiktir.", "en": "double -> int is a narrowing conversion and requires an explicit cast because it can lose information. The other three are widening conversions and happen automatically." }
+    },
+    {
+      "id": "l8-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "boolean ve sayılar hakkında Java'da hangisi DOĞRUDUR?", "en": "Regarding boolean and numbers in Java, which statement is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "int x = true; geçerlidir", "en": "int x = true; is valid" } },
+        { "id": "b", "text": { "tr": "boolean b = (boolean) 1; geçerlidir", "en": "boolean b = (boolean) 1; is valid" } },
+        { "id": "c", "text": { "tr": "if (someInt) {...} geçerlidir", "en": "if (someInt) {...} is valid" } },
+        { "id": "d", "text": { "tr": "boolean ile sayı arasında dönüşüm yoktur", "en": "there is no conversion between boolean and a number" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "Java'da boolean bir sayı değildir; ne genişleten ne daraltan ne de cast yoluyla sayılarla dönüşür. Koşulda sayı kullanmak için if (someInt != 0) yazmalısın.", "en": "In Java a boolean is not a number; it does not convert to or from numbers by widening, narrowing, or casting. To use a number in a condition you must write if (someInt != 0)." }
+    },
+    {
+      "id": "l8-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int p = 7, q = 2;\n        double wrong = p / q;\n        double right = (double) p / q;\n        int trunc = (int) 3.99;\n        System.out.println(wrong);\n        System.out.println(right);\n        System.out.println(trunc);\n    }\n}",
+      "expected": "3.0\n3.5\n3",
+      "hint": { "tr": "İki int'in bölmesi int üretir. Cast operatörü bölmeden daha yüksek önceliklidir. double->int kesme yapar, yuvarlamaz.", "en": "Dividing two ints yields an int. The cast binds tighter than division. double->int truncates, it does not round." },
+      "explanation": { "tr": "p / q tamsayı bölmesidir: 7/2 = 3, sonra double'a genişler -> 3.0. (double) p / q ifadesinde p önce double olur, böylece 3.5. (int) 3.99 ondalığı atar -> 3.", "en": "p / q is integer division: 7/2 = 3, then widened to double -> 3.0. In (double) p / q, p becomes double first, giving 3.5. (int) 3.99 drops the fraction -> 3." }
+    },
+    {
+      "id": "l8-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "char aritmetiği: bu program ne yazdırır?", "en": "char arithmetic: what does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        char c = 'A';\n        int code = c;\n        char next = (char) (c + 1);\n        int digit = '9' - '0';\n        System.out.println(code);\n        System.out.println(next);\n        System.out.println(digit);\n    }\n}",
+      "expected": "65\nB\n9",
+      "hint": { "tr": "'A' kod noktası 65'tir. char + int sonucu int'tir, char'a geri cast edilir. '9' - '0' rakam değerini verir.", "en": "'A' has code point 65. char + int yields an int, cast back to char. '9' - '0' gives the digit value." },
+      "explanation": { "tr": "char int'e genişler: 'A' -> 65. c + 1 = 66, (char) ile 'B' olur. '9'=57, '0'=48 olduğundan '9' - '0' = 9.", "en": "char widens to int: 'A' -> 65. c + 1 = 66, cast to char gives 'B'. Since '9'=57 and '0'=48, '9' - '0' = 9." }
+    },
+    {
+      "id": "l8-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod yüzde hesaplıyor ama hep 0.0 ya da yanlış değer çıkıyor. Hangi düzeltme doğru ve okunabilir bir oran üretir?", "en": "This code computes a percentage but always prints 0.0 or a wrong value. Which fix produces a correct, readable ratio?" },
+      "code": "int done = 3, total = 8;\ndouble ratio = done / total;   // hep 0.0\nSystem.out.println(ratio);",
+      "options": [
+        { "id": "a", "text": { "tr": "double ratio = (double) done / total;", "en": "double ratio = (double) done / total;" } },
+        { "id": "b", "text": { "tr": "double ratio = (double) (done / total);", "en": "double ratio = (double) (done / total);" } },
+        { "id": "c", "text": { "tr": "double ratio = done / (int) total;", "en": "double ratio = done / (int) total;" } },
+        { "id": "d", "text": { "tr": "double ratio = (boolean) done / total;", "en": "double ratio = (boolean) done / total;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sorun, bölmeden ÖNCE bir tarafı double yapmamaktır. (double) done / total ifadesinde done önce double olur, böylece kayan nokta bölmesi yapılır: 0.375. Seçenek b önce int bölme yapıp (0) sonra cast eder. Seçenek d derlenmez (boolean cast yok).", "en": "The problem is not making one side a double BEFORE dividing. In (double) done / total, done becomes a double first, so floating-point division gives 0.375. Option b does integer division first (0) then casts. Option d does not compile (no boolean cast)." }
+    },
+    {
+      "id": "l8-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "toUpperLetter(char c) metodunu yaz: c bir küçük harf ('a'-'z') ise karşılık gelen büyük harfi döndürsün, değilse c'yi olduğu gibi döndürsün. İpucu: 'a' ile 'A' arasındaki kod noktası farkını kullan ve char aritmetiği yap.", "en": "Write toUpperLetter(char c): if c is a lowercase letter ('a'-'z'), return the corresponding uppercase letter; otherwise return c unchanged. Hint: use the code-point gap between 'a' and 'A' with char arithmetic." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static char toUpperLetter(char c) {\n        // TODO: küçük harfi büyük harfe çevir, diğerlerini olduğu gibi döndür\n        return c;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static char toUpperLetter(char c) {\n        if (c >= 'a' && c <= 'z') {\n            return (char) (c - ('a' - 'A'));\n        }\n        return c;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void lowerBecomesUpper() {\n        assertEquals('A', Solution.toUpperLetter('a'));\n        assertEquals('Z', Solution.toUpperLetter('z'));\n        assertEquals('M', Solution.toUpperLetter('m'));\n    }\n\n    @Test\n    void nonLowerUnchanged() {\n        assertEquals('A', Solution.toUpperLetter('A'));\n        assertEquals('5', Solution.toUpperLetter('5'));\n        assertEquals('!', Solution.toUpperLetter('!'));\n    }\n}\n",
+      "hint": { "tr": "'a' - 'A' farkı 32'dir. Küçük harften bu farkı çıkarınca büyük harfe ulaşırsın. Sonuç int olur, char'a cast et.", "en": "'a' - 'A' equals 32. Subtracting that gap from a lowercase letter reaches the uppercase one. The result is an int, so cast it to char." },
+      "explanation": { "tr": "Küçük ve büyük harfler ASCII/Unicode'da sabit 32'lik bir mesafeyle dizilir. c - ('a' - 'A') int üretir; (char) ile geri daraltırız. Aralık dışındaki karakterler değişmeden döner.", "en": "Lowercase and uppercase letters sit a fixed 32 apart in ASCII/Unicode. c - ('a' - 'A') yields an int; we narrow it back with (char). Characters outside the range are returned unchanged." }
+    }
+  ]
+}

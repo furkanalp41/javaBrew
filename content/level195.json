@@ -1,0 +1,115 @@
+{
+  "id": 195,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "wait/notify/notifyAll'un nasıl çalıştığını ve neden her zaman synchronized bloğu içinde, döngüyle kullanılması gerektiğini açıklamak", "en": "Explain how wait/notify/notifyAll work and why they must be used inside a synchronized block, in a loop" },
+    { "tr": "kaçırılan uyarı (missed signal) ve sahte uyanma (spurious wakeup) gibi klasik wait/notify hatalarını tanımak", "en": "Recognize classic wait/notify bugs such as missed signals and spurious wakeups" },
+    { "tr": "wait/notify yerine yüksek seviyeli eşzamanlılık araçlarını (BlockingQueue, CountDownLatch, Condition) tercih etmek", "en": "Prefer high-level concurrency utilities (BlockingQueue, CountDownLatch, Condition) over wait/notify" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "wait/notify Mekaniği", "en": "The Mechanics of wait/notify" },
+      "body": {
+        "tr": "Java'nın her nesnesi bir **monitör (intrinsic lock)** taşır ve `Object` sınıfında üç düşük seviyeli bekleme metodu tanımlıdır: `wait()`, `notify()` ve `notifyAll()`. Bunlar iş parçacıklarının (thread) bir koşul gerçekleşene kadar uyumasını ve uyandırılmasını sağlar.\n\nKritik kural: **bu üç metodu da yalnızca o nesnenin monitörünü tutarken (yani `synchronized` blok/metot içinde) çağırabilirsin.** Aksi halde `IllegalMonitorStateException` alırsın.\n\n- `wait()` — çağıran thread'i bekleme kümesine koyar **ve kilidi serbest bırakır**. Uyandırılınca kilidi yeniden almaya çalışır.\n- `notify()` — bekleyen thread'lerden **birini** uyandırır (hangisi olduğu garanti değildir).\n- `notifyAll()` — bekleyen **tüm** thread'leri uyandırır.\n\n```java\nfinal Object lock = new Object();\nboolean ready = false;\n\n// Tüketici thread\nsynchronized (lock) {\n    while (!ready) {       // her zaman while, asla if!\n        lock.wait();       // kilidi bırakır, uyandırılmayı bekler\n    }\n    // buraya geldiğinde ready == true ve kilit tekrar elimizde\n}\n\n// Üretici thread\nsynchronized (lock) {\n    ready = true;\n    lock.notifyAll();      // bekleyenleri uyandır\n}\n```\n\n> [!warn] `wait()` çağrısı kilidi bırakır ama `notify()`/`notifyAll()` bırakmaz. notify çağıran thread, `synchronized` bloğundan çıkana kadar kilidi tutmaya devam eder; uyandırılan thread o ana dek ilerleyemez.",
+        "en": "Every Java object carries a **monitor (intrinsic lock)**, and the `Object` class defines three low-level waiting methods: `wait()`, `notify()` and `notifyAll()`. They let threads sleep until some condition holds and be woken again.\n\nThe critical rule: **you may call all three only while holding that object's monitor (i.e. inside a `synchronized` block/method).** Otherwise you get an `IllegalMonitorStateException`.\n\n- `wait()` — places the calling thread in the wait set **and releases the lock**. On wakeup it re-acquires the lock.\n- `notify()` — wakes **one** of the waiting threads (which one is not guaranteed).\n- `notifyAll()` — wakes **all** waiting threads.\n\n```java\nfinal Object lock = new Object();\nboolean ready = false;\n\n// Consumer thread\nsynchronized (lock) {\n    while (!ready) {       // always while, never if!\n        lock.wait();       // releases the lock, waits to be woken\n    }\n    // when we get here ready == true and we hold the lock again\n}\n\n// Producer thread\nsynchronized (lock) {\n    ready = true;\n    lock.notifyAll();      // wake the waiters\n}\n```\n\n> [!warn] `wait()` releases the lock, but `notify()`/`notifyAll()` do NOT. The notifying thread keeps holding the lock until it exits the `synchronized` block; the woken thread cannot proceed until then."
+      }
+    },
+    {
+      "heading": { "tr": "Klasik Tuzaklar: while döngüsü, kaçırılan uyarı, sahte uyanma", "en": "Classic Pitfalls: the while loop, missed signals, spurious wakeups" },
+      "body": {
+        "tr": "`wait()` her zaman bir **while döngüsü** içinde, beklenen koşul test edilerek çağrılmalıdır. `if` kullanmak ciddi bir hatadır. İki bağımsız neden bunu zorunlu kılar:\n\n1. **Sahte uyanma (spurious wakeup):** JVM, hiçbir `notify` çağrısı olmadan bir thread'i uyandırabilir. `while` döngüsü, koşul gerçekten sağlanana kadar tekrar beklemeyi garanti eder.\n2. **Yarış koşulu (race):** `notify` ile uyanmış olsan bile, kilidi tekrar alana kadar başka bir thread durumu değiştirmiş olabilir. Koşulu tekrar kontrol etmek invaryantı korur.\n\n```java\n// YANLIŞ — if kullanmak sahte uyanmada veya yarışta çöker\nsynchronized (lock) {\n    if (!ready) lock.wait();   // BUG\n    consume();\n}\n\n// DOĞRU\nsynchronized (lock) {\n    while (!ready) lock.wait();\n    consume();\n}\n```\n\n**Kaçırılan uyarı (missed signal):** Eğer üretici `notify`'ı, tüketici `wait`'e girmeden ÖNCE çağırırsa, uyarı kaybolur ve tüketici sonsuza dek bekleyebilir. Çözüm: paylaşılan durumu (`ready` gibi bir bayrak) aynı kilit altında güncellemek ve `while` koşulunda kontrol etmek; böylece koşul zaten doğruysa thread hiç `wait`'e girmez.\n\n> [!tip] `notify()` yerine neredeyse her zaman `notifyAll()` tercih et. `notify()` yalnızca bir thread'i uyandırır; eğer o thread \"yanlış\" thread'se (koşulu onun için sağlanmamışsa) tekrar uykuya döner ve sistem kilitlenebilir. `notifyAll()` güvenlidir; performans maliyeti genelde önemsizdir.\n\n> [!ej 81] Effective Java Item 81: \"Prefer concurrency utilities to wait and notify.\" wait/notify doğru kullanımı zordur ve hata yapmaya çok açıktır. Yeni kodda bunları doğrudan kullanmaktan kaçın; yüksek seviyeli araçları tercih et. Eski kodu sürdürmek zorundaysan, daima `while` döngüsü içinde bekle ve genel kural olarak `notify` yerine `notifyAll` kullan.",
+        "en": "`wait()` must always be called inside a **while loop** that tests the awaited condition. Using `if` is a serious bug. Two independent reasons make this mandatory:\n\n1. **Spurious wakeup:** the JVM may wake a thread with no `notify` call at all. The `while` loop guarantees it goes back to waiting until the condition truly holds.\n2. **Race:** even if you were woken by a `notify`, another thread may have changed the state before you re-acquired the lock. Re-checking the condition preserves the invariant.\n\n```java\n// WRONG — using if breaks on spurious wakeup or a race\nsynchronized (lock) {\n    if (!ready) lock.wait();   // BUG\n    consume();\n}\n\n// CORRECT\nsynchronized (lock) {\n    while (!ready) lock.wait();\n    consume();\n}\n```\n\n**Missed signal:** if the producer calls `notify` BEFORE the consumer enters `wait`, the signal is lost and the consumer may wait forever. The fix: update the shared state (a flag like `ready`) under the same lock and check it in the `while` condition; that way, if the condition already holds, the thread never enters `wait` at all.\n\n> [!tip] Almost always prefer `notifyAll()` over `notify()`. `notify()` wakes only one thread; if that is the \"wrong\" thread (the condition does not hold for it) it goes back to sleep and the system can deadlock. `notifyAll()` is safe; the performance cost is usually negligible.\n\n> [!ej 81] Effective Java Item 81: \"Prefer concurrency utilities to wait and notify.\" wait/notify is hard to use correctly and extremely error-prone. Avoid using it directly in new code; reach for the high-level utilities instead. If you must maintain legacy code, always wait inside a `while` loop and, as a general rule, use `notifyAll` rather than `notify`."
+      }
+    },
+    {
+      "heading": { "tr": "Modern Alternatifler", "en": "Modern Alternatives" },
+      "body": {
+        "tr": "`java.util.concurrent` paketi, wait/notify ile elle yazacağın hemen her deseni daha güvenli ve daha okunaklı biçimde sunar. Yeni kodda neredeyse hiçbir zaman wait/notify'a doğrudan ihtiyacın olmaz.\n\n| İhtiyaç | wait/notify yerine kullan |\n|---|---|\n| Üretici-tüketici kuyruğu | `BlockingQueue` (`ArrayBlockingQueue`, `LinkedBlockingQueue`) |\n| Bir veya birden çok olayı beklemek | `CountDownLatch` |\n| Tekrar kullanılabilir buluşma noktası | `CyclicBarrier`, `Phaser` |\n| Birden çok koşulu bekleme | `Lock` + `Condition` (`await`/`signal`/`signalAll`) |\n| Tamamlanmayı bekleyen asenkron sonuç | `CompletableFuture`, `Future` |\n| İzin tabanlı kaynak sınırlama | `Semaphore` |\n\nÖrneğin, klasik üretici-tüketici problemi `wait/notify` ile onlarca satır ve birkaç gizli hata barındırırken, `BlockingQueue` ile bir kaç satıra iner:\n\n```java\nBlockingQueue<Task> queue = new LinkedBlockingQueue<>();\n\n// Üretici\nqueue.put(task);            // gerekirse bloklar; senkronizasyon dahili\n\n// Tüketici\nTask t = queue.take();      // boşsa bloklar, eleman gelince döner\n```\n\nBurada kilit, bekleme, uyandırma ve koşul kontrolü kütüphane tarafından doğru biçimde halledilir; sen sadece niyetini ifade edersin.\n\n> [!note] `Condition` (Lock üzerinden `newCondition()`), `Object.wait/notify`'ın doğrudan karşılığıdır ama aynı kilit üzerinde **birden çok bekleme kümesi** tanımlamana izin verir (örn. \"dolu değil\" ve \"boş değil\" ayrı koşullar). Yine de en sade ve doğru çözüm genelde `BlockingQueue` gibi hazır bir yapıdır.",
+        "en": "The `java.util.concurrent` package offers a safer, more readable version of almost every pattern you would hand-roll with wait/notify. In new code you almost never need wait/notify directly.\n\n| Need | Use instead of wait/notify |\n|---|---|\n| Producer-consumer queue | `BlockingQueue` (`ArrayBlockingQueue`, `LinkedBlockingQueue`) |\n| Wait for one or more events | `CountDownLatch` |\n| Reusable rendezvous point | `CyclicBarrier`, `Phaser` |\n| Waiting on multiple conditions | `Lock` + `Condition` (`await`/`signal`/`signalAll`) |\n| An async result to complete | `CompletableFuture`, `Future` |\n| Permit-based resource limiting | `Semaphore` |\n\nFor example, the classic producer-consumer problem takes dozens of lines and harbors several subtle bugs with `wait/notify`, but collapses to a few lines with a `BlockingQueue`:\n\n```java\nBlockingQueue<Task> queue = new LinkedBlockingQueue<>();\n\n// Producer\nqueue.put(task);            // blocks if needed; synchronization is internal\n\n// Consumer\nTask t = queue.take();      // blocks if empty, returns when an element arrives\n```\n\nLocking, waiting, waking and condition-checking are all handled correctly by the library; you just express your intent.\n\n> [!note] `Condition` (via a Lock's `newCondition()`) is the direct counterpart of `Object.wait/notify`, but it lets you define **multiple wait sets** on the same lock (e.g. separate \"not full\" and \"not empty\" conditions). Even so, the simplest and most correct solution is usually a ready-made structure like `BlockingQueue`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l195-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod hangi durumda IllegalMonitorStateException fırlatır?", "en": "In which case does the following code throw IllegalMonitorStateException?" },
+      "code": "Object lock = new Object();\nlock.wait();",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Hiçbir zaman; bu geçerli bir çağrıdır", "en": "Never; this is a valid call" } },
+        { "id": "b", "text": { "tr": "wait(), çağıran thread o nesnenin monitörünü tutmadığı (synchronized dışında olduğu) için her zaman fırlatır", "en": "wait() always throws because the calling thread does not hold the object's monitor (it is outside synchronized)" } },
+        { "id": "c", "text": { "tr": "Sadece başka bir thread aynı anda notify çağırırsa", "en": "Only if another thread calls notify at the same time" } },
+        { "id": "d", "text": { "tr": "Sadece lock null ise", "en": "Only if lock is null" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "wait(), notify() ve notifyAll() yalnızca ilgili nesnenin monitörünü tutarken (synchronized blok/metot içinde) çağrılabilir. Aksi halde çalışma zamanında IllegalMonitorStateException atılır.", "en": "wait(), notify() and notifyAll() can only be called while holding the object's monitor (inside a synchronized block/method). Otherwise an IllegalMonitorStateException is thrown at runtime." }
+    },
+    {
+      "id": "l195-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Neden wait() çağrısı if yerine while döngüsü içinde yapılmalıdır?", "en": "Why must wait() be called inside a while loop rather than an if?" },
+      "options": [
+        { "id": "a", "text": { "tr": "while daha hızlı çalıştığı için", "en": "Because while runs faster" } },
+        { "id": "b", "text": { "tr": "Sahte uyanmalara ve uyanma ile kilidi yeniden almak arasındaki yarışa karşı korunmak için: koşul gerçekten sağlanana dek tekrar beklenmelidir", "en": "To guard against spurious wakeups and the race between waking and re-acquiring the lock: the thread must keep waiting until the condition truly holds" } },
+        { "id": "c", "text": { "tr": "if içinde wait() derleme hatası verdiği için", "en": "Because wait() inside an if is a compile error" } },
+        { "id": "d", "text": { "tr": "while, notifyAll'u otomatik olarak çağırdığı için", "en": "Because while automatically calls notifyAll" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "JVM bir thread'i hiç notify olmadan (sahte uyanma) uyandırabilir; ayrıca uyandıktan sonra kilidi tekrar alana dek başka bir thread durumu değiştirmiş olabilir. while döngüsü, koşulu yeniden kontrol ederek her iki duruma da karşı invaryantı korur.", "en": "The JVM may wake a thread with no notify at all (spurious wakeup); also, after waking, another thread may have changed the state before the lock is re-acquired. The while loop re-checks the condition, preserving the invariant against both situations." }
+    },
+    {
+      "id": "l195-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu üretici-tüketici programı ne yazdırır?", "en": "What does this producer-consumer program print?" },
+      "code": "public class Main {\n    static final Object lock = new Object();\n    static boolean ready = false;\n    static int value = 0;\n\n    public static void main(String[] args) throws InterruptedException {\n        Thread consumer = new Thread(() -> {\n            synchronized (lock) {\n                while (!ready) {\n                    try { lock.wait(); } catch (InterruptedException e) {}\n                }\n                System.out.println(\"got \" + value);\n            }\n        });\n        consumer.start();\n        Thread.sleep(50);\n        synchronized (lock) {\n            value = 42;\n            ready = true;\n            lock.notifyAll();\n        }\n        consumer.join();\n        System.out.println(\"done\");\n    }\n}",
+      "expected": "got 42\ndone",
+      "explanation": { "tr": "Tüketici thread başlar, ready false olduğu için while döngüsünde wait()'e girip kilidi bırakır. Ana thread 50 ms sonra synchronized blokta value'yu 42 yapar, ready'yi true yapar ve notifyAll çağırır. Tüketici uyanır, koşulu yeniden kontrol eder (ready artık true), 'got 42' yazar. join sonrası ana thread 'done' yazar.", "en": "The consumer thread starts, and since ready is false it enters wait() in the while loop, releasing the lock. After 50 ms the main thread, inside a synchronized block, sets value to 42, sets ready to true and calls notifyAll. The consumer wakes, re-checks the condition (ready is now true), and prints 'got 42'. After join, the main thread prints 'done'." }
+    },
+    {
+      "id": "l195-fixbug-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu bekleme kodu kaçırılan uyarı ve sahte uyanmaya açık. Hangi düzeltme onu doğru yapar?", "en": "This waiting code is vulnerable to missed signals and spurious wakeups. Which fix makes it correct?" },
+      "code": "synchronized (lock) {\n    if (!ready) {\n        lock.wait();\n    }\n    consume();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "synchronized (lock) {\n    while (!ready) {\n        lock.wait();\n    }\n    consume();\n}", "en": "synchronized (lock) {\n    while (!ready) {\n        lock.wait();\n    }\n    consume();\n}" } },
+        { "id": "b", "text": { "tr": "if (!ready) {\n    lock.wait();\n}\nconsume();", "en": "if (!ready) {\n    lock.wait();\n}\nconsume();" } },
+        { "id": "c", "text": { "tr": "synchronized (lock) {\n    if (!ready) {\n        lock.notify();\n    }\n    consume();\n}", "en": "synchronized (lock) {\n    if (!ready) {\n        lock.notify();\n    }\n    consume();\n}" } },
+        { "id": "d", "text": { "tr": "synchronized (lock) {\n    lock.wait();\n    consume();\n}", "en": "synchronized (lock) {\n    lock.wait();\n    consume();\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru desen: koşulu bir while döngüsünde kontrol et ve döngü içinde wait() çağır. Eğer ready zaten true ise hiç beklemezsin (kaçırılan uyarıya karşı koruma); uyandıktan sonra koşul hâlâ false ise tekrar beklersin (sahte uyanmaya karşı koruma). if kullanmak veya synchronized'ı kaldırmak yanlıştır.", "en": "The correct pattern: test the condition in a while loop and call wait() inside the loop. If ready is already true you never wait (protection against missed signals); if the condition is still false after waking you wait again (protection against spurious wakeups). Using if or removing synchronized is wrong." }
+    },
+    {
+      "id": "l195-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Boşlukları doldurarak güvenli üretici-tüketici desenini tamamla. Tüketici bir while döngüsünde bekler; üretici tüm bekleyenleri uyandırır.", "en": "Fill the blanks to complete a safe producer-consumer pattern. The consumer waits in a while loop; the producer wakes all waiters." },
+      "code": "// Consumer\nsynchronized (lock) {\n    {{0}} (!ready) {\n        lock.{{1}}();\n    }\n    consume();\n}\n\n// Producer\nsynchronized (lock) {\n    ready = true;\n    lock.{{2}}();\n}",
+      "blanks": [
+        { "accepted": ["while"], "width": 6 },
+        { "accepted": ["wait"], "width": 6 },
+        { "accepted": ["notifyAll"], "width": 10 }
+      ],
+      "hint": { "tr": "Beklerken koşulu tekrar tekrar test eden döngü; bekleten metot; tüm bekleyenleri uyandıran metot.", "en": "The loop that re-tests the condition while waiting; the method that blocks; the method that wakes every waiter." },
+      "explanation": { "tr": "Tüketici while döngüsünde koşulu kontrol edip lock.wait() ile bekler. Üretici durumu güncelleyip lock.notifyAll() ile bekleyen tüm thread'leri uyandırır. notify() yerine notifyAll() tercih edilir çünkü yanlış thread'in uyanıp tekrar uyumasıyla oluşacak kilitlenmeyi önler.", "en": "The consumer checks the condition in a while loop and blocks with lock.wait(). The producer updates state and calls lock.notifyAll() to wake every waiting thread. notifyAll() is preferred over notify() because it avoids deadlock when the wrong thread wakes and goes back to sleep." }
+    },
+    {
+      "id": "l195-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Effective Java Item 81 ruhunda: wait/notify yerine BlockingQueue kullan. drainSum(items) metodunu, verilen tüm tam sayıları bir BlockingQueue üzerinden bir üretici thread'le gönderip ana thread'de toplayarak hesaplayacak ve toplamı döndürecek şekilde tamamla.", "en": "In the spirit of Effective Java Item 81: use a BlockingQueue instead of wait/notify. Complete drainSum(items) so it sends all the given integers through a BlockingQueue from a producer thread, sums them on the main thread, and returns the total." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.*;\n\npublic class Solution {\n    // Toplamı, items'ı bir BlockingQueue'dan geçirerek hesapla.\n    // Compute the sum by passing items through a BlockingQueue.\n    public static int drainSum(int[] items) throws InterruptedException {\n        // TODO: bir BlockingQueue<Integer> kullan; üretici thread put etsin,\n        //       bu thread take ile alıp toplasın.\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.concurrent.*;\n\npublic class Solution {\n    public static int drainSum(int[] items) throws InterruptedException {\n        BlockingQueue<Integer> queue = new LinkedBlockingQueue<>();\n        Thread producer = new Thread(() -> {\n            for (int v : items) {\n                queue.add(v);\n            }\n        });\n        producer.start();\n        int sum = 0;\n        for (int i = 0; i < items.length; i++) {\n            sum += queue.take();\n        }\n        producer.join();\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsAllItems() throws InterruptedException {\n        assertEquals(15, Solution.drainSum(new int[]{1, 2, 3, 4, 5}));\n    }\n\n    @Test\n    void handlesEmpty() throws InterruptedException {\n        assertEquals(0, Solution.drainSum(new int[]{}));\n    }\n\n    @Test\n    void handlesNegatives() throws InterruptedException {\n        assertEquals(-3, Solution.drainSum(new int[]{-1, -2, 5, -5}));\n    }\n}\n",
+      "hint": { "tr": "LinkedBlockingQueue<Integer> oluştur. Üretici thread her elemanı queue'ya ekler (add/put). Ana thread tam items.length kez queue.take() çağırıp toplar. take(), eleman gelene kadar otomatik bloklar; elle wait/notify gerekmez.", "en": "Create a LinkedBlockingQueue<Integer>. The producer thread adds each element (add/put). The main thread calls queue.take() exactly items.length times and sums them. take() blocks automatically until an element is available; no manual wait/notify needed." },
+      "explanation": { "tr": "BlockingQueue, üretici-tüketici senkronizasyonunu tamamen üstlenir: take() kuyruk boşken bloklar, eleman eklenince döner. Bu, elle yazılan wait/notify döngülerinin tüm hata sınıflarını (kaçırılan uyarı, sahte uyanma, yanlış kilit) ortadan kaldırır - Item 81'in tam olarak önerdiği şey.", "en": "A BlockingQueue takes over all producer-consumer synchronization: take() blocks while the queue is empty and returns once an element is added. This eliminates the entire class of hand-written wait/notify bugs (missed signals, spurious wakeups, wrong lock) - exactly what Item 81 recommends." }
+    }
+  ]
+}

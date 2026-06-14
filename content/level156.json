@@ -1,0 +1,116 @@
+{
+  "id": 156,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "try-with-resources sözdizimini doğru yazabilmek ve neden gerektiğini anlamak", "en": "Write the try-with-resources syntax correctly and understand why it exists" },
+    { "tr": "Kaynakların try-finally'e göre neden otomatik ve güvenli kapandığını açıklamak", "en": "Explain why resources close automatically and safely compared to try-finally" },
+    { "tr": "Bastırılmış istisnaları (suppressed exceptions) ve kapanma sırasını kavramak", "en": "Grasp suppressed exceptions and the order in which resources close" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sorun: Elle Kapatmanın Tuzakları", "en": "The Problem: Pitfalls of Manual Closing" },
+      "body": {
+        "tr": "Dosya, soket, veritabanı bağlantısı gibi **kaynaklar** kullanıldıktan sonra `close()` ile serbest bırakılmalıdır. Aksi halde dosya tanıtıcıları (file descriptor) sızar ve uygulama eninde sonunda çöker.\n\nKlasik çözüm `try-finally`'dir, ama tek bir kaynakta bile çabuk çirkinleşir:\n\n```java\nBufferedReader br = new BufferedReader(new FileReader(\"data.txt\"));\ntry {\n    return br.readLine();\n} finally {\n    br.close();\n}\n```\n\nİki kaynak olunca durum daha da kötüleşir; iç içe `try-finally` yazmak gerekir:\n\n```java\nInputStream in = new FileInputStream(src);\ntry {\n    OutputStream out = new FileOutputStream(dst);\n    try {\n        byte[] buf = new byte[8192];\n        int n;\n        while ((n = in.read(buf)) >= 0) out.write(buf, 0, n);\n    } finally {\n        out.close();\n    }\n} finally {\n    in.close();\n}\n```\n\n> [!warn] Daha ince bir tuzak: `readLine()` bir istisna fırlatır, ardından `finally` içindeki `close()` de fırlatırsa, **ikinci istisna birinciyi gizler**. Asıl hatayı (disk arızası) değil, kapatma hatasını görürsün ve hata ayıklama kâbusa döner.",
+        "en": "**Resources** such as files, sockets, and database connections must be released with `close()` after use. Otherwise file descriptors leak and the application eventually crashes.\n\nThe classic solution is `try-finally`, but it gets ugly fast even with a single resource:\n\n```java\nBufferedReader br = new BufferedReader(new FileReader(\"data.txt\"));\ntry {\n    return br.readLine();\n} finally {\n    br.close();\n}\n```\n\nWith two resources it gets worse; you have to nest `try-finally`:\n\n```java\nInputStream in = new FileInputStream(src);\ntry {\n    OutputStream out = new FileOutputStream(dst);\n    try {\n        byte[] buf = new byte[8192];\n        int n;\n        while ((n = in.read(buf)) >= 0) out.write(buf, 0, n);\n    } finally {\n        out.close();\n    }\n} finally {\n    in.close();\n}\n```\n\n> [!warn] A subtler trap: if `readLine()` throws an exception and then `close()` in the `finally` block also throws, **the second exception masks the first**. You see the closing error, not the real failure (a disk fault), and debugging becomes a nightmare."
+      }
+    },
+    {
+      "heading": { "tr": "Çözüm: try-with-resources", "en": "The Solution: try-with-resources" },
+      "body": {
+        "tr": "Java 7'den beri `try` anahtar sözcüğünün yanına parantez içinde kaynak bildirebilirsin. `try` bloğu bittiğinde — normal ya da istisnayla — kaynaklar **otomatik** kapatılır. Tek koşul: kaynağın `AutoCloseable` (ya da onu genişleten `Closeable`) arayüzünü uygulaması.\n\n```java\ntry (BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"))) {\n    return br.readLine();\n}\n```\n\nİki kaynak için noktalı virgülle ayır; **bildirimin tersi sırada** kapatılırlar (son açılan ilk kapanır, LIFO):\n\n```java\ntry (InputStream in = new FileInputStream(src);\n     OutputStream out = new FileOutputStream(dst)) {\n    byte[] buf = new byte[8192];\n    int n;\n    while ((n = in.read(buf)) >= 0) out.write(buf, 0, n);\n}\n```\n\nJava 9'dan itibaren, kaynak zaten `final` ya da *effectively final* bir değişkende ise parantez içine sadece adını yazabilirsin:\n\n```java\nfinal var br = new BufferedReader(new FileReader(\"data.txt\"));\ntry (br) {\n    return br.readLine();\n}\n```\n\n> [!ej 9] Effective Java Madde 9: Kaynakları kapatırken her zaman `try-finally` yerine `try-with-resources` tercih et. Kod hem daha kısa, hem daha okunaklı, hem de ürettiği istisnalar çok daha kullanışlıdır.\n\n> [!tip] Bir `try-with-resources` bloğuna `catch` ve `finally` ekleyebilirsin; bunlar kaynaklar kapatıldıktan **sonra** çalışır.",
+        "en": "Since Java 7 you can declare resources in parentheses next to the `try` keyword. When the `try` block finishes — normally or via an exception — the resources are closed **automatically**. The only requirement: the resource must implement the `AutoCloseable` interface (or `Closeable`, which extends it).\n\n```java\ntry (BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"))) {\n    return br.readLine();\n}\n```\n\nFor two resources, separate them with a semicolon; they close **in reverse order of declaration** (last opened, first closed — LIFO):\n\n```java\ntry (InputStream in = new FileInputStream(src);\n     OutputStream out = new FileOutputStream(dst)) {\n    byte[] buf = new byte[8192];\n    int n;\n    while ((n = in.read(buf)) >= 0) out.write(buf, 0, n);\n}\n```\n\nSince Java 9, if the resource is already in a `final` or *effectively final* variable, you can just name it inside the parentheses:\n\n```java\nfinal var br = new BufferedReader(new FileReader(\"data.txt\"));\ntry (br) {\n    return br.readLine();\n}\n```\n\n> [!ej 9] Effective Java Item 9: Always prefer `try-with-resources` to `try-finally` when closing resources. The code is shorter, more readable, and the exceptions it produces are far more useful.\n\n> [!tip] You can add `catch` and `finally` clauses to a `try-with-resources` block; they run **after** the resources are closed."
+      }
+    },
+    {
+      "heading": { "tr": "Bastırılmış İstisnalar & Kapanma Sırası", "en": "Suppressed Exceptions & Close Order" },
+      "body": {
+        "tr": "try-with-resources'ın en güçlü yanı istisna davranışıdır. Hem `try` gövdesi hem de `close()` istisna fırlatırsa, **gövdedeki asıl istisna yayılır**; kapatma istisnası kaybolmaz — ona *bastırılmış* (suppressed) olarak iliştirilir.\n\nBu bastırılmış istisnalara `Throwable.getSuppressed()` ile ulaşabilirsin ve varsayılan stack trace'te `Suppressed:` satırı olarak görünürler. `try-finally`'de ise asıl istisna tamamen kaybolurdu.\n\n```java\nclass Resource implements AutoCloseable {\n    final String name;\n    Resource(String name) { this.name = name; }\n    @Override public void close() {\n        System.out.println(\"close \" + name);\n    }\n}\n\ntry (Resource a = new Resource(\"A\");\n     Resource b = new Resource(\"B\")) {\n    System.out.println(\"body\");\n}\n// Çıktı:\n// body\n// close B   <- önce B (en son açılan)\n// close A\n```\n\n| Özellik | try-finally | try-with-resources |\n|---|---|---|\n| Kapatma | Elle `close()` | Otomatik |\n| Çok kaynak | İç içe try | Tek try, `;` ile |\n| Asıl istisna | Gizlenebilir | Korunur |\n| Kapatma istisnası | Asılı gizler | Bastırılır (kaydedilir) |\n\n> [!note] Kaynaklar sadece başarıyla **bildirildiyse** kapatılır. Eğer ikinci kaynağın yapıcısı fırlatırsa, ilk (zaten açılmış) kaynak yine de kapatılır — sızıntı olmaz.",
+        "en": "The most powerful aspect of try-with-resources is its exception behavior. If both the `try` body and `close()` throw, **the original exception from the body propagates**; the closing exception is not lost — it is attached to it as a *suppressed* exception.\n\nYou can reach these suppressed exceptions with `Throwable.getSuppressed()`, and they appear as `Suppressed:` lines in the default stack trace. With `try-finally`, the original exception would have been lost entirely.\n\n```java\nclass Resource implements AutoCloseable {\n    final String name;\n    Resource(String name) { this.name = name; }\n    @Override public void close() {\n        System.out.println(\"close \" + name);\n    }\n}\n\ntry (Resource a = new Resource(\"A\");\n     Resource b = new Resource(\"B\")) {\n    System.out.println(\"body\");\n}\n// Output:\n// body\n// close B   <- B first (opened last)\n// close A\n```\n\n| Feature | try-finally | try-with-resources |\n|---|---|---|\n| Closing | Manual `close()` | Automatic |\n| Multiple resources | Nested try | One try, separated by `;` |\n| Original exception | Can be masked | Preserved |\n| Closing exception | Masks the original | Suppressed (recorded) |\n\n> [!note] A resource is closed only if it was successfully **declared**. If a later resource's constructor throws, the earlier (already opened) resource is still closed — no leak."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l156-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir nesnenin try-with-resources içinde kaynak olarak kullanılabilmesi için hangi arayüzü uygulaması gerekir?", "en": "Which interface must an object implement to be used as a resource in try-with-resources?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Comparable", "en": "Comparable" } },
+        { "id": "b", "text": { "tr": "Runnable", "en": "Runnable" } },
+        { "id": "c", "text": { "tr": "AutoCloseable", "en": "AutoCloseable" } },
+        { "id": "d", "text": { "tr": "Iterable", "en": "Iterable" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "Kaynak, `AutoCloseable` (veya onu genişleten `Closeable`) arayüzünü uygulamalıdır; böylece blok bitince `close()` otomatik çağrılır.", "en": "The resource must implement `AutoCloseable` (or `Closeable`, which extends it) so that `close()` is called automatically when the block ends." }
+    },
+    {
+      "id": "l156-predict-order",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazar? Kapanma sırasına dikkat et.", "en": "What does this program print? Watch the closing order." },
+      "code": "public class Main {\n    static class Res implements AutoCloseable {\n        private final String name;\n        Res(String name) {\n            this.name = name;\n            System.out.println(\"open \" + name);\n        }\n        @Override public void close() {\n            System.out.println(\"close \" + name);\n        }\n    }\n    public static void main(String[] args) {\n        try (Res a = new Res(\"A\"); Res b = new Res(\"B\")) {\n            System.out.println(\"body\");\n        }\n    }\n}",
+      "expected": "open A\nopen B\nbody\nclose B\nclose A",
+      "hint": { "tr": "Kaynaklar bildirim sırasında açılır, ters sırada (LIFO) kapanır.", "en": "Resources open in declaration order and close in reverse (LIFO) order." },
+      "explanation": { "tr": "Kaynaklar A, B sırasıyla açılır; gövde çalışır; sonra son açılan ilk kapanır: önce B, sonra A.", "en": "Resources open in order A, B; the body runs; then the last opened closes first: B, then A." }
+    },
+    {
+      "id": "l156-fix-bug",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, blok bittiğinde reader'ı kapatmıyor (kaynak sızıntısı). Hangi düzeltme kaynağı otomatik kapatır?", "en": "This code never closes the reader when the block ends (a resource leak). Which fix closes the resource automatically?" },
+      "code": "BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"));\nString line = br.readLine();\nSystem.out.println(line);",
+      "options": [
+        { "id": "a", "text": { "tr": "try (BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"))) {\n    System.out.println(br.readLine());\n}", "en": "try (BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"))) {\n    System.out.println(br.readLine());\n}" } },
+        { "id": "b", "text": { "tr": "BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"));\nSystem.out.println(br.readLine());\nbr.flush();", "en": "BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"));\nSystem.out.println(br.readLine());\nbr.flush();" } },
+        { "id": "c", "text": { "tr": "try { BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"));\n    System.out.println(br.readLine());\n}", "en": "try { BufferedReader br = new BufferedReader(new FileReader(\"data.txt\"));\n    System.out.println(br.readLine());\n}" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "hint": { "tr": "Kaynağı `try` anahtar sözcüğünün yanındaki parantez içinde bildir.", "en": "Declare the resource inside the parentheses next to the `try` keyword." },
+      "explanation": { "tr": "Doğru çözüm kaynağı `try(...)` parantezinde bildirir; böylece `close()` otomatik çağrılır. (b) sadece flush eder ama kapatmaz; (c) kaynağı normal bir blokta bildirir ve hiç kapatmaz.", "en": "The correct fix declares the resource in the `try(...)` parentheses so `close()` is called automatically. (b) only flushes but never closes; (c) declares the resource in an ordinary block and never closes it." }
+    },
+    {
+      "id": "l156-fill-syntax",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İki kaynaklı try-with-resources yapısını tamamla.", "en": "Complete this two-resource try-with-resources." },
+      "code": "{{0}} (InputStream in = new FileInputStream(src){{1}}\n     OutputStream out = new FileOutputStream(dst)) {\n    in.transferTo(out);\n}",
+      "blanks": [
+        { "accepted": ["try"], "width": 5 },
+        { "accepted": [";"], "width": 3 }
+      ],
+      "hint": { "tr": "Anahtar sözcük try'dır; birden çok kaynak noktalı virgülle ayrılır.", "en": "The keyword is try; multiple resources are separated by a semicolon." },
+      "explanation": { "tr": "`try (...)` parantezinde kaynaklar bildirilir ve aralarına noktalı virgül `;` konur.", "en": "Resources are declared in the `try (...)` parentheses, separated by a semicolon `;`." }
+    },
+    {
+      "id": "l156-mcq-suppressed",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "try-with-resources'ta hem `try` gövdesi hem de `close()` istisna fırlatırsa ne olur?", "en": "In try-with-resources, what happens if both the `try` body and `close()` throw an exception?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Gövdenin istisnası yayılır; `close()` istisnası bastırılmış (suppressed) olarak ona eklenir.", "en": "The body's exception propagates; the `close()` exception is attached to it as suppressed." } },
+        { "id": "b", "text": { "tr": "`close()` istisnası yayılır; gövdenin istisnası tamamen kaybolur.", "en": "The `close()` exception propagates; the body's exception is lost entirely." } },
+        { "id": "c", "text": { "tr": "İki istisna birleştirilip tek bir RuntimeException olarak fırlatılır.", "en": "The two exceptions are merged and thrown as a single RuntimeException." } },
+        { "id": "d", "text": { "tr": "Hiçbir istisna fırlatılmaz; ikisi de yutulur.", "en": "No exception is thrown; both are swallowed." } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Asıl hatayı korumak isteriz; kapatma hatasını ona iliştiririz.", "en": "We want to keep the real error and attach the closing error to it." },
+      "explanation": { "tr": "try-with-resources gövdedeki asıl istisnayı yayar ve `close()` istisnasını `getSuppressed()` ile erişilebilir biçimde ona ekler. try-finally'de ise asıl istisna gizlenirdi.", "en": "try-with-resources propagates the body's original exception and attaches the `close()` exception to it, accessible via `getSuppressed()`. In try-finally, the original exception would have been masked." }
+    },
+    {
+      "id": "l156-code-readall",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "`countOpen(int n)` metodunu tamamla: n adet sahte kaynağı try-with-resources ile aç ve kaç tanesinin kapatıldığını döndür. Kapatılan her kaynak `Counter.closed` sayacını artırır.", "en": "Complete `countOpen(int n)`: open n fake resources with try-with-resources and return how many were closed. Each closed resource increments the `Counter.closed` count." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static int closed = 0;\n\n    static class Res implements AutoCloseable {\n        @Override public void close() {\n            closed++;\n        }\n    }\n\n    // Açar ve bloktan çıkınca kapanan kaynak sayısını döndürür.\n    public static int countOpen(int n) {\n        closed = 0;\n        // TODO: n kaynağı try-with-resources ile aç (n 0,1 veya 2 olabilir)\n        return closed;\n    }\n}\n",
+      "solution": "public class Solution {\n    static int closed = 0;\n\n    static class Res implements AutoCloseable {\n        @Override public void close() {\n            closed++;\n        }\n    }\n\n    public static int countOpen(int n) {\n        closed = 0;\n        if (n <= 0) {\n            return closed;\n        } else if (n == 1) {\n            try (Res a = new Res()) {\n                // use a\n            }\n        } else {\n            try (Res a = new Res(); Res b = new Res()) {\n                // use a and b\n            }\n        }\n        return closed;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void closesNone() {\n        assertEquals(0, Solution.countOpen(0));\n    }\n\n    @Test\n    void closesOne() {\n        assertEquals(1, Solution.countOpen(1));\n    }\n\n    @Test\n    void closesTwo() {\n        assertEquals(2, Solution.countOpen(2));\n    }\n}\n",
+      "hint": { "tr": "Kaynakları `try (Res a = new Res(); Res b = new Res()) { ... }` biçiminde bildir; blok bitince close() otomatik çağrılır.", "en": "Declare resources as `try (Res a = new Res(); Res b = new Res()) { ... }`; close() is called automatically when the block ends." },
+      "explanation": { "tr": "Kaynakları try parantezinde bildirdiğinde, blok normal bittiğinde her biri için `close()` çağrılır ve sayaç artar. n=0 için hiç kaynak açılmaz.", "en": "When resources are declared in the try parentheses, `close()` is called for each one when the block ends normally, incrementing the counter. For n=0 no resource is opened." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 278,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Java'nın `assert` anahtar kelimesini doğru yerde ve doğru şekilde kullanmak", "en": "Use Java's `assert` keyword in the right place and the right way" },
+    { "tr": "JUnit 5 iddialarının sınırlarını görüp AssertJ'in akıcı API'sine geçmek", "en": "See the limits of JUnit 5 assertions and move to AssertJ's fluent API" },
+    { "tr": "AssertJ ile koleksiyon, istisna ve soft assertion'ları okunabilir şekilde yazmak", "en": "Write readable collection, exception and soft assertions with AssertJ" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İki Farklı \"Assertion\"", "en": "Two Different \"Assertions\"" },
+      "body": {
+        "tr": "Java dünyasında \"assertion\" kelimesi **iki ayrı şeyi** anlatır ve bunları karıştırmamak gerekir.\n\n1. **Dil seviyesi `assert`** — Java'nın bir anahtar kelimesi. Bir iç değişmezin (invariant) doğru olduğunu *iddia eder*. Çalışma anında **varsayılan olarak kapalıdır**; JVM'i `-ea` (enable assertions) bayrağıyla başlatmazsan hiçbir `assert` çalışmaz.\n\n2. **Test iddiaları** — JUnit 5'in `assertEquals`, `assertTrue`... ya da AssertJ'in `assertThat(...)` metotları. Bunlar her zaman çalışır ve testin geçip geçmediğine karar verir.\n\n```java\n// Dil seviyesi assert: bir yöntemin içinde, varsayım kontrolü\nprivate int half(int x) {\n    assert x % 2 == 0 : \"x cift olmali, geldi: \" + x;\n    return x / 2;\n}\n```\n\n`assert` ifadesi `false` olursa ve assertion'lar açıksa, `AssertionError` fırlatılır; `:` sonrasındaki ifade hata mesajı olur.\n\n> [!warn] `assert` kapalı olabileceği için **asla** genel (public) bir metotta argüman doğrulaması için kullanma. Geçersiz argüman için `IllegalArgumentException`/`Objects.requireNonNull` kullan. `assert` sadece \"buraya asla ulaşılmamalı\" gibi *iç* varsayımlar içindir.\n\n> [!tip] `assert` ile yan etkili (mesela bir liste değiştiren) ifade çalıştırma; assertion'lar kapatıldığında davranış sessizce değişir.",
+        "en": "In the Java world the word \"assertion\" means **two separate things**, and you must not confuse them.\n\n1. **Language-level `assert`** — a Java keyword. It *asserts* that some internal invariant holds. It is **disabled by default** at runtime; unless you start the JVM with the `-ea` (enable assertions) flag, no `assert` runs at all.\n\n2. **Test assertions** — JUnit 5's `assertEquals`, `assertTrue`... or AssertJ's `assertThat(...)` methods. These always run and decide whether a test passes.\n\n```java\n// Language-level assert: inside a method, checking an assumption\nprivate int half(int x) {\n    assert x % 2 == 0 : \"x must be even, got: \" + x;\n    return x / 2;\n}\n```\n\nIf the `assert` expression is `false` and assertions are enabled, an `AssertionError` is thrown; the expression after `:` becomes the error message.\n\n> [!warn] Because `assert` can be disabled, **never** use it for argument validation in a public method. For an invalid argument use `IllegalArgumentException`/`Objects.requireNonNull`. `assert` is only for *internal* assumptions such as \"this branch should be unreachable\".\n\n> [!tip] Don't run side-effecting expressions (e.g. one that mutates a list) inside `assert`; when assertions are turned off the behavior silently changes."
+      }
+    },
+    {
+      "heading": { "tr": "JUnit 5 İddialarının Sınırları", "en": "The Limits of JUnit 5 Assertions" },
+      "body": {
+        "tr": "JUnit 5'in yerleşik iddiaları işini görür ama iki sıkıntısı vardır: **okunabilirlik** ve **argüman sırası**.\n\n```java\nimport static org.junit.jupiter.api.Assertions.*;\n\nassertEquals(expected, actual);      // sira: once beklenen, sonra gercek\nassertTrue(list.contains(\"x\"));      // basarisiz olursa mesaj fakir\n```\n\nKlasik tuzak: `assertEquals(actual, expected)` diye **ters** yazmak. Derleyici şikayet etmez ama başarısızlık mesajı yanıltıcı olur (\"expected: ... but was: ...\" tersine döner).\n\nAyrıca `assertTrue(list.contains(\"x\"))` başarısız olunca sadece *\"expected true, was false\"* dersin; hangi elemanın eksik olduğunu söylemez.\n\nAssertJ tam burada devreye girer. Tek bir giriş noktası vardır: statik `assertThat`. Onu içe aktarırsın ve nesneye uygun, **akıcı** (fluent) metotları zincirlersin:\n\n```java\nimport static org.assertj.core.api.Assertions.assertThat;\n\nassertThat(actual).isEqualTo(expected);          // dogal okuma: \"actual, expected'a esit\"\nassertThat(list).contains(\"x\");                  // hata: \"...did not contain: [x]\"\nassertThat(name).startsWith(\"Ja\").endsWith(\"va\").hasSize(4);  // zincir\n```\n\n| JUnit 5 | AssertJ |\n|---|---|\n| `assertEquals(3, n)` | `assertThat(n).isEqualTo(3)` |\n| `assertTrue(s.isEmpty())` | `assertThat(s).isEmpty()` |\n| `assertNull(x)` | `assertThat(x).isNull()` |\n| `assertTrue(list.contains(x))` | `assertThat(list).contains(x)` |\n\n> [!note] AssertJ argüman sırası her zaman `assertThat(actual).isEqualTo(expected)` şeklindedir — IDE otomatik tamamlama doğru metotları gösterdiği için \"ne yazacağım?\" sorusunu da çözer.",
+        "en": "JUnit 5's built-in assertions do the job but have two pain points: **readability** and **argument order**.\n\n```java\nimport static org.junit.jupiter.api.Assertions.*;\n\nassertEquals(expected, actual);      // order: expected first, then actual\nassertTrue(list.contains(\"x\"));      // weak message on failure\n```\n\nA classic trap: writing `assertEquals(actual, expected)` the **wrong way around**. The compiler won't complain, but the failure message becomes misleading (the \"expected: ... but was: ...\" gets flipped).\n\nAlso, when `assertTrue(list.contains(\"x\"))` fails it only says *\"expected true, was false\"*; it won't tell you which element was missing.\n\nThis is exactly where AssertJ shines. It has a single entry point: the static `assertThat`. You import it and chain **fluent** methods that fit the object:\n\n```java\nimport static org.assertj.core.api.Assertions.assertThat;\n\nassertThat(actual).isEqualTo(expected);          // reads naturally: \"actual is equal to expected\"\nassertThat(list).contains(\"x\");                  // failure: \"...did not contain: [x]\"\nassertThat(name).startsWith(\"Ja\").endsWith(\"va\").hasSize(4);  // chained\n```\n\n| JUnit 5 | AssertJ |\n|---|---|\n| `assertEquals(3, n)` | `assertThat(n).isEqualTo(3)` |\n| `assertTrue(s.isEmpty())` | `assertThat(s).isEmpty()` |\n| `assertNull(x)` | `assertThat(x).isNull()` |\n| `assertTrue(list.contains(x))` | `assertThat(list).contains(x)` |\n\n> [!note] AssertJ's argument order is always `assertThat(actual).isEqualTo(expected)` — and because IDE autocompletion shows the right methods, it also answers \"what do I type next?\"."
+      }
+    },
+    {
+      "heading": { "tr": "Koleksiyonlar, İstisnalar ve Soft Assertion'lar", "en": "Collections, Exceptions and Soft Assertions" },
+      "body": {
+        "tr": "AssertJ'in asıl gücü, tipine özel zengin iddialarında ortaya çıkar.\n\n**Koleksiyonlar.** Tek satırda boyut, içerik ve sıra kontrol edebilirsin:\n\n```java\nassertThat(users)\n    .hasSize(3)\n    .containsExactly(\"ada\", \"linus\", \"grace\")   // bu sirayla\n    .doesNotContain(\"eve\");\n\nassertThat(scores).containsExactlyInAnyOrder(90, 80, 70); // sira onemsiz\n```\n\n**İstisnalar.** JUnit'in `assertThrows`'una benzer ama mesajı da akıcı kontrol edersin:\n\n```java\nassertThatThrownBy(() -> Integer.parseInt(\"x\"))\n    .isInstanceOf(NumberFormatException.class)\n    .hasMessageContaining(\"x\");\n\n// Hiç istisna atılmamasını beklemek:\nassertThatCode(() -> service.run()).doesNotThrowAnyException();\n```\n\n**Soft assertion'lar.** Normalde ilk başarısız iddia testi durdurur; geri kalanı göremezsin. `SoftAssertions` ile **tüm** kontrolleri çalıştırıp başarısızlıkları tek seferde toplarsın:\n\n```java\nimport org.assertj.core.api.SoftAssertions;\n\nSoftAssertions.assertSoftly(softly -> {\n    softly.assertThat(p.name()).isEqualTo(\"Ada\");\n    softly.assertThat(p.age()).isGreaterThan(18);\n    softly.assertThat(p.email()).endsWith(\"@x.io\");\n}); // her uc kontrol de calisir, sonra hepsi raporlanir\n```\n\nNesne alanlarını topluca karşılaştırmak için de pratik bir yol vardır:\n\n```java\nassertThat(actual).usingRecursiveComparison().isEqualTo(expected);\n```\n\n> [!tip] AssertJ, `assertThat` sonrası tipe göre farklı sınıflar döndürür (`AbstractStringAssert`, `ListAssert`, ...). Bu yüzden bir String'de `contains(...)` (alt dizi), bir List'te `contains(...)` (eleman) farklı anlam taşır — IDE doğru metotları gösterir.\n\n> [!note] AssertJ bir kütüphanedir, dilin parçası değil; projeye `org.assertj:assertj-core` bağımlılığını (genelde `testImplementation`) eklersin. JUnit ile sorunsuz birlikte çalışır.",
+        "en": "AssertJ's real power shows up in its rich, type-specific assertions.\n\n**Collections.** Check size, contents and order in one chain:\n\n```java\nassertThat(users)\n    .hasSize(3)\n    .containsExactly(\"ada\", \"linus\", \"grace\")   // in this exact order\n    .doesNotContain(\"eve\");\n\nassertThat(scores).containsExactlyInAnyOrder(90, 80, 70); // order ignored\n```\n\n**Exceptions.** Like JUnit's `assertThrows`, but you check the message fluently too:\n\n```java\nassertThatThrownBy(() -> Integer.parseInt(\"x\"))\n    .isInstanceOf(NumberFormatException.class)\n    .hasMessageContaining(\"x\");\n\n// Expecting that NO exception is thrown:\nassertThatCode(() -> service.run()).doesNotThrowAnyException();\n```\n\n**Soft assertions.** Normally the first failing assertion stops the test and you never see the rest. With `SoftAssertions` you run **all** checks and gather the failures at once:\n\n```java\nimport org.assertj.core.api.SoftAssertions;\n\nSoftAssertions.assertSoftly(softly -> {\n    softly.assertThat(p.name()).isEqualTo(\"Ada\");\n    softly.assertThat(p.age()).isGreaterThan(18);\n    softly.assertThat(p.email()).endsWith(\"@x.io\");\n}); // all three run, then all failures are reported\n```\n\nThere's also a handy way to compare object fields all at once:\n\n```java\nassertThat(actual).usingRecursiveComparison().isEqualTo(expected);\n```\n\n> [!tip] After `assertThat`, AssertJ returns different classes depending on the type (`AbstractStringAssert`, `ListAssert`, ...). That's why `contains(...)` on a String (substring) and `contains(...)` on a List (element) mean different things — the IDE shows you the right methods.\n\n> [!note] AssertJ is a library, not part of the language; you add the `org.assertj:assertj-core` dependency (usually `testImplementation`). It works alongside JUnit with no friction."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l278-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Java'nın `assert` anahtar kelimesiyle ilgili hangisi DOĞRUDUR?", "en": "Which statement about Java's `assert` keyword is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çalışma anında varsayılan olarak kapalıdır; `-ea` bayrağı gerekir", "en": "It is disabled by default at runtime; the `-ea` flag is required" } },
+        { "id": "b", "text": { "tr": "Public metotlarda argüman doğrulaması için önerilen yoldur", "en": "It is the recommended way to validate arguments in public methods" } },
+        { "id": "c", "text": { "tr": "AssertJ kütüphanesinin bir parçasıdır", "en": "It is part of the AssertJ library" } },
+        { "id": "d", "text": { "tr": "Başarısız olunca `IllegalArgumentException` fırlatır", "en": "It throws `IllegalArgumentException` on failure" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`assert` varsayılan olarak kapalıdır ve `-ea` ile açılır; başarısızlıkta `AssertionError` atar. Kapatılabildiği için argüman doğrulamasında kullanılmaz; o iş için `IllegalArgumentException`/`Objects.requireNonNull` vardır. AssertJ ise ayrı bir test kütüphanesidir.", "en": "`assert` is disabled by default and enabled with `-ea`; on failure it throws `AssertionError`. Because it can be turned off, it is not used for argument validation — use `IllegalArgumentException`/`Objects.requireNonNull` for that. AssertJ is a separate test library." }
+    },
+    {
+      "id": "l278-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "`names` bir `List<String>` ve tam olarak `[\"ada\", \"grace\"]` içermesini (bu sırayla) bekliyoruz. AssertJ ile hangisi doğrudur?", "en": "`names` is a `List<String>` and we expect it to contain exactly `[\"ada\", \"grace\"]` in that order. Which AssertJ call is correct?" },
+      "options": [
+        { "id": "a", "text": { "tr": "assertThat(names).containsExactly(\"ada\", \"grace\");", "en": "assertThat(names).containsExactly(\"ada\", \"grace\");" } },
+        { "id": "b", "text": { "tr": "assertEquals(names, \"ada\", \"grace\");", "en": "assertEquals(names, \"ada\", \"grace\");" } },
+        { "id": "c", "text": { "tr": "assertThat(\"ada\", \"grace\").isEqualTo(names);", "en": "assertThat(\"ada\", \"grace\").isEqualTo(names);" } },
+        { "id": "d", "text": { "tr": "assertThat(names).contains(\"ada\", \"grace\").inOrder();", "en": "assertThat(names).contains(\"ada\", \"grace\").inOrder();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`containsExactly` hem tam içeriği hem de sırayı tek seferde kontrol eder. `contains` sıra ve fazlalık eleman umursamaz; `assertThat` tek bir gerçek değer alır, virgülle değer listesi almaz.", "en": "`containsExactly` checks both the full contents and the order in one call. `contains` ignores order and extra elements; `assertThat` takes a single actual value, not a comma-separated list." }
+    },
+    {
+      "id": "l278-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Program assertion'lar AÇIK değilken (`-ea` yokken) normal çalıştırılıyor. Çıktı nedir?", "en": "The program is run normally with assertions NOT enabled (no `-ea`). What is the output?" },
+      "code": "public class Main {\n    static int positiveOnly(int x) {\n        assert x > 0 : \"must be positive\";\n        return x;\n    }\n    public static void main(String[] args) {\n        System.out.println(positiveOnly(-5));\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "-5\ndone",
+      "hint": { "tr": "`assert` varsayılan olarak kapalıdır; JVM `-ea` bayrağı olmadan assert ifadesini hiç değerlendirmez.", "en": "`assert` is off by default; without the `-ea` flag the JVM never evaluates the assert statement." },
+      "explanation": { "tr": "Assertion'lar kapalı olduğu için `assert x > 0` hiç çalışmaz; metot `-5` döndürür ve program devam ederek `done` yazar. `-ea` ile çalıştırılsaydı `AssertionError` atılırdı.", "en": "With assertions disabled, `assert x > 0` never runs; the method returns `-5` and the program continues, printing `done`. Run with `-ea`, it would have thrown an `AssertionError`." }
+    },
+    {
+      "id": "l278-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu test, `parseInt(\"abc\")` çağrısının `NumberFormatException` atmasını doğrulamak istiyor ama yanlış yazılmış. AssertJ ile doğru sürüm hangisi?", "en": "This test wants to verify that `parseInt(\"abc\")` throws `NumberFormatException`, but it is written wrong. Which AssertJ version is correct?" },
+      "code": "// AMAC: parseInt(\"abc\") NumberFormatException atmali\nassertThat(Integer.parseInt(\"abc\"))\n    .isInstanceOf(NumberFormatException.class);",
+      "options": [
+        { "id": "a", "text": { "tr": "assertThatThrownBy(() -> Integer.parseInt(\"abc\"))\n    .isInstanceOf(NumberFormatException.class);", "en": "assertThatThrownBy(() -> Integer.parseInt(\"abc\"))\n    .isInstanceOf(NumberFormatException.class);" } },
+        { "id": "b", "text": { "tr": "assertThat(Integer.parseInt(\"abc\")).isNotNull();", "en": "assertThat(Integer.parseInt(\"abc\")).isNotNull();" } },
+        { "id": "c", "text": { "tr": "assertThat(() -> Integer.parseInt(\"abc\"))\n    .isInstanceOf(NumberFormatException.class);", "en": "assertThat(() -> Integer.parseInt(\"abc\"))\n    .isInstanceOf(NumberFormatException.class);" } },
+        { "id": "d", "text": { "tr": "assertThatThrownBy(Integer.parseInt(\"abc\"))\n    .isInstanceOf(NumberFormatException.class);", "en": "assertThatThrownBy(Integer.parseInt(\"abc\"))\n    .isInstanceOf(NumberFormatException.class);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "İstisna atan kodu doğrudan `assertThat`'a verirsen, çağrı zaten patlar ve iddiaya hiç ulaşılmaz. `assertThatThrownBy` kodu bir lambda (`() -> ...`) olarak alır, çalıştırır, atılan istisnayı yakalar ve üzerinde `isInstanceOf` gibi kontroller yapar. (d) lambda değil değeri geçtiği için aynı şekilde patlar.", "en": "If you pass the throwing code directly to `assertThat`, the call blows up before the assertion is ever reached. `assertThatThrownBy` takes the code as a lambda (`() -> ...`), runs it, captures the thrown exception, and lets you assert on it with `isInstanceOf`. Option (d) passes the value, not a lambda, so it blows up the same way." }
+    },
+    {
+      "id": "l278-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "AssertJ'in tek giriş noktasını içe aktarıp `count` değerinin `42`'ye eşit olduğunu doğrula.", "en": "Import AssertJ's single entry point and assert that `count` equals `42`." },
+      "code": "import static org.assertj.core.api.Assertions.{{0}};\n\n{{1}}(count).{{2}}(42);",
+      "blanks": [
+        { "accepted": ["assertThat"], "width": 12 },
+        { "accepted": ["assertThat"], "width": 12 },
+        { "accepted": ["isEqualTo"], "width": 12 }
+      ],
+      "hint": { "tr": "Giriş noktası `assertThat`; eşitlik için akıcı metot `isEqualTo`. Sıra: `assertThat(actual).isEqualTo(expected)`.", "en": "The entry point is `assertThat`; the fluent method for equality is `isEqualTo`. Order: `assertThat(actual).isEqualTo(expected)`." },
+      "explanation": { "tr": "AssertJ statik olarak `org.assertj.core.api.Assertions.assertThat`'i içe aktarırsın, gerçek değeri `assertThat(...)`'a verir, beklenen değeri `isEqualTo(...)`'a geçirirsin.", "en": "You statically import `org.assertj.core.api.Assertions.assertThat`, pass the actual value to `assertThat(...)`, and the expected value to `isEqualTo(...)`." }
+    },
+    {
+      "id": "l278-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`Bank.withdraw(balance, amount)` metodunu tamamla: bakiyeden tutarı düş ve yeni bakiyeyi döndür. Eğer `amount` bakiyeden büyükse `IllegalArgumentException` fırlat (mesaj: \"insufficient funds\"). Bu davranış, testte AssertJ tarzı senaryolarla (eşitlik + istisna) doğrulanır.", "en": "Complete `Bank.withdraw(balance, amount)`: subtract the amount from the balance and return the new balance. If `amount` is greater than the balance, throw `IllegalArgumentException` (message: \"insufficient funds\"). This behavior is verified with AssertJ-style scenarios in the test (equality + exception)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int withdraw(int balance, int amount) {\n        // TODO: amount > balance ise IllegalArgumentException(\"insufficient funds\")\n        // aksi halde balance - amount dondur\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int withdraw(int balance, int amount) {\n        if (amount > balance) {\n            throw new IllegalArgumentException(\"insufficient funds\");\n        }\n        return balance - amount;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void subtractsOnSuccess() {\n        assertEquals(70, Solution.withdraw(100, 30));\n        assertEquals(0, Solution.withdraw(50, 50));\n    }\n\n    @Test\n    void throwsOnOverdraw() {\n        IllegalArgumentException ex = assertThrows(\n            IllegalArgumentException.class,\n            () -> Solution.withdraw(20, 50));\n        assertEquals(\"insufficient funds\", ex.getMessage());\n    }\n}\n",
+      "hint": { "tr": "Önce hata durumunu kontrol et (`amount > balance`), `throw new IllegalArgumentException(\"insufficient funds\")`; sonra normal durumda `return balance - amount;`.", "en": "Check the error case first (`amount > balance`), `throw new IllegalArgumentException(\"insufficient funds\")`; then in the normal case `return balance - amount;`." },
+      "explanation": { "tr": "Geçersiz argüman için `assert` değil, gerçek bir istisna (`IllegalArgumentException`) atıyoruz — çünkü bu doğrulama her zaman çalışmalı. Test başarı yolunu eşitlikle, hata yolunu da atılan istisna ve mesajıyla doğruluyor; AssertJ'de bunlar `assertThat(...).isEqualTo(...)` ve `assertThatThrownBy(...).isInstanceOf(...).hasMessage(...)` olurdu.", "en": "For an invalid argument we throw a real exception (`IllegalArgumentException`), not `assert` — because this validation must always run. The test checks the success path with equality and the error path with the thrown exception and its message; in AssertJ these would be `assertThat(...).isEqualTo(...)` and `assertThatThrownBy(...).isInstanceOf(...).hasMessage(...)`." }
+    }
+  ]
+}

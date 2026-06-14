@@ -1,0 +1,114 @@
+{
+  "id": 252,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "InputStream ve OutputStream'in ham byte'larla nasıl çalıştığını açıklamak", "en": "Explain how InputStream and OutputStream work with raw bytes" },
+    { "tr": "Byte akışlarını try-with-resources ile güvenle açıp kapatmak", "en": "Open and close byte streams safely with try-with-resources" },
+    { "tr": "Buffered ve ByteArray akışlarını verimli kopyalama için kullanmak", "en": "Use buffered and ByteArray streams for efficient copying" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Byte Akışları Nedir?", "en": "What Are Byte Streams?" },
+      "body": {
+        "tr": "Java'da **byte akışları** ikili (binary) veriyi ham `byte`'lar halinde okur ve yazar. İki soyut sınıf hiyerarşinin tepesinde durur:\n\n- **`InputStream`** — bir kaynaktan byte **okur** (dosya, ağ, bellek).\n- **`OutputStream`** — bir hedefe byte **yazar**.\n\nBunlar **karakter akışlarından** (`Reader`/`Writer`) farklıdır: byte akışları metni değil, resim, ses, zip gibi her türlü ikili veriyi işler. Bir görüntü dosyasını kopyalarken byte akışı, bir `.txt` dosyasını karakter olarak okurken `Reader` kullanırsın.\n\n`InputStream`'in çekirdek metodu `read()`'dir ve bir sonraki byte'ı **0–255 arası bir `int`** olarak döndürür; akış bittiğinde **`-1`** döndürür:\n\n```java\nInputStream in = ...;\nint b;\nwhile ((b = in.read()) != -1) {\n    // b, 0..255 arası bir byte değeri\n}\n```\n\n> [!warn] `read()` neden `byte` değil `int` döndürür? Çünkü geçerli byte değerleri (0–255) ile **akış sonu** işaretini (`-1`) ayırt edebilmek gerekir. İmzalı bir `byte` -1'i geçerli veriyle karıştırırdı.",
+        "en": "In Java, **byte streams** read and write binary data as raw `byte`s. Two abstract classes sit at the top of the hierarchy:\n\n- **`InputStream`** — **reads** bytes from a source (file, network, memory).\n- **`OutputStream`** — **writes** bytes to a destination.\n\nThese differ from **character streams** (`Reader`/`Writer`): byte streams handle any binary data — images, audio, zips — not just text. Use a byte stream to copy an image, but a `Reader` to read a `.txt` file as characters.\n\nThe core method of `InputStream` is `read()`, which returns the next byte as an **`int` in the range 0–255**, and returns **`-1`** when the stream is exhausted:\n\n```java\nInputStream in = ...;\nint b;\nwhile ((b = in.read()) != -1) {\n    // b is a byte value in 0..255\n}\n```\n\n> [!warn] Why does `read()` return an `int` and not a `byte`? Because it must distinguish every valid byte value (0–255) from the **end-of-stream** marker (`-1`). A signed `byte` would confuse -1 with real data."
+      }
+    },
+    {
+      "heading": { "tr": "Okuma, Yazma ve Kaynakları Kapatma", "en": "Reading, Writing & Closing Resources" },
+      "body": {
+        "tr": "Tek byte tek byte okumak yavaştır. Genellikle bir `byte[]` tampona toplu okursun. `read(byte[] buf)` tampona kaç byte okunduğunu döndürür (ya da `-1`):\n\n```java\nbyte[] buf = new byte[8192];\nint n;\nwhile ((n = in.read(buf)) != -1) {\n    out.write(buf, 0, n); // SADECE okunan n byte'ı yaz!\n}\n```\n\nDikkat: son okumada tampon tamamen dolmayabilir. Bu yüzden `out.write(buf, 0, n)` ile yalnızca gerçekten okunan `n` byte'ı yazarız; `out.write(buf)` tüm tamponu (eski çöp dahil) yazardı.\n\nAkışlar işletim sistemi kaynaklarıdır (dosya tanıtıcıları). İşin bitince **kapatılmaları** şarttır, aksi halde kaynak sızıntısı olur. Java'da bunu **try-with-resources** garanti eder — `AutoCloseable` olan her şey blok bitince otomatik kapanır, hata olsa bile:\n\n```java\ntry (InputStream in = new FileInputStream(\"a.bin\");\n     OutputStream out = new FileOutputStream(\"b.bin\")) {\n    byte[] buf = new byte[8192];\n    int n;\n    while ((n = in.read(buf)) != -1) {\n        out.write(buf, 0, n);\n    }\n} // in ve out burada otomatik close() edilir\n```\n\n> [!tip] try-with-resources, kaynakları açılışın **tersi** sırada kapatır ve `finally` bloklarındaki klasik kapatma hatalarını ortadan kaldırır.",
+        "en": "Reading one byte at a time is slow. Usually you read in bulk into a `byte[]` buffer. `read(byte[] buf)` returns how many bytes were read into the buffer (or `-1`):\n\n```java\nbyte[] buf = new byte[8192];\nint n;\nwhile ((n = in.read(buf)) != -1) {\n    out.write(buf, 0, n); // write ONLY the n bytes that were read!\n}\n```\n\nNote: the final read may not fill the buffer completely. That is why we use `out.write(buf, 0, n)` to write only the `n` bytes actually read; `out.write(buf)` would write the whole buffer (including stale garbage).\n\nStreams are operating-system resources (file handles). They **must be closed** when you are done, or you leak resources. In Java, **try-with-resources** guarantees this — anything `AutoCloseable` is closed automatically at the end of the block, even if an error occurs:\n\n```java\ntry (InputStream in = new FileInputStream(\"a.bin\");\n     OutputStream out = new FileOutputStream(\"b.bin\")) {\n    byte[] buf = new byte[8192];\n    int n;\n    while ((n = in.read(buf)) != -1) {\n        out.write(buf, 0, n);\n    }\n} // in and out are close()d here automatically\n```\n\n> [!tip] try-with-resources closes resources in the **reverse** order of opening and eliminates the classic mistakes of closing in `finally` blocks."
+      }
+    },
+    {
+      "heading": { "tr": "Buffered ve Bellek İçi Akışlar", "en": "Buffered & In-Memory Streams" },
+      "body": {
+        "tr": "Byte akışları **dekoratör** (decorator) deseniyle sarılır: bir akışı başka bir akışla sarmalayıp yetenek eklersin.\n\n**`BufferedInputStream` / `BufferedOutputStream`** araya bir bellek tamponu koyar. Böylece her `read()`/`write()` ayrı bir sistem çağrısı yapmaz; veriyi blok blok aktarır. Tek byte'lık döngülerde performansı dramatik biçimde artırır:\n\n```java\ntry (var in = new BufferedInputStream(new FileInputStream(\"a.bin\"));\n     var out = new BufferedOutputStream(new FileOutputStream(\"b.bin\"))) {\n    int b;\n    while ((b = in.read()) != -1) out.write(b);\n} // close() ayrıca tamponu flush eder\n```\n\n**Bellek içi akışlar** dosya yerine bir `byte[]` ile çalışır:\n\n- `ByteArrayInputStream` — var olan bir diziden byte okur.\n- `ByteArrayOutputStream` — yazılan byte'ları büyüyen bir tamponda biriktirir; `toByteArray()` ile sonucu alırsın.\n\n```java\nvar bos = new ByteArrayOutputStream();\nbos.write('H'); bos.write('i');\nbyte[] data = bos.toByteArray(); // {72, 105}\n```\n\n> [!note] `ByteArrayOutputStream` ve `ByteArrayInputStream` için `close()` çağrısının bir etkisi yoktur (bellekte çalışırlar), ama yine de try-with-resources içinde kullanmak iyi bir alışkanlıktır.\n\n> [!tip] Java 9+ ile tüm akışı kopyalamak çok kolaydır: `inputStream.transferTo(outputStream)` döngüyü senin için yazar.",
+        "en": "Byte streams are wrapped using the **decorator** pattern: you wrap one stream in another to add capabilities.\n\n**`BufferedInputStream` / `BufferedOutputStream`** insert an in-memory buffer. That way each `read()`/`write()` is not a separate system call; data moves block by block. In single-byte loops this improves performance dramatically:\n\n```java\ntry (var in = new BufferedInputStream(new FileInputStream(\"a.bin\"));\n     var out = new BufferedOutputStream(new FileOutputStream(\"b.bin\"))) {\n    int b;\n    while ((b = in.read()) != -1) out.write(b);\n} // close() also flushes the buffer\n```\n\n**In-memory streams** work with a `byte[]` instead of a file:\n\n- `ByteArrayInputStream` — reads bytes from an existing array.\n- `ByteArrayOutputStream` — accumulates written bytes in a growing buffer; you get the result with `toByteArray()`.\n\n```java\nvar bos = new ByteArrayOutputStream();\nbos.write('H'); bos.write('i');\nbyte[] data = bos.toByteArray(); // {72, 105}\n```\n\n> [!note] Calling `close()` on `ByteArrayOutputStream` / `ByteArrayInputStream` has no effect (they live in memory), but using them inside try-with-resources is still a good habit.\n\n> [!tip] In Java 9+ copying an entire stream is trivial: `inputStream.transferTo(outputStream)` writes the loop for you."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l252-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "InputStream.read() (argümansız) akışın sonunda ne döndürür?", "en": "What does InputStream.read() (no arguments) return at the end of the stream?" },
+      "options": [
+        { "id": "a", "text": { "tr": "0", "en": "0" } },
+        { "id": "b", "text": { "tr": "-1", "en": "-1" } },
+        { "id": "c", "text": { "tr": "255", "en": "255" } },
+        { "id": "d", "text": { "tr": "Bir IOException fırlatır", "en": "It throws an IOException" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "read() bir sonraki byte'ı 0–255 arası int olarak döndürür; akış bittiğinde -1 döner. Bu yüzden dönüş tipi byte değil int'tir.", "en": "read() returns the next byte as an int in 0–255; when the stream is exhausted it returns -1. That is why the return type is int, not byte." }
+    },
+    {
+      "id": "l252-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir byte[] tampona okurken kopyayı bozmayan yazma çağrısı hangisidir?", "en": "When reading into a byte[] buffer, which write call keeps the copy correct?" },
+      "optionsMono": true,
+      "code": "byte[] buf = new byte[8192];\nint n;\nwhile ((n = in.read(buf)) != -1) {\n    // which line here?\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "out.write(buf);", "en": "out.write(buf);" } },
+        { "id": "b", "text": { "tr": "out.write(buf, 0, n);", "en": "out.write(buf, 0, n);" } },
+        { "id": "c", "text": { "tr": "out.write(buf, n, 0);", "en": "out.write(buf, n, 0);" } },
+        { "id": "d", "text": { "tr": "out.write(n);", "en": "out.write(n);" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Son okumada tampon tamamen dolmayabilir. out.write(buf, 0, n) yalnızca gerçekten okunan n byte'ı yazar. out.write(buf) ise tüm 8192 byte'ı (sondaki eski çöp dahil) yazarak dosyayı bozar.", "en": "The final read may not fill the buffer. out.write(buf, 0, n) writes only the n bytes actually read. out.write(buf) would write all 8192 bytes (including stale garbage at the end), corrupting the file." }
+    },
+    {
+      "id": "l252-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        var bos = new ByteArrayOutputStream();\n        bos.write(72);\n        bos.write(105);\n        byte[] data = bos.toByteArray();\n        System.out.println(data.length);\n        var in = new ByteArrayInputStream(data);\n        int b;\n        while ((b = in.read()) != -1) {\n            System.out.println((char) b);\n        }\n    }\n}",
+      "expected": "2\nH\ni",
+      "explanation": { "tr": "İki byte (72='H', 105='i') yazıldı, bu yüzden length 2'dir. Sonra ByteArrayInputStream her byte'ı tek tek okur; char'a dönüştürüldüğünde 72 'H', 105 'i' olur. -1 görülünce döngü biter.", "en": "Two bytes (72='H', 105='i') were written, so length is 2. Then ByteArrayInputStream reads each byte; cast to char, 72 becomes 'H' and 105 becomes 'i'. The loop ends when -1 is seen." }
+    },
+    {
+      "id": "l252-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kopyalama döngüsü her boyuttaki dosya için doğru değil. Hangi düzeltme onu doğru kılar?", "en": "This copy loop is not correct for files of every size. Which fix makes it correct?" },
+      "code": "byte[] buf = new byte[1024];\nint n;\nwhile ((n = in.read(buf)) != -1) {\n    out.write(buf); // BUG\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "out.write(buf, 0, n);", "en": "out.write(buf, 0, n);" } },
+        { "id": "b", "text": { "tr": "out.write(buf, n, 1024);", "en": "out.write(buf, n, 1024);" } },
+        { "id": "c", "text": { "tr": "out.write(1024);", "en": "out.write(1024);" } },
+        { "id": "d", "text": { "tr": "out.flush(buf);", "en": "out.flush(buf);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "out.write(buf) her zaman 1024 byte yazar; ama son okumada n < 1024 olabilir. out.write(buf, 0, n) sadece okunan n byte'ı yazarak hedef dosyaya fazladan/eski byte eklenmesini önler.", "en": "out.write(buf) always writes 1024 bytes, but the last read may have n < 1024. out.write(buf, 0, n) writes only the n bytes read, preventing extra/stale bytes from being appended to the destination." }
+    },
+    {
+      "id": "l252-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Akışları otomatik kapatan deyimi ve InputStream'in dekoratör tamponunu tamamla.", "en": "Complete the statement that auto-closes streams and InputStream's decorator buffer." },
+      "code": "{{0}} (var in = new {{1}}(new FileInputStream(\"a.bin\"))) {\n    int b;\n    while ((b = in.read()) != -1) { /* ... */ }\n}",
+      "blanks": [
+        { "accepted": ["try"], "width": 6 },
+        { "accepted": ["BufferedInputStream"], "width": 22 }
+      ],
+      "hint": { "tr": "Birincisi kaynakları otomatik kapatan anahtar kelime; ikincisi araya bir bellek tamponu ekleyen InputStream dekoratörü.", "en": "The first is the keyword that auto-closes resources; the second is the InputStream decorator that adds an in-memory buffer." },
+      "explanation": { "tr": "try-with-resources blok bitince in'i otomatik close() eder. BufferedInputStream, FileInputStream'i sararak okumaları tamponlar ve performansı artırır.", "en": "try-with-resources auto-closes in at the end of the block. BufferedInputStream wraps FileInputStream to buffer reads and boost performance." }
+    },
+    {
+      "id": "l252-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "copy(InputStream, OutputStream) metodunu yaz: kaynaktan tüm byte'ları bir tampon kullanarak hedefe kopyala ve kopyalanan toplam byte sayısını döndür.", "en": "Write copy(InputStream, OutputStream): copy all bytes from the source to the destination using a buffer, and return the total number of bytes copied." },
+      "entryClass": "Solution",
+      "starter": "import java.io.*;\n\npublic class Solution {\n    public static long copy(InputStream in, OutputStream out) throws IOException {\n        // TODO: kaynaktaki tüm byte'ları out'a kopyala ve toplamı döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.io.*;\n\npublic class Solution {\n    public static long copy(InputStream in, OutputStream out) throws IOException {\n        byte[] buf = new byte[8192];\n        long total = 0;\n        int n;\n        while ((n = in.read(buf)) != -1) {\n            out.write(buf, 0, n);\n            total += n;\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.io.*;\nimport java.util.Arrays;\n\nclass SolutionTest {\n    @Test\n    void copiesAllBytesAndCountsThem() throws IOException {\n        byte[] src = new byte[10000];\n        for (int i = 0; i < src.length; i++) src[i] = (byte) (i % 256);\n        var in = new ByteArrayInputStream(src);\n        var out = new ByteArrayOutputStream();\n        long n = Solution.copy(in, out);\n        assertEquals(10000L, n);\n        assertArrayEquals(src, out.toByteArray());\n    }\n\n    @Test\n    void handlesEmptyInput() throws IOException {\n        var in = new ByteArrayInputStream(new byte[0]);\n        var out = new ByteArrayOutputStream();\n        assertEquals(0L, Solution.copy(in, out));\n        assertEquals(0, out.toByteArray().length);\n    }\n}\n",
+      "hint": { "tr": "byte[] tampon ayır, read(buf) -1 dönene kadar döngü kur, write(buf, 0, n) ile yaz ve n'leri topla.", "en": "Allocate a byte[] buffer, loop until read(buf) returns -1, write with write(buf, 0, n), and accumulate the n values." },
+      "explanation": { "tr": "Klasik tamponlu kopyalama döngüsü: read(buf) okunan byte sayısını verir, write(buf, 0, n) sadece o kadarını yazar, total += n ile toplamı tutarız. -1 görülünce akış biter.", "en": "The classic buffered copy loop: read(buf) gives the count read, write(buf, 0, n) writes exactly that many, and total += n tracks the sum. The stream ends when -1 is seen." }
+    }
+  ]
+}

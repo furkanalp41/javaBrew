@@ -1,0 +1,116 @@
+{
+  "id": 64,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "sealed, permits ve non-sealed anahtar kelimelerinin ne yaptığını açıklamak", "en": "Explain what the sealed, permits and non-sealed keywords do" },
+    { "tr": "İzin verilen alt tipler için Java'nın dayattığı kuralları uygulamak", "en": "Apply the rules Java enforces on permitted subtypes" },
+    { "tr": "Sealed hiyerarşileri record'lar ve switch ile birleştirerek kapsamlı eşleştirme yazmak", "en": "Combine sealed hierarchies with records and switch to write exhaustive matching" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sealed Sınıflar Nedir?", "en": "What Are Sealed Classes?" },
+      "body": {
+        "tr": "Java 17 ile kalıcı hâle gelen **sealed** (mühürlü) sınıflar ve arayüzler, bir tipin **hangi alt tipleri olabileceğini** açıkça sınırlamana izin verir. Normalde `public` bir sınıfı veya arayüzü herkes genişletebilir; `sealed` ile bu listeyi sen kontrol edersin.\n\nBir tipi mühürlemek için `sealed` belirtecini ekler ve `permits` ile izin verilen doğrudan alt tipleri listelersin:\n\n```java\npublic sealed interface Shape permits Circle, Rectangle, Triangle {\n    double area();\n}\n```\n\nBu hiyerarşinin dışında kalan bir sınıf `Shape`'i genişletemez. Yani `Shape`'in alt tipleri **sonlu ve bilinen** bir kümedir.\n\n> [!note] Mühürleme; `enum` (sabit örnek kümesi) ile sıradan kalıtım (sınırsız genişleme) arasında bir orta yol sunar: sınırlı ama her biri kendi durumunu/davranışını taşıyabilen bir tip kümesi.",
+        "en": "Made permanent in Java 17, **sealed** classes and interfaces let you explicitly restrict **which subtypes** a type may have. Normally anyone can extend a `public` class or interface; with `sealed`, you control that list.\n\nTo seal a type, add the `sealed` modifier and list the permitted direct subtypes with `permits`:\n\n```java\npublic sealed interface Shape permits Circle, Rectangle, Triangle {\n    double area();\n}\n```\n\nA class outside this hierarchy cannot extend `Shape`. In other words, the subtypes of `Shape` are a **finite, known** set.\n\n> [!note] Sealing offers a middle ground between an `enum` (a fixed set of instances) and ordinary inheritance (unbounded extension): a restricted but open-ended set of types, each able to carry its own state and behavior."
+      }
+    },
+    {
+      "heading": { "tr": "Kuralları: permits, sealed, non-sealed, final", "en": "The Rules: permits, sealed, non-sealed, final" },
+      "body": {
+        "tr": "Bir tipi mühürlediğinde, derleyici izin verilen **her** alt tipe katı kurallar dayatır. İzin verilen her alt tip, mühürleme zincirini nasıl sürdüreceğini bildirmek **zorundadır** ve üç seçenekten birini seçer:\n\n| Belirteç | Anlamı |\n|---|---|\n| `final` | Daha fazla alt tipe izin verilmez; zincir burada biter. |\n| `sealed` | Alt tip de mühürlüdür ve kendi `permits` listesini bildirir. |\n| `non-sealed` | Mühür açılır; bu alt tip yeniden serbestçe genişletilebilir. |\n\n```java\npublic sealed interface Shape permits Circle, Rectangle, Triangle {}\n\npublic record Circle(double r) implements Shape {}          // record örtük final\npublic final class Rectangle implements Shape {}            // zincir biter\npublic non-sealed class Triangle implements Shape {}        // yeniden açık\n```\n\nEk kurallar:\n\n- İzin verilen her alt tip, mühürlü tipi **doğrudan** genişletmeli/uygulamalıdır.\n- Alt tipler ile mühürlü tip **aynı modülde** (modülsüz projede aynı pakette) olmalıdır.\n- `record` türleri örtük olarak `final`'dır; bu yüzden `permits` listesine konabilir ama ayrıca belirteç gerektirmezler.\n- Tüm izin verilen alt tipler aynı dosyadaysa `permits` cümlesini yazmaya gerek yoktur; derleyici onları çıkarsar.\n\n> [!warn] `permits` listesindeki bir tip için `final`, `sealed` veya `non-sealed`'dan birini yazmayı unutursan kod **derlenmez**. Bu, hiyerarşinin asla sessizce sızmamasını garanti eder.",
+        "en": "When you seal a type, the compiler imposes strict rules on **every** permitted subtype. Each permitted subtype **must** declare how it continues the sealing chain by choosing one of three modifiers:\n\n| Modifier | Meaning |\n|---|---|\n| `final` | No further subtypes allowed; the chain ends here. |\n| `sealed` | The subtype is also sealed and declares its own `permits` list. |\n| `non-sealed` | The seal is reopened; this subtype can be freely extended again. |\n\n```java\npublic sealed interface Shape permits Circle, Rectangle, Triangle {}\n\npublic record Circle(double r) implements Shape {}          // records are implicitly final\npublic final class Rectangle implements Shape {}            // chain ends\npublic non-sealed class Triangle implements Shape {}        // reopened\n```\n\nAdditional rules:\n\n- Every permitted subtype must extend/implement the sealed type **directly**.\n- The subtypes and the sealed type must live in the **same module** (the same package in a project without modules).\n- `record` types are implicitly `final`, so they may appear in a `permits` list without needing an extra modifier.\n- If all permitted subtypes are in the same file, you may omit the `permits` clause; the compiler infers it.\n\n> [!warn] If you forget to write one of `final`, `sealed`, or `non-sealed` for a type in the `permits` list, the code **will not compile**. This guarantees the hierarchy can never leak silently."
+      }
+    },
+    {
+      "heading": { "tr": "Neden Mühürleriz? Kapsamlı switch", "en": "Why Seal? Exhaustive switch" },
+      "body": {
+        "tr": "Mühürlemenin en güçlü ödülü, modern `switch` ifadeleriyle birlikte gelir. Derleyici bir mühürlü tipin **tüm** alt tiplerini bildiği için, hepsini ele aldığında `switch`'in **kapsamlı (exhaustive)** olduğunu doğrulayabilir; bu durumda `default` dalına gerek kalmaz.\n\n```java\nsealed interface Shape permits Circle, Rectangle, Triangle {}\nrecord Circle(double r) implements Shape {}\nrecord Rectangle(double w, double h) implements Shape {}\nrecord Triangle(double base, double height) implements Shape {}\n\nstatic double area(Shape s) {\n    return switch (s) {                       // default dalı yok!\n        case Circle c       -> Math.PI * c.r() * c.r();\n        case Rectangle r    -> r.w() * r.h();\n        case Triangle t     -> 0.5 * t.base() * t.height();\n    };\n}\n```\n\nGelecekte `Shape`'e yeni bir alt tip (örneğin `Pentagon`) eklersen, bu `switch` artık kapsamlı olmaz ve **derleme hatası** alırsın. Böylece derleyici, güncellemen gereken tüm yerleri sana hatırlatır; bu, gizli `default` dallarında saklanan hatalardan çok daha güvenlidir.\n\nRecord'larla birleştirildiğinde **record pattern** ile alanları doğrudan açabilirsin:\n\n```java\nstatic String describe(Shape s) {\n    return switch (s) {\n        case Circle(double r)            -> \"circle r=\" + r;\n        case Rectangle(double w, double h) -> \"rect \" + w + \"x\" + h;\n        case Triangle t                  -> \"triangle\";\n    };\n}\n```\n\n> [!tip] Sealed tip + record + pattern switch üçlüsü, Java'da fonksiyonel dillerdeki **cebirsel veri tipleri (algebraic data types)** ve desen eşleştirmenin karşılığıdır. \"Ya bu ya şu\" şeklindeki modellemeler için idealdir.",
+        "en": "The biggest payoff of sealing comes together with modern `switch` expressions. Because the compiler knows **all** subtypes of a sealed type, it can verify that a `switch` is **exhaustive** when you handle them all — and then no `default` branch is needed.\n\n```java\nsealed interface Shape permits Circle, Rectangle, Triangle {}\nrecord Circle(double r) implements Shape {}\nrecord Rectangle(double w, double h) implements Shape {}\nrecord Triangle(double base, double height) implements Shape {}\n\nstatic double area(Shape s) {\n    return switch (s) {                       // no default branch!\n        case Circle c       -> Math.PI * c.r() * c.r();\n        case Rectangle r    -> r.w() * r.h();\n        case Triangle t     -> 0.5 * t.base() * t.height();\n    };\n}\n```\n\nIf you later add a new subtype (say `Pentagon`) to `Shape`, this `switch` is no longer exhaustive and you get a **compile error**. The compiler thus reminds you of every place you need to update — far safer than bugs hiding behind a catch-all `default`.\n\nCombined with records you can destructure fields directly using **record patterns**:\n\n```java\nstatic String describe(Shape s) {\n    return switch (s) {\n        case Circle(double r)            -> \"circle r=\" + r;\n        case Rectangle(double w, double h) -> \"rect \" + w + \"x\" + h;\n        case Triangle t                  -> \"triangle\";\n    };\n}\n```\n\n> [!tip] The trio of sealed type + record + pattern switch is Java's answer to **algebraic data types** and pattern matching from functional languages. It is ideal for modeling \"either this or that\" shapes of data."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l64-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sealed arayüzün izin verilen bir alt sınıfı, aşağıdaki belirteçlerden hangisini bildirmek ZORUNDA DEĞİLDİR?", "en": "Which of the following modifiers is a permitted subclass of a sealed interface NOT required to declare?" },
+      "options": [
+        { "id": "a", "text": { "tr": "final", "en": "final" } },
+        { "id": "b", "text": { "tr": "sealed", "en": "sealed" } },
+        { "id": "c", "text": { "tr": "non-sealed", "en": "non-sealed" } },
+        { "id": "d", "text": { "tr": "abstract", "en": "abstract" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "d",
+      "explanation": { "tr": "İzin verilen her alt tip final, sealed veya non-sealed'dan birini seçmelidir. abstract bu üçlünün bir parçası değildir; bir alt tip soyut olabilir ama o zaman da sealed/non-sealed/final ile mühür durumunu yine bildirmelidir.", "en": "Every permitted subtype must choose one of final, sealed, or non-sealed. abstract is not part of that trio; a subtype may be abstract, but it must still declare its sealing state with sealed/non-sealed/final." }
+    },
+    {
+      "id": "l64-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    sealed interface Shape permits Circle, Square {}\n    record Circle(double r) implements Shape {}\n    record Square(double side) implements Shape {}\n\n    static String name(Shape s) {\n        return switch (s) {\n            case Circle c -> \"circle\";\n            case Square q -> \"square\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Shape a = new Circle(2.0);\n        Shape b = new Square(3.0);\n        System.out.println(name(a));\n        System.out.println(name(b));\n    }\n}\n",
+      "expected": "circle\nsquare",
+      "explanation": { "tr": "Shape mühürlü olduğu için switch yalnızca Circle ve Square'i ele alır ve kapsamlıdır; default'a gerek yoktur. a bir Circle olduğundan \"circle\", b bir Square olduğundan \"square\" yazılır.", "en": "Because Shape is sealed, the switch only handles Circle and Square and is exhaustive; no default is needed. a is a Circle so it prints \"circle\", b is a Square so it prints \"square\"." }
+    },
+    {
+      "id": "l64-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor. Hangi düzeltme onu derler hâle getirir?", "en": "This code does not compile. Which fix makes it compile?" },
+      "code": "sealed interface Animal permits Dog {}\n\nclass Dog implements Animal {}",
+      "options": [
+        { "id": "a", "text": { "tr": "final class Dog implements Animal {}", "en": "final class Dog implements Animal {}" } },
+        { "id": "b", "text": { "tr": "sealed interface Animal {}", "en": "sealed interface Animal {}" } },
+        { "id": "c", "text": { "tr": "class Dog extends Animal {}", "en": "class Dog extends Animal {}" } },
+        { "id": "d", "text": { "tr": "public class Dog implements Animal {}", "en": "public class Dog implements Animal {}" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Mühürlü Animal'ın izin verilen alt tipi Dog, final / sealed / non-sealed belirteçlerinden birini bildirmek zorundadır. final eklemek (a) bu kuralı sağlar. Animal bir arayüz olduğu için Dog onu implements eder, extends etmez; bu yüzden (c) yanlıştır.", "en": "The permitted subtype Dog of the sealed Animal must declare one of final / sealed / non-sealed. Adding final (a) satisfies that rule. Since Animal is an interface, Dog implements it rather than extends it, so (c) is wrong." }
+    },
+    {
+      "id": "l64-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Mühürlü hiyerarşiyi tamamla: Payment mühürlü olmalı ve yalnızca Cash ile Card'a izin vermeli; Cash daha fazla genişletilemesin.", "en": "Complete the sealed hierarchy: Payment must be sealed and permit only Cash and Card; Cash must not be extensible further." },
+      "code": "public {{0}} interface Payment {{1}} Cash, Card {}\n\npublic {{2}} class Cash implements Payment {}",
+      "blanks": [
+        { "accepted": ["sealed"], "width": 8 },
+        { "accepted": ["permits"], "width": 9 },
+        { "accepted": ["final"], "width": 7 }
+      ],
+      "hint": { "tr": "İlk boşluk tipi mühürler, ikincisi izin verilenleri listeler, üçüncüsü zinciri kapatır.", "en": "The first blank seals the type, the second lists the permitted ones, the third closes the chain." },
+      "explanation": { "tr": "sealed tipi mühürler, permits izin verilen doğrudan alt tipleri sayar, final ise Cash'in daha fazla genişletilmesini engeller.", "en": "sealed seals the type, permits enumerates the permitted direct subtypes, and final prevents Cash from being extended further." }
+    },
+    {
+      "id": "l64-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Mühürlü bir tipi record alt tipleriyle birleştirmenin başlıca avantajı nedir?", "en": "What is the main advantage of combining a sealed type with record subtypes?" },
+      "code": "sealed interface Expr permits Num, Add {}\nrecord Num(int v) implements Expr {}\nrecord Add(Expr l, Expr r) implements Expr {}",
+      "options": [
+        { "id": "a", "text": { "tr": "Record'lar mühürlemeyi çalışma anında devre dışı bırakır", "en": "Records disable sealing at runtime" } },
+        { "id": "b", "text": { "tr": "Derleyici switch'in kapsamlı olduğunu doğrulayabilir ve record pattern ile alanlar açılabilir", "en": "The compiler can verify the switch is exhaustive and record patterns can destructure fields" } },
+        { "id": "c", "text": { "tr": "Record'lar otomatik olarak non-sealed olur", "en": "Records automatically become non-sealed" } },
+        { "id": "d", "text": { "tr": "permits cümlesi artık zorunlu hâle gelir", "en": "The permits clause becomes mandatory" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Mühürlü tip + record kombinasyonu cebirsel veri tipleri sağlar: derleyici tüm alt tipleri bildiği için switch'in kapsamlı olduğunu doğrular ve record pattern (case Add(Expr l, Expr r)) ile bileşenler doğrudan açılır. Record'lar örtük final'dır, non-sealed olmazlar.", "en": "The sealed type + record combination yields algebraic data types: because the compiler knows all subtypes it verifies switch exhaustiveness, and record patterns (case Add(Expr l, Expr r)) destructure components directly. Records are implicitly final, not non-sealed." }
+    },
+    {
+      "id": "l64-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Bir mühürlü Shape hiyerarşisi tasarla (Circle ve Square record'ları) ve kapsamlı bir switch ile alanı hesaplayan static double area(Shape) metodunu yaz. Circle alanı = PI*r*r, Square alanı = side*side.", "en": "Design a sealed Shape hierarchy (records Circle and Square) and write a static double area(Shape) method using an exhaustive switch. Circle area = PI*r*r, Square area = side*side." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    sealed interface Shape permits Circle, Square {}\n    record Circle(double r) implements Shape {}\n    record Square(double side) implements Shape {}\n\n    public static double area(Shape s) {\n        // TODO: kapsamlı bir switch ile alanı döndür / return the area with an exhaustive switch\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    sealed interface Shape permits Circle, Square {}\n    record Circle(double r) implements Shape {}\n    record Square(double side) implements Shape {}\n\n    public static double area(Shape s) {\n        return switch (s) {\n            case Circle c -> Math.PI * c.r() * c.r();\n            case Square q -> q.side() * q.side();\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void circleArea() {\n        assertEquals(Math.PI * 4.0, Solution.area(new Solution.Circle(2.0)), 1e-9);\n    }\n\n    @Test\n    void squareArea() {\n        assertEquals(9.0, Solution.area(new Solution.Square(3.0)), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "Shape mühürlü ve yalnızca iki alt tip olduğu için switch'te default dalına gerek yok; iki case yeterli. Record alanlarına c.r() ve q.side() ile eriş.", "en": "Because Shape is sealed with only two subtypes, no default branch is needed in the switch; two cases suffice. Access record fields with c.r() and q.side()." },
+      "explanation": { "tr": "Mühürlü Shape'in tüm alt tiplerini (Circle, Square) ele alan switch kapsamlıdır, bu yüzden default gerekmez. Her case ilgili record'un alanlarını kullanarak alanı hesaplar.", "en": "The switch handling all subtypes of the sealed Shape (Circle, Square) is exhaustive, so no default is needed. Each case computes the area using the corresponding record's fields." }
+    }
+  ]
+}

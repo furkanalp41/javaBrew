@@ -1,0 +1,114 @@
+{
+  "id": 22,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Varargs ile değişken sayıda argüman alan metotlar yazabilmek", "en": "Write methods that accept a variable number of arguments with varargs" },
+    { "tr": "Varargs'ın arka planda nasıl bir diziye dönüştüğünü anlamak", "en": "Understand how varargs becomes an array behind the scenes" },
+    { "tr": "Varargs tuzaklarından (boş çağrı, performans) kaçınmak", "en": "Avoid varargs pitfalls such as empty calls and performance" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Varargs Nedir?", "en": "What Are Varargs?" },
+      "body": {
+        "tr": "Bazen bir metodun kaç argüman alacağını önceden bilemezsin: bir toplama metodu 2, 3 ya da 50 sayı alabilir. **Varargs** (variable arguments — değişken argümanlar) tam da bunun içindir. Tipin sonuna `...` koyarsın ve çağıran istediği kadar değer geçer.\n\n```java\nstatic int sum(int... numbers) {\n    int total = 0;\n    for (int n : numbers) {\n        total += n;\n    }\n    return total;\n}\n\nsum();           // 0\nsum(1, 2);       // 3\nsum(1, 2, 3, 4); // 10\n```\n\nİşin sırrı şudur: **`int...` aslında `int[]`'dir.** Derleyici, çağrıdaki argümanları senin için bir diziye paketler. Yani metot gövdesinde `numbers`, sıradan bir dizi gibi davranır — `numbers.length` ve `numbers[i]` kullanabilirsin.\n\n> [!note] Bir metotta **en fazla bir** varargs parametresi olabilir ve **mutlaka en sonda** durmalıdır: `void log(String level, Object... args)` geçerli, ama `void log(Object... args, String level)` derlenmez.",
+        "en": "Sometimes you cannot know in advance how many arguments a method will take: a sum method might receive 2, 3, or 50 numbers. **Varargs** (variable arguments) are made for exactly this. You put `...` after the type, and the caller passes as many values as they like.\n\n```java\nstatic int sum(int... numbers) {\n    int total = 0;\n    for (int n : numbers) {\n        total += n;\n    }\n    return total;\n}\n\nsum();           // 0\nsum(1, 2);       // 3\nsum(1, 2, 3, 4); // 10\n```\n\nThe secret is this: **`int...` really is an `int[]`.** The compiler packs the call's arguments into an array for you. So inside the method body `numbers` behaves like an ordinary array — you can use `numbers.length` and `numbers[i]`.\n\n> [!note] A method may have **at most one** varargs parameter, and it **must come last**: `void log(String level, Object... args)` is valid, but `void log(Object... args, String level)` will not compile."
+      }
+    },
+    {
+      "heading": { "tr": "Bir Dizi de Geçebilirsin", "en": "You Can Pass an Array Too" },
+      "body": {
+        "tr": "Varargs bir dizi olduğu için, çağıran taraf elindeki bir diziyi de doğrudan geçebilir. Bu iki çağrı aynıdır:\n\n```java\nsum(1, 2, 3);              // tekil değerler\nint[] arr = {1, 2, 3};\nsum(arr);                  // hazır dizi — aynı sonuç\n```\n\nBu esneklik `printf` ve `String.format` gibi metotlarda gizlidir; `String.format(\"%s = %d\", name, count)` çağrısında son iki argüman bir `Object[]`'e paketlenir.\n\nBir varargs parametresinden **önce** normal (zorunlu) parametreler koyabilirsin. Bu, \"en az bir argüman gerekli\" kuralını dayatmanın klasik yoludur:\n\n```java\n// En az bir int gerektir; gerisi opsiyonel\nstatic int max(int first, int... rest) {\n    int best = first;\n    for (int n : rest) {\n        if (n > best) best = n;\n    }\n    return best;\n}\n```\n\nBöylece `max()` (argümansız) **derlenmez** — derleyici hatayı senin yerine yakalar.\n\n> [!ej 53] *Use varargs judiciously.* Sıfır argümanı yasaklaman gerekiyorsa, ilk değeri normal parametre, geri kalanını varargs yap: `min(int firstArg, int... remainingArgs)`. Böylece çalışma anında `length == 0` kontrolü yapmak yerine geçersiz çağrıyı derleme anında engellersin.",
+        "en": "Because varargs is an array, the caller can also pass an array they already have. These two calls are identical:\n\n```java\nsum(1, 2, 3);              // individual values\nint[] arr = {1, 2, 3};\nsum(arr);                  // a ready-made array — same result\n```\n\nThis flexibility is hidden inside methods like `printf` and `String.format`; in `String.format(\"%s = %d\", name, count)` the last two arguments are packed into an `Object[]`.\n\nYou may place ordinary (required) parameters **before** a varargs parameter. This is the classic way to enforce a \"at least one argument required\" rule:\n\n```java\n// Require at least one int; the rest are optional\nstatic int max(int first, int... rest) {\n    int best = first;\n    for (int n : rest) {\n        if (n > best) best = n;\n    }\n    return best;\n}\n```\n\nNow `max()` (with no arguments) **will not compile** — the compiler catches the mistake for you.\n\n> [!ej 53] *Use varargs judiciously.* When you need to forbid zero arguments, make the first value a normal parameter and the rest varargs: `min(int firstArg, int... remainingArgs)`. That way you reject the invalid call at compile time instead of checking `length == 0` at runtime."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzaklar ve Performans", "en": "Pitfalls and Performance" },
+      "body": {
+        "tr": "Varargs şık ama bedava değildir. **Her varargs çağrısı yeni bir dizi tahsis eder.** Sıcak bir kod yolunda (örneğin saniyede milyonlarca çağrı) bu, gereksiz çöp toplama baskısı yaratabilir.\n\nYaygın çözüm, en çok kullanılan ariteleri (argüman sayılarını) aşırı yükleme (overloading) ile karşılamak, varargs'ı yalnızca nadir, çok argümanlı durumlar için bırakmaktır — `EnumSet.of` tam olarak bunu yapar:\n\n```java\nstatic int sum(int a) { ... }\nstatic int sum(int a, int b) { ... }\nstatic int sum(int a, int b, int c) { ... }\nstatic int sum(int a, int b, int c, int... rest) { ... } // 4+ için\n```\n\nDikkat edilecek iki tuzak daha:\n\n- **Belirsiz çağrı:** `foo(Object... args)` ile `foo()` çağırırsan, `args` **boş bir dizidir** (`length == 0`), `null` değil. Ama birine `null` geçersen (`foo((Object) null)` yerine `foo((Object[]) null)`), `args` gerçekten `null` olur ve `NullPointerException` riski doğar.\n- **Generics + varargs:** Generic bir varargs parametresi *heap pollution* uyarısı verir; emin olduğunda metoda `@SafeVarargs` ekleyebilirsin (ileride göreceğiz).\n\n> [!tip] Loglama, biçimlendirme ve `Stream.of` gibi API'ler varargs'ın ideal kullanım alanıdır: argüman sayısı gerçekten değişkendir ve çağrı sıklığı dizi maliyetini önemsiz kılar.",
+        "en": "Varargs are elegant but not free. **Every varargs call allocates a new array.** On a hot code path (say, millions of calls per second) that can create needless garbage-collection pressure.\n\nThe common fix is to cover the most-used arities (argument counts) with overloads, and keep varargs only for the rare, many-argument case — `EnumSet.of` does exactly this:\n\n```java\nstatic int sum(int a) { ... }\nstatic int sum(int a, int b) { ... }\nstatic int sum(int a, int b, int c) { ... }\nstatic int sum(int a, int b, int c, int... rest) { ... } // for 4+\n```\n\nTwo more pitfalls to watch:\n\n- **Ambiguous calls:** if you call `foo()` on `foo(Object... args)`, `args` is an **empty array** (`length == 0`), not `null`. But if you pass `null` carelessly (`foo((Object[]) null)` instead of `foo((Object) null)`), `args` really becomes `null` and you risk a `NullPointerException`.\n- **Generics + varargs:** a generic varargs parameter raises a *heap pollution* warning; when you are sure it is safe you can add `@SafeVarargs` to the method (we will see this later).\n\n> [!tip] Logging, formatting, and APIs like `Stream.of` are the ideal home for varargs: the argument count is genuinely variable and the call frequency makes the array cost negligible."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l22-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir varargs parametresi (`int... xs`) metot gövdesinde aslında hangi tiptir?", "en": "Inside the method body, what type is a varargs parameter (`int... xs`) really?" },
+      "options": [
+        { "id": "a", "text": { "tr": "List<Integer>", "en": "List<Integer>" } },
+        { "id": "b", "text": { "tr": "int[]", "en": "int[]" } },
+        { "id": "c", "text": { "tr": "Integer (tek bir sarmalanmış değer)", "en": "Integer (a single boxed value)" } },
+        { "id": "d", "text": { "tr": "Iterable<int>", "en": "Iterable<int>" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "`...` sözdizimsel bir kolaylıktır; derleyici argümanları bir diziye paketler, dolayısıyla `int... xs` gövdede `int[] xs` gibidir. `xs.length` ve `xs[i]` kullanabilirsin.", "en": "`...` is syntactic sugar; the compiler packs the arguments into an array, so `int... xs` behaves like `int[] xs` in the body. You can use `xs.length` and `xs[i]`." }
+    },
+    {
+      "id": "l22-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static int count(int... xs) {\n        return xs.length;\n    }\n    public static void main(String[] args) {\n        System.out.println(count());\n        System.out.println(count(7));\n        int[] arr = {1, 2, 3, 4};\n        System.out.println(count(arr));\n    }\n}\n",
+      "expected": "0\n1\n4",
+      "hint": { "tr": "Argümansız çağrıda dizi boştur (null değil). Hazır bir dizi de doğrudan geçilebilir.", "en": "A no-argument call yields an empty array (not null). A ready-made array can be passed directly too." },
+      "explanation": { "tr": "`count()` boş bir dizi alır → length 0. `count(7)` tek elemanlı dizi → 1. `count(arr)` mevcut diziyi olduğu gibi kullanır → 4.", "en": "`count()` receives an empty array → length 0. `count(7)` makes a one-element array → 1. `count(arr)` uses the existing array as is → 4." }
+    },
+    {
+      "id": "l22-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki imzalardan hangisi geçerlidir?", "en": "Which of the following signatures is valid?" },
+      "options": [
+        { "id": "a", "text": { "tr": "void f(int... xs, String tag)", "en": "void f(int... xs, String tag)" } },
+        { "id": "b", "text": { "tr": "void f(int... xs, double... ys)", "en": "void f(int... xs, double... ys)" } },
+        { "id": "c", "text": { "tr": "void f(String tag, int... xs)", "en": "void f(String tag, int... xs)" } },
+        { "id": "d", "text": { "tr": "void f(int..., String) ile iki varargs", "en": "void f(int..., String) with two varargs" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "Bir metotta en fazla bir varargs olabilir ve mutlaka en sonda durmalıdır. Normal parametreler (örn. `String tag`) varargs'tan önce gelebilir, dolayısıyla `f(String tag, int... xs)` geçerlidir.", "en": "A method may have at most one varargs parameter, and it must be last. Ordinary parameters (e.g. `String tag`) may come before it, so `f(String tag, int... xs)` is valid." }
+    },
+    {
+      "id": "l22-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu `min` metodu boş bir dizi geçilirse `ArrayIndexOutOfBoundsException` fırlatabilir. En az bir argümanı derleme anında zorunlu kılacak biçimde imzayı düzelt.", "en": "This `min` method can throw `ArrayIndexOutOfBoundsException` when given an empty array. Fix the signature so at least one argument is required at compile time." },
+      "code": "static int min(int... xs) {\n    int m = xs[0];           // boş çağrıda patlar!\n    for (int x : xs) {\n        if (x < m) m = x;\n    }\n    return m;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static int min(int first, int... rest) {\n    int m = first;\n    for (int x : rest) if (x < m) m = x;\n    return m;\n}", "en": "static int min(int first, int... rest) {\n    int m = first;\n    for (int x : rest) if (x < m) m = x;\n    return m;\n}" } },
+        { "id": "b", "text": { "tr": "static int min(int... rest, int first) {\n    int m = first;\n    for (int x : rest) if (x < m) m = x;\n    return m;\n}", "en": "static int min(int... rest, int first) {\n    int m = first;\n    for (int x : rest) if (x < m) m = x;\n    return m;\n}" } },
+        { "id": "c", "text": { "tr": "static int min(int... xs) {\n    if (xs == null) return 0;\n    int m = xs[0];\n    for (int x : xs) if (x < m) m = x;\n    return m;\n}", "en": "static int min(int... xs) {\n    if (xs == null) return 0;\n    int m = xs[0];\n    for (int x : xs) if (x < m) m = x;\n    return m;\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "İlk değeri normal bir parametre (`int first`), geri kalanını varargs (`int... rest`) yaparsın. Artık `min()` derlenmez; geçersiz çağrı çalışma anına kaçamaz. Bu, Effective Java Item 53'ün önerdiği desendir. (b) derlenmez çünkü varargs son olmalıdır; (c) `null` veya boş çağrıyı sessizce 0 ile gizler.", "en": "Make the first value a normal parameter (`int first`) and the rest varargs (`int... rest`). Now `min()` will not compile; the invalid call cannot slip through to runtime. This is the pattern Effective Java Item 53 recommends. (b) does not compile because varargs must be last; (c) silently masks a null/empty call with 0." }
+    },
+    {
+      "id": "l22-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Tüm argümanları virgülle birleştiren bir varargs metodunu tamamla.", "en": "Complete a varargs method that joins all arguments with commas." },
+      "code": "static String join(String{{0}} parts) {\n    return String.join(\", \", {{1}});\n}",
+      "blanks": [
+        { "accepted": ["..."], "width": 5 },
+        { "accepted": ["parts"], "width": 8 }
+      ],
+      "hint": { "tr": "Varargs için tipten sonra üç nokta gelir. `String.join` ikinci argüman olarak bir String dizisi (veya Iterable) alabilir.", "en": "Varargs uses three dots after the type. `String.join` can take a String array (or Iterable) as its second argument." },
+      "explanation": { "tr": "`String... parts` değişken sayıda String alır; gövdede `parts` bir `String[]`'dir, bu yüzden `String.join(\", \", parts)` doğrudan çalışır.", "en": "`String... parts` accepts a variable number of Strings; in the body `parts` is a `String[]`, so `String.join(\", \", parts)` works directly." }
+    },
+    {
+      "id": "l22-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`average` metodunu, verilen tüm `double` değerlerinin ortalamasını döndürecek şekilde tamamla. Hiç argüman verilmezse `0.0` döndür.", "en": "Complete `average` so it returns the mean of all the given `double` values. If no arguments are given, return `0.0`." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static double average(double... values) {\n        // TODO: değerlerin ortalamasını döndür; boşsa 0.0\n        return 0.0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static double average(double... values) {\n        if (values.length == 0) {\n            return 0.0;\n        }\n        double sum = 0.0;\n        for (double v : values) {\n            sum += v;\n        }\n        return sum / values.length;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void emptyIsZero() {\n        assertEquals(0.0, Solution.average(), 1e-9);\n    }\n    @Test\n    void singleValue() {\n        assertEquals(5.0, Solution.average(5.0), 1e-9);\n    }\n    @Test\n    void severalValues() {\n        assertEquals(2.5, Solution.average(1.0, 2.0, 3.0, 4.0), 1e-9);\n    }\n    @Test\n    void acceptsArray() {\n        double[] arr = {10.0, 20.0};\n        assertEquals(15.0, Solution.average(arr), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "`values` bir `double[]` gibidir: önce `values.length == 0` kontrolü yap, sonra toplamı uzunluğa böl.", "en": "`values` behaves like a `double[]`: check `values.length == 0` first, then divide the sum by the length." },
+      "explanation": { "tr": "Varargs parametresi bir dizidir, bu yüzden boş çağrıyı `values.length == 0` ile yakalayıp 0.0 döndürürüz; aksi halde toplamı eleman sayısına böleriz. Çağıran hem tekil değerler hem de hazır bir dizi geçebilir.", "en": "The varargs parameter is an array, so we catch the empty call with `values.length == 0` and return 0.0; otherwise we divide the sum by the element count. The caller can pass either individual values or a ready-made array." }
+    }
+  ]
+}

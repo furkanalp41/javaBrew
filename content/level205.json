@@ -1,0 +1,112 @@
+{
+  "id": 205,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "supplyAsync ve runAsync ile asenkron görevler başlatabilmek", "en": "Start asynchronous tasks with supplyAsync and runAsync" },
+    { "tr": "thenApply, thenAccept ve thenRun ile sonucu dönüştürüp tüketmek", "en": "Transform and consume the result with thenApply, thenAccept and thenRun" },
+    { "tr": "exceptionally / handle ile asenkron hataları yönetmek ve get vs join farkını bilmek", "en": "Handle async errors with exceptionally / handle and know get vs join" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Future Yetmiyor: CompletableFuture", "en": "When Future Isn't Enough: CompletableFuture" },
+      "body": {
+        "tr": "Daha önce gördüğümüz `Future`, asenkron bir sonuca *tutamak* verir ama zayıftır: sonucu öğrenmek için bloklayan `get()`'ten başka yol yoktur, görevleri zincirleyemezsin ve hata yönetimi `try/catch` ile sınırlıdır. `CompletableFuture<T>` (Java 8+) bu boşluğu doldurur: sonucu **bloklamadan** dönüştürebilir, zincirleyebilir ve hatasını yönetebilirsin.\n\nBir `CompletableFuture` üç durumdan birindedir: henüz **tamamlanmadı**, bir değerle **tamamlandı**, ya da bir istisnayla **tamamlandı** (exceptionally completed).\n\nEn yaygın başlangıç noktaları statik fabrika metotlarıdır:\n\n```java\nimport java.util.concurrent.CompletableFuture;\n\n// Bir değer ÜRETEN görev (Supplier<T>) -> CompletableFuture<T>\nCompletableFuture<Integer> a = CompletableFuture.supplyAsync(() -> 6 * 7);\n\n// Değer ÜRETMEYEN görev (Runnable) -> CompletableFuture<Void>\nCompletableFuture<Void> b = CompletableFuture.runAsync(() -> System.out.println(\"side effect\"));\n\n// Zaten bilinen bir değerle tamamlanmış future\nCompletableFuture<String> c = CompletableFuture.completedFuture(\"hazır\");\n```\n\n`supplyAsync` ve `runAsync`, görevi bir `Executor` üzerinde çalıştırır. Executor vermezsen **ForkJoinPool.commonPool()** kullanılır.\n\n> [!tip] `Supplier<T>` bir değer döndürür (`supplyAsync`), `Runnable` döndürmez (`runAsync`). Doğru fabrika metodunu görevin bir sonuç üretip üretmediğine göre seç.\n\n> [!warn] commonPool daemon thread'lerle çalışır. `main` metodun future bitmeden dönerse program sonlanır ve asenkron görevin hiç çalışmamış gibi görünebilir. Sonucu beklemek için `get()` veya `join()` kullan.",
+        "en": "The `Future` we met earlier gives you a *handle* on an async result, but it's weak: the only way to read the result is the blocking `get()`, you can't chain tasks, and error handling is limited to `try/catch`. `CompletableFuture<T>` (Java 8+) fills that gap: you can transform, chain and recover from the result **without blocking**.\n\nA `CompletableFuture` is in one of three states: **not yet complete**, **completed** with a value, or **completed exceptionally** with a throwable.\n\nThe most common entry points are static factory methods:\n\n```java\nimport java.util.concurrent.CompletableFuture;\n\n// A task that PRODUCES a value (Supplier<T>) -> CompletableFuture<T>\nCompletableFuture<Integer> a = CompletableFuture.supplyAsync(() -> 6 * 7);\n\n// A task that produces NO value (Runnable) -> CompletableFuture<Void>\nCompletableFuture<Void> b = CompletableFuture.runAsync(() -> System.out.println(\"side effect\"));\n\n// A future already completed with a known value\nCompletableFuture<String> c = CompletableFuture.completedFuture(\"ready\");\n```\n\n`supplyAsync` and `runAsync` run the task on an `Executor`. If you don't supply one, **ForkJoinPool.commonPool()** is used.\n\n> [!tip] A `Supplier<T>` returns a value (`supplyAsync`); a `Runnable` does not (`runAsync`). Pick the factory that matches whether your task produces a result.\n\n> [!warn] The common pool uses daemon threads. If your `main` returns before the future finishes, the program exits and the async task can look like it never ran. Use `get()` or `join()` to wait for the result."
+      }
+    },
+    {
+      "heading": { "tr": "Sonucu Zincirlemek: then-Aileleri", "en": "Chaining the Result: the then- Family" },
+      "body": {
+        "tr": "`CompletableFuture`'ın gücü, sonuç hazır olduğunda çalışacak adımları **deklaratif** olarak zincirlemekten gelir. Üç temel kombinatör vardır; hangisini seçeceğin, bir önceki adımın sonucuyla ne yapacağına bağlıdır:\n\n| Metot | Girdi | Çıktı (sonraki future tipi) | Ne zaman? |\n|---|---|---|---|\n| `thenApply(Function<T,U>)` | `T` alır | `CompletableFuture<U>` | Sonucu **dönüştür** |\n| `thenAccept(Consumer<T>)` | `T` alır | `CompletableFuture<Void>` | Sonucu **tüket**, değer döndürme |\n| `thenRun(Runnable)` | hiçbir şey almaz | `CompletableFuture<Void>` | Sonuçtan **bağımsız** bir iş çalıştır |\n\n```java\nCompletableFuture<Integer> len =\n    CompletableFuture.supplyAsync(() -> \"JavaBrew\")  // CF<String>\n        .thenApply(String::length)                   // CF<Integer> (8)\n        .thenApply(n -> n * 2);                       // CF<Integer> (16)\n\nCompletableFuture.supplyAsync(() -> \"done\")\n    .thenAccept(s -> System.out.println(\"got: \" + s)) // tüketir, CF<Void>\n    .thenRun(() -> System.out.println(\"finished\"));    // CF<Void>\n```\n\nHer metodun bir de `...Async` varyantı vardır (`thenApplyAsync` gibi). Async olmayan varyant, devam adımını çoğu zaman **önceki adımı tamamlayan thread üzerinde** çalıştırır; `...Async` varyantı ise adımı (verilmişse) bir Executor'a, yoksa common pool'a gönderir.\n\n> [!note] `thenApply` *eşzamanlı* (synchronous) bir `Function` bekler — `T` alıp `U` döndürür. Eğer dönüştürme işlemin başka bir `CompletableFuture` döndürüyorsa, `thenApply` yerine `thenCompose` kullanmalısın (bir sonraki seviyenin konusu).",
+        "en": "The power of `CompletableFuture` comes from chaining the steps that run once the result is ready, **declaratively**. There are three core combinators; which one you pick depends on what you do with the previous step's result:\n\n| Method | Input | Output (next future type) | When? |\n|---|---|---|---|\n| `thenApply(Function<T,U>)` | takes `T` | `CompletableFuture<U>` | **Transform** the result |\n| `thenAccept(Consumer<T>)` | takes `T` | `CompletableFuture<Void>` | **Consume** the result, return nothing |\n| `thenRun(Runnable)` | takes nothing | `CompletableFuture<Void>` | Run work **independent** of the result |\n\n```java\nCompletableFuture<Integer> len =\n    CompletableFuture.supplyAsync(() -> \"JavaBrew\")  // CF<String>\n        .thenApply(String::length)                   // CF<Integer> (8)\n        .thenApply(n -> n * 2);                       // CF<Integer> (16)\n\nCompletableFuture.supplyAsync(() -> \"done\")\n    .thenAccept(s -> System.out.println(\"got: \" + s)) // consumes, CF<Void>\n    .thenRun(() -> System.out.println(\"finished\"));    // CF<Void>\n```\n\nEach method also has an `...Async` variant (e.g. `thenApplyAsync`). The non-async variant usually runs the continuation **on whatever thread completed the previous step**; the `...Async` variant submits the step to an Executor (if given) or the common pool.\n\n> [!note] `thenApply` expects a *synchronous* `Function` — it takes `T` and returns `U`. If your transform returns another `CompletableFuture`, use `thenCompose` instead of `thenApply` (the topic of the next level)."
+      }
+    },
+    {
+      "heading": { "tr": "Sonucu Almak ve Hataları Yönetmek", "en": "Getting the Result and Handling Errors" },
+      "body": {
+        "tr": "Bir zincirin sonunda gerçek değere ihtiyacın olursa onu **bloklayarak** alırsın. İki yol var:\n\n- `get()` — kontrol edilen (checked) `InterruptedException` ve `ExecutionException` fırlatır; bu yüzden `try/catch` zorunludur.\n- `join()` — kontrol edilmeyen (unchecked) `CompletionException` fırlatır; lambda/stream içinde daha pratiktir.\n\n```java\nCompletableFuture<Integer> cf = CompletableFuture.supplyAsync(() -> 21 * 2);\nint viaJoin = cf.join();          // 42, checked exception yok\nint viaGet  = cf.get();           // 42, ama get() try/catch ister\n```\n\nAsenkron bir görev istisna fırlatırsa, future **exceptionally** tamamlanır. Bu istisna `get()`'te `ExecutionException`'a, `join()`'de `CompletionException`'a sarılır (orijinal hata `getCause()` ile alınır). Zincirin içinde toparlamak için:\n\n- `exceptionally(Throwable -> T)` — yalnızca **hata** olduğunda çalışır, yedek bir değer üretir.\n- `handle((T result, Throwable ex) -> U)` — **her durumda** çalışır; ya `result` ya da `ex` non-null olur.\n- `whenComplete((T result, Throwable ex) -> void)` — sonucu **değiştirmeden** yan etki (loglama gibi) yapar.\n\n```java\nString safe = CompletableFuture\n    .supplyAsync(() -> { throw new RuntimeException(\"boom\"); })\n    .exceptionally(ex -> \"fallback\")   // CF<String> -> \"fallback\"\n    .join();\n```\n\n> [!tip] Lambda veya stream içinde `CompletableFuture` sonucuna ihtiyacın varsa `join()` tercih et: kontrol edilen istisna fırlatmadığı için fonksiyonel arayüzlere temiz uyar. Üst seviye kodda checked istisnaları açıkça ele almak istiyorsan `get()` kullan.\n\n> [!warn] `exceptionally` sadece hata yolunu yakalar; başarı yolundaki değeri dönüştürmez. Hem başarı hem hata için tek bir adım istiyorsan `handle` kullan.",
+        "en": "When you need the actual value at the end of a chain, you read it by **blocking**. There are two ways:\n\n- `get()` — throws the checked `InterruptedException` and `ExecutionException`, so a `try/catch` is mandatory.\n- `join()` — throws the unchecked `CompletionException`; it is more practical inside a lambda/stream.\n\n```java\nCompletableFuture<Integer> cf = CompletableFuture.supplyAsync(() -> 21 * 2);\nint viaJoin = cf.join();          // 42, no checked exception\nint viaGet  = cf.get();           // 42, but get() requires try/catch\n```\n\nIf an async task throws, the future is **completed exceptionally**. That throwable is wrapped in an `ExecutionException` for `get()` and a `CompletionException` for `join()` (the original is read via `getCause()`). To recover within the chain:\n\n- `exceptionally(Throwable -> T)` — runs **only on error**, producing a fallback value.\n- `handle((T result, Throwable ex) -> U)` — runs in **every case**; either `result` or `ex` is non-null.\n- `whenComplete((T result, Throwable ex) -> void)` — performs a side effect (such as logging) **without changing** the result.\n\n```java\nString safe = CompletableFuture\n    .supplyAsync(() -> { throw new RuntimeException(\"boom\"); })\n    .exceptionally(ex -> \"fallback\")   // CF<String> -> \"fallback\"\n    .join();\n```\n\n> [!tip] If you need a `CompletableFuture` result inside a lambda or stream, prefer `join()`: because it throws no checked exception it fits functional interfaces cleanly. Use `get()` in top-level code where you want to handle checked exceptions explicitly.\n\n> [!warn] `exceptionally` only catches the error path; it does not transform the value on the success path. If you want a single step for both success and error, use `handle`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l205-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir değer ÜRETEN asenkron bir görevi başlatmak için hangi fabrika metodunu kullanırsın?", "en": "Which factory method do you use to start an async task that PRODUCES a value?" },
+      "options": [
+        { "id": "a", "text": { "tr": "CompletableFuture.runAsync(Runnable)", "en": "CompletableFuture.runAsync(Runnable)" } },
+        { "id": "b", "text": { "tr": "CompletableFuture.supplyAsync(Supplier<T>)", "en": "CompletableFuture.supplyAsync(Supplier<T>)" } },
+        { "id": "c", "text": { "tr": "CompletableFuture.thenRun(Runnable)", "en": "CompletableFuture.thenRun(Runnable)" } },
+        { "id": "d", "text": { "tr": "new CompletableFuture<T>().get()", "en": "new CompletableFuture<T>().get()" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "supplyAsync bir Supplier<T> alır ve CompletableFuture<T> döndürür; yani bir sonuç üretir. runAsync ise Runnable alır ve CompletableFuture<Void> döndürür (sonuç yok).", "en": "supplyAsync takes a Supplier<T> and returns a CompletableFuture<T>, i.e. it produces a result. runAsync takes a Runnable and returns CompletableFuture<Void> (no result)." }
+    },
+    {
+      "id": "l205-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.concurrent.CompletableFuture;\n\npublic class Main {\n    public static void main(String[] args) {\n        int result = CompletableFuture\n            .supplyAsync(() -> \"JavaBrew\")\n            .thenApply(String::length)\n            .thenApply(n -> n * 2)\n            .join();\n        System.out.println(result);\n    }\n}\n",
+      "expected": "16",
+      "hint": { "tr": "\"JavaBrew\" uzunluğunu hesapla, sonra 2 ile çarp.", "en": "Compute the length of \"JavaBrew\", then multiply by 2." },
+      "explanation": { "tr": "supplyAsync \"JavaBrew\" üretir; thenApply(String::length) bunu 8'e dönüştürür; ikinci thenApply 8 * 2 = 16 yapar; join() bloklayıp 16 değerini döndürür.", "en": "supplyAsync produces \"JavaBrew\"; thenApply(String::length) transforms it to 8; the second thenApply makes 8 * 2 = 16; join() blocks and returns 16." }
+    },
+    {
+      "id": "l205-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Asenkron görev istisna fırlatıyor. Bu program ne yazdırır?", "en": "The async task throws. What does this program print?" },
+      "code": "import java.util.concurrent.CompletableFuture;\n\npublic class Main {\n    public static void main(String[] args) {\n        String out = CompletableFuture\n            .supplyAsync(() -> {\n                if (true) throw new RuntimeException(\"boom\");\n                return \"ok\";\n            })\n            .exceptionally(ex -> \"fallback\")\n            .join();\n        System.out.println(out);\n    }\n}\n",
+      "expected": "fallback",
+      "hint": { "tr": "Görev istisna fırlatınca future exceptionally tamamlanır; exceptionally yedek değeri üretir.", "en": "When the task throws, the future completes exceptionally; exceptionally produces the fallback value." },
+      "explanation": { "tr": "supplyAsync içindeki lambda RuntimeException fırlatır, böylece future exceptionally tamamlanır. exceptionally hata yolunu yakalar ve \"fallback\" döndürür; join() bu değeri verir.", "en": "The lambda inside supplyAsync throws a RuntimeException, so the future completes exceptionally. exceptionally catches the error path and returns \"fallback\"; join() yields that value." }
+    },
+    {
+      "id": "l205-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "get() ile join() arasındaki temel fark nedir?", "en": "What is the key difference between get() and join()?" },
+      "options": [
+        { "id": "a", "text": { "tr": "get() asenkron, join() eşzamanlıdır", "en": "get() is async, join() is synchronous" } },
+        { "id": "b", "text": { "tr": "get() checked istisnalar (InterruptedException, ExecutionException) fırlatır; join() unchecked CompletionException fırlatır", "en": "get() throws checked exceptions (InterruptedException, ExecutionException); join() throws the unchecked CompletionException" } },
+        { "id": "c", "text": { "tr": "join() bloklamaz, get() bloklar", "en": "join() does not block, get() blocks" } },
+        { "id": "d", "text": { "tr": "İkisi tamamen aynıdır, hiçbir fark yoktur", "en": "They are exactly identical, with no difference" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "İkisi de sonucu bekleyerek bloklar. Fark istisna tipinde: get() checked istisnalar fırlatır (try/catch zorunlu), join() unchecked CompletionException fırlatır — bu yüzden lambda/stream içinde join() daha pratiktir.", "en": "Both block waiting for the result. The difference is in exception type: get() throws checked exceptions (try/catch required), join() throws the unchecked CompletionException — which is why join() is more practical inside lambdas/streams." }
+    },
+    {
+      "id": "l205-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, asenkron sonucu (bir int) tüketip yazdırmak istiyor ama derlenmiyor. Doğru düzeltmeyi seç.", "en": "This code wants to consume (print) the async int result but does not compile. Pick the correct fix." },
+      "code": "CompletableFuture.supplyAsync(() -> 42)\n    .thenRun(value -> System.out.println(value));",
+      "options": [
+        { "id": "a", "text": { "tr": ".thenApply(value -> System.out.println(value));", "en": ".thenApply(value -> System.out.println(value));" } },
+        { "id": "b", "text": { "tr": ".thenAccept(value -> System.out.println(value));", "en": ".thenAccept(value -> System.out.println(value));" } },
+        { "id": "c", "text": { "tr": ".thenRun(() -> System.out.println(value));", "en": ".thenRun(() -> System.out.println(value));" } },
+        { "id": "d", "text": { "tr": ".runAsync(value -> System.out.println(value));", "en": ".runAsync(value -> System.out.println(value));" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "thenRun bir Runnable bekler ve önceki sonucu GÖRMEZ, dolayısıyla bir parametre alamaz. Sonucu tüketmek (kullanıp değer döndürmemek) için Consumer<T> alan thenAccept doğru seçimdir. thenApply bir Function bekler (değer döndürmeli), value değişkeni thenRun'ın Runnable'ında tanımlı değildir.", "en": "thenRun expects a Runnable and does NOT see the previous result, so it can't take a parameter. To consume the result (use it and return nothing), thenAccept which takes a Consumer<T> is correct. thenApply expects a Function (must return a value), and value isn't defined in thenRun's Runnable." }
+    },
+    {
+      "id": "l205-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "fetchUpper(String s) metodunu tamamla: supplyAsync ile s'i asenkron üret, thenApply ile büyük harfe çevir ve sonucu join() ile döndür. Eğer s null ise (NullPointerException oluşur) exceptionally ile \"ERROR\" döndür.", "en": "Complete fetchUpper(String s): produce s asynchronously with supplyAsync, uppercase it with thenApply, and return the result via join(). If s is null (causing a NullPointerException), return \"ERROR\" via exceptionally." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.CompletableFuture;\n\npublic class Solution {\n    public static String fetchUpper(String s) {\n        // TODO: supplyAsync(() -> s).thenApply(...).exceptionally(...).join()\n        return \"\";\n    }\n}\n",
+      "solution": "import java.util.concurrent.CompletableFuture;\n\npublic class Solution {\n    public static String fetchUpper(String s) {\n        return CompletableFuture\n            .supplyAsync(() -> s)\n            .thenApply(String::toUpperCase)\n            .exceptionally(ex -> \"ERROR\")\n            .join();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void uppercasesValue() {\n        assertEquals(\"JAVABREW\", Solution.fetchUpper(\"JavaBrew\"));\n    }\n\n    @Test\n    void handlesEmpty() {\n        assertEquals(\"\", Solution.fetchUpper(\"\"));\n    }\n\n    @Test\n    void recoversFromNull() {\n        assertEquals(\"ERROR\", Solution.fetchUpper(null));\n    }\n}\n",
+      "hint": { "tr": "s null ise thenApply içinde String::toUpperCase NPE fırlatır; future exceptionally tamamlanır ve exceptionally(ex -> \"ERROR\") devreye girer.", "en": "If s is null, String::toUpperCase inside thenApply throws an NPE; the future completes exceptionally and exceptionally(ex -> \"ERROR\") kicks in." },
+      "explanation": { "tr": "supplyAsync(() -> s) değeri üretir, thenApply(String::toUpperCase) onu büyük harfe çevirir. s null olunca toUpperCase NPE fırlatır ve future exceptionally tamamlanır; exceptionally bunu yakalayıp \"ERROR\" döndürür. join() son değeri bloklayarak verir.", "en": "supplyAsync(() -> s) produces the value, thenApply(String::toUpperCase) uppercases it. When s is null, toUpperCase throws an NPE and the future completes exceptionally; exceptionally catches it and returns \"ERROR\". join() blocks and yields the final value." }
+    }
+  ]
+}

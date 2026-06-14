@@ -1,0 +1,113 @@
+{
+  "id": 210,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Bir sınıfın beş thread güvenliği seviyesinden hangisine ait olduğunu belirleyebilmek", "en": "Identify which of the five thread-safety levels a class belongs to" },
+    { "tr": "Thread güvenliğini, synchronized değiştiricisi yerine sözle (javadoc'ta) belgelemek", "en": "Document thread safety in prose (the javadoc), not via the synchronized modifier" },
+    { "tr": "Erişilebilir kilit yerine özel (private) kilit nesnesi deyimini doğru uygulamak", "en": "Correctly apply the private lock object idiom instead of an accessible lock" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Thread Güvenliği Bir Belge İşidir", "en": "Thread Safety Is a Documentation Concern" },
+      "body": {
+        "tr": "Bir sınıfı birden çok thread eşzamanlı kullandığında nasıl davranacağı, o sınıfın **sözleşmesinin (contract)** parçasıdır. Bunu belgelemezsen, kullanıcılar tahmin yürütmek zorunda kalır — ve yanlış tahmin ya gereksiz kilitlemeye (performans kaybı) ya da yetersiz senkronizasyona (yarış koşulları) yol açar.\n\nYaygın bir yanılgı: \"Bir metodun bildiriminde `synchronized` görünüyorsa, o sınıf thread-safe'tir.\" Bu **yanlıştır**. `synchronized` değiştiricisi bir **uygulama detayıdır**, API'nin parçası değildir. Bir bakımcı onu sessizce kaldırabilir ve hâlâ sözleşmeye uygun bir uygulama olabilir. Ayrıca metot başına `synchronized` olması, sınıfın *bir bütün olarak* güvenli bileşik işlemler (compound actions) sunduğu anlamına gelmez.\n\nGüvenli eşzamanlı kullanım için, bir sınıfın hangi düzeyde güvenli olduğunu **net bir şekilde belgelemen** gerekir.\n\n> [!ej 82] *Effective Java* Madde 82: **Thread güvenliğini belgele.** Bir sınıfın thread güvenliği düzeyi, javadoc'unda açıkça ve sözle anlatılmalıdır. `synchronized` değiştiricisinin javadoc'ta yeri yoktur; o bir uygulama detayıdır, sözleşme değildir.",
+        "en": "How a class behaves when used concurrently by multiple threads is part of that class's **contract**. If you don't document it, callers are forced to guess — and a wrong guess leads either to needless locking (lost performance) or to insufficient synchronization (race conditions).\n\nA common misconception: \"If `synchronized` appears in a method's declaration, the class is thread-safe.\" That is **false**. The `synchronized` modifier is an **implementation detail**, not part of the API. A maintainer could quietly remove it and still have a conforming implementation. Moreover, per-method `synchronized` does not mean the class as a whole offers safe compound actions.\n\nFor safe concurrent use, you must **clearly document** which level a class is safe at.\n\n> [!ej 82] *Effective Java* Item 82: **Document thread safety.** A class's level of thread safety must be stated clearly and in prose in its javadoc. The `synchronized` modifier has no place in javadoc; it is an implementation detail, not a contract."
+      }
+    },
+    {
+      "heading": { "tr": "Beş Thread Güvenliği Seviyesi", "en": "The Five Levels of Thread Safety" },
+      "body": {
+        "tr": "*Effective Java*, bir sınıfın güvenliğini beş seviyeye ayırır. En güvenliden en tehlikeliye doğru:\n\n| Seviye | Anlamı | Örnek |\n|---|---|---|\n| **Immutable (değişmez)** | Örnekler sabittir; hiç senkronizasyon gerekmez | `String`, `Integer`, `BigInteger` |\n| **Unconditionally thread-safe (koşulsuz güvenli)** | Örnekler değişebilir ama içte senkronize edilmiştir; dış kilit gerekmez | `ConcurrentHashMap`, `AtomicLong` |\n| **Conditionally thread-safe (koşullu güvenli)** | Bazı metot dizileri için **dışarıdan** senkronizasyon gerekir | `Collections.synchronizedMap` (üzerinde dolaşırken) |\n| **Not thread-safe (güvenli değil)** | Eşzamanlı kullanmak için çağıran **kendi** senkronizasyonunu yapmalı | `ArrayList`, `HashMap` |\n| **Thread-hostile (düşman)** | Tüm çağrılar dıştan senkronize edilse bile güvensiz | (nadir; genelde hatalı tasarım) |\n\nKoşullu güvenli sınıflarda **hangi metot dizilerinin dış kilit gerektirdiğini ve hangi kilit üzerinde kilitleneceğini** belgelemek zorundasın. Örneğin `synchronizedMap`'in döndürdüğü görünüm üzerinde gezinmek (iterate) için, döndürülen harita üzerinde elle senkronize olmalısın:\n\n```java\nMap<String, Integer> m = Collections.synchronizedMap(new HashMap<>());\n// ...\nsynchronized (m) {              // belgelenen kilit: haritanın kendisi\n    for (var e : m.entrySet()) { // bileşik işlem: güvenli gezinme\n        System.out.println(e);\n    }\n}\n```\n\n> [!warn] `synchronizedMap` tek tek `get`/`put` için güvenlidir ama **gezinme (iteration)** bir bileşik işlemdir; çağıran haritanın kendisi üzerinde kilitlenmezse `ConcurrentModificationException` veya bozuk sonuç alabilir. İşte koşullu güvenliğin tam olarak belgelenmesi gereken yer burasıdır.\n\n> [!tip] \"Güvenli değil\" ile \"düşman\" karıştırılmamalı. `ArrayList` güvenli değildir ama dıştan kilitlersen güvenle kullanılır. Thread-hostile bir sınıf, ne yaparsan yap güvenli kullanılamaz.",
+        "en": "*Effective Java* sorts a class's safety into five levels. From safest to most dangerous:\n\n| Level | Meaning | Example |\n|---|---|---|\n| **Immutable** | Instances are constant; no synchronization is ever needed | `String`, `Integer`, `BigInteger` |\n| **Unconditionally thread-safe** | Instances are mutable but synchronized internally; no external lock needed | `ConcurrentHashMap`, `AtomicLong` |\n| **Conditionally thread-safe** | Some method sequences need **external** synchronization | `Collections.synchronizedMap` (while iterating) |\n| **Not thread-safe** | The caller must provide **their own** synchronization to use concurrently | `ArrayList`, `HashMap` |\n| **Thread-hostile** | Unsafe even if every call is externally synchronized | (rare; usually flawed design) |\n\nFor conditionally thread-safe classes you must document **which method sequences require external locking and which lock to acquire**. For example, to iterate over the view returned by `synchronizedMap`, you must manually synchronize on the returned map:\n\n```java\nMap<String, Integer> m = Collections.synchronizedMap(new HashMap<>());\n// ...\nsynchronized (m) {              // the documented lock: the map itself\n    for (var e : m.entrySet()) { // compound action: safe iteration\n        System.out.println(e);\n    }\n}\n```\n\n> [!warn] `synchronizedMap` is safe for individual `get`/`put`, but **iteration** is a compound action; unless the caller locks on the map itself, they can get a `ConcurrentModificationException` or a corrupted result. This is exactly where conditional safety must be documented precisely.\n\n> [!tip] Don't confuse \"not thread-safe\" with \"thread-hostile\". `ArrayList` is not thread-safe, but if you lock externally it can be used safely. A thread-hostile class cannot be used safely no matter what you do."
+      }
+    },
+    {
+      "heading": { "tr": "Özel Kilit Nesnesi Deyimi", "en": "The Private Lock Object Idiom" },
+      "body": {
+        "tr": "Koşulsuz güvenli bir sınıf yazarken, senkronizasyon için **hangi nesne üzerinde kilitlendiğin** önemlidir. Bir nesne üzerinde `synchronized` metotlar kullanmak, aslında `this` nesnesinin kendi monitörü (intrinsic lock) üzerinde kilitlenir. Bu kilit **herkese açıktır**: sınıfını kullanan herhangi biri `synchronized (yourObject)` yazıp aynı kilidi tutabilir.\n\nKötü niyetli ya da dikkatsiz bir istemci bu kilidi uzun süre tutarsa, **hizmet reddine (denial of service)** veya kilitlenmeye (deadlock) yol açabilir. Çözüm, dışarıdan erişilemeyen bir **özel kilit nesnesi** kullanmaktır:\n\n```java\npublic class Counter {\n    private final Object lock = new Object(); // private final kilit\n    private long value = 0;\n\n    public void increment() {\n        synchronized (lock) { value++; }\n    }\n    public long get() {\n        synchronized (lock) { return value; }\n    }\n}\n```\n\nKilit nesnesini **`private` ve `final`** yap: `private`, istemcilerin ona erişip senkronizasyonına müdahale etmesini engeller; `final`, kilidin yanlışlıkla değiştirilip farklı nesneler üzerinde kilitlenmesini önler.\n\n> [!note] Özel kilit nesnesi deyimi özellikle **kalıtıma açık (extendable)** sınıflar için önemlidir. Eğer `this` üzerinde kilitlersen ve bir alt sınıf da `this` üzerinde kilitlerse, ikisi aynı kilidi paylaşır ve birbirinin senkronizasyonunu bozabilir. Özel kilit her sınıfa kendi kilidini verir.\n\n> [!warn] Kilit alanını `final` yapmayı unutma. `final` olmayan bir kilit alanı, farklı thread'lerin (alan değişebileceği için) farklı nesneler üzerinde kilitlenmesine ve senkronizasyonun tamamen çökmesine yol açabilir.\n\n> [!tip] Eğer mümkünse en güvenli yol, değiştirilebilir durumu hiç paylaşmamak: değişmez (immutable) sınıflar yaz. Değişmez nesneler doğası gereği koşulsuz thread-safe'tir ve belgelemesi en kolay olanıdır.",
+        "en": "When you write an unconditionally thread-safe class, **which object you lock on** for synchronization matters. Using `synchronized` methods actually locks on the intrinsic lock (monitor) of `this`. That lock is **publicly accessible**: anyone using your class can write `synchronized (yourObject)` and hold the very same lock.\n\nIf a malicious or careless client holds that lock for a long time, it can cause a **denial of service** or a deadlock. The fix is to use a **private lock object** that nobody outside can reach:\n\n```java\npublic class Counter {\n    private final Object lock = new Object(); // private final lock\n    private long value = 0;\n\n    public void increment() {\n        synchronized (lock) { value++; }\n    }\n    public long get() {\n        synchronized (lock) { return value; }\n    }\n}\n```\n\nMake the lock object **`private` and `final`**: `private` keeps clients from reaching it and interfering with your synchronization; `final` prevents the lock from being accidentally reassigned so that you'd lock on different objects.\n\n> [!note] The private lock object idiom is especially important for classes **designed for inheritance**. If you lock on `this` and a subclass also locks on `this`, the two share one lock and can clobber each other's synchronization. A private lock gives each class its own lock.\n\n> [!warn] Don't forget to make the lock field `final`. A non-final lock field could let different threads lock on different objects (because the field could change), collapsing synchronization entirely.\n\n> [!tip] When you can, the safest path is to share no mutable state at all: write immutable classes. Immutable objects are inherently unconditionally thread-safe and the easiest of all to document."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l210-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Madde 82'ye göre, bir sınıfın thread güvenliği düzeyi nasıl iletilmelidir?", "en": "According to Item 82, how should a class's thread-safety level be conveyed?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Metotlardaki synchronized değiştiricisiyle; o yeterli bir göstergedir", "en": "By the synchronized modifier on methods; that is a sufficient indicator" } },
+        { "id": "b", "text": { "tr": "Sınıfın javadoc'unda açık, sözle yazılmış bir açıklamayla", "en": "By a clear, prose statement in the class's javadoc" } },
+        { "id": "c", "text": { "tr": "Sadece sınıf adına \"Safe\" ya da \"Concurrent\" ekleyerek", "en": "By merely adding \"Safe\" or \"Concurrent\" to the class name" } },
+        { "id": "d", "text": { "tr": "Hiç belgelenmesine gerek yoktur; çağıran her zaman kilitlemelidir", "en": "It need not be documented at all; the caller should always lock" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Thread güvenliği sözleşmenin parçasıdır ve sözle (javadoc'ta) belgelenmelidir. synchronized bir uygulama detayıdır, API'nin parçası değildir; bir bakımcı onu sözleşmeyi bozmadan kaldırabilir. İsim eki güvenilir değildir; her zaman kilitlemek de gereksiz performans kaybına yol açar.", "en": "Thread safety is part of the contract and must be documented in prose (the javadoc). synchronized is an implementation detail, not part of the API; a maintainer could remove it without breaking the contract. A name suffix is not reliable, and always locking causes needless performance loss." }
+    },
+    {
+      "id": "l210-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Tek tek metotları güvenli olan ama üzerinde gezinmek (iterate) için çağıranın dışarıdan kilitlenmesini gerektiren bir sınıf hangi seviyededir?", "en": "A class whose individual methods are safe but that requires the caller to lock externally in order to iterate over it is at which level?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Immutable (değişmez)", "en": "Immutable" } },
+        { "id": "b", "text": { "tr": "Unconditionally thread-safe (koşulsuz güvenli)", "en": "Unconditionally thread-safe" } },
+        { "id": "c", "text": { "tr": "Conditionally thread-safe (koşullu güvenli)", "en": "Conditionally thread-safe" } },
+        { "id": "d", "text": { "tr": "Thread-hostile (düşman)", "en": "Thread-hostile" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Koşullu güvenli sınıflar bireysel işlemler için güvenlidir ama bazı bileşik işlem dizileri (gezinme gibi) için dışarıdan senkronizasyon gerektirir. Collections.synchronizedMap bunun klasik örneğidir: get/put güvenlidir ama iterate ederken döndürülen harita üzerinde kilitlenmen gerekir. Belgenin hangi diziler için hangi kilidin gerektiğini söylemesi şarttır.", "en": "Conditionally thread-safe classes are safe for individual operations but require external synchronization for certain compound sequences (like iteration). Collections.synchronizedMap is the classic example: get/put are safe, but while iterating you must lock on the returned map. The documentation must state which sequences need which lock." }
+    },
+    {
+      "id": "l210-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Erişilebilir intrinsic kilit yerine özel kilit nesnesi deyimini tamamla. Kilit alanı hem dışarıdan erişilemez hem de yeniden atanamaz olmalı.", "en": "Complete the private lock object idiom instead of the accessible intrinsic lock. The lock field must be both inaccessible from outside and non-reassignable." },
+      "code": "public class Counter {\n    {{0}} {{1}} Object lock = new Object();\n    private long value = 0;\n\n    public void increment() {\n        synchronized ({{2}}) { value++; }\n    }\n}",
+      "blanks": [
+        { "accepted": ["private"], "width": 8 },
+        { "accepted": ["final"], "width": 6 },
+        { "accepted": ["lock"], "width": 6 }
+      ],
+      "hint": { "tr": "Birincisi erişimi kısıtlar (istemciler ulaşamasın), ikincisi yeniden atamayı önler. synchronized bloğu o kilit nesnesi üzerinde kilitlenir.", "en": "The first restricts access (so clients can't reach it), the second prevents reassignment. The synchronized block locks on that lock object." },
+      "explanation": { "tr": "private final Object lock, dışarıdan erişilemeyen ve yeniden atanamayan bir kilit verir. private istemcilerin senkronizasyonına müdahale etmesini engeller; final kilidin değiştirilip farklı nesneler üzerinde kilitlenilmesini önler. synchronized (lock) bu özel kilidi kullanır.", "en": "private final Object lock gives a lock that is inaccessible from outside and cannot be reassigned. private stops clients from interfering with your synchronization; final prevents the lock from being changed so you'd lock on different objects. synchronized (lock) uses this private lock." }
+    },
+    {
+      "id": "l210-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sınıf koşulsuz güvenli olmayı amaçlıyor ama kilidi savunmasız. Madde 82'nin önerdiği düzeltme hangisidir?", "en": "This class aims to be unconditionally thread-safe but its lock is exposed. Which fix does Item 82 recommend?" },
+      "code": "public class BankAccount {\n    public final Object lock = new Object(); // exposed!\n    private long balance;\n    public void deposit(long n) {\n        synchronized (lock) { balance += n; }\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "private final Object lock = new Object();", "en": "private final Object lock = new Object();" } },
+        { "id": "b", "text": { "tr": "public Object lock = new Object();", "en": "public Object lock = new Object();" } },
+        { "id": "c", "text": { "tr": "public static final Object lock = new Object();", "en": "public static final Object lock = new Object();" } },
+        { "id": "d", "text": { "tr": "protected final Object lock = new Object();", "en": "protected final Object lock = new Object();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Kilit nesnesi private olmalı ki istemciler ona erişip uzun süre tutarak hizmet reddine yol açamasın; final olmalı ki yeniden atanamasın. public veya protected bırakmak kilidi yine erişilebilir tutar. static yapmak ise tüm örneklerin tek bir kilidi paylaşmasına yol açar ve farklı hesaplar gereksiz yere birbirini bloke eder.", "en": "The lock object must be private so clients cannot reach it and cause a denial of service by holding it; and final so it cannot be reassigned. Leaving it public or protected keeps the lock accessible. Making it static would make all instances share one lock, so unrelated accounts needlessly block each other." }
+    },
+    {
+      "id": "l210-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Özel kilit nesnesiyle korunan bir sayaca iki thread eşzamanlı artış yapıyor.", "en": "What does this program print? Two threads concurrently increment a counter guarded by a private lock object." },
+      "code": "public class Main {\n    static final class SafeCounter {\n        private final Object lock = new Object();\n        private long value = 0;\n        void increment() { synchronized (lock) { value++; } }\n        long get() { synchronized (lock) { return value; } }\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        SafeCounter c = new SafeCounter();\n        Runnable job = () -> { for (int i = 0; i < 100_000; i++) c.increment(); };\n        Thread t1 = new Thread(job);\n        Thread t2 = new Thread(job);\n        t1.start();\n        t2.start();\n        t1.join();\n        t2.join();\n        System.out.println(c.get());\n    }\n}\n",
+      "expected": "200000",
+      "explanation": { "tr": "increment() her çağrıda private final kilit üzerinde senkronize olur, bu yüzden value++ atomik olur ve hiçbir artış kaybolmaz. İki thread'in her biri 100_000 artış yapar; join() ile ikisinin de bitmesini bekledikten sonra toplam tam olarak 200000'dir. Kilit private final olduğundan dış müdahale de söz konusu değildir.", "en": "increment() synchronizes on the private final lock on every call, so value++ is atomic and no increment is lost. Each of the two threads performs 100_000 increments; after join() waits for both to finish, the total is exactly 200000. Because the lock is private final, there is no outside interference either." }
+    },
+    {
+      "id": "l210-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Koşulsuz thread-safe bir SafeCounter yaz. add(long n) ve get() metotları, dışarıdan erişilemeyen private final bir kilit nesnesi üzerinde senkronize olmalı. Başlangıç değeri 0 olsun.", "en": "Write an unconditionally thread-safe SafeCounter. Its add(long n) and get() methods must synchronize on a private final lock object that is inaccessible from outside. The initial value is 0." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    private final Object lock = new Object();\n    private long value = 0;\n\n    public void add(long n) {\n        // TODO: private kilit üzerinde senkronize olarak value'ya n ekle\n    }\n\n    public long get() {\n        // TODO: aynı kilit üzerinde senkronize olarak value döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    private final Object lock = new Object();\n    private long value = 0;\n\n    public void add(long n) {\n        synchronized (lock) {\n            value += n;\n        }\n    }\n\n    public long get() {\n        synchronized (lock) {\n            return value;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void startsAtZero() {\n        Solution c = new Solution();\n        assertEquals(0L, c.get());\n    }\n\n    @Test\n    void addAccumulates() {\n        Solution c = new Solution();\n        c.add(5);\n        c.add(7);\n        assertEquals(12L, c.get());\n    }\n\n    @Test\n    void concurrentAddsLoseNothing() throws InterruptedException {\n        Solution c = new Solution();\n        Runnable job = () -> { for (int i = 0; i < 100_000; i++) c.add(1); };\n        Thread t1 = new Thread(job);\n        Thread t2 = new Thread(job);\n        t1.start();\n        t2.start();\n        t1.join();\n        t2.join();\n        assertEquals(200_000L, c.get());\n    }\n\n    @Test\n    void lockFieldIsPrivate() throws NoSuchFieldException {\n        var field = Solution.class.getDeclaredField(\"lock\");\n        int mods = field.getModifiers();\n        assertTrue(java.lang.reflect.Modifier.isPrivate(mods), \"lock must be private\");\n        assertTrue(java.lang.reflect.Modifier.isFinal(mods), \"lock must be final\");\n    }\n}\n",
+      "hint": { "tr": "Her iki metotta da synchronized (lock) { ... } bloğu kullan. add içinde value += n; get içinde return value; yaz.", "en": "Use a synchronized (lock) { ... } block in both methods. Inside add do value += n; inside get do return value;." },
+      "explanation": { "tr": "Hem add hem get aynı private final kilit üzerinde senkronize olduğundan, okuma ve yazmalar atomik ve görünür olur; eşzamanlı artışlarda hiçbir değer kaybolmaz. Kilit private final olduğu için istemciler senkronizasyonına müdahale edemez — bu, koşulsuz thread-safe bir sınıfın kanonik desenidir.", "en": "Because both add and get synchronize on the same private final lock, reads and writes are atomic and visible; no value is lost under concurrent increments. Since the lock is private final, clients cannot interfere with your synchronization — this is the canonical pattern for an unconditionally thread-safe class." }
+    }
+  ]
+}

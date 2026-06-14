@@ -1,0 +1,110 @@
+{
+  "id": 21,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Metot aşırı yüklemenin ne olduğunu ve imzanın hangi parçalardan oluştuğunu açıklayabilmek", "en": "Explain what method overloading is and which parts make up a method signature" },
+    { "tr": "Aşırı yüklenmiş bir metodun derleme zamanında nasıl seçildiğini anlamak", "en": "Understand how an overloaded method is selected at compile time" },
+    { "tr": "Aşırı yüklemenin kafa karıştırdığı durumları tanımak ve daha güvenli alternatifleri seçmek", "en": "Recognize confusing overload cases and choose safer alternatives" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Aşırı Yükleme Nedir?", "en": "What Is Overloading?" },
+      "body": {
+        "tr": "**Metot aşırı yükleme (method overloading)**, aynı sınıf içinde *aynı ada* ama *farklı parametre listesine* sahip birden fazla metot tanımlamaktır. Java, çağrıda verdiğin argümanlara bakarak hangi sürümü çalıştıracağına karar verir.\n\nBir metodun **imzası (signature)** = metot adı + parametre tiplerinin sıralı listesidir. Aşırı yükleme için imzaların farklı olması gerekir.\n\n```java\nclass Printer {\n    void print(int x)    { System.out.println(\"int: \" + x); }\n    void print(double x) { System.out.println(\"double: \" + x); }\n    void print(String x) { System.out.println(\"String: \" + x); }\n}\n```\n\nÜçü de `print` adını paylaşır ama parametre tipleri farklıdır; bu yüzden geçerli aşırı yüklemelerdir.\n\n> [!note] Dönüş tipi imzanın **parçası değildir**. Yalnızca dönüş tipi farklı iki metot tanımlayamazsın; derleyici hata verir.\n\nParametre **adları** da önemsizdir: `print(int x)` ile `print(int y)` aynı imzaya sahiptir ve birlikte derlenmez.",
+        "en": "**Method overloading** means defining several methods in the same class that share the *same name* but have *different parameter lists*. Java decides which version to run by looking at the arguments you pass at the call site.\n\nA method's **signature** = the method name + the ordered list of its parameter types. For overloading, the signatures must differ.\n\n```java\nclass Printer {\n    void print(int x)    { System.out.println(\"int: \" + x); }\n    void print(double x) { System.out.println(\"double: \" + x); }\n    void print(String x) { System.out.println(\"String: \" + x); }\n}\n```\n\nAll three share the name `print` but have different parameter types, so they are valid overloads.\n\n> [!note] The return type is **not** part of the signature. You cannot define two methods that differ only in return type; the compiler rejects it.\n\nParameter **names** are irrelevant too: `print(int x)` and `print(int y)` have the same signature and will not compile together."
+      }
+    },
+    {
+      "heading": { "tr": "Hangi Sürüm Seçilir? (Derleme Zamanı)", "en": "Which Overload Wins? (Compile Time)" },
+      "body": {
+        "tr": "En kritik nokta şudur: **Aşırı yükleme seçimi derleme zamanında, statik (bildirilmiş) tipe göre yapılır.** Bu, çalışma zamanında gerçek nesneye bakan *geçersiz kılma (overriding)* ile tam tersidir.\n\nDerleyici en *spesifik* uyan sürümü seçer. Tam eşleşme yoksa **genişletme (widening)** uygular: `int` argümanı `print(double)` sürümüne uyabilir.\n\n```java\nPrinter p = new Printer();\np.print(5);       // int: 5     (tam eşleşme)\np.print(5.0);     // double: 5.0\np.print(\"hi\");    // String: hi\nbyte b = 1;\np.print(b);       // int: 1     (byte -> int genişletmesi)\n```\n\nDikkat çekici bir örnek — statik tip kazanır:\n\n```java\nstatic void show(Object o) { System.out.println(\"Object\"); }\nstatic void show(String s) { System.out.println(\"String\"); }\n\nObject x = \"merhaba\";\nshow(x);   // \"Object\" yazar! Çünkü x'in derleme zamanı tipi Object.\n```\n\n> [!warn] Argümanın çalışma zamanındaki gerçek tipi `String` olsa bile, `x` `Object` olarak bildirildiği için `show(Object)` seçilir. Aşırı yükleme polimorfik **değildir**.\n\n> [!ej 52] Aşırı yüklemeyi temkinli kullan. Aynı parametre sayısına sahip iki aşırı yüklemeden kaçınmaya çalış; karışıklık çıkarsa metotlara farklı adlar ver (`writeInt`, `writeString` gibi). Hangi aşırı yüklemenin çağrıldığı belirsizse okuyucu yanılır.",
+        "en": "The most important point: **overload resolution happens at compile time, based on the static (declared) type.** This is the exact opposite of *overriding*, which looks at the real object at run time.\n\nThe compiler picks the most *specific* applicable version. When there is no exact match it applies **widening**: an `int` argument can fit the `print(double)` overload.\n\n```java\nPrinter p = new Printer();\np.print(5);       // int: 5     (exact match)\np.print(5.0);     // double: 5.0\np.print(\"hi\");    // String: hi\nbyte b = 1;\np.print(b);       // int: 1     (byte -> int widening)\n```\n\nA striking example — the static type wins:\n\n```java\nstatic void show(Object o) { System.out.println(\"Object\"); }\nstatic void show(String s) { System.out.println(\"String\"); }\n\nObject x = \"hello\";\nshow(x);   // prints \"Object\"! Because x's compile-time type is Object.\n```\n\n> [!warn] Even though the argument's run-time type is `String`, `show(Object)` is chosen because `x` is declared as `Object`. Overloading is **not** polymorphic.\n\n> [!ej 52] Use overloading judiciously. Try to avoid two overloads with the same number of parameters; when it gets confusing, give the methods different names instead (like `writeInt`, `writeString`). If a reader cannot tell which overload runs, the API is misleading."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzaklar: Autoboxing, varargs ve null", "en": "Pitfalls: Autoboxing, varargs and null" },
+      "body": {
+        "tr": "Derleyici uygun sürümü ararken belirli bir sırayı izler:\n\n1. **Faz 1** — kutulama (boxing) ve varargs olmadan, sadece genişletme ile.\n2. **Faz 2** — autoboxing/unboxing ile.\n3. **Faz 3** — varargs ile.\n\nBu sıra şaşırtıcı sonuçlar doğurabilir. Klasik örnek `List.remove`:\n\n```java\nList<Integer> list = new ArrayList<>(List.of(10, 20, 30));\nlist.remove(1);              // remove(int index) -> 20'yi (indeks 1) siler!\nlist.remove(Integer.valueOf(1)); // remove(Object) -> 1 değerini arar (yoksa hiçbir şey)\n```\n\n`int` ve `Integer` aşırı yüklemeleri bir arada olunca `remove(1)` indeksi siler, değeri değil.\n\n`null` argümanı da en *spesifik* referans tipine gider:\n\n```java\nstatic void f(String s)        { System.out.println(\"String\"); }\nstatic void f(StringBuilder b) { System.out.println(\"Builder\"); }\nf(null);   // DERLEME HATASI: belirsiz; ikisi de uygun\n```\n\n> [!tip] Aşırı yüklemeleri belirsizlikten korumak istiyorsan, parametre sayısını farklı tut veya hiçbir argümanın iki imzaya da uyamayacağından emin ol. Tereddüt ettiğinde açık bir cast (`f((String) null)`) belirsizliği giderir.",
+        "en": "When searching for the right overload, the compiler follows a fixed order:\n\n1. **Phase 1** — without boxing or varargs, using widening only.\n2. **Phase 2** — allowing autoboxing/unboxing.\n3. **Phase 3** — allowing varargs.\n\nThis order can produce surprising results. The classic example is `List.remove`:\n\n```java\nList<Integer> list = new ArrayList<>(List.of(10, 20, 30));\nlist.remove(1);              // remove(int index) -> removes element at index 1 (the 20)!\nlist.remove(Integer.valueOf(1)); // remove(Object) -> looks for the value 1 (none here)\n```\n\nWith both an `int` and an `Integer` overload, `remove(1)` deletes by index, not by value.\n\nA `null` argument also goes to the most *specific* reference type:\n\n```java\nstatic void f(String s)        { System.out.println(\"String\"); }\nstatic void f(StringBuilder b) { System.out.println(\"Builder\"); }\nf(null);   // COMPILE ERROR: ambiguous; both are applicable\n```\n\n> [!tip] To keep overloads unambiguous, give them different parameter counts, or make sure no single argument can fit two signatures. When in doubt, an explicit cast (`f((String) null)`) resolves the ambiguity."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l21-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi geçerli bir metot aşırı yüklemesidir?", "en": "Which of the following is a valid method overload?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "int f(int x) ve double f(int x)", "en": "int f(int x) and double f(int x)" } },
+        { "id": "b", "text": { "tr": "void f(int x) ve void f(int y)", "en": "void f(int x) and void f(int y)" } },
+        { "id": "c", "text": { "tr": "void f(int x) ve void f(double x)", "en": "void f(int x) and void f(double x)" } },
+        { "id": "d", "text": { "tr": "int f(int x) ve int f(int x)", "en": "int f(int x) and int f(int x)" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Aşırı yükleme için parametre TİPLERİ farklı olmalı. (a) sadece dönüş tipinde farklı (geçersiz), (b) sadece parametre ADI farklı (aynı imza), (d) tamamen aynı. Yalnızca (c) farklı parametre tiplerine sahip.", "en": "Overloads must differ in parameter TYPES. (a) differs only in return type (illegal), (b) differs only in parameter NAME (same signature), (d) is identical. Only (c) has different parameter types." }
+    },
+    {
+      "id": "l21-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? Statik tipin aşırı yükleme seçimini nasıl etkilediğine dikkat et.", "en": "What does this program print? Watch how the static type drives overload selection." },
+      "code": "public class Main {\n    static void show(Object o) { System.out.println(\"Object\"); }\n    static void show(String s) { System.out.println(\"String\"); }\n\n    public static void main(String[] args) {\n        String s = \"hi\";\n        Object o = s;\n        show(s);\n        show(o);\n    }\n}\n",
+      "expected": "String\nObject",
+      "hint": { "tr": "Aşırı yükleme derleme zamanında, değişkenin bildirilmiş tipine göre seçilir.", "en": "Overload resolution happens at compile time, based on the variable's declared type." },
+      "explanation": { "tr": "show(s): s'nin derleme zamanı tipi String -> \"String\". show(o): o, Object olarak bildirildi (gerçek nesne String olsa da) -> \"Object\". Aşırı yükleme polimorfik değildir.", "en": "show(s): s's compile-time type is String -> \"String\". show(o): o is declared as Object (even though the real object is a String) -> \"Object\". Overloading is not polymorphic." }
+    },
+    {
+      "id": "l21-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Genişletme (widening) ile autoboxing yarışınca hangi sürüm kazanır? Çıktıyı tahmin et.", "en": "When widening competes with autoboxing, which overload wins? Predict the output." },
+      "code": "public class Main {\n    static void g(long x)    { System.out.println(\"long\"); }\n    static void g(Integer x) { System.out.println(\"Integer\"); }\n\n    public static void main(String[] args) {\n        int n = 7;\n        g(n);\n    }\n}\n",
+      "expected": "long",
+      "hint": { "tr": "Derleyici önce kutulama olmadan genişletmeyi dener (Faz 1), sonra autoboxing'i (Faz 2).", "en": "The compiler first tries widening without boxing (Phase 1), then autoboxing (Phase 2)." },
+      "explanation": { "tr": "int -> long genişletmesi Faz 1'de (kutulama yok) bulunur ve kazanır. int -> Integer autoboxing'i ancak Faz 2'de denenir. Genişletme her zaman kutulamaya tercih edilir.", "en": "The int -> long widening is found in Phase 1 (no boxing) and wins. The int -> Integer autoboxing is only attempted in Phase 2. Widening is always preferred over boxing." }
+    },
+    {
+      "id": "l21-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu sınıf derlenmiyor: iki metot yalnızca dönüş tipinde farklı. Aşırı yüklemeyi geçerli kılacak düzeltme hangisi?", "en": "This class does not compile: the two methods differ only in return type. Which fix makes the overload valid?" },
+      "code": "class Box {\n    int size(int n)    { return n; }\n    double size(int n) { return n * 1.0; }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "double size(int n) -> double size(double n)", "en": "double size(int n) -> double size(double n)" } },
+        { "id": "b", "text": { "tr": "int size(int n) -> public int size(int n)", "en": "int size(int n) -> public int size(int n)" } },
+        { "id": "c", "text": { "tr": "double size(int n) -> double size(int m)", "en": "double size(int n) -> double size(int m)" } },
+        { "id": "d", "text": { "tr": "int size(int n) -> static int size(int n)", "en": "int size(int n) -> static int size(int n)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "İmza = ad + parametre tipleridir; dönüş tipi, erişim belirleyici, static dahil değildir. Sadece parametre tiplerini farklılaştırmak (int -> double) imzayı değiştirir. (c) yalnızca parametre adını değiştirir (hala aynı imza); (b) ve (d) imzayı hiç değiştirmez.", "en": "A signature = name + parameter types; the return type, access modifier and static are not part of it. Only changing the parameter types (int -> double) changes the signature. (c) only renames the parameter (still the same signature); (b) and (d) do not change the signature at all." }
+    },
+    {
+      "id": "l21-fill-1",
+      "type": "fillBlank",
+      "xp": 15,
+      "prompt": { "tr": "List<Integer>'dan İNDEKSE göre değil, DEĞERE göre silmek için boşluğu doldur (autoboxing tuzağını hatırla).", "en": "Fill the blank to remove from a List<Integer> by VALUE rather than by INDEX (remember the autoboxing pitfall)." },
+      "code": "List<Integer> list = new ArrayList<>(List.of(10, 20, 30));\n// 10 DEĞERINI sil, indeks 10'u değil:\nlist.remove({{0}});",
+      "blanks": [
+        { "accepted": ["Integer.valueOf(10)", "(Integer) 10", "(Integer)10"], "width": 22 }
+      ],
+      "hint": { "tr": "remove(int) indeksi siler; remove(Object) değeri siler. Argümanı Integer'a dönüştürmelisin.", "en": "remove(int) deletes by index; remove(Object) deletes by value. You must make the argument an Integer." },
+      "explanation": { "tr": "list.remove(10) int aşırı yüklemesini seçer ve indeks 10'u silmeye çalışır (IndexOutOfBounds). Integer.valueOf(10) veya (Integer) 10 ise remove(Object) sürümünü çağırarak 10 DEĞERİNİ siler.", "en": "list.remove(10) picks the int overload and tries to delete index 10 (IndexOutOfBounds). Integer.valueOf(10) or (Integer) 10 calls the remove(Object) version, deleting the VALUE 10." }
+    },
+    {
+      "id": "l21-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "area metodunu iki kez aşırı yükle: area(int side) bir karenin alanını (side*side), area(int width, int height) bir dikdörtgenin alanını (width*height) döndürsün.", "en": "Overload the area method twice: area(int side) returns a square's area (side*side), and area(int width, int height) returns a rectangle's area (width*height)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int area(int side) {\n        // TODO: karenin alanını döndür\n        return 0;\n    }\n\n    // TODO: dikdörtgen için ikinci bir area aşırı yüklemesi ekle\n}\n",
+      "solution": "public class Solution {\n    public static int area(int side) {\n        return side * side;\n    }\n\n    public static int area(int width, int height) {\n        return width * height;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void square() {\n        assertEquals(25, Solution.area(5));\n    }\n\n    @Test\n    void rectangle() {\n        assertEquals(12, Solution.area(3, 4));\n    }\n\n    @Test\n    void squareOfOne() {\n        assertEquals(1, Solution.area(1));\n    }\n}\n",
+      "hint": { "tr": "Aynı adı (area) ama farklı parametre listesini kullan: biri tek int, diğeri iki int alsın.", "en": "Use the same name (area) but a different parameter list: one takes a single int, the other takes two ints." },
+      "explanation": { "tr": "İki metot da 'area' adını paylaşır ama parametre sayıları/tipleri farklı olduğundan geçerli aşırı yüklemelerdir. Derleyici argüman sayısına bakarak (1 vs 2) doğru sürümü seçer.", "en": "Both methods share the name 'area' but have different parameter lists, so they are valid overloads. The compiler picks the right version from the argument count (1 vs 2)." }
+    }
+  ]
+}

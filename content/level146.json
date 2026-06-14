@@ -1,0 +1,111 @@
+{
+  "id": 146,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Stream pipeline'larında durumlu (stateful) lambda'ların neden tehlikeli olduğunu açıklamak", "en": "Explain why stateful lambdas inside a stream pipeline are dangerous" },
+    { "tr": "Yan etkili forEach yerine collector tabanlı, yan etkisiz çözümler yazmak", "en": "Write side-effect-free, collector-based solutions instead of forEach with side effects" },
+    { "tr": "Bir stream'i iki kez tüketme ve sıralama-bağımlı tuzaklardan kaçınmak", "en": "Avoid the traps of consuming a stream twice and order-dependent operations" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Durumsuzluk Kuralı", "en": "The Statelessness Rule" },
+      "body": {
+        "tr": "Stream pipeline'ına verdiğin lambda'lar (`map`, `filter`, `peek` vb.) **durumsuz (stateless)** olmalıdır: çıktıları yalnızca kendi girdilerine bağlı olmalı, pipeline dışındaki değişken bir duruma **yazmamalı** ya da **okumamalıdır**. Aksi halde sonuç; çalıştırma sırasına, paralelliğe ve gelecekteki JDK optimizasyonlarına göre değişebilir.\n\nKlasik tuzak: bir sayaç ya da liste gibi dış değişkeni lambda içinden güncellemek.\n\n```java\nList<String> seen = new ArrayList<>();\nList<String> result = Stream.of(\"a\", \"b\", \"c\")\n    .map(s -> { seen.add(s); return s.toUpperCase(); }) // KÖTÜ: yan etki\n    .toList();\n```\n\nBurada `map`'in işi veriyi dönüştürmek; `seen` listesini doldurmak değil. Sıralı çalışsa bile bu kod okuması zor ve kırılgandır; paralel stream'de ise `seen` bozulur (`ArrayList` thread-safe değildir).\n\n> [!warn] Bir stream'i **tam olarak bir kez** tüketebilirsin. Terminal işlemden sonra aynı Stream nesnesini tekrar kullanmaya çalışmak `IllegalStateException: stream has already been operated upon or closed` fırlatır.\n\n> [!ej 46] *Stream'lerde yan etkisiz fonksiyonları tercih et.* `forEach` terminal işlemi yalnızca sonucu **raporlamak** için kullanılmalı, hesaplamayı yürütmek için değil. Gerçek toplama işini `collect` ve standart collector'lara bırak.",
+        "en": "The lambdas you hand to a stream pipeline (`map`, `filter`, `peek`, etc.) must be **stateless**: their output should depend only on their input, and they must not **write to** or **read from** any mutable state outside the pipeline. Otherwise the result can change depending on execution order, parallelism, and future JDK optimizations.\n\nThe classic trap is mutating an external variable — a counter or a list — from inside a lambda.\n\n```java\nList<String> seen = new ArrayList<>();\nList<String> result = Stream.of(\"a\", \"b\", \"c\")\n    .map(s -> { seen.add(s); return s.toUpperCase(); }) // BAD: side effect\n    .toList();\n```\n\nHere `map`'s job is to transform data, not to populate `seen`. Even when run sequentially this is hard to read and fragile; under a parallel stream `seen` gets corrupted (`ArrayList` is not thread-safe).\n\n> [!warn] You can consume a stream **exactly once**. Trying to reuse the same Stream object after a terminal operation throws `IllegalStateException: stream has already been operated upon or closed`.\n\n> [!ej 46] *Prefer side-effect-free functions in streams.* The `forEach` terminal operation should be used only to **report** the result of a computation, not to perform it. Leave the real accumulation to `collect` and the standard collectors."
+      }
+    },
+    {
+      "heading": { "tr": "forEach Yerine collect", "en": "collect Instead of forEach" },
+      "body": {
+        "tr": "Yan etkili `forEach`, stream API'sini imperatif bir döngüye geri çevirir. İstediğin sonuç bir koleksiyon ya da harita ise, `collect` ile **bildirimsel** olarak ifade et.\n\n```java\n// KÖTÜ: dış map'i forEach ile dolduruyor\nMap<String, Integer> counts = new HashMap<>();\nwords.forEach(w -> counts.merge(w, 1, Integer::sum));\n\n// İYİ: yan etkisiz, niyeti açık\nMap<String, Long> counts = words.stream()\n    .collect(Collectors.groupingBy(w -> w, Collectors.counting()));\n```\n\nİkinci sürüm daha kısa, paralelleştirilebilir ve \"kelimeleri sayıyorum\" niyetini doğrudan ifade eder.\n\n| Niyet | Yanlış (yan etkili) | Doğru (collector) |\n|---|---|---|\n| Listeye topla | `forEach(list::add)` | `collect(toList())` / `toList()` |\n| Map oluştur | `forEach(m::put)` | `collect(toMap(k, v))` |\n| Grupla | dış `Map` + `merge` | `collect(groupingBy(...))` |\n| Topla (sum) | dış `int[] {0}` | `mapToInt(...).sum()` |\n\n> [!tip] `forEach`'i sadece gerçek bir dış efekt için kullan: ekrana yazdırmak, log atmak gibi. Bir değer üretiyorsan neredeyse her zaman `collect` ya da `reduce` daha doğrudur.",
+        "en": "A `forEach` with side effects turns the stream API back into an imperative loop. If the result you want is a collection or a map, express it **declaratively** with `collect`.\n\n```java\n// BAD: filling an external map via forEach\nMap<String, Integer> counts = new HashMap<>();\nwords.forEach(w -> counts.merge(w, 1, Integer::sum));\n\n// GOOD: side-effect-free, intent is clear\nMap<String, Long> counts = words.stream()\n    .collect(Collectors.groupingBy(w -> w, Collectors.counting()));\n```\n\nThe second version is shorter, parallelizable, and directly states the intent \"I am counting words\".\n\n| Intent | Wrong (side effect) | Right (collector) |\n|---|---|---|\n| Collect to a list | `forEach(list::add)` | `collect(toList())` / `toList()` |\n| Build a map | `forEach(m::put)` | `collect(toMap(k, v))` |\n| Group | external `Map` + `merge` | `collect(groupingBy(...))` |\n| Sum | external `int[] {0}` | `mapToInt(...).sum()` |\n\n> [!tip] Use `forEach` only for a genuine external effect: printing, logging. If you are producing a value, `collect` or `reduce` is almost always the right tool."
+      }
+    },
+    {
+      "heading": { "tr": "Sıralama, peek ve Tek Kullanım Tuzakları", "en": "Ordering, peek and Single-Use Traps" },
+      "body": {
+        "tr": "Birkaç ince tuzak daha:\n\n**1. Stream tek kullanımlıktır.** Bir stream değişkenini iki terminal işlemde kullanamazsın.\n\n```java\nStream<String> s = Stream.of(\"a\", \"b\");\ns.count();        // tüketildi\ns.forEach(...);   // IllegalStateException!\n```\nÇözüm: stream'i değişkene koymak yerine baştan tekrar oluştur ya da koleksiyona topla.\n\n**2. `peek` durum biriktirmek için değildir.** `peek`, sadece gözlem (debug) içindir ve hiçbir eleman terminal işlemce talep edilmezse hiç çalışmayabilir. Sonucu ya da yan etkiyi `peek`'e bağlama.\n\n**3. Sıralı (ordered) ve sırasız operasyonlara dikkat et.** `limit`, `findFirst`, `forEachOrdered` sıraya duyarlıdır; `forEach` paralel stream'de sırayı garanti etmez. Belirli bir çıktı sırası istiyorsan `forEachOrdered` kullan ya da önce `collect` edip sonra sıralı yazdır.\n\n```java\n// Paralelde sıra garanti DEĞİL:\nlist.parallelStream().forEach(System.out::println);\n// Sıra garanti:\nlist.parallelStream().forEachOrdered(System.out::println);\n```\n\n> [!note] Durumsuz lambda + `collect`/`reduce` ile, kodun hem sıralı hem paralel çalışmada aynı sonucu verir. Tuzakların çoğu \"lambda dışındaki bir şeyi değiştirme\" kuralını çiğnemekten doğar.",
+        "en": "A few more subtle traps:\n\n**1. A stream is single-use.** You cannot use one stream variable in two terminal operations.\n\n```java\nStream<String> s = Stream.of(\"a\", \"b\");\ns.count();        // consumed\ns.forEach(...);   // IllegalStateException!\n```\nFix: instead of storing the stream in a variable, recreate it from the source, or collect it to a collection.\n\n**2. `peek` is not for accumulating state.** `peek` exists only for observation (debugging) and may never run if no element is demanded by the terminal operation. Do not depend on a result or side effect happening in `peek`.\n\n**3. Watch ordered vs unordered operations.** `limit`, `findFirst`, `forEachOrdered` are order-sensitive; `forEach` does not guarantee order on a parallel stream. If you need a specific output order, use `forEachOrdered`, or `collect` first and then print in order.\n\n```java\n// Order NOT guaranteed in parallel:\nlist.parallelStream().forEach(System.out::println);\n// Order guaranteed:\nlist.parallelStream().forEachOrdered(System.out::println);\n```\n\n> [!note] With stateless lambdas plus `collect`/`reduce`, your code yields the same result whether run sequentially or in parallel. Most pitfalls come from breaking the one rule: \"do not mutate anything outside the lambda\"."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l146-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod neden kötü bir stream kullanımıdır?", "en": "Why is the following a poor use of streams?" },
+      "code": "List<Integer> evens = new ArrayList<>();\nnumbers.stream()\n    .filter(n -> { if (n % 2 == 0) evens.add(n); return true; })\n    .count();",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "filter bir terminal işlemdir, count ile birlikte kullanılamaz", "en": "filter is a terminal operation and cannot be combined with count" } },
+        { "id": "b", "text": { "tr": "filter lambda'sı durumlu (stateful) bir yan etki yapıyor; bu iş collect ile yapılmalı", "en": "The filter lambda performs a stateful side effect; this work belongs in collect" } },
+        { "id": "c", "text": { "tr": "count() asla 0'dan büyük bir değer döndüremez", "en": "count() can never return a value greater than 0" } },
+        { "id": "d", "text": { "tr": "numbers.stream() iki kez çağrıldığı için derlenmez", "en": "It does not compile because numbers.stream() is called twice" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "filter yüklemi sadece eleman geçip geçmeyeceğine karar vermeli (durumsuz olmalı). Burada dış `evens` listesini doldurmak yan etkidir; doğrusu `numbers.stream().filter(n -> n % 2 == 0).toList()`'tir. Bu hata özellikle paralel stream'de `evens`'i bozar.", "en": "A filter predicate should only decide whether an element passes (it must be stateless). Populating the external `evens` list here is a side effect; the correct form is `numbers.stream().filter(n -> n % 2 == 0).toList()`. This bug also corrupts `evens` under a parallel stream." }
+    },
+    {
+      "id": "l146-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) {\n        Stream<String> s = Stream.of(\"a\", \"b\", \"c\");\n        System.out.println(s.count());\n        try {\n            s.forEach(System.out::println);\n        } catch (IllegalStateException e) {\n            System.out.println(\"reused\");\n        }\n    }\n}\n",
+      "expected": "3\nreused",
+      "hint": { "tr": "Bir stream kaç kez tüketilebilir?", "en": "How many times can a single stream be consumed?" },
+      "explanation": { "tr": "count() terminal bir işlemdir ve stream'i tüketir (3 yazar). Aynı `s` üzerinde ikinci terminal işlem (forEach) `IllegalStateException` fırlatır; catch bloğu \"reused\" yazar.", "en": "count() is a terminal operation that consumes the stream (prints 3). A second terminal operation (forEach) on the same `s` throws `IllegalStateException`; the catch block prints \"reused\"." }
+    },
+    {
+      "id": "l146-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) {\n        long c = Stream.of(\"x\", \"y\", \"z\")\n            .peek(s -> System.out.println(\"peek \" + s))\n            .count();\n        System.out.println(\"count \" + c);\n    }\n}\n",
+      "expected": "count 3",
+      "hint": { "tr": "count() eleman değerlerine ihtiyaç duyar mı? peek garanti çalışır mı?", "en": "Does count() need the element values? Is peek guaranteed to run?" },
+      "explanation": { "tr": "Java 9+ ile boyut belirli bir kaynak için `count()`, eleman değerlerini talep etmeden sonucu hesaplayabilir; bu yüzden `peek` hiç çalışmaz ve yalnızca \"count 3\" yazılır. Bu, `peek`'in yan etki için güvenilmez olduğunun kanıtıdır.", "en": "Since Java 9, for a sized source `count()` can compute the result without demanding element values, so `peek` never runs and only \"count 3\" is printed. This proves `peek` is unreliable for side effects." }
+    },
+    {
+      "id": "l146-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki kelime-sayma kodu yan etkili bir forEach kullanıyor. Onu yan etkisiz, collector tabanlı bir sürümle değiştir.", "en": "The word-count code below uses a side-effecting forEach. Replace it with a side-effect-free, collector-based version." },
+      "code": "Map<String, Long> counts = new HashMap<>();\nwords.stream().forEach(w -> counts.merge(w, 1L, Long::sum));",
+      "options": [
+        { "id": "a", "text": { "tr": "Map<String, Long> counts = words.stream().collect(Collectors.groupingBy(w -> w, Collectors.counting()));", "en": "Map<String, Long> counts = words.stream().collect(Collectors.groupingBy(w -> w, Collectors.counting()));" } },
+        { "id": "b", "text": { "tr": "Map<String, Long> counts = new HashMap<>(); words.parallelStream().forEach(w -> counts.merge(w, 1L, Long::sum));", "en": "Map<String, Long> counts = new HashMap<>(); words.parallelStream().forEach(w -> counts.merge(w, 1L, Long::sum));" } },
+        { "id": "c", "text": { "tr": "Map<String, Long> counts = new HashMap<>(); words.stream().peek(w -> counts.merge(w, 1L, Long::sum)).count();", "en": "Map<String, Long> counts = new HashMap<>(); words.stream().peek(w -> counts.merge(w, 1L, Long::sum)).count();" } },
+        { "id": "d", "text": { "tr": "Map<String, Long> counts = words.stream().toList();", "en": "Map<String, Long> counts = words.stream().toList();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru çözüm gruplama işini standart collector'a devreder: `groupingBy(w -> w, counting())`. (b) hâlâ yan etkili ve paralelde thread-safe değildir; (c) `peek`'e güvenir (çalışmayabilir); (d) tip uyuşmaz ve sayma yapmaz.", "en": "The correct fix delegates the grouping to a standard collector: `groupingBy(w -> w, counting())`. (b) is still side-effecting and not thread-safe in parallel; (c) relies on `peek` (which may not run); (d) is a type mismatch and does not count." }
+    },
+    {
+      "id": "l146-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Yan etkili sayaç yerine durumsuz, akış tabanlı toplamı tamamla.", "en": "Complete the stateless, stream-based sum instead of a side-effecting counter." },
+      "code": "int total = nums.stream()\n    .{{0}}(Integer::intValue)\n    .{{1}}();",
+      "blanks": [
+        { "accepted": ["mapToInt"], "width": 10 },
+        { "accepted": ["sum"], "width": 6 }
+      ],
+      "hint": { "tr": "Önce bir IntStream'e geç, sonra hazır toplulaştırmayı kullan.", "en": "First switch to an IntStream, then use the built-in aggregation." },
+      "explanation": { "tr": "`mapToInt` ile bir `IntStream` elde eder, ardından `sum()` ile dış değişken kullanmadan toplarsın. Bu, `int[] {0}` gibi durumlu bir biriktiriciden çok daha temizdir.", "en": "`mapToInt` produces an `IntStream`, then `sum()` adds everything up without any external variable. This is far cleaner than a stateful accumulator like `int[] {0}`." }
+    },
+    {
+      "id": "l146-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "wordCounts(List<String>) metodunu, yan etkisiz bir stream collector kullanarak her kelimeyi kaç kez geçtiğine eşleyen bir Map<String,Long> döndürecek şekilde yaz. Dış değişken doldurmak (forEach/peek) YASAK.", "en": "Implement wordCounts(List<String>) to return a Map<String,Long> mapping each word to how many times it occurs, using a side-effect-free stream collector. Do NOT fill an external variable (no forEach/peek)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static Map<String, Long> wordCounts(List<String> words) {\n        // TODO: groupingBy + counting ile yan etkisiz say\n        return Map.of();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static Map<String, Long> wordCounts(List<String> words) {\n        return words.stream()\n            .collect(Collectors.groupingBy(w -> w, Collectors.counting()));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.Map;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsWords() {\n        Map<String, Long> r = Solution.wordCounts(List.of(\"a\", \"b\", \"a\", \"c\", \"a\", \"b\"));\n        assertEquals(3, r.size());\n        assertEquals(3L, r.get(\"a\"));\n        assertEquals(2L, r.get(\"b\"));\n        assertEquals(1L, r.get(\"c\"));\n    }\n\n    @Test\n    void emptyInput() {\n        assertTrue(Solution.wordCounts(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "Collectors.groupingBy(w -> w, Collectors.counting()) tam olarak bu işi yapar.", "en": "Collectors.groupingBy(w -> w, Collectors.counting()) does exactly this." },
+      "explanation": { "tr": "groupingBy elemanları anahtara göre gruplar; counting() aşağı akış collector'ı her grubun eleman sayısını Long olarak verir. Hiçbir dış durum değişmez, kod paralelde de doğrudur.", "en": "groupingBy groups elements by key; the counting() downstream collector yields each group's element count as a Long. No external state is mutated, and the code is also correct in parallel." }
+    }
+  ]
+}

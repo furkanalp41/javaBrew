@@ -1,0 +1,116 @@
+{
+  "id": 7,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "float ve double'ın neden tam değerleri temsil edemediğini açıklamak", "en": "Explain why float and double cannot represent exact values" },
+    { "tr": "Kayan nokta karşılaştırma ve yuvarlama tuzaklarından kaçınmak", "en": "Avoid floating-point comparison and rounding traps" },
+    { "tr": "Tam sonuç gerektiğinde BigDecimal, int veya long kullanmak", "en": "Use BigDecimal, int, or long when exact results are required" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İkili Kayan Nokta Neden Tam Değil?", "en": "Why Isn't Binary Floating-Point Exact?" },
+      "body": {
+        "tr": "Java'da `float` (32 bit) ve `double` (64 bit), gerçek sayıları **IEEE 754** ikili kayan nokta biçiminde saklar. Bir değer, `işaret × mantissa × 2^üs` olarak ifade edilir. Buradaki sorun şudur: tıpkı `1/3`'ün ondalık tabanda `0.3333...` diye sonsuz sürmesi gibi, `0.1` gibi birçok ondalık sayı **ikili tabanda** sonlu basamakla temsil edilemez.\n\nBu yüzden `0.1` aslında belleğe en yakın temsil edilebilir ikili değer olarak yazılır; bu da `0.1`'in tam kendisi değildir. Küçük hatalar işlemler boyunca birikir.\n\n```java\nSystem.out.println(0.1 + 0.2);        // 0.30000000000000004\nSystem.out.println(0.1 + 0.2 == 0.3); // false\nSystem.out.println(1.0 - 0.9);        // 0.09999999999999998\n```\n\n`double` ondalık değil **ikili** kesirlerde tamdır: `0.5`, `0.25`, `0.75` gibi 2'nin kuvvetlerinin toplamları tam saklanır.\n\n> [!warn] Kayan nokta sonuçları \"yaklaşıktır\". Asla para, sayım veya kesin gerektiren değerleri double ile tutma.",
+        "en": "In Java, `float` (32-bit) and `double` (64-bit) store real numbers in **IEEE 754** binary floating-point format. A value is expressed as `sign × mantissa × 2^exponent`. The catch: just as `1/3` runs forever as `0.3333...` in decimal, many decimal numbers such as `0.1` cannot be represented with a finite number of digits in **binary**.\n\nSo `0.1` is actually stored as the closest representable binary value, which is not exactly `0.1`. These tiny errors accumulate through arithmetic.\n\n```java\nSystem.out.println(0.1 + 0.2);        // 0.30000000000000004\nSystem.out.println(0.1 + 0.2 == 0.3); // false\nSystem.out.println(1.0 - 0.9);        // 0.09999999999999998\n```\n\n`double` is exact for **binary** fractions, not decimal ones: sums of powers of two such as `0.5`, `0.25`, `0.75` are stored exactly.\n\n> [!warn] Floating-point results are approximate. Never store money, counts, or values that must be precise in a double."
+      }
+    },
+    {
+      "heading": { "tr": "Karşılaştırma ve Para Tuzakları", "en": "Comparison and Money Traps" },
+      "body": {
+        "tr": "Kayan nokta değerlerini `==` ile karşılaştırmak neredeyse her zaman hatadır. Bunun yerine farkın küçük bir **tolerans** (epsilon) içinde olup olmadığına bakarsın:\n\n```java\ndouble a = 0.1 + 0.2;\ndouble b = 0.3;\nboolean eq = Math.abs(a - b) < 1e-9; // true\n```\n\nPara hesapları kayan noktanın en klasik kurbanıdır. Aşağıdaki kod yanlış sonuç verir:\n\n```java\ndouble funds = 1.00;\nfunds -= 0.10; funds -= 0.10; funds -= 0.10;\nSystem.out.println(funds); // 0.7000000000000001  (0.70 değil)\n```\n\nÇözüm: parayı **en küçük birimde tam sayı** olarak tut (TL yerine kuruş, dolar yerine cent) veya `BigDecimal` kullan.\n\n```java\nlong cents = 100;\ncents -= 10; cents -= 10; cents -= 10;\nSystem.out.println(cents); // 70  (tam!)\n```\n\n> [!ej 60] Tam cevap gerektiğinde float ve double'dan kaçın. Parasal hesaplar için BigDecimal, int veya long kullan; performans ve kolaylık için para birimini en küçük birim cinsinden int/long tutmak yaygın bir tekniktir.\n\n> [!tip] BigDecimal'ı `new BigDecimal(0.1)` ile değil, `new BigDecimal(\"0.1\")` (String) ile oluştur; double kurucusu hatalı ikili değeri aynen taşır.",
+        "en": "Comparing floating-point values with `==` is almost always a bug. Instead you check whether the difference is within a small **tolerance** (epsilon):\n\n```java\ndouble a = 0.1 + 0.2;\ndouble b = 0.3;\nboolean eq = Math.abs(a - b) < 1e-9; // true\n```\n\nMoney calculations are floating-point's most classic victim. The code below gives a wrong result:\n\n```java\ndouble funds = 1.00;\nfunds -= 0.10; funds -= 0.10; funds -= 0.10;\nSystem.out.println(funds); // 0.7000000000000001  (not 0.70)\n```\n\nThe fix: keep money as a **whole number in the smallest unit** (cents instead of dollars), or use `BigDecimal`.\n\n```java\nlong cents = 100;\ncents -= 10; cents -= 10; cents -= 10;\nSystem.out.println(cents); // 70  (exact!)\n```\n\n> [!ej 60] Avoid float and double if exact answers are required. For monetary calculations use BigDecimal, int, or long; keeping currency as an int/long in the smallest unit is a common technique for speed and simplicity.\n\n> [!tip] Build a BigDecimal with `new BigDecimal(\"0.1\")` (String), not `new BigDecimal(0.1)`; the double constructor carries the inexact binary value straight in."
+      }
+    },
+    {
+      "heading": { "tr": "Özel Değerler ve float vs double", "en": "Special Values and float vs double" },
+      "body": {
+        "tr": "IEEE 754, sıradan sayıların yanında özel değerler de tanımlar:\n\n| İfade | Sonuç |\n|---|---|\n| `1.0 / 0.0` | `Infinity` |\n| `-1.0 / 0.0` | `-Infinity` |\n| `0.0 / 0.0` | `NaN` (Not a Number) |\n\n`NaN` çok tuhaf davranır: kendisine bile eşit değildir.\n\n```java\ndouble nan = 0.0 / 0.0;\nSystem.out.println(nan == nan); // false!\nSystem.out.println(Double.isNaN(nan)); // true  (doğru kontrol)\n```\n\nAyrıca `0.0` ve `-0.0` `==` ile eşittir ama farklı bit desenleridir.\n\nİki kayan nokta tipi arasında seçim yaparken neredeyse her zaman `double` tercih edilir: 64 bit daha fazla hassasiyet sunar ve modern donanımda `float`'tan yavaş değildir. `float`'ı yalnızca bellek çok kısıtlıysa (örneğin milyonlarca elemanlı diziler) kullan.\n\n> [!note] Tamsayı bölmesinde `1 / 0` bir `ArithmeticException` fırlatır; ama kayan noktada `1.0 / 0` istisna fırlatmaz, `Infinity` döndürür.",
+        "en": "Besides ordinary numbers, IEEE 754 defines special values:\n\n| Expression | Result |\n|---|---|\n| `1.0 / 0.0` | `Infinity` |\n| `-1.0 / 0.0` | `-Infinity` |\n| `0.0 / 0.0` | `NaN` (Not a Number) |\n\n`NaN` behaves very strangely: it is not even equal to itself.\n\n```java\ndouble nan = 0.0 / 0.0;\nSystem.out.println(nan == nan); // false!\nSystem.out.println(Double.isNaN(nan)); // true  (the correct check)\n```\n\nAlso, `0.0` and `-0.0` are equal under `==` but are different bit patterns.\n\nWhen choosing between the two floating-point types, almost always prefer `double`: 64 bits gives more precision and is no slower than `float` on modern hardware. Use `float` only when memory is very tight (for example, arrays of millions of elements).\n\n> [!note] Integer division `1 / 0` throws an `ArithmeticException`; but floating-point `1.0 / 0` does not throw — it returns `Infinity`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l7-mcq-why",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "double neden 0.1'i tam olarak saklayamaz?", "en": "Why can a double not store 0.1 exactly?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Java'da bir hata olduğu için", "en": "Because of a bug in Java" } },
+        { "id": "b", "text": { "tr": "0.1 ikili tabanda sonlu basamakla gösterilemediği için", "en": "Because 0.1 has no finite representation in binary" } },
+        { "id": "c", "text": { "tr": "double 32 bit olduğu için", "en": "Because double is 32-bit" } },
+        { "id": "d", "text": { "tr": "0.1 çok büyük bir sayı olduğu için", "en": "Because 0.1 is too large a number" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "double, IEEE 754 ikili kayan nokta kullanır. 0.1 ikili tabanda devirli (sonsuz) bir kesir olduğundan en yakın değere yuvarlanarak saklanır.", "en": "double uses IEEE 754 binary floating-point. Since 0.1 is a repeating (infinite) fraction in binary, it is stored rounded to the nearest representable value." }
+    },
+    {
+      "id": "l7-predict-sum",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(0.1 + 0.2);\n        System.out.println(0.1 + 0.2 == 0.3);\n        System.out.println(0.5 + 0.25);\n    }\n}\n",
+      "expected": "0.30000000000000004\nfalse\n0.75",
+      "hint": { "tr": "0.1 ve 0.2 ikili tabanda tam değildir, ama 0.5 ve 0.25 2'nin kuvvetleridir.", "en": "0.1 and 0.2 are not exact in binary, but 0.5 and 0.25 are powers of two." },
+      "explanation": { "tr": "0.1 + 0.2 küçük bir hata biriktirir, bu yüzden 0.3'e eşit değildir. Ancak 0.5 ve 0.25 ikili tabanda tam temsil edilir, toplamları tam 0.75'tir.", "en": "0.1 + 0.2 accumulates a tiny error, so it is not equal to 0.3. But 0.5 and 0.25 are exactly representable in binary, so their sum is exactly 0.75." }
+    },
+    {
+      "id": "l7-mcq-nan",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir double değerinin NaN olup olmadığını doğru şekilde nasıl kontrol edersin?", "en": "How do you correctly check whether a double value is NaN?" },
+      "code": "double x = 0.0 / 0.0;",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "x == Double.NaN", "en": "x == Double.NaN" } },
+        { "id": "b", "text": { "tr": "x == NaN", "en": "x == NaN" } },
+        { "id": "c", "text": { "tr": "Double.isNaN(x)", "en": "Double.isNaN(x)" } },
+        { "id": "d", "text": { "tr": "x != x ? false : true", "en": "x != x ? false : true" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "NaN kendisi dahil hiçbir şeye eşit değildir, bu yüzden == ile karşılaştırma her zaman false döner. Doğru yöntem Double.isNaN(x)'tir.", "en": "NaN is not equal to anything, including itself, so any == comparison returns false. The correct way is Double.isNaN(x)." }
+    },
+    {
+      "id": "l7-fix-money",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod 0.70 yerine 0.7000000000000001 yazdırıyor. Tam sonuç almak için doğru düzeltmeyi seç.", "en": "This code prints 0.7000000000000001 instead of 0.70. Pick the fix that yields an exact result." },
+      "code": "double funds = 1.00;\nfunds -= 0.10;\nfunds -= 0.10;\nfunds -= 0.10;\nSystem.out.println(funds);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "float funds = 1.00f; funds -= 0.10f; funds -= 0.10f; funds -= 0.10f; System.out.println(funds);", "en": "float funds = 1.00f; funds -= 0.10f; funds -= 0.10f; funds -= 0.10f; System.out.println(funds);" } },
+        { "id": "b", "text": { "tr": "long cents = 100; cents -= 10; cents -= 10; cents -= 10; System.out.println(cents);", "en": "long cents = 100; cents -= 10; cents -= 10; cents -= 10; System.out.println(cents);" } },
+        { "id": "c", "text": { "tr": "double funds = 1.00; funds -= 0.30; System.out.println(funds);", "en": "double funds = 1.00; funds -= 0.30; System.out.println(funds);" } },
+        { "id": "d", "text": { "tr": "double funds = 1.00; funds -= 0.10 + 0.10 + 0.10; System.out.println(funds);", "en": "double funds = 1.00; funds -= 0.10 + 0.10 + 0.10; System.out.println(funds);" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "float kullanmak hassasiyeti daha da kötüleştirir; double ile yeniden düzenlemek hatayı yok etmez. Parayı en küçük birimde (kuruş/cent) long olarak tutmak tam sonuç verir: 70.", "en": "Using float makes precision worse; rearranging the double arithmetic does not eliminate the error. Keeping money as a long in the smallest unit (cents) gives an exact result: 70." }
+    },
+    {
+      "id": "l7-fill-compare",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İki double'ı küçük bir tolerans ile karşılaştıran ifadeyi tamamla.", "en": "Complete the expression that compares two doubles within a small tolerance." },
+      "code": "double a = 0.1 + 0.2;\ndouble b = 0.3;\nboolean equal = {{0}}.abs(a - b) < {{1}};",
+      "blanks": [
+        { "accepted": ["Math"], "width": 6 },
+        { "accepted": ["1e-9", "0.000000001", "1e-6", "0.000001"], "width": 8 }
+      ],
+      "hint": { "tr": "Mutlak değer için bir yardımcı sınıf, ve çok küçük bir eşik (epsilon) gerekir.", "en": "You need a helper class for absolute value, and a very small threshold (epsilon)." },
+      "explanation": { "tr": "Kayan noktayı == ile karşılaştırmak yerine farkın mutlak değerinin küçük bir epsilon'dan (örn. 1e-9) küçük olup olmadığına bakarız.", "en": "Instead of comparing floating-point with ==, we check whether the absolute value of the difference is below a small epsilon (e.g. 1e-9)." }
+    },
+    {
+      "id": "l7-code-cents",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "centsToString(cents) metodunu yaz: tam sayı kuruşu (cent) \"dolar.kuruş\" biçiminde döndürsün. Örn. 70 -> \"0.70\", 1234 -> \"12.34\". Kayan nokta KULLANMA.", "en": "Write centsToString(cents): given an integer number of cents, return it as \"dollars.cents\". E.g. 70 -> \"0.70\", 1234 -> \"12.34\". Do NOT use floating-point." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String centsToString(long cents) {\n        // TODO: tam sayı aritmetiği ile \"dolar.kuruş\" biçiminde döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String centsToString(long cents) {\n        long dollars = cents / 100;\n        long rem = cents % 100;\n        return dollars + \".\" + (rem < 10 ? \"0\" + rem : \"\" + rem);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void formatsCents() {\n        assertEquals(\"0.70\", Solution.centsToString(70));\n        assertEquals(\"12.34\", Solution.centsToString(1234));\n        assertEquals(\"1.05\", Solution.centsToString(105));\n        assertEquals(\"100.00\", Solution.centsToString(10000));\n    }\n}\n",
+      "hint": { "tr": "Bölme (/) dolar kısmını, kalan (%) kuruş kısmını verir. Kuruş tek haneliyse başına 0 ekle.", "en": "Division (/) gives the dollar part, remainder (%) gives the cents part. Pad the cents with a leading 0 if it is a single digit." },
+      "explanation": { "tr": "cents / 100 dolar miktarını, cents % 100 kalan kuruşu verir. Kuruş 10'dan küçükse başına '0' ekleyerek iki haneye tamamlarız. Tüm işlem tamsayıdır, böylece hiç kayan nokta hatası oluşmaz.", "en": "cents / 100 gives the dollars, cents % 100 gives the leftover cents. If cents is below 10 we pad with a leading '0' to two digits. Everything is integer arithmetic, so no floating-point error can occur." }
+    }
+  ]
+}

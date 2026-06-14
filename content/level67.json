@@ -1,0 +1,117 @@
+{
+  "id": 67,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Anonim sınıfların ne olduğunu ve nasıl tanımlandığını anlamak", "en": "Understand what anonymous classes are and how they are declared" },
+    { "tr": "Yerel sınıfları metot içinde tanımlayıp kapsam kurallarını kavramak", "en": "Declare local classes inside a method and grasp their scope rules" },
+    { "tr": "Anonim sınıf, yerel sınıf ve lambda arasında doğru seçimi yapmak", "en": "Choose correctly between anonymous classes, local classes, and lambdas" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Anonim Sınıflar", "en": "Anonymous Classes" },
+      "body": {
+        "tr": "Bir **anonim sınıf**, adı olmayan ve tanımlandığı yerde tek bir kez örneklenen bir sınıftır. Genellikle bir arayüzü veya soyut sınıfı tek seferlik uygulamak için kullanılır. Bildirim ve örnekleme aynı ifadede `new` ile yapılır.\n\n```java\nRunnable r = new Runnable() {\n    @Override\n    public void run() {\n        System.out.println(\"running\");\n    }\n};\nr.run(); // running\n```\n\nBuradaki `new Runnable() { ... }` ifadesi Java'ya \"`Runnable`'ı uygulayan, adsız bir sınıf oluştur ve hemen bir örnek üret\" der. Derleyici arka planda buna `Outer$1` gibi bir ad verir.\n\nAnonim sınıflar yalnızca bir üst tip uygulayabilir: ya bir arayüz ya da bir sınıf genişletebilirler, ikisini birden değil. Kendi yapıcılarını da tanımlayamazlar (adları olmadığı için).\n\n> [!note] Anonim bir sınıf, çevreleyen kapsamdaki `final` veya **effectively final** (atandıktan sonra değiştirilmeyen) yerel değişkenleri yakalayabilir; ama onları değiştiremez.\n\n> [!tip] Bir arayüz **tek soyut metoda** sahipse (fonksiyonel arayüz), anonim sınıf yerine genellikle daha kısa olan bir **lambda** tercih edilir."
+        ,
+        "en": "An **anonymous class** is a class with no name that is instantiated exactly once where it is defined. It is typically used to implement an interface or extend an abstract class as a one-off. Declaration and instantiation happen in a single `new` expression.\n\n```java\nRunnable r = new Runnable() {\n    @Override\n    public void run() {\n        System.out.println(\"running\");\n    }\n};\nr.run(); // running\n```\n\nThe expression `new Runnable() { ... }` tells Java to \"create a nameless class that implements `Runnable` and immediately make one instance.\" Behind the scenes the compiler gives it a name like `Outer$1`.\n\nAnonymous classes can have only one supertype: they can either implement an interface or extend a class, not both. They also cannot declare their own constructors (since they have no name).\n\n> [!note] An anonymous class can capture `final` or **effectively final** (never reassigned after initialization) local variables from the enclosing scope, but it cannot mutate them.\n\n> [!tip] If an interface has a **single abstract method** (a functional interface), a **lambda** is usually preferred over an anonymous class because it is shorter."
+      }
+    },
+    {
+      "heading": { "tr": "Yerel Sınıflar", "en": "Local Classes" },
+      "body": {
+        "tr": "Bir **yerel sınıf**, bir metot, yapıcı veya başlatma bloğunun içinde tanımlanan adlandırılmış bir sınıftır. Anonim sınıfların aksine bir **adı** vardır, dolayısıyla aynı metotta birden çok kez örneklenebilir ve **yapıcı tanımlayabilir**.\n\n```java\nList<String> names = List.of(\"ada\", \"bob\");\nString prefix = \"user:\";\n\nclass Tagged {\n    final String value;\n    Tagged(String name) { this.value = prefix + name; } // prefix yakalanır\n}\n\nfor (String n : names) {\n    System.out.println(new Tagged(n).value);\n}\n// user:ada\n// user:bob\n```\n\nYerel sınıflar yalnızca tanımlandıkları blok içinde görünür; o blok dışından erişilemezler. Anonim sınıflar gibi, çevreleyen kapsamdaki `final`/effectively final yerel değişkenleri yakalayabilirler (`prefix` gibi).\n\n| Özellik | Anonim sınıf | Yerel sınıf |\n|---|---|---|\n| Adı var mı? | Hayır | Evet |\n| Kaç kez örneklenir? | Bir kez (tanımda) | İstendiği kadar |\n| Yapıcı tanımlayabilir mi? | Hayır | Evet |\n| Birden çok üst tip? | Hayır (1 tane) | Hayır (sınıf dilbilgisi) |\n\n> [!warn] İç içe (nonstatic) bir bağlamda tanımlanan yerel ve anonim sınıflar, çevreleyen örneğe gizli bir referans tutar. Bu, beklenmedik bellek sızıntılarına yol açabilir; statik bir bağlamda gerekmiyorsa örnek referansını yakalamamaya dikkat et."
+        ,
+        "en": "A **local class** is a named class declared inside a method, constructor, or initializer block. Unlike anonymous classes it has a **name**, so it can be instantiated multiple times in the same method and can **declare constructors**.\n\n```java\nList<String> names = List.of(\"ada\", \"bob\");\nString prefix = \"user:\";\n\nclass Tagged {\n    final String value;\n    Tagged(String name) { this.value = prefix + name; } // prefix is captured\n}\n\nfor (String n : names) {\n    System.out.println(new Tagged(n).value);\n}\n// user:ada\n// user:bob\n```\n\nLocal classes are visible only within the block where they are declared; they cannot be referenced from outside it. Like anonymous classes, they can capture `final`/effectively final local variables from the enclosing scope (such as `prefix`).\n\n| Property | Anonymous class | Local class |\n|---|---|---|\n| Has a name? | No | Yes |\n| How many instances? | One (at the declaration) | As many as you want |\n| Can declare constructors? | No | Yes |\n| Multiple supertypes? | No (exactly 1) | No (class grammar) |\n\n> [!warn] Local and anonymous classes declared in a nonstatic context hold a hidden reference to the enclosing instance. This can cause surprising memory leaks; if you do not need that reference, avoid capturing it (declare the context static where possible)."
+      }
+    },
+    {
+      "heading": { "tr": "Hangisini Seçmeli?", "en": "Which One to Choose?" },
+      "body": {
+        "tr": "Modern Java'da seçimi şöyle özetleyebiliriz:\n\n- **Lambda** — Hedef tip bir fonksiyonel arayüzse (tek soyut metot) ve mantık kısaysa. En okunabilir seçenektir.\n- **Anonim sınıf** — Birden çok metodu olan bir arayüzü/soyut sınıfı tek seferlik uygulaman gerekiyorsa ya da `this`'in çevreleyen örnek yerine yeni nesneyi göstermesini istiyorsan.\n- **Yerel sınıf** — Aynı sınıfı bir metotta birkaç kez örneklemen gerekiyorsa veya bir yapıcı/birkaç alan/yardımcı metot gibi yapı gerektiriyorsan.\n\n```java\n// Lambda: en kısa\nRunnable a = () -> System.out.println(\"hi\");\n\n// Anonim sınıf: this yeni nesneyi gösterir\nRunnable b = new Runnable() {\n    public void run() { System.out.println(this.getClass().getName()); }\n};\n```\n\n> [!tip] Bir lambda'da `this`, çevreleyen örneği işaret eder; bir anonim sınıfta ise `this`, anonim nesnenin kendisini gösterir. Bu fark, özyinelemeli bir geri çağırıma kendi referansını vermen gereken nadir durumlarda önemlidir.\n\n> [!note] Anonim ve yerel sınıflar uzun ve karmaşık olmamalıdır. Bir tanım birkaç satırı aşıyorsa, onu adlandırılmış (üst düzey veya statik üye) bir sınıfa çıkarmak okunabilirliği artırır."
+        ,
+        "en": "In modern Java the choice can be summarized as:\n\n- **Lambda** — When the target type is a functional interface (single abstract method) and the logic is short. It is the most readable option.\n- **Anonymous class** — When you need a one-off implementation of an interface/abstract class with multiple methods, or when you want `this` to refer to the new object rather than the enclosing instance.\n- **Local class** — When you need to instantiate the same class several times in a method, or when you need structure such as a constructor, several fields, or helper methods.\n\n```java\n// Lambda: shortest\nRunnable a = () -> System.out.println(\"hi\");\n\n// Anonymous class: this refers to the new object\nRunnable b = new Runnable() {\n    public void run() { System.out.println(this.getClass().getName()); }\n};\n```\n\n> [!tip] In a lambda, `this` refers to the enclosing instance; in an anonymous class, `this` refers to the anonymous object itself. This difference matters in the rare case where you must pass a self-reference into a recursive callback.\n\n> [!note] Anonymous and local classes should not be long or complex. If a declaration spans more than a few lines, extracting it into a named (top-level or static member) class improves readability."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l67-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Anonim bir sınıf hakkında hangisi DOĞRUDUR?", "en": "Which statement about an anonymous class is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kendi yapıcısını tanımlayabilir", "en": "It can declare its own constructor" } },
+        { "id": "b", "text": { "tr": "Aynı yerde birden çok kez örneklenebilir", "en": "It can be instantiated multiple times at the same place" } },
+        { "id": "c", "text": { "tr": "Adı yoktur ve tanımlandığı yerde bir kez örneklenir", "en": "It has no name and is instantiated once where it is defined" } },
+        { "id": "d", "text": { "tr": "Hem bir sınıfı genişletip hem de iki arayüzü uygulayabilir", "en": "It can both extend a class and implement two interfaces" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Anonim sınıfın adı yoktur, bu yüzden yapıcı tanımlayamaz ve yalnızca tanımlandığı new ifadesinde tek bir örnek üretir. Tek bir üst tipi olabilir.", "en": "An anonymous class has no name, so it cannot declare a constructor and produces exactly one instance in the new expression where it is defined. It can have only one supertype." }
+    },
+    {
+      "id": "l67-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    interface Greeter { String greet(); }\n\n    public static void main(String[] args) {\n        String who = \"Ada\";\n        Greeter g = new Greeter() {\n            @Override\n            public String greet() {\n                return \"Hi, \" + who;\n            }\n        };\n        System.out.println(g.greet());\n    }\n}",
+      "expected": "Hi, Ada",
+      "explanation": { "tr": "Anonim sınıf, effectively final olan yerel değişken who'yu yakalar ve greet() çağrıldığında \"Hi, Ada\" döndürür.", "en": "The anonymous class captures the effectively final local variable who, so greet() returns \"Hi, Ada\"." }
+    },
+    {
+      "id": "l67-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu anonim sınıf derlenmiyor. Yakalanan değişkene atama yapılıyor. Hangisi sorunu çözer?", "en": "This anonymous class does not compile because a captured variable is reassigned. Which fix resolves it?" },
+      "code": "int count = 0;\nRunnable r = new Runnable() {\n    @Override\n    public void run() {\n        count++; // hata: yakalanan değişken değiştirilemez\n    }\n};",
+      "options": [
+        { "id": "a", "text": { "tr": "int[] count = {0}; ... count[0]++;", "en": "int[] count = {0}; ... count[0]++;" } },
+        { "id": "b", "text": { "tr": "final int count = 0; ... count++;", "en": "final int count = 0; ... count++;" } },
+        { "id": "c", "text": { "tr": "static int count = 0; ... count++;", "en": "static int count = 0; ... count++;" } },
+        { "id": "d", "text": { "tr": "var count = 0; ... count++;", "en": "var count = 0; ... count++;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Yakalanan yerel bir değişkenin kendisi değiştirilemez (effectively final olmalı). Tek elemanlı bir dizi gibi değiştirilebilir bir kapsayıcı kullanıp count[0]++ yaparak içeriğini güvenle değiştirebilirsin. Diğer seçenekler ya hâlâ değişkene atama yapar ya da yerel bağlamda geçersizdir.", "en": "A captured local variable itself cannot be reassigned (it must be effectively final). Use a mutable holder such as a one-element array and mutate its contents with count[0]++. The other options still reassign the variable or are illegal in a local context." }
+    },
+    {
+      "id": "l67-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir Runnable'ı anonim sınıf olarak oluşturan ifadeyi tamamla.", "en": "Complete the expression that creates a Runnable as an anonymous class." },
+      "code": "Runnable r = {{0}} Runnable() {\n    @Override\n    public void {{1}}() {\n        System.out.println(\"go\");\n    }\n};",
+      "blanks": [
+        { "accepted": ["new"], "width": 6 },
+        { "accepted": ["run"], "width": 6 }
+      ],
+      "hint": { "tr": "Bildirim ve örnekleme tek bir new ifadesinde yapılır; Runnable'ın tek soyut metodu run'dur.", "en": "Declaration and instantiation happen in a single new expression; Runnable's single abstract method is run." },
+      "explanation": { "tr": "new Runnable() { ... } anonim bir sınıf oluşturup hemen örnekler; geçersiz kılınan metot Runnable.run()'dır.", "en": "new Runnable() { ... } creates and immediately instantiates an anonymous class; the overridden method is Runnable.run()." }
+    },
+    {
+      "id": "l67-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir metot içinde adlandırılmış bir yerel sınıf tanımlayıp örnekleyen satırları doğru sıraya koy.", "en": "Order the lines that declare and use a named local class inside a method." },
+      "lines": [
+        { "id": "a", "text": "void demo() {" },
+        { "id": "b", "text": "    class Counter { int v = 0; void inc() { v++; } }" },
+        { "id": "c", "text": "    Counter c = new Counter();" },
+        { "id": "d", "text": "    c.inc();" },
+        { "id": "e", "text": "    System.out.println(c.v);" },
+        { "id": "f", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e", "f"],
+      "explanation": { "tr": "Önce metot açılır, yerel sınıf (Counter) tanımlanır, sonra örneklenir, metodu çağrılır, durumu yazdırılır ve metot kapatılır. Yerel sınıf yalnızca bu metot içinde görünür.", "en": "First the method opens, the local class (Counter) is declared, then instantiated, its method called, its state printed, and the method closes. The local class is visible only inside this method." }
+    },
+    {
+      "id": "l67-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "makeAdder(int base) metodunu, çağrıldığında base + x döndüren bir IntUnaryOperator döndürecek şekilde tamamla. Anonim bir sınıf kullanabilirsin (base'i yakala).", "en": "Complete makeAdder(int base) so it returns an IntUnaryOperator that returns base + x when applied. You may use an anonymous class (capture base)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static IntUnaryOperator makeAdder(int base) {\n        // TODO: anonim bir sınıf (veya lambda) ile base'i ekleyen bir operatör döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static IntUnaryOperator makeAdder(int base) {\n        return new IntUnaryOperator() {\n            @Override\n            public int applyAsInt(int x) {\n                return base + x;\n            }\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.function.IntUnaryOperator;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void addsBase() {\n        IntUnaryOperator add5 = Solution.makeAdder(5);\n        assertEquals(7, add5.applyAsInt(2));\n        assertEquals(5, add5.applyAsInt(0));\n    }\n\n    @Test\n    void independentInstances() {\n        IntUnaryOperator add10 = Solution.makeAdder(10);\n        IntUnaryOperator addNeg3 = Solution.makeAdder(-3);\n        assertEquals(13, add10.applyAsInt(3));\n        assertEquals(0, addNeg3.applyAsInt(3));\n    }\n}\n",
+      "hint": { "tr": "new IntUnaryOperator() { public int applyAsInt(int x) { return base + x; } } anonim bir uygulama oluşturur; base effectively final olduğu için yakalanabilir.", "en": "new IntUnaryOperator() { public int applyAsInt(int x) { return base + x; } } creates an anonymous implementation; base is effectively final so it can be captured." },
+      "explanation": { "tr": "Anonim sınıf, parametre base'i yakalar ve applyAsInt içinde base + x döndürür. Her makeAdder çağrısı kendi base'iyle bağımsız bir örnek üretir. Aynı şey kısa bir lambda (x -> base + x) ile de yapılabilirdi.", "en": "The anonymous class captures the parameter base and returns base + x inside applyAsInt. Each makeAdder call produces an independent instance with its own base. The same could be done with a short lambda (x -> base + x)." }
+    }
+  ]
+}

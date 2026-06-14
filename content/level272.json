@@ -1,0 +1,120 @@
+{
+  "id": 272,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "module-info.java dosyasının yapısını ve yerini açıklayabilmek", "en": "Explain the structure and location of the module-info.java file" },
+    { "tr": "requires, exports, opens, provides/uses direktiflerini doğru kullanmak", "en": "Use the requires, exports, opens and provides/uses directives correctly" },
+    { "tr": "requires transitive ve exports ... to ile API'leri hassas biçimde açmak", "en": "Expose APIs precisely with requires transitive and exports ... to" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Modül Bildirimi: module-info.java", "en": "The Module Descriptor: module-info.java" },
+      "body": {
+        "tr": "Bir Java modülü, kökünde **`module-info.java`** adlı özel bir dosya bulunan bir kod birimidir. Bu dosya modülün **adını**, hangi modüllere **bağımlı** olduğunu ve dünyaya hangi paketleri **açtığını** bildirir. Derleyici (`javac`) ve JVM bu bildirimi okuyarak **güçlü kapsülleme** (strong encapsulation) ve **güvenilir yapılandırma** (reliable configuration) uygular.\n\n`module-info.java` her zaman modülün **kaynak kök dizininde** (kök paketin bir üstünde) yer alır:\n\n```\nsrc/\n └─ com.acme.app/        ← modül kaynak kökü\n     ├─ module-info.java  ← modül bildirimi\n     └─ com/acme/app/\n         └─ Main.java\n```\n\nEn küçük bildirim sadece bir ada sahiptir:\n\n```java\nmodule com.acme.app {\n}\n```\n\nModül adı genellikle ters alan adı (reverse-DNS) kuralını izler ve paket adlarından bağımsızdır; ama yaygın gelenek köprü paketle aynı önekle başlamasıdır.\n\n> [!note] `module`, `requires`, `exports`, `opens`, `provides`, `uses`, `with`, `to`, `transitive` sözcükleri yalnızca `module-info.java` içinde anahtar kelimedir. Bunlara **kısıtlı anahtar kelimeler** (restricted keywords) denir; başka yerlerde hâlâ değişken adı olarak kullanılabilirler.",
+        "en": "A Java module is a unit of code with a special file named **`module-info.java`** at its root. This file declares the module's **name**, which modules it **depends on**, and which packages it **exposes** to the world. The compiler (`javac`) and the JVM read this descriptor to enforce **strong encapsulation** and **reliable configuration**.\n\n`module-info.java` always lives in the module's **source root** (one level above the root package):\n\n```\nsrc/\n └─ com.acme.app/        ← module source root\n     ├─ module-info.java  ← module descriptor\n     └─ com/acme/app/\n         └─ Main.java\n```\n\nThe smallest descriptor just has a name:\n\n```java\nmodule com.acme.app {\n}\n```\n\nThe module name usually follows the reverse-DNS convention and is independent of package names; by common convention it shares a prefix with the packages it ships.\n\n> [!note] The words `module`, `requires`, `exports`, `opens`, `provides`, `uses`, `with`, `to`, `transitive` are keywords only inside `module-info.java`. They are **restricted keywords**: elsewhere you may still use them as ordinary variable names."
+      }
+    },
+    {
+      "heading": { "tr": "requires ve exports", "en": "requires and exports" },
+      "body": {
+        "tr": "İki temel direktif modülün dış dünyayla ilişkisini tanımlar:\n\n- **`requires <modül>`** — bu modülün başka bir modüle bağımlı olduğunu söyler. Derleme ve çalışma anında o modülün **dışa açtığı** paketlere erişebilirsin.\n- **`exports <paket>`** — adı verilen paketteki `public` tiplerin başka modüller tarafından kullanılabilmesini sağlar. **Dışa açılmayan bir paket, `public` olsa bile modül dışından erişilemez.**\n\n```java\nmodule com.acme.app {\n    requires com.acme.core;       // com.acme.core'a bağımlıyız\n    requires java.net.http;       // JDK modülü\n    exports com.acme.app.api;     // bu paketi başkalarına açıyoruz\n}\n```\n\nİşte güçlü kapsüllemenin püf noktası: `com.acme.app.internal` paketini `exports` ile listelemezsen, içindeki `public` sınıflar bile başka modülden **görünmez** ve `import` edilemez. Bu, classpath dünyasından temel farktır — orada `public` her yerden erişilebilirdi.\n\n| Direktif | Etki |\n|---|---|\n| `requires M` | M'in açtığı API'lere erişim (derleme + çalışma anı) |\n| `requires static M` | Yalnızca derleme anında gerekli (çalışma anında opsiyonel) |\n| `requires transitive M` | M'e erişim + M'i bize bağımlı olanlara da aktar |\n| `exports P` | P paketindeki `public` tipleri herkese aç |\n| `exports P to M1, M2` | P'yi yalnızca M1 ve M2'ye aç (nitelikli export) |\n\n> [!tip] **En az ayrıcalık** ilkesini uygula: yalnızca gerçekten genel API olması gereken paketleri `exports` et. İç (internal) paketleri açma; böylece tüketiciler iç ayrıntılarına bağımlı olamaz ve onları serbestçe yeniden düzenleyebilirsin.\n\n> [!warn] `requires` bir **modül adı** ister, paket adı değil. `requires com.acme.core;` doğru; `requires com.acme.core.util;` (bir paket) hatalıdır.",
+        "en": "Two core directives define a module's relationship with the outside world:\n\n- **`requires <module>`** — declares that this module depends on another module. At compile and run time you may use the packages that module **exports**.\n- **`exports <package>`** — makes the `public` types in the named package usable by other modules. **A package you do not export is unreachable from outside the module, even if its types are `public`.**\n\n```java\nmodule com.acme.app {\n    requires com.acme.core;       // we depend on com.acme.core\n    requires java.net.http;       // a JDK module\n    exports com.acme.app.api;     // we expose this package to others\n}\n```\n\nHere is the crux of strong encapsulation: if you do not list `com.acme.app.internal` with `exports`, even its `public` classes are **invisible** to other modules and cannot be `import`ed. That is the fundamental difference from the classpath world, where `public` meant reachable from anywhere.\n\n| Directive | Effect |\n|---|---|\n| `requires M` | Access M's exported API (compile + run time) |\n| `requires static M` | Needed only at compile time (optional at run time) |\n| `requires transitive M` | Access M, and re-export M to anyone who requires us |\n| `exports P` | Open package P's `public` types to everyone |\n| `exports P to M1, M2` | Open P only to M1 and M2 (qualified export) |\n\n> [!tip] Apply the principle of **least privilege**: only `exports` packages that genuinely must be public API. Keep internal packages unexported so consumers cannot depend on internals and you stay free to refactor them.\n\n> [!warn] `requires` takes a **module name**, not a package name. `requires com.acme.core;` is correct; `requires com.acme.core.util;` (a package) is wrong."
+      }
+    },
+    {
+      "heading": { "tr": "transitive, opens ve servisler", "en": "transitive, opens and Services" },
+      "body": {
+        "tr": "**`requires transitive`** ile bir bağımlılığı *kendi* tüketicilerine de yansıtırsın. API'nde başka bir modülün tipini döndürüyorsan, o modülü `transitive` yapmalısın ki tüketiciler ayrıca `requires` yazmak zorunda kalmasın. Buna **implied readability** denir.\n\n```java\nmodule com.acme.web {\n    // İmzalarımız com.acme.core tiplerini açığa çıkarıyor:\n    requires transitive com.acme.core;\n}\n// com.acme.web'i require eden biri, com.acme.core'u da otomatik görür.\n```\n\n**`opens`**, `exports`'tan farklıdır: derleme anında erişim **vermez**, ama çalışma anında **derin yansımaya** (deep reflection — `setAccessible(true)`) izin verir. Jackson, Hibernate, JPA gibi `private` alanlara yansımayla erişen çerçeveler için gereklidir.\n\n```java\nmodule com.acme.model {\n    exports com.acme.model;            // derleme anı API'si\n    opens com.acme.model to com.fasterxml.jackson.databind; // çalışma anı yansıması\n}\n```\n\nTüm modülü herkese yansımaya açmak için `open module com.acme.model { ... }` yazılabilir, ama bu kapsüllemeyi büyük ölçüde zayıflatır.\n\n**Servisler**, `ServiceLoader` ile gevşek bağlı eklenti mimarisi sağlar:\n\n- **`uses S`** — bu modülün `S` tipinde bir servisi `ServiceLoader` ile tükettiğini bildirir.\n- **`provides S with Impl`** — bu modülün `S` için `Impl` adlı bir uygulama sağladığını bildirir.\n\n```java\nmodule com.acme.app {\n    uses com.acme.spi.Codec;\n}\nmodule com.acme.zip {\n    provides com.acme.spi.Codec with com.acme.zip.ZipCodec;\n}\n```\n\n> [!tip] `exports` = derleme-anı API'si; `opens` = çalışma-anı yansıma erişimi. İhtiyacın yansımaysa (örn. serileştirme), `exports` değil `opens` kullan.\n\n> [!warn] `requires transitive`'i abartma. Yalnızca bir tipi **genel imzalarında** (parametre, dönüş tipi, üst tip) açığa çıkardığında transitive yap; aksi halde sıradan `requires` kullan ki bağımlılık grafiğin sızmasın.",
+        "en": "**`requires transitive`** propagates a dependency to *your* consumers too. If your API returns a type from another module, you should make that module `transitive` so consumers don't also have to `requires` it. This is called **implied readability**.\n\n```java\nmodule com.acme.web {\n    // Our signatures expose com.acme.core types:\n    requires transitive com.acme.core;\n}\n// Anyone who requires com.acme.web automatically reads com.acme.core too.\n```\n\n**`opens`** differs from `exports`: it grants **no** compile-time access, but allows **deep reflection** (`setAccessible(true)`) at run time. It is needed by frameworks like Jackson, Hibernate and JPA that reach `private` fields via reflection.\n\n```java\nmodule com.acme.model {\n    exports com.acme.model;            // compile-time API\n    opens com.acme.model to com.fasterxml.jackson.databind; // runtime reflection\n}\n```\n\nYou can open an entire module to reflection with `open module com.acme.model { ... }`, but that largely defeats encapsulation.\n\n**Services** enable loosely coupled, plugin-style architectures via `ServiceLoader`:\n\n- **`uses S`** — declares that this module consumes a service of type `S` through `ServiceLoader`.\n- **`provides S with Impl`** — declares that this module supplies an implementation named `Impl` for `S`.\n\n```java\nmodule com.acme.app {\n    uses com.acme.spi.Codec;\n}\nmodule com.acme.zip {\n    provides com.acme.spi.Codec with com.acme.zip.ZipCodec;\n}\n```\n\n> [!tip] `exports` = compile-time API; `opens` = run-time reflection access. If your need is reflection (e.g. serialization), use `opens`, not `exports`.\n\n> [!warn] Don't overuse `requires transitive`. Make a dependency transitive only when you expose its type in your **public signatures** (parameters, return types, supertypes); otherwise use a plain `requires` so your dependency graph doesn't leak."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l272-mcq-export",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Bir modülde `com.acme.internal` paketi `exports` ile listelenmemiştir. Başka bir modül bu paketteki bir `public` sınıfı `import` etmeye çalışırsa ne olur?", "en": "A module does NOT list package `com.acme.internal` with `exports`. What happens if another module tries to `import` a `public` class from it?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sorunsuz derlenir; `public` her yerden erişilebilir", "en": "It compiles fine; `public` is reachable everywhere" } },
+        { "id": "b", "text": { "tr": "Derleme hatası verir; paket dışa açılmadığı için erişilemez", "en": "It fails to compile; the package is not exported so it is inaccessible" } },
+        { "id": "c", "text": { "tr": "Derlenir ama çalışma anında uyarı yazar", "en": "It compiles but prints a warning at run time" } },
+        { "id": "d", "text": { "tr": "Yalnızca `opens` eklenirse erişilebilir", "en": "It is accessible only if `opens` is added" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Güçlü kapsülleme: dışa açılmamış bir paketteki `public` tipler bile modül dışından görünmez ve derleme başarısız olur. `opens` yalnızca çalışma-anı yansımasına izin verir, derleme-anı erişimi sağlamaz.", "en": "Strong encapsulation: even `public` types in an unexported package are invisible outside the module, so compilation fails. `opens` only grants run-time reflection, not compile-time access." }
+    },
+    {
+      "id": "l272-mcq-transitive",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "`com.acme.web`, genel metot dönüş tiplerinde `com.acme.core` sınıflarını açığa çıkarıyor. Tüketicilerin `com.acme.web`'i require ettiğinde fazladan satır yazmadan `core` tiplerini kullanabilmesi için hangi direktif gerekir?", "en": "`com.acme.web` exposes `com.acme.core` classes in its public return types. Which directive lets consumers use those `core` types just by requiring `com.acme.web`, with no extra line?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "requires com.acme.core;", "en": "requires com.acme.core;" } },
+        { "id": "b", "text": { "tr": "requires static com.acme.core;", "en": "requires static com.acme.core;" } },
+        { "id": "c", "text": { "tr": "requires transitive com.acme.core;", "en": "requires transitive com.acme.core;" } },
+        { "id": "d", "text": { "tr": "exports com.acme.core;", "en": "exports com.acme.core;" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "`requires transitive` implied readability sağlar: `com.acme.web`'i require eden herkes `com.acme.core`'u da otomatik okur. Bu, genel imzalarda başka bir modülün tipini açığa çıkardığında doğru seçimdir. Sıradan `requires` tüketiciyi de ayrıca require yazmaya zorlardı.", "en": "`requires transitive` provides implied readability: anyone requiring `com.acme.web` automatically reads `com.acme.core` too. That is the right choice when you expose another module's type in public signatures. A plain `requires` would force the consumer to require it separately." }
+    },
+    {
+      "id": "l272-fill-descriptor",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Bu modül bildirimini tamamla: `java.net.http`'a bağımlı ol, `com.acme.app.api` paketini herkese aç ve `com.acme.app.model` paketini çalışma anı yansıması için Jackson'a aç.", "en": "Complete this module descriptor: depend on `java.net.http`, export package `com.acme.app.api` to everyone, and open `com.acme.app.model` to Jackson for run-time reflection." },
+      "code": "module com.acme.app {\n    {{0}} java.net.http;\n    {{1}} com.acme.app.api;\n    {{2}} com.acme.app.model to com.fasterxml.jackson.databind;\n}",
+      "blanks": [
+        { "accepted": ["requires"], "width": 10 },
+        { "accepted": ["exports"], "width": 10 },
+        { "accepted": ["opens"], "width": 10 }
+      ],
+      "hint": { "tr": "Bağımlılık için bir, derleme-anı API'si için bir, çalışma-anı yansıması için bir direktif.", "en": "One directive for the dependency, one for the compile-time API, one for run-time reflection." },
+      "explanation": { "tr": "`requires` bağımlılığı bildirir, `exports` paketi derleme-anı API'si olarak açar, `opens ... to` ise paketi yalnızca adı verilen modülün çalışma-anı derin yansımasına açar.", "en": "`requires` declares the dependency, `exports` opens the package as a compile-time API, and `opens ... to` opens the package only to the named module's run-time deep reflection." }
+    },
+    {
+      "id": "l272-fixbug-requires",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu module-info.java derlenmiyor: `requires` bir paket adı verilmiş. Doğru düzeltmeyi seç.", "en": "This module-info.java fails to compile: `requires` was given a package name. Pick the correct fix." },
+      "code": "module com.acme.app {\n    requires com.acme.core.util;  // paket adı, modül değil\n    exports com.acme.app.api;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "requires com.acme.core;", "en": "requires com.acme.core;" } },
+        { "id": "b", "text": { "tr": "exports com.acme.core.util;", "en": "exports com.acme.core.util;" } },
+        { "id": "c", "text": { "tr": "requires package com.acme.core.util;", "en": "requires package com.acme.core.util;" } },
+        { "id": "d", "text": { "tr": "uses com.acme.core.util;", "en": "uses com.acme.core.util;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`requires` bir modül adı bekler, paket adı değil. Doğru olan, paketi içeren modülü (`com.acme.core`) require etmektir. `package` diye bir nitelik yoktur; `uses` ise bir servis tipi içindir.", "en": "`requires` expects a module name, not a package name. The fix is to require the module that contains the package (`com.acme.core`). There is no `package` qualifier; `uses` is for a service type." }
+    },
+    {
+      "id": "l272-order-service",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir SPI (servis sağlayıcı arayüzü) kurulumunun parçalarını mantıklı sıraya koy: önce sözleşme, sonra tüketici, sonra sağlayıcı, sonra yükleme.", "en": "Order the pieces of an SPI (service provider interface) setup logically: contract first, then consumer, then provider, then loading." },
+      "lines": [
+        { "id": "a", "text": "interface Codec { } — paylaşılan servis sözleşmesi (SPI)" },
+        { "id": "b", "text": "module com.acme.app { uses com.acme.spi.Codec; }" },
+        { "id": "c", "text": "module com.acme.zip { provides com.acme.spi.Codec with com.acme.zip.ZipCodec; }" },
+        { "id": "d", "text": "ServiceLoader.load(Codec.class) ile sağlayıcıları çalışma anında bul" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Önce ortak servis tipini (SPI) tanımlarsın, tüketici modül `uses` ile onu kullanacağını bildirir, sağlayıcı modül `provides ... with` ile bir uygulama sunar, çalışma anında `ServiceLoader` sağlayıcıları keşfeder.", "en": "First you define the shared service type (SPI), the consumer module declares `uses`, the provider module supplies an implementation with `provides ... with`, and at run time `ServiceLoader` discovers the providers." }
+    },
+    {
+      "id": "l272-code-modulename",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "Bir `module-info.java` içeriği verildiğinde modül adını döndüren `moduleName(String)` metodunu yaz. Girdi `module <ad> {` ile başlar; yalnızca `<ad>` kısmını döndür (boşluklar kırpılmış). Örnek: `\"module com.acme.app {\\n}\"` → `\"com.acme.app\"`.", "en": "Write `moduleName(String)` that returns the module name from a `module-info.java` body. The input starts with `module <name> {`; return just `<name>` (trimmed). Example: `\"module com.acme.app {\\n}\"` → `\"com.acme.app\"`." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String moduleName(String descriptor) {\n        // TODO: 'module' anahtar kelimesinden sonraki adı '{' öncesine kadar al\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String moduleName(String descriptor) {\n        String s = descriptor.trim();\n        int start = s.indexOf(\"module\") + \"module\".length();\n        int brace = s.indexOf('{', start);\n        return s.substring(start, brace).trim();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void simple() {\n        assertEquals(\"com.acme.app\", Solution.moduleName(\"module com.acme.app {\\n}\"));\n    }\n\n    @Test\n    void withBody() {\n        String d = \"module com.acme.core {\\n    exports com.acme.core.api;\\n}\";\n        assertEquals(\"com.acme.core\", Solution.moduleName(d));\n    }\n\n    @Test\n    void extraSpacing() {\n        assertEquals(\"a.b.c\", Solution.moduleName(\"   module    a.b.c   {  }\"));\n    }\n}\n",
+      "hint": { "tr": "`indexOf(\"module\")` ile başlangıcı, `indexOf('{')` ile sonu bul; aradaki alt diziyi `trim()` ile temizle.", "en": "Find the start with `indexOf(\"module\")` and the end with `indexOf('{')`, then `trim()` the substring between them." },
+      "explanation": { "tr": "`module` anahtar kelimesinden sonraki konumdan başlayıp ilk `{` karakterine kadar olan alt diziyi alıp kırparsın. Bu, ad ile süslü ayraç arasındaki tüm boşlukları temizler.", "en": "You take the substring from just after the `module` keyword up to the first `{`, then trim it. This strips all whitespace between the name and the opening brace." }
+    }
+  ]
+}

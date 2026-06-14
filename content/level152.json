@@ -1,0 +1,115 @@
+{
+  "id": 152,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "try, catch ve finally bloklarının görevini ve çalışma sırasını açıklamak", "en": "Explain the role and execution order of the try, catch and finally blocks" },
+    { "tr": "Bir istisnayı doğru catch bloğuyla yakalamak ve mesajını okumak", "en": "Catch an exception with the right catch block and read its message" },
+    { "tr": "finally ile kaynak temizliğini her durumda garanti etmek", "en": "Guarantee resource cleanup in every case using finally" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "try ve catch: Hatayı Yakalamak", "en": "try and catch: Catching the Error" },
+      "body": {
+        "tr": "Bir program çalışırken bir şeyler ters gidebilir: dosya yoktur, sayı yerine harf girilmiştir, dizi sınırı aşılır. Java bu durumları **istisna (exception)** nesneleriyle bildirir. İstisna ele alınmazsa program çöker (stack trace basıp sonlanır).\n\n`try/catch` ile riskli kodu bir bloğa alıp olası hatayı yakalarız:\n\n```java\ntry {\n    int x = Integer.parseInt(\"abc\"); // burada patlar\n    System.out.println(x);           // çalışmaz\n} catch (NumberFormatException e) {\n    System.out.println(\"Geçersiz sayı: \" + e.getMessage());\n}\n```\n\nÇalışma mantığı:\n\n1. `try` bloğu çalışmaya başlar.\n2. Bir satırda istisna **fırlatılırsa**, o satırdan sonraki `try` kodu **atlanır**.\n3. JVM, fırlatılan istisna tipine **uyan** ilk `catch` bloğuna atlar.\n4. `catch` bittikten sonra program normal akışına devam eder.\n\nHiç istisna olmazsa `catch` bloğu **hiç** çalışmaz.\n\n> [!tip] `catch` parametresindeki tip, yakalanacak istisnanın üst tipi de olabilir. `catch (Exception e)` neredeyse her şeyi yakalar; ama mümkün olduğunca **dar (spesifik)** tip yakalamak daha iyidir — beklenmedik hataları yutmazsın.",
+        "en": "While a program runs, things can go wrong: a file is missing, a letter is typed instead of a number, an array index goes out of bounds. Java reports these situations with **exception** objects. If an exception is not handled, the program crashes (prints a stack trace and exits).\n\nWith `try/catch` we put risky code in a block and catch the possible error:\n\n```java\ntry {\n    int x = Integer.parseInt(\"abc\"); // throws here\n    System.out.println(x);           // skipped\n} catch (NumberFormatException e) {\n    System.out.println(\"Invalid number: \" + e.getMessage());\n}\n```\n\nHow it works:\n\n1. The `try` block starts running.\n2. If an exception is **thrown** on a line, the rest of the `try` code is **skipped**.\n3. The JVM jumps to the first `catch` block whose type **matches** the thrown exception.\n4. After the `catch` finishes, the program continues with its normal flow.\n\nIf no exception occurs, the `catch` block **never** runs.\n\n> [!tip] The type in a `catch` parameter can also be a supertype of the exception. `catch (Exception e)` catches almost everything; but it is better to catch the **narrowest (most specific)** type possible — that way you don't swallow unexpected errors."
+      }
+    },
+    {
+      "heading": { "tr": "Birden Çok catch ve İstisna Bilgisi", "en": "Multiple catch and Exception Info" },
+      "body": {
+        "tr": "Bir `try` bloğunu birden fazla `catch` izleyebilir. JVM **yukarıdan aşağıya** bakar ve **ilk uyan** bloğu seçer; gerisi atlanır. Bu yüzden **daha spesifik** tipleri **önce**, daha genel tipleri **sonra** yazmalısın.\n\n```java\ntry {\n    risky();\n} catch (NumberFormatException e) {  // dar tip önce\n    System.out.println(\"Sayı hatası\");\n} catch (RuntimeException e) {        // geniş tip sonra\n    System.out.println(\"Çalışma zamanı hatası\");\n}\n```\n\n> [!warn] Daha genel bir tipi daha spesifik olandan **önce** yazarsan derleme hatası alırsın: spesifik `catch` artık **erişilemez (unreachable)** olur. Örneğin `catch (Exception e)` ardından `catch (NumberFormatException e)` derlenmez.\n\nYakalanan istisna nesnesi yararlı bilgiler taşır:\n\n| Metot | Ne döner |\n|---|---|\n| `getMessage()` | İnsanın okuyabileceği hata mesajı (veya `null`) |\n| `getClass().getName()` | İstisna tipinin tam adı |\n| `printStackTrace()` | Çağrı yığınını (stack trace) yazar |\n| `getCause()` | Bu hataya yol açan alttaki istisna |\n\n```java\ncatch (Exception e) {\n    System.out.println(e.getClass().getSimpleName() + \": \" + e.getMessage());\n}\n```",
+        "en": "A single `try` block can be followed by several `catch` blocks. The JVM scans them **top to bottom** and picks the **first match**; the rest are skipped. That is why you must put **more specific** types **first** and more general ones **later**.\n\n```java\ntry {\n    risky();\n} catch (NumberFormatException e) {  // narrow type first\n    System.out.println(\"Number error\");\n} catch (RuntimeException e) {        // broad type later\n    System.out.println(\"Runtime error\");\n}\n```\n\n> [!warn] If you put a more general type **before** a more specific one, you get a compile error: the specific `catch` becomes **unreachable**. For example, `catch (Exception e)` followed by `catch (NumberFormatException e)` will not compile.\n\nThe caught exception object carries useful information:\n\n| Method | Returns |\n|---|---|\n| `getMessage()` | A human-readable error message (or `null`) |\n| `getClass().getName()` | The full name of the exception type |\n| `printStackTrace()` | Prints the call stack (stack trace) |\n| `getCause()` | The underlying exception that caused this one |\n\n```java\ncatch (Exception e) {\n    System.out.println(e.getClass().getSimpleName() + \": \" + e.getMessage());\n}\n```"
+      }
+    },
+    {
+      "heading": { "tr": "finally: Her Zaman Çalışan Blok", "en": "finally: The Block That Always Runs" },
+      "body": {
+        "tr": "`finally` bloğu, `try`/`catch` ne olursa olsun **her zaman** çalışır: istisna olsa da olmasa da, hatta `try` içinde `return` olsa bile. Bu yüzden **temizlik (cleanup)** için idealdir — dosya kapatma, bağlantı serbest bırakma gibi.\n\n```java\nScanner sc = new Scanner(System.in);\ntry {\n    return sc.nextInt();      // önce hesaplanır\n} catch (Exception e) {\n    return -1;\n} finally {\n    sc.close();               // return'den ÖNCE yine de çalışır\n}\n```\n\nÇalışma sırası özet:\n\n- İstisna **yok**: `try` → `finally`\n- İstisna **var ve yakalandı**: `try` (kısmen) → uygun `catch` → `finally`\n- İstisna **var ama yakalanmadı**: `try` (kısmen) → `finally` → istisna yayılmaya devam eder\n\n> [!warn] `finally` içinde `return` veya `throw` kullanma! `finally`'deki bir `return`, `try`/`catch`'teki `return` veya fırlatılan istisnayı **bastırır (siler)** ve hatayı gizler. Bu, sonraki seviyelerde göreceğin klasik bir tuzaktır.\n\n> [!note] Bir kaynağı (dosya, soket vb.) kapatmak için Java 7+ ile **try-with-resources** çok daha temizdir ve `finally`'yi senin yerine yazar. Onu birkaç seviye sonra göreceğiz; şimdilik kavramın temeli `finally`.",
+        "en": "The `finally` block **always** runs no matter what happens in `try`/`catch`: whether an exception occurs or not, and even if there is a `return` inside `try`. That makes it ideal for **cleanup** — closing files, releasing connections, and so on.\n\n```java\nScanner sc = new Scanner(System.in);\ntry {\n    return sc.nextInt();      // evaluated first\n} catch (Exception e) {\n    return -1;\n} finally {\n    sc.close();               // still runs BEFORE the return completes\n}\n```\n\nExecution order summary:\n\n- **No** exception: `try` → `finally`\n- Exception **thrown and caught**: `try` (partly) → matching `catch` → `finally`\n- Exception **thrown but not caught**: `try` (partly) → `finally` → the exception keeps propagating\n\n> [!warn] Do not use `return` or `throw` inside `finally`! A `return` in `finally` **suppresses (discards)** the `return` or thrown exception from `try`/`catch` and hides the error. This is a classic trap you will meet in later levels.\n\n> [!note] To close a resource (file, socket, etc.), **try-with-resources** (Java 7+) is far cleaner and writes the `finally` for you. We will see it a few levels later; for now the foundation of the concept is `finally`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l152-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir try bloğunda istisna OLUŞMAZSA ne olur?", "en": "What happens if NO exception occurs in a try block?" },
+      "options": [
+        { "id": "a", "text": { "tr": "catch ve finally'nin ikisi de çalışır", "en": "Both catch and finally run" } },
+        { "id": "b", "text": { "tr": "catch atlanır, finally yine de çalışır", "en": "catch is skipped, but finally still runs" } },
+        { "id": "c", "text": { "tr": "Ne catch ne de finally çalışır", "en": "Neither catch nor finally runs" } },
+        { "id": "d", "text": { "tr": "Program hata verir", "en": "The program throws an error" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "catch yalnızca eşleşen bir istisna fırlatıldığında çalışır. İstisna yoksa catch atlanır; finally ise her durumda çalışır.", "en": "A catch runs only when a matching exception is thrown. With no exception, catch is skipped; finally runs in every case." }
+    },
+    {
+      "id": "l152-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        try {\n            System.out.println(\"A\");\n            int x = 10 / 0;\n            System.out.println(\"B\");\n        } catch (ArithmeticException e) {\n            System.out.println(\"C\");\n        } finally {\n            System.out.println(\"D\");\n        }\n        System.out.println(\"E\");\n    }\n}",
+      "expected": "A\nC\nD\nE",
+      "hint": { "tr": "10 / 0 ArithmeticException fırlatır; ondan sonraki try satırı atlanır.", "en": "10 / 0 throws an ArithmeticException; the try line after it is skipped." },
+      "explanation": { "tr": "\"A\" basılır, sonra 10/0 ArithmeticException fırlatır; \"B\" atlanır. catch \"C\"yi, finally \"D\"yi yazar, ardından try/catch'ten sonraki \"E\" yazılır.", "en": "\"A\" prints, then 10/0 throws ArithmeticException so \"B\" is skipped. The catch prints \"C\", finally prints \"D\", then \"E\" after the try/catch." }
+    },
+    {
+      "id": "l152-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir istisna fırlatılıp yakalandığında olayların gerçekleşme sırasını düzenle.", "en": "Order the events that happen when an exception is thrown and caught." },
+      "lines": [
+        { "id": "o1", "text": "try bloğu çalışmaya başlar" },
+        { "id": "o2", "text": "Bir satır istisna fırlatır, kalan try kodu atlanır" },
+        { "id": "o3", "text": "JVM uyan ilk catch bloğunu çalıştırır" },
+        { "id": "o4", "text": "finally bloğu çalışır" },
+        { "id": "o5", "text": "Program try/catch sonrası akışa devam eder" }
+      ],
+      "correctOrder": ["o1", "o2", "o3", "o4", "o5"],
+      "explanation": { "tr": "try başlar, istisna fırlayınca kalan try atlanır, uygun catch çalışır, ardından finally her durumda çalışır ve program devam eder.", "en": "try starts, the rest of try is skipped on the exception, the matching catch runs, then finally always runs, and the program continues." }
+    },
+    {
+      "id": "l152-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor: ikinci catch erişilemez. Doğru sıralamayı seç.", "en": "This code does not compile: the second catch is unreachable. Pick the correct ordering." },
+      "code": "try {\n    risky();\n} catch (Exception e) {\n    handleGeneral(e);\n} catch (NumberFormatException e) {\n    handleNumber(e);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "catch (NumberFormatException e) bloğunu catch (Exception e) bloğundan ÖNCE yaz", "en": "Put catch (NumberFormatException e) BEFORE catch (Exception e)" } },
+        { "id": "b", "text": { "tr": "İki catch'i de catch (Exception e) yap", "en": "Make both catches catch (Exception e)" } },
+        { "id": "c", "text": { "tr": "finally bloğu ekle", "en": "Add a finally block" } },
+        { "id": "d", "text": { "tr": "İkinci catch'i try'ın içine taşı", "en": "Move the second catch inside the try" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "catch'ler yukarıdan aşağıya değerlendirilir. Exception zaten NumberFormatException'ı kapsadığı için spesifik tipi önce yazmalısın; aksi halde spesifik catch erişilemez olur ve derlenmez.", "en": "Catches are evaluated top to bottom. Since Exception already covers NumberFormatException, the specific type must come first; otherwise the specific catch is unreachable and won't compile." }
+    },
+    {
+      "id": "l152-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İstisna yönetiminin üç anahtar sözcüğünü tamamla.", "en": "Complete the three keywords of exception handling." },
+      "code": "{{0}} {\n    readFile();\n} {{1}} (IOException e) {\n    log(e);\n} {{2}} {\n    closeFile();\n}",
+      "blanks": [
+        { "accepted": ["try"], "width": 6 },
+        { "accepted": ["catch"], "width": 7 },
+        { "accepted": ["finally"], "width": 9 }
+      ],
+      "hint": { "tr": "Riskli kod, yakalama, ve her zaman çalışan temizlik bloğu.", "en": "Risky code, catching, and the always-running cleanup block." },
+      "explanation": { "tr": "try riskli kodu sarar, catch eşleşen istisnayı yakalar, finally ise temizliği her durumda garanti eder.", "en": "try wraps the risky code, catch handles the matching exception, and finally guarantees cleanup in every case." }
+    },
+    {
+      "id": "l152-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "safeDivide(a, b) metodunu tamamla: b sıfır değilse a/b döndür; sıfırsa (ArithmeticException) -1 döndür. try/catch kullan.", "en": "Complete safeDivide(a, b): return a/b unless b is zero; if it throws ArithmeticException, return -1. Use try/catch." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int safeDivide(int a, int b) {\n        // TODO: a/b döndür, ArithmeticException olursa -1 döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int safeDivide(int a, int b) {\n        try {\n            return a / b;\n        } catch (ArithmeticException e) {\n            return -1;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void dividesNormally() {\n        assertEquals(5, Solution.safeDivide(10, 2));\n    }\n\n    @Test\n    void handlesDivideByZero() {\n        assertEquals(-1, Solution.safeDivide(10, 0));\n    }\n\n    @Test\n    void truncatesTowardZero() {\n        assertEquals(3, Solution.safeDivide(7, 2));\n    }\n}\n",
+      "hint": { "tr": "a / b işlemini try içine al; b 0 ise int bölmesi ArithmeticException fırlatır, onu catch ile yakalayıp -1 döndür.", "en": "Put a / b inside try; if b is 0, integer division throws ArithmeticException, so catch it and return -1." },
+      "explanation": { "tr": "Tamsayı bölmesinde 0'a bölmek ArithmeticException fırlatır. İşlemi try içine alıp catch ile yakalayarak güvenli bir varsayılan (-1) döndürürüz.", "en": "Integer division by zero throws ArithmeticException. Wrapping the operation in try and catching it lets us return a safe default (-1)." }
+    }
+  ]
+}

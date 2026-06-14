@@ -1,0 +1,89 @@
+// JavaBrew — Java Academy data model (SQLite, swappable to Postgres later).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  displayName  String
+  locale       String   @default("tr") // "tr" | "en"
+  createdAt    DateTime @default(now())
+
+  progress LevelProgress[]
+  attempts ChallengeAttempt[]
+  stats    UserStats?
+  badges   UserBadge[]
+}
+
+model LevelProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  levelId     Int
+  status      String    @default("unlocked") // locked | unlocked | in_progress | completed
+  stars       Int       @default(0)
+  bestScore   Int       @default(0)
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, levelId])
+  @@index([userId])
+}
+
+model ChallengeAttempt {
+  id            String   @id @default(cuid())
+  userId        String
+  levelId       Int
+  challengeId   String
+  success       Boolean  @default(false)
+  submittedCode String?
+  durationMs    Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, levelId])
+}
+
+model UserStats {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  xpBeans             Int       @default(0)
+  rank                String    @default("Green Bean")
+  highestLevelReached Int       @default(1)
+  streakDays          Int       @default(0)
+  lastActiveDate      DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Badge {
+  id     String      @id @default(cuid())
+  code   String      @unique
+  nameTr String
+  nameEn String
+  descTr String
+  descEn String
+  icon   String
+  users  UserBadge[]
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+}

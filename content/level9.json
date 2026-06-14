@@ -1,0 +1,113 @@
+{
+  "id": 9,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Aritmetik, ilişkisel, mantıksal ve bit operatörlerini ayırt edebilmek", "en": "Distinguish arithmetic, relational, logical and bitwise operators" },
+    { "tr": "Operatör önceliği ve birleşme yönünün ifadeyi nasıl değiştirdiğini anlamak", "en": "Understand how precedence and associativity shape an expression" },
+    { "tr": "Kısa devre (&&, ||) ile bit operatörlerinin (&, |) farkını kavramak", "en": "Grasp the difference between short-circuit (&&, ||) and bitwise (&, |) operators" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Operatör Aileleri", "en": "Families of Operators" },
+      "body": {
+        "tr": "Java'da operatörler değerleri işleyip yeni bir değer üretir. Onları ailelere ayırmak işimizi kolaylaştırır:\n\n| Aile | Operatörler | Üretilen tip |\n|---|---|---|\n| Aritmetik | `+  -  *  /  %` | sayı |\n| İlişkisel | `<  <=  >  >=  ==  !=` | `boolean` |\n| Mantıksal | `&&  \\|\\|  !` | `boolean` |\n| Bit | `&  \\|  ^  ~  <<  >>  >>>` | tamsayı |\n| Atama | `=  +=  -=  *=  /=  %=` | atanan değer |\n\nİki tuzağa dikkat:\n\n```java\nint a = 7 / 2;     // 3  — tamsayı bölmesi, ondalık atılır\nint b = 7 % 2;     // 1  — kalan (modulo)\ndouble c = 7 / 2;  // 3.0 — bölme HÂLÂ int, sonra double'a yükseltilir\ndouble d = 7.0 / 2;// 3.5 — en az bir operand double ise gerçek bölme\n```\n\n> [!warn] `int / int` her zaman `int` verir. Ondalıklı sonuç istiyorsan operandlardan birini `double` yap: `7.0 / 2` veya `(double) a / b`.\n\n`%` (modulo) operatörü, işaretini **sol operanddan** alır:\n\n```java\nSystem.out.println(-7 % 3);  //  -1\nSystem.out.println( 7 % -3); //   1\n```",
+        "en": "In Java, operators take values and produce a new value. Sorting them into families makes them easier to reason about:\n\n| Family | Operators | Result type |\n|---|---|---|\n| Arithmetic | `+  -  *  /  %` | number |\n| Relational | `<  <=  >  >=  ==  !=` | `boolean` |\n| Logical | `&&  \\|\\|  !` | `boolean` |\n| Bitwise | `&  \\|  ^  ~  <<  >>  >>>` | integer |\n| Assignment | `=  +=  -=  *=  /=  %=` | the assigned value |\n\nWatch out for two traps:\n\n```java\nint a = 7 / 2;     // 3  — integer division, the fraction is dropped\nint b = 7 % 2;     // 1  — remainder (modulo)\ndouble c = 7 / 2;  // 3.0 — the division is STILL int, then widened to double\ndouble d = 7.0 / 2;// 3.5 — real division if at least one operand is double\n```\n\n> [!warn] `int / int` always yields an `int`. If you want a fractional result, make one operand a `double`: `7.0 / 2` or `(double) a / b`.\n\nThe `%` (modulo) operator takes its sign from the **left operand**:\n\n```java\nSystem.out.println(-7 % 3);  //  -1\nSystem.out.println( 7 % -3); //   1\n```"
+      }
+    },
+    {
+      "heading": { "tr": "Öncelik ve Birleşme Yönü", "en": "Precedence and Associativity" },
+      "body": {
+        "tr": "Bir ifadede birden çok operatör olduğunda, **öncelik** (precedence) hangisinin önce uygulanacağına karar verir; tıpkı okuldaki \"çarpma toplamadan önce\" kuralı gibi.\n\nEn sık kullanılanların önceliği (yukarıdan aşağıya, yüksekten düşüğe):\n\n1. `()` parantez, `[]`, metot çağrısı\n2. tekli `!  ~  ++  --  +(unary)  -(unary)  (cast)`\n3. `*  /  %`\n4. `+  -`\n5. `<<  >>  >>>`\n6. `<  <=  >  >=  instanceof`\n7. `==  !=`\n8. `&`  →  `^`  →  `\\|`  (bit AND, XOR, OR bu sırayla)\n9. `&&`  →  `\\|\\|`\n10. `?:` üçlü operatör\n11. `=  +=  -=  ...` atama (en düşük)\n\nÇoğu ikili operatör **soldan sağa** birleşir; atama ise **sağdan sola**:\n\n```java\nint x = 10 - 4 - 3;   // (10 - 4) - 3 = 3   (soldan sağa)\nint a, b, c;\na = b = c = 5;        // a = (b = (c = 5))  (sağdan sola)\n```\n\nKlasik tuzak — `+` operatörünün önceliği `?:`'ten yüksektir, ama `String` birleştirmesi sırayı bozabilir:\n\n```java\nint n = 5;\nSystem.out.println(\"n*2 = \" + n * 2); // n*2 = 10   (* önce, sonra +)\n```\n\n> [!tip] Önceliği ezberlemeye çalışma. Şüphedeysen **parantez koy** — hem doğruluğu garantiler hem de okuyan kişiye niyetini anlatır.",
+        "en": "When an expression contains several operators, **precedence** decides which one applies first — just like the schoolyard rule that \"multiplication comes before addition\".\n\nThe precedence of the most common operators (top to bottom, high to low):\n\n1. `()` parentheses, `[]`, method call\n2. unary `!  ~  ++  --  +(unary)  -(unary)  (cast)`\n3. `*  /  %`\n4. `+  -`\n5. `<<  >>  >>>`\n6. `<  <=  >  >=  instanceof`\n7. `==  !=`\n8. `&`  →  `^`  →  `\\|`  (bitwise AND, XOR, OR in that order)\n9. `&&`  →  `\\|\\|`\n10. `?:` ternary\n11. `=  +=  -=  ...` assignment (lowest)\n\nMost binary operators associate **left to right**; assignment associates **right to left**:\n\n```java\nint x = 10 - 4 - 3;   // (10 - 4) - 3 = 3   (left to right)\nint a, b, c;\na = b = c = 5;        // a = (b = (c = 5))  (right to left)\n```\n\nA classic trap — `+` has higher precedence than `?:`, but `String` concatenation can surprise you:\n\n```java\nint n = 5;\nSystem.out.println(\"n*2 = \" + n * 2); // n*2 = 10   (* first, then +)\n```\n\n> [!tip] Don't try to memorize the table. When in doubt, **add parentheses** — they guarantee correctness and make your intent clear to the next reader."
+      }
+    },
+    {
+      "heading": { "tr": "Kısa Devre vs Bit Operatörleri", "en": "Short-Circuit vs Bitwise Operators" },
+      "body": {
+        "tr": "`&&` ve `||` **kısa devre** (short-circuit) yapar: sonucu belirlemeye yetiyorsa sağdaki ifade hiç değerlendirilmez.\n\n- `false && X` → `X` çalıştırılmaz (sonuç zaten `false`).\n- `true || X` → `X` çalıştırılmaz (sonuç zaten `true`).\n\nBu, hem performans sağlar hem de güvenli koruma (guard) deseninin temelidir:\n\n```java\nString s = null;\nif (s != null && s.length() > 0) {   // sol false ise s.length() çağrılmaz\n    System.out.println(\"dolu\");\n}\n```\n\nTek karakterli `&` ve `|` ise **bit operatörleridir**. İki `boolean` üzerinde de çalışırlar ama **kısa devre yapmazlar** — her iki taraf da daima değerlendirilir. Bu yüzden yukarıdaki guard'da `&` kullanırsan `NullPointerException` alırsın.\n\nTamsayılarda `&  |  ^  ~` bitleri tek tek işler:\n\n```java\nSystem.out.println(6 & 3);  // 2   (0110 & 0011 = 0010)\nSystem.out.println(6 | 3);  // 7   (0110 | 0011 = 0111)\nSystem.out.println(6 ^ 3);  // 5   (0110 ^ 0011 = 0101)\nSystem.out.println(1 << 4); // 16  (sola 4 kaydır = 1 * 2^4)\n```\n\n> [!note] `>>` işaretli (aritmetik) sağa kaydırmadır, işaret bitini korur. `>>>` ise işaretsiz (mantıksal) sağa kaydırmadır, soldan her zaman 0 doldurur.",
+        "en": "`&&` and `||` are **short-circuit** operators: if the result is already determined, the right-hand expression is never evaluated.\n\n- `false && X` → `X` is not executed (the result is already `false`).\n- `true || X` → `X` is not executed (the result is already `true`).\n\nThis gives both performance and the basis for the guard pattern:\n\n```java\nString s = null;\nif (s != null && s.length() > 0) {   // if the left is false, s.length() is not called\n    System.out.println(\"non-empty\");\n}\n```\n\nThe single-character `&` and `|` are **bitwise operators**. They also work on two `boolean`s but **do not short-circuit** — both sides are always evaluated. So if you used `&` in the guard above you would get a `NullPointerException`.\n\nOn integers, `&  |  ^  ~` operate bit by bit:\n\n```java\nSystem.out.println(6 & 3);  // 2   (0110 & 0011 = 0010)\nSystem.out.println(6 | 3);  // 7   (0110 | 0011 = 0111)\nSystem.out.println(6 ^ 3);  // 5   (0110 ^ 0011 = 0101)\nSystem.out.println(1 << 4); // 16  (shift left by 4 = 1 * 2^4)\n```\n\n> [!note] `>>` is a signed (arithmetic) right shift that preserves the sign bit. `>>>` is an unsigned (logical) right shift that always fills with 0 from the left."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l9-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki ifade hangi değeri üretir?", "en": "What value does the following expression produce?" },
+      "code": "2 + 3 * 4",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "20", "en": "20" } },
+        { "id": "b", "text": { "tr": "14", "en": "14" } },
+        { "id": "c", "text": { "tr": "24", "en": "24" } },
+        { "id": "d", "text": { "tr": "9", "en": "9" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`*` operatörünün önceliği `+`'dan yüksektir, bu yüzden önce 3 * 4 = 12 hesaplanır, sonra 2 + 12 = 14 olur.", "en": "`*` has higher precedence than `+`, so 3 * 4 = 12 is computed first, then 2 + 12 = 14." }
+    },
+    {
+      "id": "l9-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(7 / 2);\n        System.out.println(7 % 2);\n        System.out.println(7.0 / 2);\n        System.out.println(-7 % 3);\n    }\n}\n",
+      "expected": "3\n1\n3.5\n-1",
+      "hint": { "tr": "int / int tamsayı bölmesidir; % işaretini sol operanddan alır.", "en": "int / int is integer division; % takes its sign from the left operand." },
+      "explanation": { "tr": "7 / 2 tamsayı bölmesiyle 3 verir, ondalık atılır. 7 % 2 kalan 1'dir. 7.0 / 2 gerçek bölmeyle 3.5 verir. -7 % 3 ise sol operandın işaretini taşıdığı için -1 olur.", "en": "7 / 2 is integer division giving 3, the fraction is dropped. 7 % 2 is the remainder 1. 7.0 / 2 is real division giving 3.5. -7 % 3 is -1 because it carries the sign of the left operand." }
+    },
+    {
+      "id": "l9-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Kısa devre davranışına dikkat ederek çıktıyı tahmin et.", "en": "Predict the output, paying attention to short-circuit behavior." },
+      "code": "public class Main {\n    static boolean check(int x) {\n        System.out.println(\"check \" + x);\n        return x > 0;\n    }\n    public static void main(String[] args) {\n        if (check(0) && check(1)) {\n            System.out.println(\"both\");\n        }\n        if (check(2) || check(3)) {\n            System.out.println(\"either\");\n        }\n    }\n}\n",
+      "expected": "check 0\ncheck 2\neither",
+      "hint": { "tr": "false && X ve true || X durumlarında sağ taraf hiç çağrılmaz.", "en": "In false && X and true || X the right-hand side is never called." },
+      "explanation": { "tr": "check(0) false döndürür; && kısa devre yaptığı için check(1) hiç çağrılmaz ve \"both\" yazılmaz. check(2) true döndürür; || kısa devre yaptığı için check(3) çağrılmaz ama koşul true olduğundan \"either\" yazılır.", "en": "check(0) returns false; because && short-circuits, check(1) is never called and \"both\" is not printed. check(2) returns true; because || short-circuits, check(3) is not called, yet the condition is true so \"either\" is printed." }
+    },
+    {
+      "id": "l9-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, s null olduğunda NullPointerException atıyor. Hangi düzeltme null güvenli kontrol sağlar?", "en": "This code throws a NullPointerException when s is null. Which fix makes the check null-safe?" },
+      "code": "String s = null;\nif (s != null & s.length() > 0) {\n    System.out.println(\"non-empty\");\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "if (s != null && s.length() > 0)", "en": "if (s != null && s.length() > 0)" } },
+        { "id": "b", "text": { "tr": "if (s.length() > 0 & s != null)", "en": "if (s.length() > 0 & s != null)" } },
+        { "id": "c", "text": { "tr": "if (s != null | s.length() > 0)", "en": "if (s != null | s.length() > 0)" } },
+        { "id": "d", "text": { "tr": "if (s.length() > 0 && s != null)", "en": "if (s.length() > 0 && s != null)" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Tek & kısa devre yapmaz; her iki taraf da değerlendirilir. Sıra da önemlidir.", "en": "A single & does not short-circuit; both sides are evaluated. Order matters too." },
+      "explanation": { "tr": "Tek `&` her iki tarafı da daima değerlendirir, bu yüzden s null iken s.length() çağrılır ve patlar. `&&` kullanmak kısa devre sağlar; ayrıca null kontrolü solda olmalı ki s.length() yalnızca s null değilken çalışsın.", "en": "A single `&` always evaluates both sides, so s.length() runs even when s is null and crashes. Using `&&` short-circuits; the null check must also be on the left so s.length() runs only when s is not null." }
+    },
+    {
+      "id": "l9-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doğru bit operatörleriyle doldur.", "en": "Fill in the blanks with the correct bitwise operators." },
+      "code": "System.out.println(6 {{0}} 3); // 2\nSystem.out.println(6 {{1}} 3); // 7\nSystem.out.println(1 {{2}} 4); // 16",
+      "blanks": [
+        { "accepted": ["&"], "width": 3 },
+        { "accepted": ["|"], "width": 3 },
+        { "accepted": ["<<"], "width": 4 }
+      ],
+      "hint": { "tr": "& bit AND, | bit OR, << sola kaydırmadır.", "en": "& is bitwise AND, | is bitwise OR, << is left shift." },
+      "explanation": { "tr": "6 & 3 = 2 (0110 & 0011 = 0010), 6 | 3 = 7 (0110 | 0011 = 0111), 1 << 4 = 16 (1'i sola 4 bit kaydırmak 2^4 ile çarpmaktır).", "en": "6 & 3 = 2 (0110 & 0011 = 0010), 6 | 3 = 7 (0110 | 0011 = 0111), 1 << 4 = 16 (shifting 1 left by 4 bits multiplies by 2^4)." }
+    },
+    {
+      "id": "l9-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "isEven(int n) metodunu tamamla: n çift sayıysa true, tek sayıysa false döndürsün. Modulo operatörünü kullan. Negatif sayılarda da çalışmalı.", "en": "Complete isEven(int n): return true if n is even, false if odd. Use the modulo operator. It must also work for negative numbers." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static boolean isEven(int n) {\n        // TODO: n çift mi? (modulo kullan)\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static boolean isEven(int n) {\n        return n % 2 == 0;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void evenPositive() {\n        assertTrue(Solution.isEven(4));\n        assertTrue(Solution.isEven(0));\n    }\n    @Test\n    void oddPositive() {\n        assertFalse(Solution.isEven(7));\n        assertFalse(Solution.isEven(1));\n    }\n    @Test\n    void negatives() {\n        assertTrue(Solution.isEven(-6));\n        assertFalse(Solution.isEven(-3));\n    }\n}\n",
+      "hint": { "tr": "Bir sayı 2'ye bölündüğünde kalan 0 ise çifttir. -6 % 2 de 0 verir.", "en": "A number is even if its remainder when divided by 2 is 0. -6 % 2 is also 0." },
+      "explanation": { "tr": "n % 2 == 0 ifadesi çift sayılar için true verir. Negatiflerde bile -6 % 2 == 0 olduğu için doğru çalışır; tek negatiflerde örneğin -3 % 2 == -1 olur, yani 0'a eşit değildir ve false döner.", "en": "The expression n % 2 == 0 is true for even numbers. It works even for negatives because -6 % 2 == 0; for odd negatives such as -3, -3 % 2 == -1, which is not equal to 0, so it returns false." }
+    }
+  ]
+}

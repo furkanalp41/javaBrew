@@ -1,0 +1,103 @@
+{
+  "id": 90,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Eski Stack sınıfının neden tercih edilmediğini açıklayabilmek", "en": "Explain why the legacy Stack class is discouraged" },
+    { "tr": "ArrayDeque ile push/pop/peek kullanarak LIFO yığın işlemleri yapabilmek", "en": "Perform LIFO stack operations with ArrayDeque using push/pop/peek" },
+    { "tr": "ArrayDeque'in yön anlambilimini ve null yasağını kavramak", "en": "Grasp ArrayDeque's directional semantics and its no-null rule" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Eski Stack Sınıfı Neden Kötü?", "en": "Why Is the Legacy Stack Class Bad?" },
+      "body": {
+        "tr": "Java'nın `java.util.Stack` sınıfı JDK 1.0'dan kalma bir mirastır ve bugün **kullanılmaması önerilir**. Sorun şu: `Stack`, `Vector`'ı genişletir (`extends Vector`). Bu, kötü bir kalıtım kararıdır ve iki büyük dert getirir:\n\n1. **Bozuk soyutlama:** Bir yığın yalnızca tepeden ekleme/çıkarma yapmalıdır (LIFO). Ama `Vector`'dan miras alındığı için `stack.get(0)`, `stack.add(3, x)` veya `stack.remove(2)` gibi yığın anlamını bozan metotlar da herkese açıktır.\n2. **Ters dolaşma:** `Stack`, `Vector`'ın iterasyon sırasını kullanır; yani **alttan tepeye** dolaşır, oysa çoğu kişi tepeden alta beklerdi. Ayrıca tüm metotları `synchronized`'dır, bu da tek iş parçacıklı kodda gereksiz maliyet demektir.\n\nModern Java'da yığın için doğru araç `ArrayDeque`'tir.\n\n```java\nimport java.util.ArrayDeque;\nimport java.util.Deque;\n\nDeque<String> stack = new ArrayDeque<>();\nstack.push(\"a\");\nstack.push(\"b\");\nString top = stack.pop();   // \"b\"\n```\n\n> [!warn] Yeni kodda `new Stack<>()` yazma. Bunun yerine `Deque<T> stack = new ArrayDeque<>();` kullan.",
+        "en": "Java's `java.util.Stack` class is a leftover from JDK 1.0 and is **discouraged** today. The problem: `Stack` extends `Vector` (`extends Vector`). That is a poor inheritance decision and it brings two big headaches:\n\n1. **Broken abstraction:** A stack should only push/pop at the top (LIFO). But because it inherits from `Vector`, methods that violate stack semantics — like `stack.get(0)`, `stack.add(3, x)` or `stack.remove(2)` — are all publicly exposed.\n2. **Reversed traversal:** `Stack` uses `Vector`'s iteration order, so it iterates **bottom-to-top**, whereas most people expect top-to-bottom. On top of that, every method is `synchronized`, which is pointless overhead in single-threaded code.\n\nIn modern Java the right tool for a stack is `ArrayDeque`.\n\n```java\nimport java.util.ArrayDeque;\nimport java.util.Deque;\n\nDeque<String> stack = new ArrayDeque<>();\nstack.push(\"a\");\nstack.push(\"b\");\nString top = stack.pop();   // \"b\"\n```\n\n> [!warn] Don't write `new Stack<>()` in new code. Use `Deque<T> stack = new ArrayDeque<>();` instead."
+      }
+    },
+    {
+      "heading": { "tr": "ArrayDeque'i Yığın Olarak Kullanmak", "en": "Using ArrayDeque as a Stack" },
+      "body": {
+        "tr": "`ArrayDeque`, çift uçlu bir kuyruktur (deque = *double-ended queue*). `Deque` arayüzü, yığın için ihtiyaç duyduğun üç metodu sunar:\n\n| Metot | Anlamı | Boşken davranışı |\n|---|---|---|\n| `push(e)` | Tepeye ekle (= `addFirst`) | — |\n| `pop()` | Tepeyi çıkar ve döndür (= `removeFirst`) | `NoSuchElementException` |\n| `peek()` | Tepeye bak, çıkarma (= `peekFirst`) | `null` döndürür |\n\nYığında **tepe**, deque'in **başıdır** (`First`). Yani `push` öğeyi başa koyar, `pop` baştan alır — klasik LIFO.\n\n```java\nDeque<Integer> stack = new ArrayDeque<>();\nstack.push(1);\nstack.push(2);\nstack.push(3);\n\nSystem.out.println(stack.peek()); // 3 — çıkarmaz\nSystem.out.println(stack.pop());  // 3\nSystem.out.println(stack.pop());  // 2\nSystem.out.println(stack.size()); // 1\n```\n\n> [!tip] `ArrayDeque` üzerinde yapılan iterasyon (örn. for-each), bir yığın için doğru yönde — **baştan (tepe) sona** — gerçekleşir; bu da `Stack`'in kafa karıştırıcı sırasını düzeltir.\n\n> [!note] `ArrayDeque` `null` öğe **kabul etmez**. `push(null)` çağrısı `NullPointerException` fırlatır; çünkü `null`, boş deque'i işaret eden dönüş değeri olarak ayrılmıştır.",
+        "en": "`ArrayDeque` is a double-ended queue (deque). The `Deque` interface gives you the three methods a stack needs:\n\n| Method | Meaning | Behavior when empty |\n|---|---|---|\n| `push(e)` | Add to the top (= `addFirst`) | — |\n| `pop()` | Remove and return the top (= `removeFirst`) | `NoSuchElementException` |\n| `peek()` | Look at the top, no removal (= `peekFirst`) | returns `null` |\n\nIn a stack, the **top** is the deque's **head** (`First`). So `push` puts the element at the head and `pop` takes it from the head — classic LIFO.\n\n```java\nDeque<Integer> stack = new ArrayDeque<>();\nstack.push(1);\nstack.push(2);\nstack.push(3);\n\nSystem.out.println(stack.peek()); // 3 — does not remove\nSystem.out.println(stack.pop());  // 3\nSystem.out.println(stack.pop());  // 2\nSystem.out.println(stack.size()); // 1\n```\n\n> [!tip] Iterating an `ArrayDeque` (e.g. with for-each) goes in the right direction for a stack — **head (top) to tail** — fixing the confusing order of `Stack`.\n\n> [!note] `ArrayDeque` does **not** accept `null` elements. Calling `push(null)` throws `NullPointerException`, because `null` is reserved as the return value that signals an empty deque."
+      }
+    },
+    {
+      "heading": { "tr": "Güvenli Çıkarma ve Tuzaklar", "en": "Safe Removal and Pitfalls" },
+      "body": {
+        "tr": "Boş bir yığından çıkarmaya çalışmak yaygın bir hatadır. İki aile metot vardır:\n\n- **Fırlatan:** `pop()` ve `element()` — boşsa `NoSuchElementException`.\n- **null/false döndüren:** `peek()`, `poll()`, `pollFirst()` — boşsa `null`.\n\nGüvenli desen, çıkarmadan önce boşluğu kontrol etmektir:\n\n```java\nDeque<String> stack = new ArrayDeque<>();\nwhile (!stack.isEmpty()) {\n    process(stack.pop());\n}\n```\n\nVeya `poll` kullanıp `null` kontrolü yap:\n\n```java\nString item;\nwhile ((item = stack.poll()) != null) {\n    process(item);\n}\n```\n\nPerformans olarak `ArrayDeque`, hem yığın hem kuyruk olarak `Stack` ve `LinkedList`'ten genellikle **daha hızlıdır**: dahili olarak büyüyen bir dizi (ring buffer) kullanır, bu yüzden düğüm başına nesne ayırması yoktur.\n\n> [!tip] Java 21'de `Deque`, `SequencedCollection` arayüzünü uygular; `getFirst()`, `getLast()`, `addFirst()`, `reversed()` gibi metotlar artık tüm sıralı koleksiyonlarda tutarlıdır.",
+        "en": "Trying to remove from an empty stack is a common mistake. There are two families of methods:\n\n- **Throwing:** `pop()` and `element()` — `NoSuchElementException` when empty.\n- **null/false-returning:** `peek()`, `poll()`, `pollFirst()` — `null` when empty.\n\nThe safe pattern is to check for emptiness before removing:\n\n```java\nDeque<String> stack = new ArrayDeque<>();\nwhile (!stack.isEmpty()) {\n    process(stack.pop());\n}\n```\n\nOr use `poll` and check for `null`:\n\n```java\nString item;\nwhile ((item = stack.poll()) != null) {\n    process(item);\n}\n```\n\nPerformance-wise, `ArrayDeque` is usually **faster** than both `Stack` and `LinkedList` as a stack or queue: internally it uses a growable array (ring buffer), so there is no per-node object allocation.\n\n> [!tip] In Java 21, `Deque` implements the `SequencedCollection` interface; methods like `getFirst()`, `getLast()`, `addFirst()` and `reversed()` are now consistent across all sequenced collections."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l90-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Modern Java'da bir yığın (stack) gerektiğinde en uygun seçim hangisidir?", "en": "When you need a stack in modern Java, which is the most appropriate choice?" },
+      "options": [
+        { "id": "a", "text": { "tr": "java.util.Stack", "en": "java.util.Stack" } },
+        { "id": "b", "text": { "tr": "java.util.Vector", "en": "java.util.Vector" } },
+        { "id": "c", "text": { "tr": "ArrayDeque (Deque arayüzü üzerinden)", "en": "ArrayDeque (via the Deque interface)" } },
+        { "id": "d", "text": { "tr": "ArrayList", "en": "ArrayList" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "Stack, Vector'ı genişlettiği için bozuk bir soyutlamadır ve gereksiz yere senkronize edilmiştir. Yığın için Deque<T> stack = new ArrayDeque<>(); önerilir.", "en": "Stack extends Vector, making it a broken abstraction, and it is needlessly synchronized. The recommended stack is Deque<T> stack = new ArrayDeque<>();." }
+    },
+    {
+      "id": "l90-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Main {\n    public static void main(String[] args) {\n        Deque<Integer> stack = new ArrayDeque<>();\n        stack.push(10);\n        stack.push(20);\n        stack.push(30);\n        System.out.println(stack.peek());\n        System.out.println(stack.pop());\n        System.out.println(stack.pop());\n        System.out.println(stack.size());\n    }\n}\n",
+      "expected": "30\n30\n20\n1",
+      "hint": { "tr": "push tepeye koyar; peek çıkarmaz ama pop çıkarır. Yığın LIFO'dur.", "en": "push adds to the top; peek does not remove but pop does. A stack is LIFO." },
+      "explanation": { "tr": "Sırayla 10, 20, 30 tepeye eklenir (tepe = 30). peek() tepeyi (30) çıkarmadan gösterir. İlk pop() 30'u, ikinci pop() 20'yi çıkarır; geriye yalnızca 10 kalır, yani size() = 1.", "en": "10, 20, 30 are pushed in order (top = 30). peek() shows the top (30) without removing it. The first pop() removes 30, the second removes 20; only 10 remains, so size() = 1." }
+    },
+    {
+      "id": "l90-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod, bir yığın için eski ve önerilmeyen sınıfı kullanıyor. Modern, doğru karşılığı hangisidir?", "en": "The code below uses the old, discouraged class for a stack. Which is the modern, correct equivalent?" },
+      "code": "Stack<String> stack = new Stack<>();\nstack.push(\"x\");",
+      "options": [
+        { "id": "a", "text": { "tr": "List<String> stack = new ArrayList<>(); stack.add(\"x\");", "en": "List<String> stack = new ArrayList<>(); stack.add(\"x\");" } },
+        { "id": "b", "text": { "tr": "Deque<String> stack = new ArrayDeque<>(); stack.push(\"x\");", "en": "Deque<String> stack = new ArrayDeque<>(); stack.push(\"x\");" } },
+        { "id": "c", "text": { "tr": "Vector<String> stack = new Vector<>(); stack.push(\"x\");", "en": "Vector<String> stack = new Vector<>(); stack.push(\"x\");" } },
+        { "id": "d", "text": { "tr": "Queue<String> stack = new LinkedList<>(); stack.offer(\"x\");", "en": "Queue<String> stack = new LinkedList<>(); stack.offer(\"x\");" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "hint": { "tr": "Yığın için Deque arayüzünü ArrayDeque uygulamasıyla kullan; push metodu LIFO ekleme yapar.", "en": "Use the Deque interface backed by ArrayDeque; its push method does LIFO insertion." },
+      "explanation": { "tr": "ArrayDeque tam bir push/pop/peek API'si sunar ve LIFO yığın olarak doğru çalışır. ArrayList yığın metotlarına sahip değildir, Vector/Stack ise eskidir, LinkedList ise burada FIFO kuyruk gibi davranır.", "en": "ArrayDeque provides a full push/pop/peek API and behaves correctly as a LIFO stack. ArrayList lacks stack methods, Vector/Stack are legacy, and the LinkedList line here behaves like a FIFO queue." }
+    },
+    {
+      "id": "l90-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "ArrayDeque'i yığın olarak kullanmak için boşlukları doldur: tepeye ekle, tepeye bak, tepeyi çıkar.", "en": "Fill in the blanks to use ArrayDeque as a stack: add to top, look at top, remove top." },
+      "code": "Deque<Integer> s = new ArrayDeque<>();\ns.{{0}}(5);        // tepeye ekle / push onto top\nint t = s.{{1}}(); // tepeye bak / peek the top\nint r = s.{{2}}(); // tepeyi çıkar / pop the top",
+      "blanks": [
+        { "accepted": ["push"], "width": 6 },
+        { "accepted": ["peek"], "width": 6 },
+        { "accepted": ["pop"], "width": 6 }
+      ],
+      "hint": { "tr": "Üç temel yığın metodu: ekleme, bakma, çıkarma. Hepsi tepede çalışır.", "en": "The three core stack methods: add, look, remove. All operate at the top." },
+      "explanation": { "tr": "push tepeye ekler (addFirst), peek tepeyi çıkarmadan döndürür (peekFirst), pop tepeyi çıkarıp döndürür (removeFirst).", "en": "push adds to the top (addFirst), peek returns the top without removing (peekFirst), pop removes and returns the top (removeFirst)." }
+    },
+    {
+      "id": "l90-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "isBalanced metodunu, yalnızca () [] {} parantezlerinden oluşan bir String'in dengeli olup olmadığını kontrol edecek şekilde bir ArrayDeque yığını kullanarak tamamla.", "en": "Complete isBalanced so it checks whether a String of only () [] {} brackets is balanced, using an ArrayDeque stack." },
+      "entryClass": "Solution",
+      "starter": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Solution {\n    public static boolean isBalanced(String s) {\n        // TODO: bir ArrayDeque yığını kullanarak parantezleri eşleştir\n        // TODO: use an ArrayDeque stack to match the brackets\n        return false;\n    }\n}\n",
+      "solution": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Solution {\n    public static boolean isBalanced(String s) {\n        Deque<Character> stack = new ArrayDeque<>();\n        for (int i = 0; i < s.length(); i++) {\n            char c = s.charAt(i);\n            if (c == '(' || c == '[' || c == '{') {\n                stack.push(c);\n            } else {\n                if (stack.isEmpty()) {\n                    return false;\n                }\n                char open = stack.pop();\n                if ((c == ')' && open != '(')\n                        || (c == ']' && open != '[')\n                        || (c == '}' && open != '{')) {\n                    return false;\n                }\n            }\n        }\n        return stack.isEmpty();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void balancedCases() {\n        assertTrue(Solution.isBalanced(\"\"));\n        assertTrue(Solution.isBalanced(\"()\"));\n        assertTrue(Solution.isBalanced(\"()[]{}\"));\n        assertTrue(Solution.isBalanced(\"{[()]}\"));\n        assertTrue(Solution.isBalanced(\"(([]){})\"));\n    }\n\n    @Test\n    void unbalancedCases() {\n        assertFalse(Solution.isBalanced(\"(\"));\n        assertFalse(Solution.isBalanced(\")\"));\n        assertFalse(Solution.isBalanced(\"([)]\"));\n        assertFalse(Solution.isBalanced(\"(]\"));\n        assertFalse(Solution.isBalanced(\"{[}\"));\n    }\n}\n",
+      "hint": { "tr": "Açılış parantezini push et; kapanışta yığın boşsa veya tepedeki eşleşmiyorse false dön. Sonunda yığın boşsa dengelidir.", "en": "Push each opening bracket; on a closing bracket return false if the stack is empty or the top doesn't match. At the end, balanced means the stack is empty." },
+      "explanation": { "tr": "Açılış parantezlerini yığına push edip kapanışlarda pop ederek eşleştiririz. Beklenmedik bir kapanış (boş yığın veya yanlış tepe) hemen false döndürür; tüm karakterler işlendikten sonra yığının boş olması, her açılışın bir kapanışla eşleştiğini gösterir.", "en": "We push opening brackets and pop on closing ones to match them. An unexpected closer (empty stack or wrong top) returns false immediately; after processing all characters, an empty stack means every opener matched a closer." }
+    }
+  ]
+}

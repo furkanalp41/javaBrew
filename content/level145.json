@@ -1,0 +1,112 @@
+{
+  "id": 145,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "groupingBy'nin ikinci argümanı olan downstream collector kavramını anlamak", "en": "Understand the downstream collector — the second argument to groupingBy" },
+    { "tr": "counting, summingInt, mapping, toSet ve averaging gibi downstream collector'ları kullanmak", "en": "Use downstream collectors such as counting, summingInt, mapping, toSet and averaging" },
+    { "tr": "Üç argümanlı groupingBy ile sonuç Map tipini (örn. TreeMap) kontrol etmek", "en": "Control the result Map type (e.g. TreeMap) with the three-argument groupingBy" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "groupingBy Sadece Liste Üretmez", "en": "groupingBy Doesn't Only Produce Lists" },
+      "body": {
+        "tr": "`Collectors.groupingBy(classifier)` her grubu varsayılan olarak bir `List`'te toplar. Ama çoğu zaman listenin kendisini değil, **liste üzerinden hesaplanmış bir özeti** isteriz: kaç eleman var, toplam ne, ortalama ne, hangi benzersiz değerler var...\n\nİşte burada **downstream collector** devreye girer. `groupingBy`'nin ikinci argümanı, her grubun elemanlarına uygulanacak ikinci bir `Collector`'dır:\n\n```java\nMap<K, D> m = stream.collect(\n    Collectors.groupingBy(classifier, downstreamCollector));\n```\n\nİki argümanlı çağrı aslında üç argümanlının kısayoludur; downstream verilmezse `toList()` kullanılır:\n\n```java\n// Bu ikisi eşdeğerdir:\ngroupingBy(City::name)\ngroupingBy(City::name, Collectors.toList())\n```\n\n```java\nrecord Order(String region, int amount) {}\n\nList<Order> orders = List.of(\n    new Order(\"EU\", 100), new Order(\"EU\", 50),\n    new Order(\"US\", 200), new Order(\"US\", 75));\n\n// Bölgeye göre sipariş SAYISI\nMap<String, Long> counts = orders.stream()\n    .collect(Collectors.groupingBy(\n        Order::region, Collectors.counting()));\n// {EU=2, US=2}\n```\n\n> [!tip] Downstream collector, bir grubun ham elemanlarını (\"yukarı akış\") alıp tek bir özet değere (\"aşağı akış\") indirger. Akış zihninde grup → tek değer dönüşümü olarak düşün."
+      ,
+        "en": "`Collectors.groupingBy(classifier)` collects each group into a `List` by default. But most of the time we don't want the list itself — we want a **summary computed over that list**: how many elements, the total, the average, the distinct values...\n\nThis is exactly where a **downstream collector** comes in. The second argument to `groupingBy` is a second `Collector` applied to the elements of each group:\n\n```java\nMap<K, D> m = stream.collect(\n    Collectors.groupingBy(classifier, downstreamCollector));\n```\n\nThe two-argument call is really shorthand for the three-argument one; when no downstream is given, `toList()` is used:\n\n```java\n// These two are equivalent:\ngroupingBy(City::name)\ngroupingBy(City::name, Collectors.toList())\n```\n\n```java\nrecord Order(String region, int amount) {}\n\nList<Order> orders = List.of(\n    new Order(\"EU\", 100), new Order(\"EU\", 50),\n    new Order(\"US\", 200), new Order(\"US\", 75));\n\n// Number of orders per region\nMap<String, Long> counts = orders.stream()\n    .collect(Collectors.groupingBy(\n        Order::region, Collectors.counting()));\n// {EU=2, US=2}\n```\n\n> [!tip] A downstream collector takes a group's raw elements (\"upstream\") and reduces them to a single summary value (\"downstream\"). Think of it as the group → single value transformation in your mental model of the pipeline."
+      }
+    },
+    {
+      "heading": { "tr": "En Çok Kullanılan Downstream Collector'lar", "en": "The Most-Used Downstream Collectors" },
+      "body": {
+        "tr": "`Collectors` sınıfı, downstream olarak kullanılabilecek zengin bir set sunar:\n\n| Collector | Sonuç tipi | Ne yapar |\n|---|---|---|\n| `counting()` | `Long` | Gruptaki eleman sayısı |\n| `summingInt(fn)` | `Integer` | `fn`'in toplamı |\n| `averagingDouble(fn)` | `Double` | `fn`'in ortalaması |\n| `mapping(fn, down)` | down'a bağlı | Her elemanı `fn` ile dönüştürüp `down`'a gönderir |\n| `toSet()` | `Set<T>` | Grubu kümeye toplar |\n| `joining(\", \")` | `String` | String elemanları birleştirir |\n| `maxBy(cmp)` | `Optional<T>` | Karşılaştırıcıya göre en büyük |\n\nÖrnekler:\n\n```java\n// Bölge başına toplam tutar\nMap<String, Integer> totals = orders.stream()\n    .collect(groupingBy(Order::region,\n             summingInt(Order::amount)));\n\n// Bölge başına tutarların DEĞERLERİNDEN bir küme\nMap<String, Set<Integer>> amounts = orders.stream()\n    .collect(groupingBy(Order::region,\n             mapping(Order::amount, toSet())));\n```\n\n`mapping` özellikle güçlüdür: bir dönüştürücü fonksiyon ile **başka bir** downstream collector'ı birleştirir, böylece grubun elemanlarını toplamadan önce dönüştürebilirsin.\n\n> [!note] `summingInt` `int` ile çalışır ve `Integer` döndürür; `summingDouble`, `summingLong`, `averagingInt`, `averagingLong` gibi kardeşleri de vardır. `int` ortalaması bile `Double` döner.",
+        "en": "The `Collectors` class offers a rich set that can be used as downstreams:\n\n| Collector | Result type | What it does |\n|---|---|---|\n| `counting()` | `Long` | Number of elements in the group |\n| `summingInt(fn)` | `Integer` | Sum of `fn` |\n| `averagingDouble(fn)` | `Double` | Average of `fn` |\n| `mapping(fn, down)` | depends on down | Maps each element via `fn`, then feeds `down` |\n| `toSet()` | `Set<T>` | Collects the group into a set |\n| `joining(\", \")` | `String` | Joins string elements |\n| `maxBy(cmp)` | `Optional<T>` | The largest per the comparator |\n\nExamples:\n\n```java\n// Total amount per region\nMap<String, Integer> totals = orders.stream()\n    .collect(groupingBy(Order::region,\n             summingInt(Order::amount)));\n\n// A set of the amount VALUES per region\nMap<String, Set<Integer>> amounts = orders.stream()\n    .collect(groupingBy(Order::region,\n             mapping(Order::amount, toSet())));\n```\n\n`mapping` is especially powerful: it combines a transform function with **another** downstream collector, letting you transform a group's elements before collecting them.\n\n> [!note] `summingInt` works on `int` and returns `Integer`; it has siblings like `summingDouble`, `summingLong`, `averagingInt`, `averagingLong`. Even an `int` average returns a `Double`."
+      }
+    },
+    {
+      "heading": { "tr": "Map Tipini Seçmek & İç İçe Gruplama", "en": "Choosing the Map Type & Nested Grouping" },
+      "body": {
+        "tr": "İki argümanlı `groupingBy` sonucu bir `HashMap` üretir; bu yüzden **anahtar sırası garanti edilmez**. Sıralı bir sonuç istiyorsan üç argümanlı sürümü kullan ve bir `Map` fabrikası (örn. `TreeMap`) ver:\n\n```java\nMap<String, Long> sorted = orders.stream()\n    .collect(groupingBy(\n        Order::region,\n        TreeMap::new,            // mapFactory\n        counting()));            // downstream\n// {EU=2, US=2}  — anahtarlar sıralı\n```\n\nDownstream'in kendisi bir `groupingBy` olabilir; bu **iç içe gruplama** verir:\n\n```java\nMap<String, Map<Boolean, Long>> nested = orders.stream()\n    .collect(groupingBy(Order::region,\n             groupingBy(o -> o.amount() >= 100,\n                        counting())));\n```\n\nBir grubu topladıktan sonra sonucu dönüştürmek istiyorsan `collectingAndThen` kullanırsın:\n\n```java\n// Her grubu değişmez listeye çevir\nMap<String, List<Order>> immut = orders.stream()\n    .collect(groupingBy(Order::region,\n             collectingAndThen(toList(),\n                               List::copyOf)));\n```\n\n> [!warn] Üç argümanlı çağrıda argüman sırası `(classifier, mapFactory, downstream)`'dir. İki argümanlıda ise ikinci argüman downstream'dir, mapFactory **değil**. Bu sırayı karıştırmak yaygın bir hatadır.",
+        "en": "The two-argument `groupingBy` produces a `HashMap`, so **key order is not guaranteed**. If you want an ordered result, use the three-argument version and pass a `Map` factory (e.g. `TreeMap`):\n\n```java\nMap<String, Long> sorted = orders.stream()\n    .collect(groupingBy(\n        Order::region,\n        TreeMap::new,            // mapFactory\n        counting()));            // downstream\n// {EU=2, US=2}  — keys are ordered\n```\n\nThe downstream can itself be a `groupingBy`, which gives **nested grouping**:\n\n```java\nMap<String, Map<Boolean, Long>> nested = orders.stream()\n    .collect(groupingBy(Order::region,\n             groupingBy(o -> o.amount() >= 100,\n                        counting())));\n```\n\nIf you want to transform a group's result after collecting it, reach for `collectingAndThen`:\n\n```java\n// Make each group an immutable list\nMap<String, List<Order>> immut = orders.stream()\n    .collect(groupingBy(Order::region,\n             collectingAndThen(toList(),\n                               List::copyOf)));\n```\n\n> [!warn] In the three-argument call the argument order is `(classifier, mapFactory, downstream)`. In the two-argument call the second argument is the downstream, **not** a mapFactory. Mixing up this order is a common mistake."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l145-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki ifadenin sonuç tipi nedir?", "en": "What is the result type of the following expression?" },
+      "code": "words.stream().collect(\n    Collectors.groupingBy(String::length,\n                          Collectors.counting()));",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Map<Integer, List<String>>", "en": "Map<Integer, List<String>>" } },
+        { "id": "b", "text": { "tr": "Map<Integer, Long>", "en": "Map<Integer, Long>" } },
+        { "id": "c", "text": { "tr": "Map<Integer, Integer>", "en": "Map<Integer, Integer>" } },
+        { "id": "d", "text": { "tr": "Map<String, Long>", "en": "Map<String, Long>" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sınıflandırıcı String::length olduğu için anahtar Integer'dır. Downstream counting() ise her grup için Long döndürür; yani sonuç Map<Integer, Long> olur.", "en": "The classifier String::length makes the key an Integer. The downstream counting() returns a Long per group, so the result is Map<Integer, Long>." }
+    },
+    {
+      "id": "l145-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\nimport java.util.stream.*;\nimport static java.util.stream.Collectors.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> names = List.of(\n            \"Ada\", \"Bob\", \"Cleo\", \"Dan\", \"Eve\", \"Finn\");\n        Map<Integer, Long> byLen = names.stream()\n            .collect(groupingBy(String::length, TreeMap::new, counting()));\n        System.out.println(byLen);\n    }\n}\n",
+      "expected": "{3=4, 4=2}",
+      "hint": { "tr": "TreeMap::new anahtarları sıralar. Her uzunluk grubundaki isimleri say.", "en": "TreeMap::new sorts the keys. Count the names in each length group." },
+      "explanation": { "tr": "Uzunluğu 3 olan isimler: Ada, Bob, Dan, Eve (4 tane). Uzunluğu 4 olan: Cleo, Finn (2 tane). TreeMap::new anahtarları artan sırada tutar, bu yüzden {3=4, 4=2} yazılır.", "en": "Names of length 3: Ada, Bob, Dan, Eve (4). Length 4: Cleo, Finn (2). TreeMap::new keeps keys in ascending order, so it prints {3=4, 4=2}." }
+    },
+    {
+      "id": "l145-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "mapping + toSet kullanan bu program ne yazdırır?", "en": "What does this program using mapping + toSet print?" },
+      "code": "import java.util.*;\nimport java.util.stream.*;\nimport static java.util.stream.Collectors.*;\n\npublic class Main {\n    record Sale(String region, int amount) {}\n\n    public static void main(String[] args) {\n        List<Sale> sales = List.of(\n            new Sale(\"EU\", 10), new Sale(\"EU\", 10),\n            new Sale(\"EU\", 20), new Sale(\"US\", 30));\n        Map<String, Integer> totals = sales.stream()\n            .collect(groupingBy(Sale::region, TreeMap::new,\n                     summingInt(Sale::amount)));\n        Map<String, Set<Integer>> distinct = sales.stream()\n            .collect(groupingBy(Sale::region, TreeMap::new,\n                     mapping(Sale::amount, toCollection(TreeSet::new))));\n        System.out.println(totals);\n        System.out.println(distinct);\n    }\n}\n",
+      "expected": "{EU=40, US=30}\n{EU=[10, 20], US=[30]}",
+      "hint": { "tr": "summingInt grubun tutarlarını toplar. mapping + TreeSet ise her grubun benzersiz, sıralı tutarlarını verir.", "en": "summingInt sums the group's amounts. mapping + TreeSet gives each group's distinct, sorted amounts." },
+      "explanation": { "tr": "EU tutarları 10+10+20=40, US ise 30. İkinci haritada mapping her elemanı amount'a dönüştürüp TreeSet'e koyar: EU'da yinelenen 10 tek kalır ve sıralı [10, 20] olur, US ise [30]. TreeMap::new anahtarları sıralar.", "en": "EU amounts 10+10+20=40, US 30. In the second map, mapping transforms each element to its amount and collects into a TreeSet: EU's duplicate 10 is deduplicated and sorted to [10, 20], US is [30]. TreeMap::new orders the keys." }
+    },
+    {
+      "id": "l145-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Amaç: her kategorideki ürün SAYISINI bir Map<String, Long> olarak elde etmek. Ancak bu kod derlenmiyor / yanlış tip üretiyor. Doğru düzeltmeyi seç.", "en": "Goal: get the COUNT of products in each category as a Map<String, Long>. But this code doesn't compile / produces the wrong type. Pick the correct fix." },
+      "code": "Map<String, Long> counts = products.stream()\n    .collect(Collectors.groupingBy(Product::category))\n    .counting();",
+      "options": [
+        { "id": "a", "text": { "tr": "products.stream().collect(Collectors.groupingBy(Product::category, Collectors.counting()));", "en": "products.stream().collect(Collectors.groupingBy(Product::category, Collectors.counting()));" } },
+        { "id": "b", "text": { "tr": "products.stream().collect(Collectors.groupingBy(Product::category)).size();", "en": "products.stream().collect(Collectors.groupingBy(Product::category)).size();" } },
+        { "id": "c", "text": { "tr": "products.stream().count().collect(Collectors.groupingBy(Product::category));", "en": "products.stream().count().collect(Collectors.groupingBy(Product::category));" } },
+        { "id": "d", "text": { "tr": "products.stream().collect(Collectors.counting(Product::category));", "en": "products.stream().collect(Collectors.counting(Product::category));" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "counting() bir Collector'dır; toplanmış Map üzerinde çağrılamaz. Doğrusu, onu groupingBy'ye downstream collector olarak vermektir: groupingBy(classifier, counting()). Bu Map<String, Long> üretir.", "en": "counting() is a Collector; you cannot call it on the collected Map. The correct approach passes it to groupingBy as the downstream collector: groupingBy(classifier, counting()). That yields a Map<String, Long>." }
+    },
+    {
+      "id": "l145-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Her bölge için ortalama tutarı (Double) hesaplayan downstream collector'ı tamamla. (Collectors statik olarak import edilmiş varsay.)", "en": "Complete the downstream collector that computes the average amount (Double) per region. (Assume Collectors is statically imported.)" },
+      "code": "Map<String, Double> avg = orders.stream()\n    .collect({{0}}(Order::region,\n             {{1}}(Order::amount)));",
+      "blanks": [
+        { "accepted": ["groupingBy"], "width": 12 },
+        { "accepted": ["averagingInt", "averagingDouble"], "width": 16 }
+      ],
+      "hint": { "tr": "Dış collector gruplar; iç collector int bir alanın ortalamasını alır ve Double döndürür.", "en": "The outer collector groups; the inner one averages an int field and returns a Double." },
+      "explanation": { "tr": "groupingBy sınıflandırıcıyı alır, downstream olarak averagingInt(Order::amount) her grubun ortalamasını Double olarak verir. amount int olduğu için averagingInt en uygunudur (averagingDouble da derlenir).", "en": "groupingBy takes the classifier, and as downstream averagingInt(Order::amount) gives each group's average as a Double. Since amount is an int, averagingInt fits best (averagingDouble also compiles)." }
+    },
+    {
+      "id": "l145-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "wordsByInitial metodunu tamamla: verilen kelimeleri ilk harflerine göre grupla ve her grubu, kelimelerin benzersiz UZUNLUKLARINDAN oluşan sıralı bir Set olarak döndür. Sonuç anahtarlar arasında sıralı olmalı (TreeMap).", "en": "Complete wordsByInitial: group the given words by their first character and return each group as a sorted Set of the words' distinct LENGTHS. The result keys must be sorted (TreeMap)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.stream.*;\nimport static java.util.stream.Collectors.*;\n\npublic class Solution {\n    // For each first character, the distinct word lengths, sorted.\n    public static Map<Character, Set<Integer>> wordsByInitial(List<String> words) {\n        // TODO: use groupingBy with a downstream collector\n        return Map.of();\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.stream.*;\nimport static java.util.stream.Collectors.*;\n\npublic class Solution {\n    public static Map<Character, Set<Integer>> wordsByInitial(List<String> words) {\n        return words.stream().collect(groupingBy(\n            w -> w.charAt(0),\n            TreeMap::new,\n            mapping(String::length, toCollection(TreeSet::new))));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import java.util.*;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void groupsByInitialWithDistinctLengths() {\n        List<String> words = List.of(\"apple\", \"ant\", \"arc\", \"bee\", \"bird\");\n        Map<Character, Set<Integer>> r = Solution.wordsByInitial(words);\n        assertEquals(Set.of('a', 'b'), r.keySet());\n        assertEquals(new TreeSet<>(List.of(3, 5)), r.get('a'));\n        assertEquals(new TreeSet<>(List.of(3, 4)), r.get('b'));\n    }\n\n    @Test\n    void keysAreSorted() {\n        List<String> words = List.of(\"cat\", \"banana\", \"apple\");\n        Map<Character, Set<Integer>> r = Solution.wordsByInitial(words);\n        assertEquals(List.of('a', 'b', 'c'), new ArrayList<>(r.keySet()));\n    }\n\n    @Test\n    void emptyInput() {\n        assertTrue(Solution.wordsByInitial(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "groupingBy(classifier, TreeMap::new, mapping(String::length, toCollection(TreeSet::new))) kalıbını kullan.", "en": "Use the pattern groupingBy(classifier, TreeMap::new, mapping(String::length, toCollection(TreeSet::new)))." },
+      "explanation": { "tr": "Üç argümanlı groupingBy: sınıflandırıcı w.charAt(0), mapFactory TreeMap::new (sıralı anahtarlar), downstream ise mapping(String::length, toCollection(TreeSet::new)) — her kelimeyi uzunluğuna dönüştürüp benzersiz ve sıralı bir kümede toplar.", "en": "Three-argument groupingBy: classifier w.charAt(0), mapFactory TreeMap::new (sorted keys), and downstream mapping(String::length, toCollection(TreeSet::new)) — transforms each word to its length and collects into a distinct, sorted set." }
+    }
+  ]
+}

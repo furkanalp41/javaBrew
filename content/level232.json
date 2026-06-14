@@ -1,0 +1,114 @@
+{
+  "id": 232,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "PermGen'in neden kaldırıldığını ve Metaspace'in onun yerine ne yaptığını açıklayabilmek", "en": "Explain why PermGen was removed and what Metaspace does in its place" },
+    { "tr": "Metaspace'in native bellekte yaşadığını ve hangi anahtarlarla sınırlandığını bilmek", "en": "Know that Metaspace lives in native memory and which flags bound it" },
+    { "tr": "Metaspace tükenmesinin tipik nedenlerini (sınıf yükleyici sızıntıları) teşhis edebilmek", "en": "Diagnose typical causes of Metaspace exhaustion (class loader leaks)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "PermGen'den Metaspace'e", "en": "From PermGen to Metaspace" },
+      "body": {
+        "tr": "Java 8'e kadar JVM, **yüklenmiş sınıfların metaverisini** (sınıf yapısı, metot bytecode'u, alan tanımları, runtime constant pool) **PermGen** (Permanent Generation) adı verilen, heap içindeki sabit boyutlu bir bölgede tutardı. PermGen'in iki büyük sorunu vardı:\n\n1. **Sabit ve önceden ayrılmış boyut.** `-XX:MaxPermSize` ile bir tavan koyardın; çok düşükse `java.lang.OutOfMemoryError: PermGen space` alırdın, çok yüksekse heap'i boşa harcardın.\n2. **Heap'in bir parçası olması.** GC ve boyutlandırma açısından sınıf metaverisini normal nesnelerle aynı kovaya koymak, ayarlamayı zorlaştırıyordu.\n\nJava 8 ile **PermGen tamamen kaldırıldı** ve yerine **Metaspace** geldi. Temel fark: Metaspace artık **heap'te değil, native (yerel/OS) bellekte** yaşar.\n\n| | PermGen (≤ Java 7) | Metaspace (Java 8+) |\n|---|---|---|\n| Konum | Heap içinde | Native bellek (heap dışı) |\n| Varsayılan üst sınır | Sabit (`MaxPermSize`) | **Sınırsız** (yalnızca OS ile sınırlı) |\n| OOM mesajı | `OutOfMemoryError: PermGen space` | `OutOfMemoryError: Metaspace` |\n| Boyut anahtarı | `-XX:PermSize` / `-XX:MaxPermSize` | `-XX:MetaspaceSize` / `-XX:MaxMetaspaceSize` |\n\n> [!note] `-XX:PermSize` ve `-XX:MaxPermSize` anahtarları Java 8+ üzerinde **sessizce yoksayılır** (yalnızca bir uyarı basılır). Eski betiklerinde bu bayrakları görürsen bunlar artık hiçbir şey yapmıyordur.",
+        "en": "Until Java 8, the JVM kept the **metadata of loaded classes** (class structure, method bytecode, field definitions, the runtime constant pool) in a fixed-size region inside the heap called **PermGen** (Permanent Generation). PermGen had two big problems:\n\n1. **Fixed, pre-allocated size.** You set a ceiling with `-XX:MaxPermSize`; too low and you got `java.lang.OutOfMemoryError: PermGen space`, too high and you wasted heap.\n2. **Being part of the heap.** Putting class metadata in the same bucket as ordinary objects, for GC and sizing purposes, made tuning hard.\n\nJava 8 **removed PermGen entirely** and replaced it with **Metaspace**. The fundamental difference: Metaspace no longer lives **in the heap — it lives in native (OS) memory**.\n\n| | PermGen (≤ Java 7) | Metaspace (Java 8+) |\n|---|---|---|\n| Location | Inside the heap | Native memory (off-heap) |\n| Default upper bound | Fixed (`MaxPermSize`) | **Unbounded** (limited only by the OS) |\n| OOM message | `OutOfMemoryError: PermGen space` | `OutOfMemoryError: Metaspace` |\n| Sizing flags | `-XX:PermSize` / `-XX:MaxPermSize` | `-XX:MetaspaceSize` / `-XX:MaxMetaspaceSize` |\n\n> [!note] The `-XX:PermSize` and `-XX:MaxPermSize` flags are **silently ignored** on Java 8+ (only a warning is printed). If you see them in old scripts, they no longer do anything."
+      }
+    },
+    {
+      "heading": { "tr": "Metaspace'in Mekaniği ve Anahtarları", "en": "Metaspace Mechanics & Flags" },
+      "body": {
+        "tr": "Metaspace **otomatik olarak büyür**. Varsayılan olarak üst sınırı yoktur; yani native bellek bittiğinde işletim sistemi devreye girene kadar büyümeye devam eder. Bu kulağa rahat gelse de tehlikelidir: sınırsız bir Metaspace, sınıf yükleyici sızıntılarını gizleyip sonunda tüm makinenin belleğini tüketebilir.\n\nÖnemli anahtarlar:\n\n- **`-XX:MetaspaceSize`** — İlk **GC tetikleme eşiği** (başlangıç boyutu değil). Metaspace bu değeri aştığında bir GC tetiklenir; gerekirse JVM bu eşiği yukarı doğru büyütür.\n- **`-XX:MaxMetaspaceSize`** — Metaspace'in büyüyebileceği **mutlak tavan**. Bunu **ayarlamanız önerilir**; aksi halde bir sızıntı tüm makineyi çökertebilir.\n- **`-XX:+UseCompressedClassPointers`** ile birlikte gelen **Compressed Class Space**, sınıf metaverisinin bir alt kümesini (klass yapıları) ayrı, varsayılan 1 GB'lık bir bölgede tutar.\n\n```bash\n# Metaspace'i 256 MB ile sınırla — sızıntıyı erken yakalamak için iyi bir pratik\njava -XX:MaxMetaspaceSize=256m -XX:MetaspaceSize=64m MyApp\n```\n\nMetaspace'i izlemek için:\n\n```bash\njcmd <pid> VM.metaspace          # ayrıntılı Metaspace raporu\njstat -gcmetacapacity <pid>      # kapasite/kullanım\n```\n\n> [!tip] Üretimde her zaman `-XX:MaxMetaspaceSize` belirle. \"Sınırsız\" varsayılan, bir sınıf yükleyici sızıntısını `OutOfMemoryError: Metaspace` yerine sessiz bir OS bellek tükenmesine dönüştürebilir — bu çok daha zor teşhis edilir.\n\n> [!warn] `MetaspaceSize` bir başlangıç **tahsisi** değil, ilk GC **eşiğidir**. Onu büyük tutmak belleği önceden ayırmaz; yalnızca ilk Metaspace GC'sini geciktirir.",
+        "en": "Metaspace **grows automatically**. By default it has no upper bound, so it keeps growing until native memory runs out and the OS steps in. That sounds convenient but it is dangerous: an unbounded Metaspace can hide class loader leaks and eventually consume the whole machine's memory.\n\nKey flags:\n\n- **`-XX:MetaspaceSize`** — The initial **GC trigger threshold** (not an initial size). When Metaspace exceeds this value a GC is triggered; the JVM may then raise this threshold upward as needed.\n- **`-XX:MaxMetaspaceSize`** — The **absolute ceiling** Metaspace may grow to. It is **recommended that you set this**; otherwise a leak can take down the whole machine.\n- The **Compressed Class Space**, enabled together with **`-XX:+UseCompressedClassPointers`**, keeps a subset of class metadata (the klass structures) in a separate region that defaults to 1 GB.\n\n```bash\n# Cap Metaspace at 256 MB — good practice to catch leaks early\njava -XX:MaxMetaspaceSize=256m -XX:MetaspaceSize=64m MyApp\n```\n\nTo observe Metaspace:\n\n```bash\njcmd <pid> VM.metaspace          # detailed Metaspace report\njstat -gcmetacapacity <pid>      # capacity/usage\n```\n\n> [!tip] In production, always set `-XX:MaxMetaspaceSize`. The \"unbounded\" default can turn a class loader leak into a silent OS memory exhaustion instead of an `OutOfMemoryError: Metaspace` — which is far harder to diagnose.\n\n> [!warn] `MetaspaceSize` is not an initial **allocation**; it is the first GC **threshold**. Setting it large does not pre-reserve memory — it only delays the first Metaspace GC."
+      }
+    },
+    {
+      "heading": { "tr": "Sınıf Yükleyici Sızıntıları: Gerçek Tehlike", "en": "Class Loader Leaks: The Real Danger" },
+      "body": {
+        "tr": "Metaspace'in en yaygın \"OutOfMemoryError: Metaspace\" nedeni çok sayıda **basit** sınıf değil, **sınıf yükleyici sızıntılarıdır**. Bir sınıfın metaverisi yalnızca **onu yükleyen `ClassLoader` çöp toplanabildiğinde** boşaltılır. Eğer bir yerde o sınıf yükleyiciye (veya onun yüklediği herhangi bir sınıf/nesneye) tutulan canlı bir referans kalırsa, tüm yükleyici ve onunla gelen tüm sınıf metaverisi Metaspace'te kilitli kalır.\n\nKlasik sahneler:\n\n- **Uygulama sunucularında sürekli yeniden dağıtım (redeploy).** Her dağıtım yeni bir sınıf yükleyici oluşturur; eski yükleyiciye bir thread-local, statik alan veya kayıtlı bir listener tutunursa, eski sürümün sınıfları asla boşalmaz.\n- **Çalışma zamanında sınıf üretimi.** Bytecode üreten kütüphaneler (proxy'ler, ORM'ler, bazı serileştiriciler), her seferinde yeni bir sınıf yükleyiciyle bolca sınıf üretip referans bırakırsa Metaspace şişer.\n\n```java\n// Anti-örnek: her çağrı yeni bir sınıf yükleyici sınıf üretir ve listede tutar\nstatic final List<Class<?>> LEAK = new ArrayList<>();\n\nvoid loadOnce() throws Exception {\n    var cl = new URLClassLoader(new URL[]{ jarUrl });\n    Class<?> c = cl.loadClass(\"com.example.Plugin\");\n    LEAK.add(c); // c'ye tutmak -> cl asla GC'lenemez -> metaveri sızar\n}\n```\n\nDoğru desen: kısa ömürlü sınıf yükleyicilerin **GC edilebilir** kalmasını sağla — onlara statik koleksiyonlarda, thread-local'larda veya kayıtlı callback'lerde uzun ömürlü referanslar tutma.\n\n> [!tip] `OutOfMemoryError: Metaspace` gördüğünde ilk şüphelin **artan sınıf yükleyici/sınıf sayısı** olmalı. `jcmd <pid> VM.classloader_stats` ile yükleyicileri ve yükledikleri sınıf sayısını say; sürekli artıyorsa sızıntı vardır.\n\n> [!note] `String.intern()` çağrıları Java 7'den beri string tablosunu **heap'te** tutar, Metaspace'te değil. Bu yüzden aşırı intern kullanımı bir heap sorunudur, Metaspace sorunu değil.",
+        "en": "The most common cause of \"OutOfMemoryError: Metaspace\" is not a large number of **plain** classes but **class loader leaks**. A class's metadata is only freed when **the `ClassLoader` that loaded it can be garbage-collected**. If a live reference somewhere holds onto that class loader (or any class/object it loaded), the entire loader and all the class metadata it brought in stays pinned in Metaspace.\n\nClassic scenarios:\n\n- **Repeated redeploys on application servers.** Each deploy creates a fresh class loader; if a thread-local, static field, or registered listener clings to the old loader, the old version's classes are never freed.\n- **Runtime class generation.** Bytecode-generating libraries (proxies, ORMs, some serializers) that mint plenty of classes with a new class loader each time and keep references will bloat Metaspace.\n\n```java\n// Anti-example: each call generates classes with a new class loader and keeps them\nstatic final List<Class<?>> LEAK = new ArrayList<>();\n\nvoid loadOnce() throws Exception {\n    var cl = new URLClassLoader(new URL[]{ jarUrl });\n    Class<?> c = cl.loadClass(\"com.example.Plugin\");\n    LEAK.add(c); // holding c -> cl can never be GC'd -> metadata leaks\n}\n```\n\nThe right pattern: keep short-lived class loaders **GC-eligible** — do not hold long-lived references to them in static collections, thread-locals, or registered callbacks.\n\n> [!tip] When you see `OutOfMemoryError: Metaspace`, your first suspect should be a **growing class loader / class count**. Use `jcmd <pid> VM.classloader_stats` to count loaders and how many classes each loaded; if it keeps climbing, you have a leak.\n\n> [!note] `String.intern()` calls have kept the string table in the **heap**, not Metaspace, since Java 7. So excessive interning is a heap problem, not a Metaspace problem."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l232-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Java 8'de PermGen'i Metaspace'ten ayıran en temel fark nedir?", "en": "What is the most fundamental difference that distinguishes PermGen from Metaspace in Java 8?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Metaspace sınıf metaverisini saklamaz, sadece nesneleri saklar", "en": "Metaspace does not store class metadata, only objects" } },
+        { "id": "b", "text": { "tr": "Metaspace heap içinde değil, native (heap dışı) bellekte yaşar", "en": "Metaspace lives in native (off-heap) memory, not inside the heap" } },
+        { "id": "c", "text": { "tr": "Metaspace yalnızca 32-bit JVM'lerde mevcuttur", "en": "Metaspace only exists on 32-bit JVMs" } },
+        { "id": "d", "text": { "tr": "Metaspace, çöp toplama tarafından hiçbir zaman temizlenmez", "en": "Metaspace is never reclaimed by garbage collection" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "PermGen heap'in bir parçasıydı ve sabit boyutluydu; Metaspace ise native bellekte yaşar ve varsayılan olarak sınırsızca büyüyebilir. Sınıf metaverisi yine de saklanır ve sınıf yükleyici GC'lendiğinde boşaltılır.", "en": "PermGen was part of the heap and fixed-size; Metaspace lives in native memory and by default can grow unbounded. Class metadata is still stored, and it is freed when its class loader is garbage-collected." }
+    },
+    {
+      "id": "l232-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`-XX:MetaspaceSize` anahtarı tam olarak ne yapar?", "en": "What exactly does the `-XX:MetaspaceSize` flag do?" },
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Metaspace'in büyüyebileceği mutlak üst sınırı belirler", "en": "Sets the absolute upper limit Metaspace may grow to" } },
+        { "id": "b", "text": { "tr": "İlk Metaspace GC'sinin tetikleneceği eşiği belirler", "en": "Sets the threshold at which the first Metaspace GC is triggered" } },
+        { "id": "c", "text": { "tr": "Compressed Class Space'in boyutunu belirler", "en": "Sets the size of the Compressed Class Space" } },
+        { "id": "d", "text": { "tr": "Heap'in başlangıç boyutunu belirler", "en": "Sets the initial size of the heap" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`-XX:MetaspaceSize` bir başlangıç tahsisi veya tavan değildir; ilk GC tetikleme eşiğidir. Mutlak tavan `-XX:MaxMetaspaceSize` ile ayarlanır.", "en": "`-XX:MetaspaceSize` is not an initial allocation or a ceiling; it is the first GC trigger threshold. The absolute ceiling is set with `-XX:MaxMetaspaceSize`." }
+    },
+    {
+      "id": "l232-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? (Her sınıfın metaverisini hangi nesnenin canlı tuttuğunu düşün.)", "en": "What does this program print? (Think about which object keeps each class's metadata alive.)" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        Class<?> c = String.class;\n        ClassLoader loader = c.getClassLoader();\n        System.out.println(loader == null);\n        System.out.println(Integer.class.getClassLoader() == null);\n        System.out.println(\"metadata freed when loader is GC'd\");\n    }\n}\n",
+      "expected": "true\ntrue\nmetadata freed when loader is GC'd",
+      "explanation": { "tr": "Çekirdek JDK sınıfları (String, Integer) bootstrap sınıf yükleyici tarafından yüklenir ve `getClassLoader()` bootstrap için `null` döner. Bootstrap yükleyici hiç GC'lenmez, dolayısıyla bu sınıfların metaverisi süreç boyunca Metaspace'te kalır.", "en": "Core JDK classes (String, Integer) are loaded by the bootstrap class loader, and `getClassLoader()` returns `null` for bootstrap. The bootstrap loader is never GC'd, so these classes' metadata stays in Metaspace for the life of the process." }
+    },
+    {
+      "id": "l232-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Metaspace'i 256 MB ile sınırlayan JVM bayrağını ve onu izleyen jcmd alt komutunu tamamla.", "en": "Complete the JVM flag that caps Metaspace at 256 MB and the jcmd sub-command that inspects it." },
+      "code": "java -XX:{{0}}=256m MyApp\njcmd <pid> VM.{{1}}",
+      "blanks": [
+        { "accepted": ["MaxMetaspaceSize"], "width": 18 },
+        { "accepted": ["metaspace"], "width": 12 }
+      ],
+      "hint": { "tr": "Tavan için 'Max...Size' biçimindeki bayrak; izleme için VM. ile başlayan jcmd alt komutu.", "en": "The ceiling flag is of the form 'Max...Size'; the inspection jcmd sub-command starts with VM." },
+      "explanation": { "tr": "`-XX:MaxMetaspaceSize` mutlak tavanı belirler ve sızıntıları erken `OutOfMemoryError: Metaspace` ile yakalar. `jcmd <pid> VM.metaspace` ayrıntılı bir kullanım raporu verir.", "en": "`-XX:MaxMetaspaceSize` sets the absolute ceiling and catches leaks early with an `OutOfMemoryError: Metaspace`. `jcmd <pid> VM.metaspace` gives a detailed usage report." }
+    },
+    {
+      "id": "l232-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod her çağrıda yeni bir sınıf yükleyiciyle sınıf üretip onları statik bir listede tutarak Metaspace sızdırıyor. Sızıntıyı durduran düzeltme hangisi?", "en": "This code leaks Metaspace by generating classes with a new class loader on each call and keeping them in a static list. Which fix stops the leak?" },
+      "code": "static final List<Class<?>> CACHE = new ArrayList<>();\n\nClass<?> load(URL jar) throws Exception {\n    var cl = new URLClassLoader(new URL[]{ jar });\n    Class<?> c = cl.loadClass(\"com.example.Plugin\");\n    CACHE.add(c);   // pins the loader forever\n    return c;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "CACHE listesini ArrayList yerine LinkedList yap", "en": "Change CACHE from ArrayList to LinkedList" } },
+        { "id": "b", "text": { "tr": "Sınıfı uzun ömürlü statik listede tutma; yükleyiciyi kullandıktan sonra GC edilebilir bırak (CACHE.add(c) satırını kaldır)", "en": "Do not keep the class in a long-lived static list; let the loader become GC-eligible after use (remove the CACHE.add(c) line)" } },
+        { "id": "c", "text": { "tr": "loadClass çağrısından önce System.gc() çağır", "en": "Call System.gc() before the loadClass call" } },
+        { "id": "d", "text": { "tr": "URLClassLoader yerine getClass().getClassLoader() kullan", "en": "Use getClass().getClassLoader() instead of URLClassLoader" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bir sınıfın metaverisi yalnızca onu yükleyen yükleyici GC'lenince boşalır. Statik `CACHE` listesi sınıfa (dolayısıyla yükleyiciye) kalıcı bir referans tutar; bu referansı bırakırsan yükleyici GC edilebilir ve metaveri Metaspace'ten temizlenir.", "en": "A class's metadata is only freed when the loader that loaded it is GC'd. The static `CACHE` list holds a permanent reference to the class (and thus the loader); drop that reference and the loader becomes GC-eligible, letting the metadata be reclaimed from Metaspace." }
+    },
+    {
+      "id": "l232-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "`metaspaceFlag(int megabytes)` metodunu, verilen MB ile Metaspace'i sınırlayan JVM bayrağını üretecek şekilde tamamla. Örn. 256 için \"-XX:MaxMetaspaceSize=256m\" döndür.", "en": "Complete `metaspaceFlag(int megabytes)` so it produces the JVM flag that caps Metaspace at the given MB. e.g. for 256 return \"-XX:MaxMetaspaceSize=256m\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String metaspaceFlag(int megabytes) {\n        // TODO: \"-XX:MaxMetaspaceSize=<megabytes>m\" döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String metaspaceFlag(int megabytes) {\n        return \"-XX:MaxMetaspaceSize=\" + megabytes + \"m\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void buildsFlagFor256() {\n        assertEquals(\"-XX:MaxMetaspaceSize=256m\", Solution.metaspaceFlag(256));\n    }\n\n    @Test\n    void buildsFlagFor64() {\n        assertEquals(\"-XX:MaxMetaspaceSize=64m\", Solution.metaspaceFlag(64));\n    }\n}\n",
+      "hint": { "tr": "Tavan bayrağı MaxMetaspaceSize; değeri sayı + 'm' (megabayt) ekiyle birleştir.", "en": "The ceiling flag is MaxMetaspaceSize; concatenate the number plus the 'm' (megabytes) suffix." },
+      "explanation": { "tr": "`-XX:MaxMetaspaceSize` Metaspace'in mutlak tavanını belirler. Bayrak metnini sayı ve 'm' ekiyle birleştirerek üretiriz; üretimde her zaman bu tavanı ayarlamak iyi bir pratiktir.", "en": "`-XX:MaxMetaspaceSize` sets Metaspace's absolute ceiling. We build the flag string by concatenating the number with the 'm' suffix; setting this ceiling in production is good practice." }
+    }
+  ]
+}

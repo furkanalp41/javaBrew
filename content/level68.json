@@ -1,0 +1,116 @@
+{
+  "id": 68,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir üyenin erişimini, kullanılabilir olan en dar erişim düzeyine ayarlamak", "en": "Set each member's accessibility to the narrowest level that still works" },
+    { "tr": "Dört erişim düzeyini (private, package-private, protected, public) ayırt etmek", "en": "Distinguish the four access levels (private, package-private, protected, public)" },
+    { "tr": "public alanlardan ve dolaylı kaçaklardan kaçınarak bilgi gizlemeyi uygulamak", "en": "Apply information hiding by avoiding public fields and accidental leaks" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bilgi Gizleme Neden Önemli?", "en": "Why Information Hiding Matters" },
+      "body": {
+        "tr": "İyi tasarlanmış bir bileşen, **ne yaptığını** açığa çıkarır ama **nasıl yaptığını** gizler. Bu ilkeye **bilgi gizleme** veya **kapsülleme** denir. Amaç: bir sınıfın iç ayrıntılarını dış dünyadan saklamak, böylece o ayrıntıları sonradan özgürce değiştirebilmek.\n\nKural basit: **her sınıfı ve her üyeyi, programın doğru çalışması için yeterli olan en dar erişim düzeyinde tut.** Bir üyeyi `public` yaptığın anda, onu artık API'nin bir parçası olarak desteklemekle yükümlü olursun.\n\n```java\npublic class BankAccount {\n    private long cents;   // iç gösterim gizli\n\n    public long balanceCents() { return cents; }  // sözleşme açık\n}\n```\n\nBurada `cents` alanını `private` yaptığımız için, yarın gösterimi `BigDecimal`'a çevirmek istersek dışarıdaki hiçbir kodu bozmayız.\n\n> [!ej 15] Sınıfların ve üyelerin erişilebilirliğini en aza indir. Bir üyeyi `public` veya `protected` yaptığında onu sonsuza kadar desteklemeye söz vermiş olursun; mümkün olan en dar erişim düzeyini seç.",
+        "en": "A well-designed component exposes **what it does** but hides **how it does it**. This principle is called **information hiding** or **encapsulation**. The goal: keep a class's internal details away from the outside world so you can change those details freely later.\n\nThe rule is simple: **make each class and member as inaccessible as possible while the program still works correctly.** The moment you make a member `public`, you are committed to supporting it as part of your API.\n\n```java\npublic class BankAccount {\n    private long cents;   // internal representation hidden\n\n    public long balanceCents() { return cents; }  // contract exposed\n}\n```\n\nBecause `cents` is `private`, if tomorrow we want to switch the representation to `BigDecimal`, we break no outside code.\n\n> [!ej 15] Minimize the accessibility of classes and members. Making a member `public` or `protected` is a promise to support it forever; choose the narrowest access level you can."
+      }
+    },
+    {
+      "heading": { "tr": "Dört Erişim Düzeyi", "en": "The Four Access Levels" },
+      "body": {
+        "tr": "Java'da bir üye için **dört** erişim düzeyi vardır. Daralan en geniş düzeyden en dara doğru:\n\n| Düzey | Anahtar kelime | Erişen kim? |\n|---|---|---|\n| public | `public` | Her yer |\n| protected | `protected` | Aynı paket + alt sınıflar |\n| package-private | *(yok)* | Yalnızca aynı paket |\n| private | `private` | Yalnızca aynı sınıf |\n\nDikkat: **package-private**, varsayılan düzeydir; hiçbir anahtar kelime yazmadığında bu geçerli olur. `protected`, package-private'dan **daha geniştir** çünkü alt sınıfları da kapsar.\n\n```java\npublic class Demo {\n    public int a;       // her yer\n    protected int b;    // paket + alt sınıflar\n    int c;              // package-private (anahtar kelime yok)\n    private int d;      // yalnızca bu sınıf\n}\n```\n\nÜst düzey (top-level) sınıflar yalnızca `public` veya package-private olabilir. Birçoğunu package-private bırakmak, onları paketinin iç ayrıntısı yapar ve istediğin zaman değiştirebilirsin.\n\n> [!tip] Bir üyeyi `private`'tan package-private'a yükseltmek normaldir; ama `protected`'e veya `public`'e çıkmak büyük bir taahhüttür çünkü artık dışarıdan görünür API'nin parçası olur.",
+        "en": "In Java a member has **four** access levels. From widest to narrowest:\n\n| Level | Keyword | Who can access? |\n|---|---|---|\n| public | `public` | Everywhere |\n| protected | `protected` | Same package + subclasses |\n| package-private | *(none)* | Same package only |\n| private | `private` | Same class only |\n\nNote: **package-private** is the default level; it applies when you write no keyword at all. `protected` is **wider** than package-private because it also covers subclasses.\n\n```java\npublic class Demo {\n    public int a;       // everywhere\n    protected int b;    // package + subclasses\n    int c;              // package-private (no keyword)\n    private int d;      // only this class\n}\n```\n\nTop-level classes can only be `public` or package-private. Leaving many of them package-private makes them an implementation detail of your package, free to change anytime.\n\n> [!tip] Bumping a member from `private` to package-private is routine; but raising it to `protected` or `public` is a big commitment because it becomes part of your externally visible API."
+      }
+    },
+    {
+      "heading": { "tr": "public Alanlar ve Sızıntı Tuzakları", "en": "public Fields and Leak Traps" },
+      "body": {
+        "tr": "**Public sınıfların asla public veri alanı (sabitler hariç) olmamalıdır.** Public, değiştirilebilir bir alan, sınıfın kendi değişmezlerini (invariants) koruma gücünü tamamen kaybetmesine ve thread-safe olamamasına yol açar.\n\n```java\n// KÖTÜ: dışarıdan istenildiği gibi bozulabilir\npublic class Point {\n    public double x;\n    public double y;\n}\n```\n\nBunun yerine alanları `private` yapıp erişimci metotlar sun:\n\n```java\npublic class Point {\n    private final double x, y;\n    public Point(double x, double y) { this.x = x; this.y = y; }\n    public double x() { return x; }\n    public double y() { return y; }\n}\n```\n\nGizli bir kaçak daha: `public static final` bir dizi alanı **asla güvenli değildir**, çünkü dizinin içeriği değiştirilebilir!\n\n```java\n// KÖTÜ: VALUES[0] = ... ile dışarıdan değiştirilebilir\npublic static final Thing[] VALUES = { ... };\n\n// İYİ: değiştirilemez bir liste sun\nprivate static final Thing[] PRIVATE_VALUES = { ... };\npublic static final List<Thing> VALUES =\n    List.of(PRIVATE_VALUES);\n```\n\n> [!warn] Sabit bile olsa, içeriği değiştirilebilen bir public dizi alanı bir güvenlik açığıdır. Bunu değiştirilemez bir liste ya da savunmacı kopya döndüren bir metotla değiştirin.\n\n> [!note] Tek istisna: `public static final` ile gösterilen, **değişmez** değerlere veya ilkel tiplere işaret eden sabitlerdir (ör. `public static final int MAX = 100;`).",
+        "en": "**Public classes should never have public mutable fields.** A public mutable field strips a class of its ability to enforce its invariants and makes it impossible to keep thread-safe.\n\n```java\n// BAD: anyone can corrupt it from outside\npublic class Point {\n    public double x;\n    public double y;\n}\n```\n\nInstead make the fields `private` and expose accessor methods:\n\n```java\npublic class Point {\n    private final double x, y;\n    public Point(double x, double y) { this.x = x; this.y = y; }\n    public double x() { return x; }\n    public double y() { return y; }\n}\n```\n\nA subtler leak: a `public static final` array field is **never safe**, because the array's contents are mutable!\n\n```java\n// BAD: callers can do VALUES[0] = ...\npublic static final Thing[] VALUES = { ... };\n\n// GOOD: expose an immutable list\nprivate static final Thing[] PRIVATE_VALUES = { ... };\npublic static final List<Thing> VALUES =\n    List.of(PRIVATE_VALUES);\n```\n\n> [!warn] Even as a constant, a public array field whose contents can be changed is a security hole. Replace it with an immutable list or a method that returns a defensive copy.\n\n> [!note] The one exception: constants exposed via `public static final` that point to **immutable** values or primitives (e.g. `public static final int MAX = 100;`)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l68-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Erişilebilirliği en aza indirme ilkesinin temel hedefi nedir?", "en": "What is the core goal of the minimize-accessibility principle?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Programı daha hızlı çalıştırmak", "en": "Making the program run faster" } },
+        { "id": "b", "text": { "tr": "İç ayrıntıları gizleyip onları özgürce değiştirebilmek", "en": "Hiding internal details so you can change them freely" } },
+        { "id": "c", "text": { "tr": "Daha az kod yazmak", "en": "Writing less code" } },
+        { "id": "d", "text": { "tr": "Tüm üyeleri public yaparak erişimi kolaylaştırmak", "en": "Making all members public for easy access" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bilgi gizlemenin amacı, bir bileşenin iç ayrıntılarını dış dünyadan saklamaktır; böylece o ayrıntıları, dışarıdaki kodu bozmadan değiştirebilirsin.", "en": "Information hiding decouples a component's internals from the outside world, so you can change those internals later without breaking client code." }
+    },
+    {
+      "id": "l68-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir üyenin önüne hiçbir erişim anahtar kelimesi yazmazsan hangi düzeyde olur?", "en": "If you write no access keyword in front of a member, which level applies?" },
+      "code": "class Demo {\n    int value;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "public", "en": "public" } },
+        { "id": "b", "text": { "tr": "protected", "en": "protected" } },
+        { "id": "c", "text": { "tr": "package-private", "en": "package-private" } },
+        { "id": "d", "text": { "tr": "private", "en": "private" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Anahtar kelime yazılmadığında varsayılan düzey package-private'dır: üyeye yalnızca aynı paketteki kod erişebilir. Bu, protected'tan daha dardır.", "en": "With no keyword, the default level is package-private: only code in the same package can access the member. That is narrower than protected." }
+    },
+    {
+      "id": "l68-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Erişim düzeylerini en GENİŞ'ten en DAR'a doğru sırala.", "en": "Order the access levels from WIDEST to NARROWEST." },
+      "lines": [
+        { "id": "pub", "text": "public" },
+        { "id": "prot", "text": "protected" },
+        { "id": "pkg", "text": "package-private (no keyword)" },
+        { "id": "priv", "text": "private" }
+      ],
+      "correctOrder": ["pub", "prot", "pkg", "priv"],
+      "explanation": { "tr": "public her yerden; protected paket + alt sınıflardan; package-private yalnızca paketten; private yalnızca aynı sınıftan erişilebilir.", "en": "public is reachable everywhere; protected from the package + subclasses; package-private only from the package; private only from the same class." }
+    },
+    {
+      "id": "l68-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu public sınıf, değişmezlerini koruyamıyor çünkü alanı public. En iyi düzeltme hangisi?", "en": "This public class can't protect its invariants because its field is public. Which fix is best?" },
+      "code": "public class Counter {\n    public int count;\n    public void inc() { count++; }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "public class Counter {\n    private int count;\n    public void inc() { count++; }\n    public int count() { return count; }\n}", "en": "public class Counter {\n    private int count;\n    public void inc() { count++; }\n    public int count() { return count; }\n}" } },
+        { "id": "b", "text": { "tr": "public class Counter {\n    protected int count;\n    public void inc() { count++; }\n}", "en": "public class Counter {\n    protected int count;\n    public void inc() { count++; }\n}" } },
+        { "id": "c", "text": { "tr": "public class Counter {\n    public static int count;\n    public void inc() { count++; }\n}", "en": "public class Counter {\n    public static int count;\n    public void inc() { count++; }\n}" } },
+        { "id": "d", "text": { "tr": "public class Counter {\n    public final int count = 0;\n    public void inc() { count++; }\n}", "en": "public class Counter {\n    public final int count = 0;\n    public void inc() { count++; }\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Alanı private yapıp salt-okunur bir erişimci sunmak, sınıfın count üzerindeki kontrolünü geri verir. protected hâlâ çok geniştir, public static ortak değişebilir durum yaratır, final ise inc() içinde derleme hatası verir.", "en": "Making the field private and exposing a read-only accessor restores the class's control over count. protected is still too wide, public static creates shared mutable state, and final makes inc() fail to compile." }
+    },
+    {
+      "id": "l68-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır? Erişimcilerin değişmezi nasıl koruduğuna dikkat et.", "en": "What does this program print? Notice how the accessors protect the invariant." },
+      "code": "public class Main {\n    static class Temperature {\n        private double celsius;\n        public void setCelsius(double c) {\n            if (c < -273.15) c = -273.15; // clamp to absolute zero\n            this.celsius = c;\n        }\n        public double getCelsius() { return celsius; }\n    }\n    public static void main(String[] args) {\n        Temperature t = new Temperature();\n        t.setCelsius(-500.0);\n        System.out.println(t.getCelsius());\n        t.setCelsius(25.0);\n        System.out.println(t.getCelsius());\n    }\n}",
+      "expected": "-273.15\n25.0",
+      "explanation": { "tr": "celsius alanı private olduğu için setCelsius geçit görevi görür: -500.0, mutlak sıfıra (-273.15) sıkıştırılır; 25.0 olduğu gibi geçer. Alan public olsaydı bu doğrulama atlanabilirdi.", "en": "Because celsius is private, setCelsius acts as a gatekeeper: -500.0 is clamped to absolute zero (-273.15), while 25.0 passes through unchanged. A public field would let callers bypass this validation." }
+    },
+    {
+      "id": "l68-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Range sınıfını, low <= high değişmezini koruyacak şekilde tamamla. Alanları private tut ve span() metodu (high - low) döndürsün. set(low, high) içinde low > high gelirse iki değeri yer değiştir.", "en": "Complete the Range class so it enforces the invariant low <= high. Keep fields private, and have span() return (high - low). In set(low, high), if low > high, swap the two values." },
+      "entryClass": "Range",
+      "starter": "public class Range {\n    private int low;\n    private int high;\n\n    public void set(int low, int high) {\n        // TODO: low <= high olacak şekilde sakla (gerekirse yer değiştir)\n    }\n\n    public int span() {\n        // TODO: high - low döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Range {\n    private int low;\n    private int high;\n\n    public void set(int low, int high) {\n        if (low > high) {\n            int tmp = low;\n            low = high;\n            high = tmp;\n        }\n        this.low = low;\n        this.high = high;\n    }\n\n    public int span() {\n        return high - low;\n    }\n}\n",
+      "testClass": "RangeTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass RangeTest {\n    @Test\n    void normalOrder() {\n        Range r = new Range();\n        r.set(2, 7);\n        assertEquals(5, r.span());\n    }\n\n    @Test\n    void swapsWhenReversed() {\n        Range r = new Range();\n        r.set(10, 3);\n        assertEquals(7, r.span());\n    }\n\n    @Test\n    void emptyRange() {\n        Range r = new Range();\n        r.set(4, 4);\n        assertEquals(0, r.span());\n    }\n}\n",
+      "hint": { "tr": "Alanlar private kaldığı için tüm doğrulamayı set içinde yapabilirsin. low > high ise geçici bir değişkenle iki değeri takas et.", "en": "Since the fields stay private, you can do all validation inside set. If low > high, swap the two values using a temporary variable." },
+      "explanation": { "tr": "Alanları private tutup yazma işlemini tek kapıdan (set) geçirmek, low <= high değişmezini garanti eder. span() ise sadece türetilmiş bir değer (high - low) döndürür ve iç gösterimi açığa çıkarmaz.", "en": "Keeping the fields private and funneling writes through a single gate (set) guarantees the low <= high invariant. span() merely returns a derived value (high - low) without exposing the internal representation." }
+    }
+  ]
+}

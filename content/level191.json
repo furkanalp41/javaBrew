@@ -1,0 +1,113 @@
+{
+  "id": 191,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Livelock'u deadlock'tan ayırt etmek: thread'ler bloke değildir ama yine de ilerleme kaydedemez", "en": "Distinguish livelock from deadlock: threads are not blocked yet still make no progress" },
+    { "tr": "Açlığı (starvation) tanımak ve adil olmayan zamanlamanın bir thread'i nasıl aç bıraktığını açıklamak", "en": "Recognize starvation and explain how unfair scheduling can starve a thread" },
+    { "tr": "Rastgele geri çekilme (backoff) ve adil kilitler gibi pratik çözümleri uygulamak", "en": "Apply practical remedies such as randomized backoff and fair locks" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Livelock: Meşgul Ama İlerlemesiz", "en": "Livelock: Busy but Going Nowhere" },
+      "body": {
+        "tr": "**Deadlock**'ta thread'ler donar: her biri diğerinin bıraktığı kilidi bekleyerek **bloke** olur ve sonsuza kadar hareketsiz kalır.\n\n**Livelock** ise daha sinsidir: thread'ler bloke **değildir** — aktif olarak CPU yakar, durumlarını değiştirir, birbirlerine yanıt verir — ama **anlamlı hiçbir iş ilerlemez**. Hepsi aynı anda \"nazik\" davranıp diğerine yol vermeye çalıştığı için sürekli birbirlerinin önünden çekilirler.\n\nKlasik benzetme: dar bir koridorda karşılaşan iki kişi. İkisi de aynı anda sağa, sonra ikisi de aynı anda sola adım atar; ileri giden olmaz. Hareket var, ilerleme yok.\n\n```java\n// İki nazik işçi, kaynağı diğerine vermeye çalışıyor\nwhile (true) {\n    if (other.wantsResource()) {\n        releaseResource();   // \"Buyur, önce sen\"\n        continue;            // tekrar dene\n    }\n    useResource();           // buraya asla ulaşılmaz\n    break;\n}\n```\n\nHer iki thread de aynı koşulu görüp aynı anda geri çekilirse, döngü sonsuza kadar döner.\n\n> [!warn] Livelock'u izlerken CPU kullanımı **yüksektir** (thread'ler meşgul döner), oysa deadlock'ta CPU kullanımı genelde **sıfıra yakındır** (thread'ler bloke bekler). Yüksek CPU + sıfır ilerleme = livelock şüphesi.",
+        "en": "In a **deadlock** the threads freeze: each is **blocked** waiting for a lock the other holds and they stay motionless forever.\n\n**Livelock** is sneakier: the threads are **not** blocked — they actively burn CPU, change state, and respond to each other — but **no useful work moves forward**. Because each politely tries to yield to the other at the same time, they keep stepping out of each other's way endlessly.\n\nThe classic analogy: two people meeting in a narrow corridor. Both step right at the same instant, then both step left at the same instant; nobody gets through. There is motion, but no progress.\n\n```java\n// Two polite workers, each trying to hand the resource to the other\nwhile (true) {\n    if (other.wantsResource()) {\n        releaseResource();   // \"After you\"\n        continue;            // retry\n    }\n    useResource();           // never reached\n    break;\n}\n```\n\nIf both threads observe the same condition and back off at the same time, the loop spins forever.\n\n> [!warn] When you observe livelock, CPU usage is **high** (threads spin busily), whereas in a deadlock CPU usage is usually **near zero** (threads block and wait). High CPU + zero progress = suspect livelock."
+      }
+    },
+    {
+      "heading": { "tr": "Açlık (Starvation)", "en": "Starvation" },
+      "body": {
+        "tr": "**Açlık (starvation)**, bir thread'in çalışmak için ihtiyaç duyduğu kaynağa (CPU zamanı, bir kilit, bir bağlantı) **sürekli olarak erişememesidir** — çünkü diğer thread'ler onu defalarca geçer.\n\nYaygın nedenler:\n\n- **Adil olmayan kilitler:** Varsayılan `synchronized` ve `ReentrantLock` (parametresiz) **adil değildir**; bir kilit serbest kaldığında JVM hangi bekleyen thread'in onu alacağını garanti etmez. \"Şanssız\" bir thread sürekli atlanabilir.\n- **Öncelik (priority) dengesizliği:** Sürekli çalışan yüksek öncelikli thread'ler, düşük öncelikli thread'lere asla sıra bırakmayabilir (**priority starvation**).\n- **Uzun süre kilit tutan thread'ler:** Bir thread bir kilidi çok uzun tutarsa diğerleri aç kalır.\n\n```java\n// Adil bir kilit: en uzun bekleyen thread'e öncelik verir\nLock lock = new ReentrantLock(true); // true = fair\n\nlock.lock();\ntry {\n    // kritik bölge\n} finally {\n    lock.unlock();\n}\n```\n\nAdil (`fair`) kilit, bekleyen thread'leri yaklaşık FIFO sırada işler; böylece hiçbir thread süresiz beklemez. Bedeli daha düşük verimdir (throughput), çünkü sıralama ek yük getirir.\n\n> [!tip] Açlık ve livelock yakın akrabadır: livelock'ta **kimse** ilerlemez; açlıkta ise **bazıları** ilerlerken **biri** sürekli geride kalır. İkisi de \"bloke değilim ama iş yapamıyorum\" durumudur.\n\n> [!note] `Thread.setPriority(...)` çoğu platformda yalnızca bir **ipucu**dur ve işletim sistemi bunu yok sayabilir. Öncelikleri eşzamanlılık doğruluğunu sağlamak için kullanma; doğruluk için açık senkronizasyon ve adil kilitler kullan.",
+        "en": "**Starvation** is when a thread is **persistently unable** to obtain a resource it needs to run (CPU time, a lock, a connection) — because other threads keep getting ahead of it.\n\nCommon causes:\n\n- **Unfair locks:** Plain `synchronized` and a no-arg `ReentrantLock` are **not fair**; when a lock is released the JVM does not guarantee which waiting thread acquires it next. An \"unlucky\" thread can be skipped repeatedly.\n- **Priority imbalance:** Continuously-running high-priority threads may never leave a turn for low-priority ones (**priority starvation**).\n- **Threads that hold a lock too long:** If one thread keeps a lock for a long time, others starve.\n\n```java\n// A fair lock: gives priority to the longest-waiting thread\nLock lock = new ReentrantLock(true); // true = fair\n\nlock.lock();\ntry {\n    // critical section\n} finally {\n    lock.unlock();\n}\n```\n\nA fair lock services waiting threads in roughly FIFO order, so no thread waits indefinitely. The cost is lower throughput, because the ordering adds overhead.\n\n> [!tip] Starvation and livelock are close relatives: in livelock **nobody** progresses; in starvation **some** progress while **one** is left permanently behind. Both are \"I'm not blocked, yet I can't get work done\" states.\n\n> [!note] `Thread.setPriority(...)` is only a **hint** on most platforms and the OS may ignore it. Don't use priorities to enforce concurrency correctness; use explicit synchronization and fair locks for that."
+      }
+    },
+    {
+      "heading": { "tr": "Çözümler: Geri Çekilme & Adillik", "en": "Remedies: Backoff & Fairness" },
+      "body": {
+        "tr": "Livelock'un kökü **simetridir**: tüm thread'ler tam olarak aynı şekilde davranır, bu yüzden hep aynı anda geri çekilirler. Çözümler bu simetriyi **kırar**.\n\n**1. Rastgele geri çekilme (randomized backoff).** Geri çekilmeden önce rastgele bir süre bekle. Böylece thread'lerin yeniden deneme zamanları farklılaşır ve biri öne geçer.\n\n```java\nint backoff = 1;\nwhile (!tryAcquireBoth()) {\n    releaseAll();\n    Thread.sleep(ThreadLocalRandom.current().nextInt(backoff)); // jitter\n    backoff = Math.min(backoff * 2, MAX); // exponential backoff\n}\n```\n\n**2. Tie-breaker (öncelik kuralı).** Thread'lere sabit bir sıralama ver (örneğin id'ye göre); çakışmada yalnızca düşük id'li olan geri çekilsin. Simetri ortadan kalkar.\n\n**3. Adil kilitler.** Açlığa karşı `new ReentrantLock(true)` kullan; bekleyen thread'leri sırayla servis eder.\n\n**4. Yüksek seviyeli araçları tercih et.** `java.util.concurrent` paketindeki `ExecutorService`, `BlockingQueue`, `Semaphore` gibi yapılar bu sorunları büyük ölçüde sizin için çözer.\n\nÖzet karşılaştırma:\n\n| Durum | Thread'ler bloke mi? | CPU | Kim ilerler? | Tipik çözüm |\n|---|---|---|---|---|\n| **Deadlock** | Evet | ~0 | Kimse | Kilit sıralaması, tryLock |\n| **Livelock** | Hayır (meşgul döner) | Yüksek | Kimse | Rastgele backoff, tie-breaker |\n| **Starvation** | Hayır | Değişken | Bazıları (biri hariç) | Adil kilit, kilidi kısa tut |\n\n> [!tip] Pratikte: önce `java.util.concurrent` araçlarına güven. Kendi kilit/yeniden-deneme döngünü yazıyorsan, simetriyi kırmak için **mutlaka** rastgelelik veya bir tie-breaker ekle.",
+        "en": "The root of livelock is **symmetry**: every thread behaves identically, so they all back off at the same instant. The remedies **break** that symmetry.\n\n**1. Randomized backoff.** Wait a random amount before retrying, so the threads' retry times diverge and one pulls ahead.\n\n```java\nint backoff = 1;\nwhile (!tryAcquireBoth()) {\n    releaseAll();\n    Thread.sleep(ThreadLocalRandom.current().nextInt(backoff)); // jitter\n    backoff = Math.min(backoff * 2, MAX); // exponential backoff\n}\n```\n\n**2. A tie-breaker (priority rule).** Give threads a fixed ordering (e.g. by id); on a conflict only the lower-id thread backs off. The symmetry is gone.\n\n**3. Fair locks.** Against starvation use `new ReentrantLock(true)`, which services waiting threads in order.\n\n**4. Prefer high-level tools.** Constructs in `java.util.concurrent` such as `ExecutorService`, `BlockingQueue`, and `Semaphore` largely solve these problems for you.\n\nA summary comparison:\n\n| State | Threads blocked? | CPU | Who progresses? | Typical fix |\n|---|---|---|---|---|\n| **Deadlock** | Yes | ~0 | Nobody | Lock ordering, tryLock |\n| **Livelock** | No (spins busily) | High | Nobody | Randomized backoff, tie-breaker |\n| **Starvation** | No | Varies | Some (one excluded) | Fair lock, hold lock briefly |\n\n> [!tip] In practice: rely on the `java.util.concurrent` tools first. If you are writing your own lock/retry loop, **always** add randomness or a tie-breaker to break the symmetry."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l191-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Livelock'u deadlock'tan ayıran en doğru ifade hangisidir?", "en": "Which statement best distinguishes livelock from deadlock?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Livelock'ta thread'ler bloke değildir ve aktif olarak durum değiştirir, ama yine de ilerleme kaydetmez", "en": "In livelock the threads are not blocked and actively change state, yet still make no progress" } },
+        { "id": "b", "text": { "tr": "Livelock yalnızca tek thread'li programlarda olur", "en": "Livelock only happens in single-threaded programs" } },
+        { "id": "c", "text": { "tr": "Livelock'ta thread'ler bir kilit bekleyerek sonsuza kadar bloke kalır", "en": "In livelock the threads stay blocked forever waiting for a lock" } },
+        { "id": "d", "text": { "tr": "Livelock CPU kullanımını sıfıra düşürür, deadlock ise yükseltir", "en": "Livelock drops CPU usage to zero while deadlock raises it" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Deadlock'ta thread'ler bloke olur (CPU ~0). Livelock'ta thread'ler bloke değildir; birbirlerine sürekli yol vererek meşgul döner (CPU yüksek) ama anlamlı iş ilerlemez. Seçenek c deadlock'u, d ise durumu ters tanımlar.", "en": "In deadlock threads are blocked (CPU ~0). In livelock threads are not blocked; they spin busily yielding to each other (CPU high) but no useful work advances. Option c describes deadlock and d reverses the situation." }
+    },
+    {
+      "id": "l191-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Bir kilit altında bazı thread'ler sürekli atlanıp aç kalıyor. Açlığı azaltmak için en doğru değişiklik hangisidir?", "en": "Under a lock, some threads keep getting skipped and starve. Which change best reduces starvation?" },
+      "code": "Lock lock = new ReentrantLock();",
+      "options": [
+        { "id": "a", "text": { "tr": "Lock lock = new ReentrantLock(true);", "en": "Lock lock = new ReentrantLock(true);" } },
+        { "id": "b", "text": { "tr": "Lock lock = new ReentrantLock(false);", "en": "Lock lock = new ReentrantLock(false);" } },
+        { "id": "c", "text": { "tr": "synchronized (lock) { ... }", "en": "synchronized (lock) { ... }" } },
+        { "id": "d", "text": { "tr": "Thread.currentThread().setPriority(Thread.MAX_PRIORITY);", "en": "Thread.currentThread().setPriority(Thread.MAX_PRIORITY);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "new ReentrantLock(true) adil (fair) bir kilit oluşturur; bekleyen thread'leri yaklaşık FIFO sırayla servis eder, böylece hiçbiri süresiz aç kalmaz. false ve synchronized adil değildir; setPriority yalnızca bir ipucudur ve OS tarafından yok sayılabilir.", "en": "new ReentrantLock(true) creates a fair lock that services waiting threads in roughly FIFO order, so none starves indefinitely. false and synchronized are unfair; setPriority is only a hint and may be ignored by the OS." }
+    },
+    {
+      "id": "l191-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir tie-breaker (sabit sıralama) kullanarak iki thread arasındaki livelock'u kırmak için adımları doğru sıraya koy.", "en": "Order the steps to break livelock between two threads using a tie-breaker (a fixed ordering)." },
+      "lines": [
+        { "id": "s1", "text": "Çakışmayı tespit et: ikimiz de kaynağı istiyoruz" },
+        { "id": "s2", "text": "Her thread'e sabit bir öncelik/id ata" },
+        { "id": "s3", "text": "Sadece düşük id'li thread geri çekilsin (simetriyi kır)" },
+        { "id": "s4", "text": "Yüksek id'li thread ilerler ve işini bitirir" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce çakışmayı tespit edersin; sabit bir sıralama (id) tanımlarsın; çakışmada yalnızca biri (düşük id'li) geri çekilerek simetriyi kırarsın; böylece diğeri ilerleyebilir. İkisi de aynı anda geri çekilmediği için livelock biter.", "en": "First detect the conflict; define a fixed ordering (id); on conflict only one side (the lower id) backs off, breaking the symmetry; so the other can progress. Because they no longer back off simultaneously, the livelock ends." }
+    },
+    {
+      "id": "l191-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Açlığa karşı adil bir kilit oluştur ve kilidi her zaman güvenli biçimde serbest bırak.", "en": "Create a fair lock against starvation and always release it safely." },
+      "code": "Lock lock = new ReentrantLock({{0}}); // fair\n\nlock.lock();\ntry {\n    // critical section\n} {{1}} {\n    lock.unlock();\n}",
+      "blanks": [
+        { "accepted": ["true"], "width": 6 },
+        { "accepted": ["finally"], "width": 9 }
+      ],
+      "hint": { "tr": "Adillik için yapıcıya bir boolean verilir; kilidi her durumda bırakmak için hangi blok kullanılır?", "en": "Fairness takes a boolean in the constructor; which block guarantees the lock is released no matter what?" },
+      "explanation": { "tr": "new ReentrantLock(true) adil kilit yapar; unlock çağrısını finally bloğuna koymak, kritik bölgede bir istisna fırlasa bile kilidin serbest kalmasını garanti eder.", "en": "new ReentrantLock(true) makes a fair lock; placing unlock in a finally block guarantees the lock is released even if the critical section throws." }
+    },
+    {
+      "id": "l191-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program iki naziklik (politeness) stratejisini tek thread'de deterministik olarak simüle eder. Ne yazdırır?", "en": "This program deterministically simulates two politeness strategies in a single thread. What does it print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        // Symmetric backoff: both back off whenever the other wants in.\n        int rounds = 0;\n        boolean aWants = true, bWants = true;\n        while (aWants && bWants && rounds < 5) {\n            // both yield at the same time -> no progress\n            rounds++;\n        }\n        boolean progress = !(aWants && bWants);\n        System.out.println(\"symmetric rounds=\" + rounds + \" progress=\" + progress);\n\n        // Tie-breaker: lower id backs off, so the conflict resolves at once.\n        int idA = 1, idB = 2;\n        boolean aBacksOff = idA < idB;\n        int winner = aBacksOff ? idB : idA;\n        System.out.println(\"tiebreak winner=\" + winner);\n    }\n}",
+      "expected": "symmetric rounds=5 progress=false\ntiebreak winner=2",
+      "explanation": { "tr": "İlk döngüde aWants ve bWants hep true kaldığından çıkış yalnızca rounds < 5 koşulu bozulunca olur: rounds 5 olur ve progress = !(true && true) = false (livelock). Tie-breaker'da idA(1) < idB(2) olduğundan A geri çekilir, kazanan idB = 2 olur.", "en": "In the first loop aWants and bWants stay true, so it exits only when rounds < 5 fails: rounds reaches 5 and progress = !(true && true) = false (livelock). In the tie-breaker idA(1) < idB(2), so A backs off and the winner is idB = 2." }
+    },
+    {
+      "id": "l191-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "tieBreakBackoff(myId, otherId) metodunu tamamla: bir çakışmada simetriyi kırmak için SADECE daha küçük id'li thread geri çekilmelidir. Bu thread geri çekilmeli mi? Yani myId < otherId ise true, aksi halde false döndür.", "en": "Complete tieBreakBackoff(myId, otherId): to break symmetry in a conflict, ONLY the thread with the smaller id should back off. Should this thread back off? Return true if myId < otherId, otherwise false." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // Returns true if THIS thread should back off (it has the smaller id).\n    public static boolean tieBreakBackoff(int myId, int otherId) {\n        // TODO: only the lower id backs off; break the symmetry\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static boolean tieBreakBackoff(int myId, int otherId) {\n        return myId < otherId;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void lowerIdBacksOff() {\n        assertTrue(Solution.tieBreakBackoff(1, 2));\n    }\n\n    @Test\n    void higherIdDoesNotBackOff() {\n        assertFalse(Solution.tieBreakBackoff(2, 1));\n    }\n\n    @Test\n    void onlyOneSideBacksOff() {\n        // exactly one of the two threads backs off -> symmetry broken\n        boolean a = Solution.tieBreakBackoff(3, 7);\n        boolean b = Solution.tieBreakBackoff(7, 3);\n        assertNotEquals(a, b);\n    }\n}\n",
+      "hint": { "tr": "Tek bir karşılaştırma yeterli: bu thread'in id'si diğerinden küçükse geri çekilir.", "en": "A single comparison is enough: this thread backs off when its id is smaller than the other's." },
+      "explanation": { "tr": "myId < otherId döndürmek, iki thread'den yalnızca birinin (küçük id'li) geri çekilmesini sağlar. Böylece ikisi de aynı anda geri çekilmez, simetri kırılır ve livelock önlenir.", "en": "Returning myId < otherId makes exactly one of the two threads (the one with the smaller id) back off. They no longer back off simultaneously, the symmetry is broken, and livelock is prevented." }
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "id": 206,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "thenCompose ile bağımlı async adımları zincirlemeyi öğrenmek", "en": "Learn to chain dependent async steps with thenCompose" },
+    { "tr": "thenCombine, allOf ve anyOf ile bağımsız görevleri birleştirmek", "en": "Combine independent tasks with thenCombine, allOf and anyOf" },
+    { "tr": "Birleşik pipeline'larda hataları exceptionally/handle ile yönetmek", "en": "Handle errors in composed pipelines with exceptionally/handle" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "thenApply vs thenCompose", "en": "thenApply vs thenCompose" },
+      "body": {
+        "tr": "`CompletableFuture` ile asıl güç, tek tek future'ları **birleştirmekte** yatar. İlk karar: dönüştürücü fonksiyonun düz bir değer mi yoksa **başka bir future** mı ürettiği.\n\n- `thenApply(Function<T,U>)` — sonucu **senkron** bir değere dönüştürür. `U` döner.\n- `thenCompose(Function<T, CompletableFuture<U>>)` — sonucu **başka bir async göreve** zincirler ve iç içe future'ı düzleştirir. Yani `Optional.flatMap` veya `Stream.flatMap`'in async karşılığıdır.\n\nBağımlı iki async çağrı yaparken (önce kullanıcıyı bul, sonra o kullanıcının siparişlerini getir) `thenCompose` kullanılır:\n\n```java\nCompletableFuture<Order> result = findUser(id)            // CF<User>\n    .thenCompose(user -> fetchOrder(user.cartId()));     // CF<Order>\n```\n\nEğer burada `thenApply(user -> fetchOrder(user.cartId()))` kullansaydık, tip `CompletableFuture<CompletableFuture<Order>>` olur ve iki kez `get` çağırman gerekirdi.\n\n> [!tip] Lambda gövdesi başka bir CompletableFuture döndürüyorsa `thenCompose`, düz bir değer döndürüyorsa `thenApply` kullan.\n\n> [!note] Her zincir metodunun bir `...Async` çeşidi vardır (örn. `thenComposeAsync`). Async çeşitler işi ortak ForkJoinPool'da (veya verdiğin Executor'da) çalıştırırken, async olmayanlar genellikle tamamlanmayı tetikleyen thread'de çalışır.",
+        "en": "The real power of `CompletableFuture` lies in **composing** individual futures. The first decision: does your transforming function produce a plain value, or **another future**.\n\n- `thenApply(Function<T,U>)` — transforms the result into a **synchronous** value. Returns `U`.\n- `thenCompose(Function<T, CompletableFuture<U>>)` — chains the result into **another async task** and flattens the nested future. It is the async counterpart of `Optional.flatMap` or `Stream.flatMap`.\n\nUse `thenCompose` for two dependent async calls (first find the user, then fetch that user's orders):\n\n```java\nCompletableFuture<Order> result = findUser(id)            // CF<User>\n    .thenCompose(user -> fetchOrder(user.cartId()));     // CF<Order>\n```\n\nIf we used `thenApply(user -> fetchOrder(user.cartId()))` here, the type would become `CompletableFuture<CompletableFuture<Order>>` and you would have to call `get` twice.\n\n> [!tip] If your lambda body returns another CompletableFuture, use thenCompose; if it returns a plain value, use thenApply.\n\n> [!note] Every chaining method has an `...Async` variant (e.g. `thenComposeAsync`). The async variants run the work on the common ForkJoinPool (or an Executor you supply), while the non-async ones usually run on the thread that completes the triggering stage."
+      }
+    },
+    {
+      "heading": { "tr": "Bağımsız Görevleri Birleştirmek", "en": "Combining Independent Tasks" },
+      "body": {
+        "tr": "Birbirinden bağımsız iki async görevin ikisini de beklemek istediğinde `thenCombine` kullanırsın. İki future paralel çalışır, ikisi de bitince sonuçları bir `BiFunction` ile birleştirir.\n\n```java\nCompletableFuture<Double> price = fetchPrice(\"AAPL\");   // paralel\nCompletableFuture<Double> rate  = fetchFxRate(\"USD\");   // paralel\n\nCompletableFuture<Double> inTry = price.thenCombine(rate,\n        (p, r) -> p * r);   // ikisi de bitince çalışır\n```\n\nİkiden fazla future için statik metotlar vardır:\n\n| Metot | Döner | Tamamlanma şartı |\n|---|---|---|\n| `allOf(cf...)` | `CompletableFuture<Void>` | **Hepsi** bitince |\n| `anyOf(cf...)` | `CompletableFuture<Object>` | **Herhangi biri** bitince |\n\n`allOf` sonuçları toplamaz — `Void` döner. Sonuçlara ulaşmak için `allOf` bittikten sonra her future'ın `join()` değerini topla (artık hepsi tamamlandığından bloklamaz):\n\n```java\nList<CompletableFuture<String>> futures = ...;\nCompletableFuture<List<String>> all = CompletableFuture\n    .allOf(futures.toArray(new CompletableFuture[0]))\n    .thenApply(v -> futures.stream()\n        .map(CompletableFuture::join)   // hepsi bittiği için bloklamaz\n        .toList());\n```\n\n> [!warn] `allOf(...)` `CompletableFuture<Void>` döner; tek tek sonuçları içinde TAŞIMAZ. Değerlere ulaşmak için orijinal future'ları sakla ve `allOf` bittikten sonra `join()` ile oku.\n\n> [!tip] `join()`, `get()` ile aynı işi yapar ama kontrol edilen (checked) exception fırlatmaz — lambda'lar içinde kullanımı daha rahattır.",
+        "en": "When you want to wait for two independent async tasks, use `thenCombine`. The two futures run in parallel; once both finish, their results are merged with a `BiFunction`.\n\n```java\nCompletableFuture<Double> price = fetchPrice(\"AAPL\");   // parallel\nCompletableFuture<Double> rate  = fetchFxRate(\"USD\");   // parallel\n\nCompletableFuture<Double> inTry = price.thenCombine(rate,\n        (p, r) -> p * r);   // runs once both finish\n```\n\nFor more than two futures there are static methods:\n\n| Method | Returns | Completes when |\n|---|---|---|\n| `allOf(cf...)` | `CompletableFuture<Void>` | **All** finish |\n| `anyOf(cf...)` | `CompletableFuture<Object>` | **Any one** finishes |\n\n`allOf` does not collect results — it returns `Void`. To reach the results, gather each future's `join()` value after `allOf` completes (it no longer blocks, since all are done):\n\n```java\nList<CompletableFuture<String>> futures = ...;\nCompletableFuture<List<String>> all = CompletableFuture\n    .allOf(futures.toArray(new CompletableFuture[0]))\n    .thenApply(v -> futures.stream()\n        .map(CompletableFuture::join)   // does not block, all are done\n        .toList());\n```\n\n> [!warn] `allOf(...)` returns `CompletableFuture<Void>`; it does NOT carry the individual results inside it. To reach the values, keep the original futures and read them with `join()` after `allOf` completes.\n\n> [!tip] `join()` does the same as `get()` but throws no checked exception — it is more convenient inside lambdas."
+      }
+    },
+    {
+      "heading": { "tr": "Birleşik Pipeline'larda Hata Yönetimi", "en": "Error Handling in Composed Pipelines" },
+      "body": {
+        "tr": "Bir zincirde herhangi bir aşama exception fırlatırsa, sonuç future'ı `CompletionException` içine sarılı o exception ile **istisnai (exceptional)** tamamlanır ve sonraki normal aşamalar (`thenApply`, `thenCompose`) **atlanır** — tıpkı bir senkron metottan exception fırlamış gibi.\n\nÜç kurtarma kancası vardır:\n\n- `exceptionally(Throwable -> T)` — yalnızca hata olduğunda çalışır, yedek bir değer üretir.\n- `handle((T, Throwable) -> U)` — **her durumda** çalışır; ya değer ya da hata gelir (biri null olur).\n- `whenComplete((T, Throwable) -> void)` — yan etki için (loglama gibi); sonucu değiştirmez, future'ı olduğu gibi geçirir.\n\n```java\nCompletableFuture<Integer> safe = fetchCount()\n    .thenApply(n -> n * 2)\n    .exceptionally(ex -> {\n        System.out.println(\"fallback: \" + ex.getMessage());\n        return 0;               // yedek değer\n    });\n```\n\n`handle` hem değeri hem hatayı görebildiği için en esnek olandır:\n\n```java\nfuture.handle((value, ex) ->\n    ex != null ? \"error\" : \"ok: \" + value);\n```\n\n> [!warn] Bir aşamadaki exception aynı zincirdeki sonraki `thenApply`/`thenCompose` çağrılarını atlatır. Kurtarma kancasını (`exceptionally`/`handle`) zincirin sonuna ya da kurtarmak istediğin noktaya koy.\n\n> [!note] `exceptionally`/`handle`/`whenComplete` lambda'sına gelen Throwable, çoğunlukla gerçek hatayı saran bir `CompletionException`'dır. Asıl nedene `ex.getCause()` ile ulaşabilirsin.",
+        "en": "If any stage in a chain throws, the resulting future completes **exceptionally** with that exception wrapped in a `CompletionException`, and the subsequent normal stages (`thenApply`, `thenCompose`) are **skipped** — just as if an exception had propagated out of a synchronous method.\n\nThere are three recovery hooks:\n\n- `exceptionally(Throwable -> T)` — runs only on error, producing a fallback value.\n- `handle((T, Throwable) -> U)` — runs in **every case**; you get either a value or an error (one is null).\n- `whenComplete((T, Throwable) -> void)` — for side effects (such as logging); it does not change the result and passes the future through unchanged.\n\n```java\nCompletableFuture<Integer> safe = fetchCount()\n    .thenApply(n -> n * 2)\n    .exceptionally(ex -> {\n        System.out.println(\"fallback: \" + ex.getMessage());\n        return 0;               // fallback value\n    });\n```\n\n`handle` is the most flexible since it sees both the value and the error:\n\n```java\nfuture.handle((value, ex) ->\n    ex != null ? \"error\" : \"ok: \" + value);\n```\n\n> [!warn] An exception in one stage skips the later `thenApply`/`thenCompose` calls in the same chain. Place your recovery hook (`exceptionally`/`handle`) at the end of the chain, or wherever you want to recover.\n\n> [!note] The Throwable handed to your `exceptionally`/`handle`/`whenComplete` lambda is usually a `CompletionException` wrapping the real error. Reach the underlying cause with `ex.getCause()`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l206-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir lambda gövdesi `CompletableFuture<Order>` döndürüyor. İç içe future oluşturmamak için hangi metodu kullanmalısın?", "en": "A lambda body returns a `CompletableFuture<Order>`. Which method should you use to avoid producing a nested future?" },
+      "options": [
+        { "id": "a", "text": { "tr": "thenApply", "en": "thenApply" } },
+        { "id": "b", "text": { "tr": "thenCompose", "en": "thenCompose" } },
+        { "id": "c", "text": { "tr": "thenAccept", "en": "thenAccept" } },
+        { "id": "d", "text": { "tr": "thenRun", "en": "thenRun" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "thenCompose, başka bir future döndüren fonksiyonları zincirler ve sonucu düzleştirir (flatMap gibi). thenApply kullansaydın CompletableFuture<CompletableFuture<Order>> elde ederdin.", "en": "thenCompose chains functions that return another future and flattens the result (like flatMap). With thenApply you would get CompletableFuture<CompletableFuture<Order>>." }
+    },
+    {
+      "id": "l206-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`CompletableFuture.allOf(a, b, c)` ne döndürür ve sonuçlara nasıl ulaşırsın?", "en": "What does `CompletableFuture.allOf(a, b, c)` return, and how do you reach the results?" },
+      "options": [
+        { "id": "a", "text": { "tr": "CompletableFuture<List<T>> döner; sonuçlar doğrudan içindedir", "en": "It returns CompletableFuture<List<T>>; results are inside it directly" } },
+        { "id": "b", "text": { "tr": "CompletableFuture<Void> döner; tamamlandıktan sonra orijinal future'lardan join() ile okursun", "en": "It returns CompletableFuture<Void>; after it completes you read the original futures with join()" } },
+        { "id": "c", "text": { "tr": "İlk tamamlanan future'ın sonucunu döner", "en": "It returns the result of the first future to complete" } },
+        { "id": "d", "text": { "tr": "Bir T[] dizisi döner", "en": "It returns a T[] array" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "allOf yalnızca \"hepsi bitti\" sinyali verir ve CompletableFuture<Void> döner; sonuçları taşımaz. Değerleri almak için orijinal future'ları sakla ve allOf bittikten sonra join() çağır (artık bloklamaz). İlk biteni döndüren anyOf'tur.", "en": "allOf only signals \"all done\" and returns CompletableFuture<Void>; it carries no results. To get values, keep the original futures and call join() after allOf completes (it no longer blocks). The one that returns the first to finish is anyOf." }
+    },
+    {
+      "id": "l206-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.concurrent.CompletableFuture;\n\npublic class Main {\n    public static void main(String[] args) {\n        CompletableFuture<Integer> a = CompletableFuture.supplyAsync(() -> 3);\n        CompletableFuture<Integer> b = CompletableFuture.supplyAsync(() -> 4);\n        int sum = a.thenCombine(b, (x, y) -> x + y).join();\n        int chained = CompletableFuture.supplyAsync(() -> 10)\n                .thenCompose(n -> CompletableFuture.supplyAsync(() -> n * 2))\n                .join();\n        System.out.println(sum);\n        System.out.println(chained);\n    }\n}\n",
+      "expected": "7\n20",
+      "explanation": { "tr": "thenCombine, a (3) ve b (4) bitince sonuçları toplar → 7. thenCompose, 10 değerini başka bir async göreve zincirler: 10 * 2 = 20. join() ana thread'de sonucu bekler.", "en": "thenCombine adds the results of a (3) and b (4) once both finish → 7. thenCompose chains 10 into another async task: 10 * 2 = 20. join() waits for the result on the main thread." }
+    },
+    {
+      "id": "l206-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.concurrent.CompletableFuture;\n\npublic class Main {\n    public static void main(String[] args) {\n        String result = CompletableFuture\n                .supplyAsync(() -> 100)\n                .thenApply(n -> n / 0)            // throws ArithmeticException\n                .thenApply(n -> n + 1)            // skipped\n                .exceptionally(ex -> -1)\n                .thenApply(n -> \"value=\" + n)\n                .join();\n        System.out.println(result);\n    }\n}\n",
+      "expected": "value=-1",
+      "explanation": { "tr": "İlk thenApply'da n / 0 bir ArithmeticException fırlatır. Sonraki thenApply (n + 1) atlanır çünkü future istisnai tamamlandı. exceptionally hatayı yakalar ve -1 döndürür; ardından son thenApply normal şekilde çalışıp \"value=-1\" üretir.", "en": "The first thenApply throws an ArithmeticException at n / 0. The next thenApply (n + 1) is skipped because the future completed exceptionally. exceptionally catches the error and returns -1; then the final thenApply runs normally and produces \"value=-1\"." }
+    },
+    {
+      "id": "l206-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "`loadUser` bir `CompletableFuture<String>`, `loadOrders` ise bir `String` alıp `CompletableFuture<Integer>` döndürür. Aşağıdaki kod `CompletableFuture<CompletableFuture<Integer>>` üretiyor. Tipi düzelt.", "en": "`loadUser` is a `CompletableFuture<String>`, and `loadOrders` takes a `String` and returns a `CompletableFuture<Integer>`. The code below produces a `CompletableFuture<CompletableFuture<Integer>>`. Fix the type." },
+      "code": "CompletableFuture<CompletableFuture<Integer>> count =\n    loadUser.thenApply(user -> loadOrders(user));",
+      "options": [
+        { "id": "a", "text": { "tr": "CompletableFuture<Integer> count = loadUser.thenCompose(user -> loadOrders(user));", "en": "CompletableFuture<Integer> count = loadUser.thenCompose(user -> loadOrders(user));" } },
+        { "id": "b", "text": { "tr": "CompletableFuture<Integer> count = loadUser.thenCombine(user -> loadOrders(user));", "en": "CompletableFuture<Integer> count = loadUser.thenCombine(user -> loadOrders(user));" } },
+        { "id": "c", "text": { "tr": "CompletableFuture<Integer> count = loadUser.thenAccept(user -> loadOrders(user));", "en": "CompletableFuture<Integer> count = loadUser.thenAccept(user -> loadOrders(user));" } },
+        { "id": "d", "text": { "tr": "CompletableFuture<Integer> count = loadUser.thenApply(user -> loadOrders(user).join());", "en": "CompletableFuture<Integer> count = loadUser.thenApply(user -> loadOrders(user).join());" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Lambda başka bir CompletableFuture döndürdüğü için thenCompose doğru seçimdir; iç içe future'ı düzleştirip CompletableFuture<Integer> verir. (d) derlenir ama loadOrders().join() çağrısı async aşamayı bloklar, bu yüzden kötü bir çözümdür; thenCombine'in imzası uymaz, thenAccept ise değer döndürmez.", "en": "Because the lambda returns another CompletableFuture, thenCompose is correct; it flattens the nested future into CompletableFuture<Integer>. (d) compiles but join() blocks the async stage, so it is a poor fix; thenCombine's signature does not match, and thenAccept returns no value." }
+    },
+    {
+      "id": "l206-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "`fetchTotal(int base)` metodunu tamamla: bir async görev `base` değerini üretsin, ardından SADECE thenCompose ile başka bir async göreve zincirle ve bu görev değeri 3 ile çarpsın. Eğer herhangi bir aşama exception fırlatırsa exceptionally ile -1 döndür. Sonucu (int) döndür. (Çözümde join kullanabilirsin.)", "en": "Complete `fetchTotal(int base)`: an async task should produce `base`, then chain it with thenCompose to another async task that multiplies the value by 3. If any stage throws, return -1 via exceptionally. Return the result (int). (You may use join in your solution.)" },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.CompletableFuture;\n\npublic class Solution {\n    public static int fetchTotal(int base) {\n        // TODO: supplyAsync(base) -> thenCompose(*3) -> exceptionally(-1), then join\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.concurrent.CompletableFuture;\n\npublic class Solution {\n    public static int fetchTotal(int base) {\n        return CompletableFuture\n                .supplyAsync(() -> base)\n                .thenCompose(n -> CompletableFuture.supplyAsync(() -> {\n                    if (n < 0) throw new IllegalStateException(\"negative\");\n                    return n * 3;\n                }))\n                .exceptionally(ex -> -1)\n                .join();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void multipliesByThree() {\n        assertEquals(21, Solution.fetchTotal(7));\n    }\n\n    @Test\n    void zeroStaysZero() {\n        assertEquals(0, Solution.fetchTotal(0));\n    }\n\n    @Test\n    void negativeFallsBackToMinusOne() {\n        assertEquals(-1, Solution.fetchTotal(-5));\n    }\n}\n",
+      "hint": { "tr": "CompletableFuture.supplyAsync(() -> base) ile başla, thenCompose(n -> CompletableFuture.supplyAsync(() -> ...)) ile zincirle, sonra .exceptionally(ex -> -1).join() ekle.", "en": "Start with CompletableFuture.supplyAsync(() -> base), chain with thenCompose(n -> CompletableFuture.supplyAsync(() -> ...)), then add .exceptionally(ex -> -1).join()." },
+      "explanation": { "tr": "thenCompose ikinci async görevi zincirleyip iç içe future'ı düzleştirir; negatif girişte ikinci görev exception fırlatır, exceptionally bunu yakalayıp -1 döndürür. join() ana thread'de nihai int değeri verir.", "en": "thenCompose chains the second async task and flattens the nested future; on negative input the second task throws, and exceptionally catches it and returns -1. join() yields the final int on the main thread." }
+    }
+  ]
+}

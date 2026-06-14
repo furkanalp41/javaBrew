@@ -1,0 +1,113 @@
+{
+  "id": 160,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "İstisnaların yalnızca istisnai durumlar için tasarlandığını kavramak", "en": "Understand that exceptions are designed only for exceptional conditions" },
+    { "tr": "İstisna tabanlı akış kontrolünün neden yavaş ve hataya açık olduğunu açıklamak", "en": "Explain why exception-based control flow is slow and error-prone" },
+    { "tr": "Döngü ve sınır kontrollerini istisna yerine standart deyimlerle yazmak", "en": "Write loop and bounds checks with standard idioms instead of exceptions" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İstisnalar Akış Kontrolü İçin Değildir", "en": "Exceptions Are Not for Control Flow" },
+      "body": {
+        "tr": "İstisnalar, adlarının söylediği işi yapmak için vardır: **istisnai durumları** bildirmek. Programın normal, beklenen akışını yönlendirmek için **asla** kullanılmamalıdır.\n\nAşağıdaki kod bir dizinin sonuna gelmeyi, fırlatılan `ArrayIndexOutOfBoundsException`'ı yakalayarak anlamaya çalışır. Bu, deneyimli geliştiricilerin bile karşılaştığı klasik bir anti-desendir:\n\n```java\n// KÖTÜ: döngüyü sonlandırmak için istisna kullanıyor\ntry {\n    int i = 0;\n    while (true) {\n        process(arr[i++]);\n    }\n} catch (ArrayIndexOutOfBoundsException e) {\n    // dizi bitti\n}\n```\n\nBu kodun arkasındaki (yanlış) mantık şudur: JVM her dizi erişiminde zaten sınır kontrolü yapar, o halde döngüde bir kez daha `i < arr.length` kontrolü yapmak gereksizdir; istisnayı yakalayalım. Oysa bu \"optimizasyon\" tamamen yanlıştır.\n\n> [!warn] Bu desen sessizce yanlış davranabilir: `process` metodu kendi içinde bir `ArrayIndexOutOfBoundsException` fırlatırsa, döngü bunu \"dizi bitti\" sanıp sessizce yutar ve hatayı gizler.",
+        "en": "Exceptions exist to do exactly what their name says: signal **exceptional conditions**. They should **never** be used to drive the normal, expected flow of a program.\n\nThe code below tries to detect reaching the end of an array by catching the thrown `ArrayIndexOutOfBoundsException`. This is a classic anti-pattern that even experienced developers stumble into:\n\n```java\n// BAD: using an exception to terminate the loop\ntry {\n    int i = 0;\n    while (true) {\n        process(arr[i++]);\n    }\n} catch (ArrayIndexOutOfBoundsException e) {\n    // ran off the end of the array\n}\n```\n\nThe (mistaken) reasoning is: the JVM already bounds-checks every array access, so an extra `i < arr.length` test in the loop is redundant; let's just catch the exception instead. But this \"optimization\" is dead wrong.\n\n> [!warn] This pattern can fail silently: if `process` itself throws an `ArrayIndexOutOfBoundsException`, the loop mistakes it for \"end of array\", swallows it quietly, and hides the real bug."
+      }
+    },
+    {
+      "heading": { "tr": "Neden Yavaş ve Bozuk?", "en": "Why It Is Slow and Broken" },
+      "body": {
+        "tr": "İstisna tabanlı döngünün üç ciddi sorunu vardır:\n\n1. **Daha yavaş, hızlı değil.** JVM ve JIT derleyicisi standart döngü deyimini agresif şekilde optimize eder ve sınır kontrollerini sık sık eler. Buna karşılık istisna fırlatmak pahalıdır: yığın izinin (stack trace) doldurulması maliyetlidir ve JIT, `try-catch` bloklarının etrafındaki optimizasyonlardan kaçınır.\n2. **Hataları gizler.** Yukarıda gördüğümüz gibi, döngü gövdesindeki ilgisiz bir hata yutularak teşhis edilemez hale gelir.\n3. **Niyeti gizler.** Standart `for` döngüsü ne yaptığını apaçık söyler; istisnalı sürüm okuyanı yanıltır.\n\nDoğru sürüm sıradan, okunabilir ve daha hızlıdır:\n\n```java\n// İYİ: standart deyim\nfor (int i = 0; i < arr.length; i++) {\n    process(arr[i]);\n}\n// Daha da iyisi:\nfor (var element : arr) {\n    process(element);\n}\n```\n\n> [!ej 69] İstisnaları yalnızca istisnai durumlar için kullan; sıradan akış kontrolü için asla. İstisnalar performans için tasarlanmamıştır ve normal akışta kullanıldıklarında kodu yavaşlatır, hataları gizler ve okunabilirliği yok eder.",
+        "en": "The exception-based loop has three serious problems:\n\n1. **Slower, not faster.** The JVM and JIT compiler aggressively optimize the standard loop idiom and often hoist away bounds checks. Throwing an exception, by contrast, is expensive: filling in the stack trace costs real work, and the JIT shies away from optimizing around `try-catch` blocks.\n2. **It hides bugs.** As we saw above, an unrelated error in the loop body gets swallowed and becomes undiagnosable.\n3. **It obscures intent.** A standard `for` loop says plainly what it does; the exception version misleads the reader.\n\nThe correct version is ordinary, readable, and faster:\n\n```java\n// GOOD: the standard idiom\nfor (int i = 0; i < arr.length; i++) {\n    process(arr[i]);\n}\n// Even better:\nfor (var element : arr) {\n    process(element);\n}\n```\n\n> [!ej 69] Use exceptions only for exceptional conditions, never for ordinary control flow. Exceptions are not designed for performance, and using them in the normal flow makes code slower, hides bugs, and destroys readability."
+      }
+    },
+    {
+      "heading": { "tr": "State-Testing ve Distinguished Value", "en": "State-Testing and Distinguished Values" },
+      "body": {
+        "tr": "Aynı ilke API tasarımına da yansır. İyi tasarlanmış bir sınıf, istemcinin bir işlemi **istisna fırlatmadan** önce yapılabilir olup olmadığını sorgulamasına izin vermelidir. Bunun iki yolu vardır:\n\n- **State-testing metodu** — örn. `Iterator.hasNext()`, `next()` çağırmadan önce kontrol etmenizi sağlar.\n- **Distinguished (özel) değer döndürme** — örn. `BufferedReader.readLine()`, akış bittiğinde istisna yerine `null` döner; `Map.get` bulunamayan anahtar için `null` döner.\n\n```java\n// State-testing metodu ile: sıradan akış\nfor (Iterator<Foo> i = collection.iterator(); i.hasNext(); ) {\n    Foo foo = i.next();\n    process(foo);\n}\n```\n\nTek bir kuyruk birden çok iş parçacığı tarafından erişiliyorsa (state-testing ile `next()` arasında durum değişebileceği için), bunun yerine distinguished değer (özel sentinel) tercih edilebilir. Modern Java'da `null` yerine `Optional` da bir distinguished değer mekanizmasıdır.\n\n> [!tip] Kural: Bir döngünün veya dalın \"normal\" sonu için her zaman bir koşul (`hasNext`, boyut kontrolü, sentinel) kullan. İstisnayı yalnızca gerçekten beklenmeyen, kurtarılması gereken durumlar için sakla.",
+        "en": "The same principle carries over to API design. A well-designed class should let a client ask whether an operation can be performed **without throwing an exception**. There are two ways to do this:\n\n- **A state-testing method** — e.g. `Iterator.hasNext()` lets you check before calling `next()`.\n- **Returning a distinguished value** — e.g. `BufferedReader.readLine()` returns `null` at end of stream instead of throwing; `Map.get` returns `null` for an absent key.\n\n```java\n// With a state-testing method: ordinary flow\nfor (Iterator<Foo> i = collection.iterator(); i.hasNext(); ) {\n    Foo foo = i.next();\n    process(foo);\n}\n```\n\nIf a single object is accessed by multiple threads (because state can change between the state-testing call and `next()`), a distinguished value (a special sentinel) may be preferable. In modern Java, `Optional` is also a distinguished-value mechanism, preferred over `null`.\n\n> [!tip] Rule of thumb: Always use a condition (`hasNext`, a size check, a sentinel) for the \"normal\" end of a loop or branch. Reserve exceptions for genuinely unexpected situations that need recovery."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l160-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İstisnalar ne için kullanılmalıdır?", "en": "What should exceptions be used for?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Performansı artırmak için döngüleri sonlandırmak", "en": "Terminating loops to improve performance" } },
+        { "id": "b", "text": { "tr": "Sıradan akış kontrolü ve dallanma", "en": "Ordinary control flow and branching" } },
+        { "id": "c", "text": { "tr": "Yalnızca gerçekten istisnai, beklenmeyen durumlar", "en": "Only genuinely exceptional, unexpected conditions" } },
+        { "id": "d", "text": { "tr": "Bir metodun normal dönüş değerini iletmek", "en": "Conveying a method's normal return value" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Effective Java Item 69: İstisnalar yalnızca istisnai durumlar içindir. Akış kontrolü, performans veya normal dönüş değeri için kullanılmazlar.", "en": "Effective Java Item 69: exceptions are only for exceptional conditions. They are not for control flow, performance, or returning normal values." }
+    },
+    {
+      "id": "l160-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "code": "try {\n    int i = 0;\n    while (true) {\n        process(arr[i++]);\n    }\n} catch (ArrayIndexOutOfBoundsException e) {\n    // done\n}",
+      "prompt": { "tr": "Bu döngüyü istisna ile sonlandırmanın EN ciddi gizli tehlikesi nedir?", "en": "What is the MOST serious hidden danger of terminating this loop with an exception?" },
+      "options": [
+        { "id": "a", "text": { "tr": "process içinden gelen ilgisiz bir AIOOBE sessizce yutulur ve hatayı gizler", "en": "An unrelated AIOOBE thrown inside process is silently swallowed, hiding the bug" } },
+        { "id": "b", "text": { "tr": "Döngü hiç çalışmaz", "en": "The loop never runs at all" } },
+        { "id": "c", "text": { "tr": "Derleme hatası verir", "en": "It fails to compile" } },
+        { "id": "d", "text": { "tr": "arr null olamaz", "en": "arr can never be null" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "catch bloğu, döngü gövdesindeki (process içindeki) aynı türden bir istisnayı da yakalar ve onu 'dizi bitti' sanarak yutar. Bu, gerçek bir hatayı teşhis edilemez hale getirir.", "en": "The catch block also catches the same exception type thrown inside the loop body (in process), mistaking it for 'end of array' and swallowing it. This makes a real bug undiagnosable." }
+    },
+    {
+      "id": "l160-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (İstisna ile akış kontrolünün hatayı nasıl gizlediğine dikkat et.)", "en": "What does this program print? (Notice how exception-driven control flow hides a bug.)" },
+      "code": "public class Main {\n    static int badIndex(int[] arr, int target) {\n        try {\n            int i = 0;\n            while (true) {\n                if (arr[i] == target) {\n                    return arr[i + 5]; // out-of-bounds when found\n                }\n                i++;\n            }\n        } catch (ArrayIndexOutOfBoundsException e) {\n            return -1; // means \"not found\"... supposedly\n        }\n    }\n\n    public static void main(String[] args) {\n        int[] arr = {10, 20, 30};\n        System.out.println(badIndex(arr, 20));\n        System.out.println(badIndex(arr, 99));\n    }\n}",
+      "expected": "-1\n-1",
+      "explanation": { "tr": "target=20 bulunduğunda arr[i+5] sınır dışıdır ve istisna fırlatır; catch bunu 'bulunamadı' sanıp -1 döner. target=99 hiç bulunmaz, döngü diziyi taşırır, yine -1. İstisnayı akış kontrolü için kullanmak gerçek hatayı (yanlış indeks) -1 ile gizler.", "en": "When target=20 is found, arr[i+5] is out of bounds and throws; catch mistakes it for 'not found' and returns -1. When target=99 is never found, the loop runs off the array, also -1. Using the exception for control flow hides the real bug (wrong index) behind -1." }
+    },
+    {
+      "id": "l160-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot diziyi gezmek için istisna kullanıyor. Standart deyimle düzelt.", "en": "This method uses an exception to walk an array. Fix it with the standard idiom." },
+      "code": "static int sum(int[] arr) {\n    int total = 0;\n    try {\n        int i = 0;\n        while (true) {\n            total += arr[i++];\n        }\n    } catch (ArrayIndexOutOfBoundsException e) {\n        return total;\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static int sum(int[] arr) {\n    int total = 0;\n    for (int i = 0; i < arr.length; i++) {\n        total += arr[i];\n    }\n    return total;\n}", "en": "static int sum(int[] arr) {\n    int total = 0;\n    for (int i = 0; i < arr.length; i++) {\n        total += arr[i];\n    }\n    return total;\n}" } },
+        { "id": "b", "text": { "tr": "static int sum(int[] arr) {\n    int total = 0;\n    try { while (true) total += arr[total]; }\n    catch (Exception e) { return total; }\n}", "en": "static int sum(int[] arr) {\n    int total = 0;\n    try { while (true) total += arr[total]; }\n    catch (Exception e) { return total; }\n}" } },
+        { "id": "c", "text": { "tr": "static int sum(int[] arr) {\n    return arr[arr.length];\n}", "en": "static int sum(int[] arr) {\n    return arr[arr.length];\n}" } },
+        { "id": "d", "text": { "tr": "static int sum(int[] arr) {\n    int total = 0;\n    for (int i = 0; i <= arr.length; i++) total += arr[i];\n    return total;\n}", "en": "static int sum(int[] arr) {\n    int total = 0;\n    for (int i = 0; i <= arr.length; i++) total += arr[i];\n    return total;\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru çözüm istisnayı tamamen kaldırır ve standart for döngüsü ile i < arr.length koşulunu kullanır. b hâlâ istisnaya dayanır (üstelik daha geniş yakalar), c ve d sınır dışına çıkar.", "en": "The correct fix removes the exception entirely and uses a standard for loop with i < arr.length. Option b still relies on an exception (and catches too broadly); c and d go out of bounds." }
+    },
+    {
+      "id": "l160-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Iterator'ı istisna yerine state-testing metodu ile güvenli şekilde gez.", "en": "Walk the Iterator safely with a state-testing method instead of an exception." },
+      "code": "Iterator<String> it = list.iterator();\nwhile (it.{{0}}()) {\n    String s = it.{{1}}();\n    process(s);\n}",
+      "blanks": [
+        { "accepted": ["hasNext"], "width": 8 },
+        { "accepted": ["next"], "width": 6 }
+      ],
+      "hint": { "tr": "Biri bir sonraki eleman var mı diye sorar (state-testing), diğeri onu döndürür.", "en": "One asks whether there is a next element (state-testing), the other returns it." },
+      "explanation": { "tr": "hasNext() bir state-testing metodudur: next() çağırmadan önce devam edip edemeyeceğini kontrol eder; böylece NoSuchElementException'a hiç gerek kalmaz.", "en": "hasNext() is a state-testing method: it checks whether you can proceed before calling next(), so you never rely on a NoSuchElementException." }
+    },
+    {
+      "id": "l160-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "indexOf(arr, target) metodunu yaz: target'ın ilk indeksini döndür, yoksa -1. İstisna KULLANMA; standart sınır kontrolüyle döngü yaz.", "en": "Write indexOf(arr, target): return the first index of target, or -1 if absent. Do NOT use exceptions; loop with a standard bounds check." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int indexOf(int[] arr, int target) {\n        // TODO: standart for döngüsü ile ara; bulunamazsa -1 döndür\n        return -1;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int indexOf(int[] arr, int target) {\n        for (int i = 0; i < arr.length; i++) {\n            if (arr[i] == target) {\n                return i;\n            }\n        }\n        return -1;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void findsTarget() {\n        assertEquals(1, Solution.indexOf(new int[]{10, 20, 30}, 20));\n    }\n\n    @Test\n    void findsFirstOccurrence() {\n        assertEquals(0, Solution.indexOf(new int[]{5, 5, 5}, 5));\n    }\n\n    @Test\n    void returnsMinusOneWhenAbsent() {\n        assertEquals(-1, Solution.indexOf(new int[]{1, 2, 3}, 99));\n    }\n\n    @Test\n    void handlesEmptyArray() {\n        assertEquals(-1, Solution.indexOf(new int[]{}, 1));\n    }\n}\n",
+      "hint": { "tr": "i = 0'dan i < arr.length'e kadar dön; arr[i] == target ise i döndür. Döngü biterse -1 döndür.", "en": "Loop i from 0 while i < arr.length; if arr[i] == target return i. After the loop, return -1." },
+      "explanation": { "tr": "Sınırı bir koşulla (i < arr.length) kontrol etmek, istisna fırlatıp yakalamaktan hem daha hızlı hem daha açık hem de daha güvenlidir. 'Bulunamadı' durumu -1 distinguished değeriyle iletilir.", "en": "Checking the bound with a condition (i < arr.length) is faster, clearer, and safer than throwing and catching. The 'not found' case is conveyed with the distinguished value -1." }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "id": 271,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Java Platform Modül Sistemi'nin (JPMS) ne olduğunu ve güçlü kapsüllemeyi nasıl sağladığını açıklayabilmek", "en": "Explain what the Java Platform Module System (JPMS) is and how it provides strong encapsulation" },
+    { "tr": "module-info.java içinde requires, exports ve opens yönergelerini doğru kullanmayı bilmek", "en": "Know how to correctly use the requires, exports and opens directives in module-info.java" },
+    { "tr": "Modül yolu (module path) ile sınıf yolu (classpath) ve adlı/adsız modüller arasındaki farkı kavramak", "en": "Understand the difference between the module path and the classpath, and between named and unnamed modules" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Modül Sistemi Nedir?", "en": "What Is the Module System?" },
+      "body": {
+        "tr": "Java 9'da gelen **Java Platform Modül Sistemi (JPMS, namı diğer \"Project Jigsaw\")**, bir paketler topluluğunu **adlandırılmış, kendi kendini tanımlayan** bir birim — bir **modül** — hâline getirir. Modülden önce dünyada yalnızca **classpath** vardı: classpath'teki her `public` tip, herkese açıktı; gerçek anlamda gizli bir paket yoktu.\n\nBir modül, kökünde `module-info.java` adlı özel bir dosyayla tanımlanır:\n\n```java\nmodule com.acme.payments {\n    requires com.acme.core;          // bu modüllere bağımlıyız\n    requires java.sql;               // platform modülü\n\n    exports com.acme.payments.api;   // SADECE bu paket dışarı açık\n    // com.acme.payments.internal AÇIK DEĞİL -> dışarıdan erişilemez\n}\n```\n\nİki temel söz verir:\n\n- **Güvenilir yapılandırma (reliable configuration):** Bağımlılıklar `requires` ile açıkça bildirilir; eksik bir modül varsa program *başlamadan önce* hata alırsın — classpath'teki o korkunç `NoClassDefFoundError`'lar yerine.\n- **Güçlü kapsülleme (strong encapsulation):** Yalnızca `exports` edilen paketler dışarıdan görünür. `public` bir sınıf bile, paketi export edilmediyse modül dışından **erişilemez**.\n\n> [!tip] Modüller \"public ama erişilemez\" gibi yeni bir görünürlük katmanı ekler: bir tip `public` olabilir ama paketi export edilmediği için yine de modül sınırının dışında kullanılamaz.",
+        "en": "The **Java Platform Module System (JPMS, also known as \"Project Jigsaw\")**, introduced in Java 9, turns a collection of packages into a **named, self-describing** unit — a **module**. Before modules there was only the **classpath**: every `public` type on the classpath was visible to everyone; there was no truly hidden package.\n\nA module is defined by a special file named `module-info.java` at its root:\n\n```java\nmodule com.acme.payments {\n    requires com.acme.core;          // we depend on these modules\n    requires java.sql;               // a platform module\n\n    exports com.acme.payments.api;   // ONLY this package is exposed\n    // com.acme.payments.internal is NOT exported -> unreachable from outside\n}\n```\n\nIt makes two core promises:\n\n- **Reliable configuration:** Dependencies are declared explicitly with `requires`; if a module is missing you get an error *before the program starts* — instead of the dreaded `NoClassDefFoundError` of the classpath.\n- **Strong encapsulation:** Only `exports`ed packages are visible from outside. Even a `public` class is **unreachable** from outside the module if its package is not exported.\n\n> [!tip] Modules add a new visibility layer like \"public but inaccessible\": a type can be `public` yet still unusable across the module boundary because its package is not exported."
+      }
+    },
+    {
+      "heading": { "tr": "Yönergeler: requires, exports, opens", "en": "Directives: requires, exports, opens" },
+      "body": {
+        "tr": "`module-info.java` içindeki yönergeler modülün sözleşmesini tanımlar:\n\n| Yönerge | Anlamı |\n|---|---|\n| `requires M` | M modülüne derleme ve çalışma anında bağımlıyız |\n| `requires transitive M` | M'yi bizi kullanan herkese de \"sızdırır\" (geçişli) |\n| `requires static M` | Yalnızca derleme anında gerekir (çalışma anında isteğe bağlı) |\n| `exports P` | P paketini tüm modüllere açar (derleme + çalışma erişimi) |\n| `exports P to M1, M2` | P'yi yalnızca belirli modüllere açar (nitelikli export) |\n| `opens P` | P'yi yalnızca **derin yansımaya (deep reflection)** açar |\n| `uses` / `provides` | Servis tüketici/sağlayıcı bildirimi (ServiceLoader) |\n\n**`exports` ile `opens` farkı çok önemlidir.** `exports`, derleme zamanı erişimi (normal API kullanımı) verir. `opens` ise yansımayla `private` üyelere bile erişime izin verir — Jackson, Hibernate gibi çerçeveler `setAccessible(true)` ile alanlara ulaştığı için bunu ister.\n\n```java\nmodule com.acme.app {\n    requires transitive com.acme.model;   // API'mizde model tipleri görünüyor\n    requires static org.jetbrains.annotations; // derleme-zamanı anotasyonları\n\n    exports com.acme.app.api;             // herkese\n    exports com.acme.app.spi to com.acme.plugin; // sadece plugin'e\n\n    opens com.acme.app.entity;            // JSON/ORM yansıması için\n}\n```\n\n> [!warn] `requires transitive` bir tasarım kararıdır: senin API'nin **imzalarında** başka bir modülün tipleri görünüyorsa (parametre veya dönüş tipi olarak), onu `transitive` yapmalısın; yoksa modülünü kullananlar derlenemez.\n\n> [!note] Tüm modülü yansımaya açmak istersen `open module com.acme.app { ... }` yazabilirsin — ama bu kapsüllemeyi büyük ölçüde gevşetir; mümkünse yalnızca gereken paketi `opens` et.",
+        "en": "The directives inside `module-info.java` define the module's contract:\n\n| Directive | Meaning |\n|---|---|\n| `requires M` | We depend on module M at compile and run time |\n| `requires transitive M` | \"Re-exports\" M to anyone who uses us (transitive) |\n| `requires static M` | Needed only at compile time (optional at run time) |\n| `exports P` | Opens package P to all modules (compile + run access) |\n| `exports P to M1, M2` | Opens P only to specific modules (qualified export) |\n| `opens P` | Opens P only for **deep reflection** |\n| `uses` / `provides` | Service consumer/provider declaration (ServiceLoader) |\n\n**The difference between `exports` and `opens` matters a lot.** `exports` grants compile-time access (normal API use). `opens` allows reflective access to even `private` members — frameworks like Jackson and Hibernate need this because they reach fields via `setAccessible(true)`.\n\n```java\nmodule com.acme.app {\n    requires transitive com.acme.model;   // model types appear in our API\n    requires static org.jetbrains.annotations; // compile-time annotations\n\n    exports com.acme.app.api;             // to everyone\n    exports com.acme.app.spi to com.acme.plugin; // only to the plugin\n\n    opens com.acme.app.entity;            // for JSON/ORM reflection\n}\n```\n\n> [!warn] `requires transitive` is a design decision: if another module's types appear in your API **signatures** (as parameter or return types), you must make it `transitive`; otherwise consumers of your module cannot compile.\n\n> [!note] If you want to open the whole module to reflection you can write `open module com.acme.app { ... }` — but that greatly relaxes encapsulation; prefer `opens` on just the package that needs it."
+      }
+    },
+    {
+      "heading": { "tr": "Modül Yolu, Adlı ve Adsız Modüller", "en": "The Module Path, Named and Unnamed Modules" },
+      "body": {
+        "tr": "JPMS, eski **classpath**'in yanına yeni bir **modül yolu (module path)** ekler. Bir JAR'ı nereye koyduğun, hangi tür modül olduğunu belirler:\n\n- **Adlı modül (named module):** Modül yoluna konmuş, `module-info.class` içeren JAR. Adı vardır ve kapsülleme kurallarına tam uyar.\n- **Otomatik modül (automatic module):** Modül yoluna konmuş ama `module-info` *olmayan* sıradan bir JAR. Adı JAR dosya adından türetilir, her şeyi export eder ve tüm modülleri `requires` eder. Eski kütüphaneleri köprülemek için bir geçiş çözümüdür.\n- **Adsız modül (unnamed module):** Hâlâ **classpath**'te olan her şey tek bir \"adsız modül\"e girer. Tüm paketlerini export eder ve diğer tüm modülleri okuyabilir; ama adlı bir modül adsız modülü `requires` *edemez*.\n\nÇalışma anında her tipin ait olduğu modülü `Class::getModule` ile sorgulayabilirsin:\n\n```java\nModule m = String.class.getModule();\nSystem.out.println(m.getName());        // java.base\nSystem.out.println(m.isNamed());        // true\n\nModule self = MyApp.class.getModule();  // classpath'ten çalışırsa\nSystem.out.println(self.isNamed());     // false (adsız modül)\nSystem.out.println(self.getName());     // null\n```\n\nTüm JDK'nin kendisi de modüllerden oluşur; çekirdek modül **`java.base`**'tir ve her modül onu otomatik olarak `requires` eder (yazmana gerek yoktur).\n\n> [!tip] Modüler bir uygulamayı çalıştırmak için `--module-path` (`-p`) ve `--module` (`-m`) kullanırsın: `java -p mods -m com.acme.app/com.acme.app.Main`. Modülerleştirmeden önce `jdeps` aracı bağımlılıklarını analiz etmene yardım eder.\n\n> [!note] Kademeli geçiş için altın kural: önce kendi kodunu classpath'te tut, üçüncü taraf JAR'ları otomatik modül olarak modül yoluna taşı, en son kendi `module-info.java`'nı yaz (yukarıdan aşağıya modülerleştirme).",
+        "en": "JPMS adds a new **module path** alongside the old **classpath**. Where you put a JAR determines what kind of module it becomes:\n\n- **Named module:** A JAR with a `module-info.class`, placed on the module path. It has a name and fully obeys the encapsulation rules.\n- **Automatic module:** A plain JAR *without* `module-info`, placed on the module path. Its name is derived from the JAR file name; it exports everything and `requires` every module. It is a migration bridge for older libraries.\n- **Unnamed module:** Everything still on the **classpath** lands in a single \"unnamed module\". It exports all its packages and can read every other module; but a named module cannot `requires` the unnamed module.\n\nAt run time you can ask which module a type belongs to with `Class::getModule`:\n\n```java\nModule m = String.class.getModule();\nSystem.out.println(m.getName());        // java.base\nSystem.out.println(m.isNamed());        // true\n\nModule self = MyApp.class.getModule();  // when run from the classpath\nSystem.out.println(self.isNamed());     // false (unnamed module)\nSystem.out.println(self.getName());     // null\n```\n\nThe entire JDK itself is made of modules; the core module is **`java.base`**, and every module `requires` it automatically (you never write it).\n\n> [!tip] To run a modular application you use `--module-path` (`-p`) and `--module` (`-m`): `java -p mods -m com.acme.app/com.acme.app.Main`. Before modularizing, the `jdeps` tool helps you analyze your dependencies.\n\n> [!note] The golden rule for a gradual migration: keep your own code on the classpath first, move third-party JARs onto the module path as automatic modules, and write your own `module-info.java` last (top-down modularization)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l271-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir modülde bir paket export EDİLMEMİŞ ama içindeki sınıf public ise, başka bir modül o sınıfı kullanabilir mi?", "en": "If a package is NOT exported by a module but a class inside it is public, can another module use that class?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Evet, public her zaman her yerden erişilebilir", "en": "Yes, public is always accessible from everywhere" } },
+        { "id": "b", "text": { "tr": "Hayır; paket export edilmediği için güçlü kapsülleme erişimi engeller", "en": "No; because the package is not exported, strong encapsulation blocks access" } },
+        { "id": "c", "text": { "tr": "Sadece aynı JAR içindeyse evet", "en": "Only if it is in the same JAR" } },
+        { "id": "d", "text": { "tr": "Sadece reflection ile her zaman erişilebilir", "en": "It is always accessible, but only via reflection" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "JPMS'in güçlü kapsüllemesi, `public` erişim değiştiricisinin ötesine geçer. Bir tip modül dışından kullanılabilir olması için hem `public` OLMALI hem de paketi `exports` ile açılmalıdır. Export edilmemiş bir paketteki public sınıf, modül dışından erişilemez.", "en": "JPMS strong encapsulation goes beyond the `public` modifier. For a type to be usable from outside the module it must BOTH be `public` AND have its package `exports`ed. A public class in a non-exported package is unreachable from outside the module." }
+    },
+    {
+      "id": "l271-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Jackson gibi bir kütüphane senin entity sınıflarının private alanlarını JSON'a çevirmek için yansıma (reflection) kullanıyor. module-info.java'da hangi yönergeyi vermelisin?", "en": "A library like Jackson uses reflection to serialize your entity classes' private fields to JSON. Which directive should you put in module-info.java?" },
+      "code": "module com.acme.app {\n    // com.acme.app.entity paketindeki private alanlara\n    // yansımayla erisim gerekiyor\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "exports com.acme.app.entity;", "en": "exports com.acme.app.entity;" } },
+        { "id": "b", "text": { "tr": "opens com.acme.app.entity;", "en": "opens com.acme.app.entity;" } },
+        { "id": "c", "text": { "tr": "requires com.acme.app.entity;", "en": "requires com.acme.app.entity;" } },
+        { "id": "d", "text": { "tr": "uses com.acme.app.entity;", "en": "uses com.acme.app.entity;" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`exports` yalnızca derleme-zamanı erişimi (public API) verir ve `private` üyelere yansımayı engeller. Derin yansıma (deep reflection) için `opens` gerekir; bu, `setAccessible(true)` ile private alanlara erişime izin verir — JSON/ORM çerçevelerinin tam ihtiyacı budur.", "en": "`exports` only grants compile-time access (the public API) and still blocks reflection on `private` members. Deep reflection needs `opens`, which allows access to private fields via `setAccessible(true)` — exactly what JSON/ORM frameworks need." }
+    },
+    {
+      "id": "l271-predict-module",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program classpath'ten (adsız modül olarak) çalıştırılıyor. Ne yazdırır?", "en": "This program is run from the classpath (as an unnamed module). What does it print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        Module base = String.class.getModule();\n        System.out.println(base.getName());\n        System.out.println(base.isNamed());\n\n        Module self = Main.class.getModule();\n        System.out.println(self.isNamed());\n        System.out.println(self.getName());\n    }\n}",
+      "expected": "java.base\ntrue\nfalse\nnull",
+      "hint": { "tr": "String, JDK'nin çekirdek modülüne aittir. Senin sınıfın classpath'ten geldiği için adsız modüldedir.", "en": "String belongs to the JDK's core module. Your class comes from the classpath, so it is in the unnamed module." },
+      "explanation": { "tr": "`String` her zaman adlı `java.base` modülünde yaşar, bu yüzden adı `java.base` ve `isNamed()` true'dur. `Main` classpath'ten çalıştığı için adsız modüldedir: `isNamed()` false döner ve adsız modülün adı yoktur, yani `getName()` null verir.", "en": "`String` always lives in the named `java.base` module, so its name is `java.base` and `isNamed()` is true. `Main` runs from the classpath, so it is in the unnamed module: `isNamed()` returns false, and the unnamed module has no name, so `getName()` is null." }
+    },
+    {
+      "id": "l271-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu modülün public API'sindeki metotlar com.acme.model.User tipini parametre ve dönüş tipi olarak kullanıyor. Bu modülü kullananların derlenememesini önlemek için requires satırı nasıl düzeltilmeli?", "en": "Methods in this module's public API use the type com.acme.model.User as a parameter and return type. How should the requires line be fixed so that consumers of this module can compile?" },
+      "code": "module com.acme.app {\n    requires com.acme.model;   // model tipleri API imzalarinda gorunuyor\n    exports com.acme.app.api;\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "requires transitive com.acme.model;", "en": "requires transitive com.acme.model;" } },
+        { "id": "b", "text": { "tr": "requires static com.acme.model;", "en": "requires static com.acme.model;" } },
+        { "id": "c", "text": { "tr": "exports com.acme.model;", "en": "exports com.acme.model;" } },
+        { "id": "d", "text": { "tr": "opens com.acme.model;", "en": "opens com.acme.model;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Senin export ettiğin API'nin imzalarında başka bir modülün tipi (User) görünüyorsa, o bağımlılığı `requires transitive` yapmalısın. Böylece modülünü kullananlar User'ı görmek için ayrıca `requires com.acme.model` yazmak zorunda kalmaz; bağımlılık geçişli olarak onlara da sağlanır. `requires static` yalnızca derleme-zamanı/isteğe bağlıdır ve bunu çözmez; `exports`/`opens` yanlış modülün (com.acme.model değil senin) paketlerini açar.", "en": "If another module's type (User) appears in the signatures of the API you export, you must make that dependency `requires transitive`. Then consumers of your module do not also have to write `requires com.acme.model` to see User; the dependency is provided to them transitively. `requires static` is only compile-time/optional and does not solve this; `exports`/`opens` open packages of the wrong module (yours, not com.acme.model)." }
+    },
+    {
+      "id": "l271-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bu modül com.acme.app.api paketini herkese açar, com.acme.app.entity paketini yansımaya açar ve java.sql modülüne bağımlıdır. Boşlukları doğru yönergelerle doldur.", "en": "This module exposes the com.acme.app.api package to everyone, opens com.acme.app.entity for reflection, and depends on the java.sql module. Fill in the blanks with the correct directives." },
+      "code": "module com.acme.app {\n    {{0}} java.sql;\n    {{1}} com.acme.app.api;\n    {{2}} com.acme.app.entity;\n}",
+      "blanks": [
+        { "accepted": ["requires"], "width": 10 },
+        { "accepted": ["exports"], "width": 9 },
+        { "accepted": ["opens"], "width": 7 }
+      ],
+      "hint": { "tr": "Biri bağımlılık bildirir (requires), biri derleme-zamanı API'sini açar (exports), biri yansıma için açar (opens).", "en": "One declares a dependency (requires), one exposes the compile-time API (exports), one opens for reflection (opens)." },
+      "explanation": { "tr": "`requires java.sql` bağımlılığı bildirir. `exports com.acme.app.api` paketi tüm modüllere derleme + çalışma erişimiyle açar. `opens com.acme.app.entity` ise paketi yalnızca derin yansımaya açar, böylece çerçeveler private alanlara erişebilir ama paket normal API olarak export edilmez.", "en": "`requires java.sql` declares the dependency. `exports com.acme.app.api` opens the package to all modules with compile + run access. `opens com.acme.app.entity` opens the package only for deep reflection, so frameworks can reach private fields while the package is not exported as a normal API." }
+    },
+    {
+      "id": "l271-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "describeModule metodunu tamamla: verilen Class nesnesinin ait olduğu modülü incele. Modül adlıysa adını döndür; adsız modüldeyse \"unnamed\" döndür. İpucu: Class.getModule(), Module.isNamed() ve Module.getName() kullan.", "en": "Complete describeModule: inspect the module that the given Class belongs to. If the module is named, return its name; if it is the unnamed module, return \"unnamed\". Hint: use Class.getModule(), Module.isNamed() and Module.getName()." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // Adli modul -> modul adi; adsiz modul -> \"unnamed\"\n    public static String describeModule(Class<?> type) {\n        // TODO: type.getModule() ile modulu al, isNamed()'e gore karar ver\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String describeModule(Class<?> type) {\n        Module module = type.getModule();\n        if (module.isNamed()) {\n            return module.getName();\n        }\n        return \"unnamed\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void platformTypeIsInJavaBase() {\n        assertEquals(\"java.base\", Solution.describeModule(String.class));\n        assertEquals(\"java.base\", Solution.describeModule(Integer.class));\n    }\n\n    @Test\n    void classpathTypeIsUnnamed() {\n        assertEquals(\"unnamed\", Solution.describeModule(Solution.class));\n    }\n}\n",
+      "hint": { "tr": "type.getModule() bir Module döndürür. module.isNamed() true ise module.getName() ile adını ver; aksi halde \"unnamed\" döndür.", "en": "type.getModule() returns a Module. If module.isNamed() is true, return module.getName(); otherwise return \"unnamed\"." },
+      "explanation": { "tr": "Her tip bir modüle aittir. JDK tipleri (String, Integer) adlı `java.base` modülündedir, bu yüzden getName() \"java.base\" verir. Testten classpath'te çalışan Solution sınıfı ise adsız modüldedir; isNamed() false döndüğü için \"unnamed\" döndürürüz. Bu, getModule() API'sinin modülerlik bilgisini çalışma anında nasıl ortaya çıkardığını gösterir.", "en": "Every type belongs to a module. JDK types (String, Integer) live in the named `java.base` module, so getName() yields \"java.base\". The Solution class, running from the classpath under the test, is in the unnamed module; since isNamed() is false we return \"unnamed\". This shows how the getModule() API exposes modularity information at run time." }
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "id": 51,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Object.toString'in varsayılan davranışını ve neden yetersiz olduğunu anlamak", "en": "Understand Object.toString's default behaviour and why it is inadequate" },
+    { "tr": "Anlamlı, okunabilir bir toString geçersiz kılması yazabilmek", "en": "Write a meaningful, readable toString override" },
+    { "tr": "toString sözleşmesini ve yaygın tuzakları (özyineleme, format taahhüdü) tanımak", "en": "Recognize the toString contract and common pitfalls (recursion, format commitment)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Varsayılan toString Neden Yetersiz?", "en": "Why the Default toString Is Inadequate" },
+      "body": {
+        "tr": "Her sınıf `Object`'ten bir `toString()` metodu miras alır. Ama varsayılan uygulama pek işe yaramaz: sınıf adını, bir `@` işaretini ve nesnenin hash kodunun onaltılık (hex) gösterimini birleştirir.\n\n```java\nclass Point {\n    private final int x, y;\n    Point(int x, int y) { this.x = x; this.y = y; }\n}\n\nSystem.out.println(new Point(1, 2));\n// olası çıktı: Point@1b6d3586\n```\n\n`Point@1b6d3586` bir insan için anlamsızdır — `x` ve `y` değerlerini göremezsin. Oysa toString'in amacı nesneyi **kısa ama bilgi dolu, okunması kolay** bir metinle özetlemektir.\n\nKritik nokta: `toString()` çoğu zaman **dolaylı olarak** çağrılır. String birleştirme (`\"p = \" + p`), `System.out.println(p)`, `String.format(\"%s\", p)`, ve hata ayıklayıcı/log mesajları nesneni otomatik olarak metne çevirir. İyi bir toString, kodun her yerinde okunabilir çıktı kazandırır.\n\n> [!ej 12] Her zaman `toString`'i geçersiz kıl. Object'in verdiği `ClassName@hexHash` neredeyse hiçbir zaman programcının görmek istediği şey değildir; iyi bir toString sınıfını kullanmayı ve hata ayıklamayı belirgin biçimde kolaylaştırır.",
+        "en": "Every class inherits a `toString()` method from `Object`. But the default implementation is rarely useful: it concatenates the class name, an `@` sign, and the hexadecimal representation of the object's hash code.\n\n```java\nclass Point {\n    private final int x, y;\n    Point(int x, int y) { this.x = x; this.y = y; }\n}\n\nSystem.out.println(new Point(1, 2));\n// possible output: Point@1b6d3586\n```\n\n`Point@1b6d3586` means nothing to a human — you cannot see the `x` and `y` values. The whole point of toString is to summarize the object as a **concise but informative, easy-to-read** string.\n\nKey insight: `toString()` is usually invoked **implicitly**. String concatenation (`\"p = \" + p`), `System.out.println(p)`, `String.format(\"%s\", p)`, and debugger/log messages all convert your object to text automatically. A good toString gives readable output everywhere your code runs.\n\n> [!ej 12] Always override `toString`. Object's `ClassName@hexHash` is almost never what a programmer wants to see; a good toString makes your class far more pleasant to use and your programs much easier to debug."
+      }
+    },
+    {
+      "heading": { "tr": "İyi Bir toString Yazmak", "en": "Writing a Good toString" },
+      "body": {
+        "tr": "İyi bir `toString`, nesnenin içindeki **önemli** tüm bilgiyi döndürmelidir. `@Override` ek açıklamasını eklemeyi unutma; imza yanlışsa derleyici seni uyarır.\n\n```java\nclass Point {\n    private final int x, y;\n    Point(int x, int y) { this.x = x; this.y = y; }\n\n    @Override\n    public String toString() {\n        return \"Point(\" + x + \", \" + y + \")\";\n    }\n}\n\nSystem.out.println(new Point(1, 2)); // Point(1, 2)\n```\n\nModern Java'da `record`'lar bu işi senin için otomatik yapar: derleyici alanları içeren makul bir `toString` üretir.\n\n```java\nrecord Point(int x, int y) {}\nSystem.out.println(new Point(1, 2)); // Point[x=1, y=2]\n```\n\nBiçim seçerken iki yaklaşım vardır:\n\n| Yaklaşım | Anlamı | Bedeli |\n|---|---|---|\n| **Biçimi belgele** | Çıktı kesin ve ayrıştırılabilir | Sonsuza dek o biçime bağlı kalırsın |\n| **Biçimi belgeleme** | İleride özgürce değiştirebilirsin | Kimse çıktıya bel bağlamamalı |\n\n> [!warn] Eğer toString'in biçimini belgelersen, bir API taahhüdü vermiş olursun: gelecek sürümlerde değiştirirsen, çıktıyı ayrıştıran herkesi kırarsın. Belgelemediğinde ise net biçimde \"bu biçim değişebilir\" demelisin.\n\n> [!tip] toString'in döndürdüğü her bilgiye, programatik erişim için ayrı erişimci (getter) metotları da sağla. Aksi halde geliştiriciler toString çıktısını ayrıştırmak zorunda kalır — kırılgan ve hataya açık bir uygulama.",
+        "en": "A good `toString` should return all the **interesting** information contained in the object. Don't forget the `@Override` annotation; if your signature is wrong, the compiler will warn you.\n\n```java\nclass Point {\n    private final int x, y;\n    Point(int x, int y) { this.x = x; this.y = y; }\n\n    @Override\n    public String toString() {\n        return \"Point(\" + x + \", \" + y + \")\";\n    }\n}\n\nSystem.out.println(new Point(1, 2)); // Point(1, 2)\n```\n\nIn modern Java, `record`s do this for you automatically: the compiler generates a sensible `toString` that includes the fields.\n\n```java\nrecord Point(int x, int y) {}\nSystem.out.println(new Point(1, 2)); // Point[x=1, y=2]\n```\n\nWhen choosing a format, you have two approaches:\n\n| Approach | Meaning | Cost |\n|---|---|---|\n| **Document the format** | Output is precise and parseable | You're locked into that format forever |\n| **Don't document it** | You can change it freely later | Nobody should rely on the output |\n\n> [!warn] If you document toString's format, you make an API commitment: changing it in a future release breaks everyone who parses the output. If you don't document it, say clearly that \"this format is subject to change\".\n\n> [!tip] Provide separate accessor (getter) methods for every piece of information returned by toString, for programmatic access. Otherwise developers are forced to parse the toString output — a brittle, error-prone practice."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzaklar: Özyineleme ve Koleksiyonlar", "en": "Pitfalls: Recursion and Collections" },
+      "body": {
+        "tr": "toString'in kendisi başka nesnelerin toString'ini çağırabilir — bu güçlü ama tehlikeli olabilir.\n\n**Sonsuz özyineleme:** İki nesne birbirine referans verir ve her ikisi de toString'inde diğerini yazdırırsa, sonsuz döngüye girip `StackOverflowError` alırsın.\n\n```java\nclass Node {\n    Node next;\n    @Override public String toString() {\n        return \"Node -> \" + next; // next, this'e dönerse → StackOverflowError\n    }\n}\n```\n\n**Koleksiyonlar zaten hazır:** `List`, `Set` ve `Map` gibi koleksiyonlar kendi toString'lerini sağlar ve içlerindeki her elemanın toString'ini çağırır. Yani elemanlarının güzel bir toString'i varsa, koleksiyonun çıktısı da güzel olur.\n\n```java\nList<Point> pts = List.of(new Point(1, 2), new Point(3, 4));\nSystem.out.println(pts); // [Point(1, 2), Point(3, 4)]\n```\n\n> [!note] `null` ile string birleştirme güvenlidir: `\"x=\" + null` ifadesi `\"x=null\"` üretir, NullPointerException atmaz. Ama `someObject.toString()` üzerinde `someObject` null ise NPE alırsın. Bu yüzden `String.valueOf(obj)` (null'da \"null\" döndürür) daha güvenlidir.\n\n> [!tip] toString hata ayıklama içindir, hata fırlatmamalıdır. İçinde istisna atan bir toString, kodunu ayıklamayı imkânsız hale getirir.",
+        "en": "toString itself can call the toString of other objects — this is powerful but can be dangerous.\n\n**Infinite recursion:** If two objects reference each other and each prints the other in its toString, you fall into an infinite loop and get a `StackOverflowError`.\n\n```java\nclass Node {\n    Node next;\n    @Override public String toString() {\n        return \"Node -> \" + next; // if next loops back to this → StackOverflowError\n    }\n}\n```\n\n**Collections come ready-made:** Collections like `List`, `Set` and `Map` provide their own toString, which calls the toString of each element inside them. So if your elements have a nice toString, the collection's output is nice too.\n\n```java\nList<Point> pts = List.of(new Point(1, 2), new Point(3, 4));\nSystem.out.println(pts); // [Point(1, 2), Point(3, 4)]\n```\n\n> [!note] String concatenation with `null` is safe: `\"x=\" + null` produces `\"x=null\"` and does not throw a NullPointerException. But calling `someObject.toString()` when `someObject` is null gives an NPE. That is why `String.valueOf(obj)` (which returns \"null\" for null) is safer.\n\n> [!tip] toString is for debugging and must not throw. A toString that throws an exception makes your code impossible to debug."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l51-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "toString'i hiç geçersiz kılmazsan, Object'in varsayılan uygulaması ne döndürür?", "en": "If you never override toString, what does Object's default implementation return?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Nesnenin tüm alanlarını JSON olarak", "en": "All of the object's fields as JSON" } },
+        { "id": "b", "text": { "tr": "Sınıf adı + '@' + hash kodunun onaltılık gösterimi", "en": "Class name + '@' + hex representation of the hash code" } },
+        { "id": "c", "text": { "tr": "Her zaman boş string", "en": "Always an empty string" } },
+        { "id": "d", "text": { "tr": "Sınıfın tam paket yolu ve satır numarası", "en": "The class's full package path and line number" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Varsayılan Object.toString, getClass().getName() + '@' + Integer.toHexString(hashCode()) biçimindedir, örn. Point@1b6d3586 — insan için anlamsızdır, bu yüzden geçersiz kılınır.", "en": "The default Object.toString is getClass().getName() + '@' + Integer.toHexString(hashCode()), e.g. Point@1b6d3586 — meaningless to humans, which is why you override it." }
+    },
+    {
+      "id": "l51-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    record Point(int x, int y) {}\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        System.out.println(\"p = \" + p);\n        List<Point> pts = List.of(new Point(3, 4), new Point(5, 6));\n        System.out.println(pts);\n    }\n}\n",
+      "expected": "p = Point[x=1, y=2]\n[Point[x=3, y=4], Point[x=5, y=6]]",
+      "explanation": { "tr": "record'lar otomatik bir toString üretir: ClassName[field=value, ...]. String birleştirme (\"p = \" + p) ve List.toString bu metodu dolaylı olarak çağırır; List, her elemanın toString'ini köşeli parantez içinde virgülle ayırarak yazar.", "en": "Records generate an automatic toString: ClassName[field=value, ...]. String concatenation (\"p = \" + p) and List.toString invoke it implicitly; List prints each element's toString separated by commas inside square brackets." }
+    },
+    {
+      "id": "l51-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu toString geçersiz kılması derlenmiyor ya da çalışırken hata veriyor. Hangi düzeltme doğru ve güvenli bir toString üretir?", "en": "This toString override does not compile or fails at runtime. Which fix produces a correct and safe toString?" },
+      "code": "class User {\n    String name;\n    int age;\n    public void toString() {           // bug 1: return type\n        return name + age;             // bug 2: throws NPE if name is null on .toString chains, and no labels\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "@Override\npublic String toString() {\n    return \"User{name=\" + name + \", age=\" + age + \"}\";\n}", "en": "@Override\npublic String toString() {\n    return \"User{name=\" + name + \", age=\" + age + \"}\";\n}" } },
+        { "id": "b", "text": { "tr": "@Override\npublic void toString() {\n    System.out.println(name + age);\n}", "en": "@Override\npublic void toString() {\n    System.out.println(name + age);\n}" } },
+        { "id": "c", "text": { "tr": "public int toString() {\n    return age;\n}", "en": "public int toString() {\n    return age;\n}" } },
+        { "id": "d", "text": { "tr": "public String tostring() {\n    return name + age;\n}", "en": "public String tostring() {\n    return name + age;\n}" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "toString'in dönüş tipi String olmalı ve metodun adı tam olarak 'toString' yazılmalıdır.", "en": "toString must return String and the method name must be spelled exactly 'toString'." },
+      "explanation": { "tr": "Geçerli bir geçersiz kılma için imza 'public String toString()' olmalıdır: dönüş tipi String'tir (void/int değil) ve ad tam olarak toString'dir (tostring değil). Seçenek a, alanları etiketleriyle birlikte okunabilir bir metin döndürür ve String birleştirme null ile güvenlidir (\"null\" yazar).", "en": "A valid override must have the signature 'public String toString()': the return type is String (not void/int) and the name is exactly toString (not tostring). Option a returns a readable string with labelled fields, and String concatenation is null-safe (it prints \"null\")." }
+    },
+    {
+      "id": "l51-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "toString'in biçimini Javadoc'ta tam olarak belgelersen bunun başlıca bedeli nedir?", "en": "If you precisely document toString's format in Javadoc, what is the main cost?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hiçbir bedeli yoktur; her zaman belgelemek en iyisidir", "en": "There is no cost; documenting is always best" } },
+        { "id": "b", "text": { "tr": "Belirtilen biçime sonsuza dek bağlı kalırsın; değiştirirsen çıktıyı ayrıştıran kodu kırarsın", "en": "You're locked into the specified format forever; changing it breaks code that parses the output" } },
+        { "id": "c", "text": { "tr": "toString artık koleksiyonlarda çağrılmaz", "en": "toString is no longer called in collections" } },
+        { "id": "d", "text": { "tr": "Derleyici @Override eklemeni zorunlu kılar", "en": "The compiler forces you to add @Override" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Biçimi belgelemek bir API taahhüdüdür: kullanıcılar çıktıyı ayrıştırmaya başlar, sonra biçimi değiştiremezsin. Belgelemiyorsan, gelecek sürümlerde esneklik için bunu açıkça belirt. Her iki durumda da niyetini dokümante etmelisin.", "en": "Documenting the format is an API commitment: users start parsing the output, and then you can no longer change the format. If you don't document it, state so explicitly to keep flexibility for future releases. Either way, document your intent." }
+    },
+    {
+      "id": "l51-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Money sınıfı için toString'i geçersiz kıl; \"USD 5.00\" gibi 'currency amount' biçiminde, tutarı tam iki ondalıkla döndürmeli (currency=\"USD\", amount=5.0 → \"USD 5.00\").", "en": "Override toString for the Money class to return 'currency amount' format like \"USD 5.00\", with the amount shown to exactly two decimals (currency=\"USD\", amount=5.0 → \"USD 5.00\")." },
+      "entryClass": "Money",
+      "starter": "public class Money {\n    private final String currency;\n    private final double amount;\n\n    public Money(String currency, double amount) {\n        this.currency = currency;\n        this.amount = amount;\n    }\n\n    @Override\n    public String toString() {\n        // TODO: \"USD 5.00\" biçiminde döndür (iki ondalık)\n        return \"\";\n    }\n}\n",
+      "solution": "public class Money {\n    private final String currency;\n    private final double amount;\n\n    public Money(String currency, double amount) {\n        this.currency = currency;\n        this.amount = amount;\n    }\n\n    @Override\n    public String toString() {\n        return String.format(\"%s %.2f\", currency, amount);\n    }\n}\n",
+      "testClass": "MoneyTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass MoneyTest {\n    @Test\n    void formatsWholeAmount() {\n        assertEquals(\"USD 5.00\", new Money(\"USD\", 5.0).toString());\n    }\n\n    @Test\n    void formatsWithCents() {\n        assertEquals(\"EUR 3.14\", new Money(\"EUR\", 3.14).toString());\n    }\n\n    @Test\n    void roundsToTwoDecimals() {\n        assertEquals(\"GBP 2.50\", new Money(\"GBP\", 2.5).toString());\n    }\n\n    @Test\n    void usedImplicitlyInConcat() {\n        assertEquals(\"price = USD 9.90\", \"price = \" + new Money(\"USD\", 9.9));\n    }\n}\n",
+      "hint": { "tr": "String.format(\"%s %.2f\", currency, amount) hem etiketi hem de iki ondalıklı tutarı tek seferde üretir.", "en": "String.format(\"%s %.2f\", currency, amount) produces both the label and the two-decimal amount at once." },
+      "explanation": { "tr": "String.format'taki %.2f biçim belirteci sayıyı tam iki ondalık basamağa yuvarlayıp doldurur, böylece 5.0 → \"5.00\" olur. toString'i geçersiz kıldığımız için \"price = \" + money gibi birleştirmeler de otomatik olarak bu biçimi kullanır.", "en": "The %.2f format specifier in String.format rounds and pads the number to exactly two decimal places, so 5.0 → \"5.00\". Because we overrode toString, concatenations like \"price = \" + money automatically use this format too." }
+    }
+  ]
+}

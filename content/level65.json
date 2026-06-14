@@ -1,0 +1,113 @@
+{
+  "id": 65,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "İç içe sınıfların dört türünü (statik üye, iç sınıf, yerel, anonim) ayırt etmek", "en": "Distinguish the four kinds of nested classes (static member, inner, local, anonymous)" },
+    { "tr": "static olmayan iç sınıfların çevreleyen örneğe gizli bir referans tuttuğunu anlamak", "en": "Understand that non-static inner classes hold a hidden reference to the enclosing instance" },
+    { "tr": "Hangi durumda hangi iç içe sınıf türünün kullanılacağını seçebilmek", "en": "Choose the right kind of nested class for a given situation" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İç İçe Sınıf Nedir?", "en": "What Is a Nested Class?" },
+      "body": {
+        "tr": "Bir sınıfı başka bir sınıfın gövdesinde tanımladığında ona **iç içe sınıf (nested class)** denir. İç içe sınıflar, yalnızca tek bir sınıf içinde anlamlı olan yardımcı tipleri gruplamak ve kapsüllemeyi (encapsulation) artırmak için kullanılır.\n\nJava'da iç içe sınıfların **dört türü** vardır:\n\n| Tür | Bildirim | `static`? | Çevreleyen örneğe erişim |\n|---|---|---|---|\n| **Statik üye sınıf** | sınıf gövdesinde | evet | hayır |\n| **İç sınıf (inner)** | sınıf gövdesinde | hayır | evet |\n| **Yerel sınıf (local)** | bir metot/blok içinde | — | evet |\n| **Anonim sınıf** | tek seferlik ifade olarak | — | evet |\n\nİlk ikisi bir sınıfın **üyesi**dir; son ikisi ise bir metot gövdesi içinde, isimli ya da isimsiz olarak tanımlanır.\n\n> [!note] \"Nested class\" şemsiye terimdir. `static` olmayanlarına özel olarak **inner class** (iç sınıf) denir; `static` olanına ise asla \"inner\" denmez.",
+        "en": "When you define a class inside the body of another class, it is called a **nested class**. Nested classes are used to group helper types that only make sense within a single class and to strengthen encapsulation.\n\nJava has **four kinds** of nested classes:\n\n| Kind | Declared | `static`? | Access to enclosing instance |\n|---|---|---|---|\n| **Static member class** | in the class body | yes | no |\n| **Inner class** | in the class body | no | yes |\n| **Local class** | inside a method/block | — | yes |\n| **Anonymous class** | as a one-off expression | — | yes |\n\nThe first two are **members** of a class; the last two are defined inside a method body, named or unnamed.\n\n> [!note] \"Nested class\" is the umbrella term. The non-`static` ones are specifically called **inner classes**; a `static` one is never called \"inner\"."
+      }
+    },
+    {
+      "heading": { "tr": "Statik Üye Sınıf vs İç Sınıf", "en": "Static Member Class vs Inner Class" },
+      "body": {
+        "tr": "Aradaki tek görünür fark `static` anahtar sözcüğüdür, ama anlamsal fark büyüktür.\n\nBir **iç sınıf (static olmayan)** örneği, **çevreleyen sınıfın bir örneğiyle ilişkilidir** ve ona gizli bir referans tutar. Bu yüzden iç sınıfın bir örneğini yaratmak için önce dış sınıfın bir örneğine ihtiyacın olur:\n\n```java\npublic class Outer {\n    private int value = 42;\n\n    class Inner {            // static yok → iç sınıf\n        int read() { return value; }   // dış örneğin alanına erişir\n    }\n\n    static class Nested {     // static → statik üye sınıf\n        int answer() { return 7; }     // dış örneğe erişemez\n    }\n}\n\nOuter outer = new Outer();\nOuter.Inner inner = outer.new Inner();  // dış örnek üzerinden\nOuter.Nested nested = new Outer.Nested(); // dış örnek gerekmez\n```\n\nİç sınıfın çevreleyen örneğe tuttuğu gizli referans, dış nesnenin çöp toplayıcı (GC) tarafından toplanmasını engelleyebilir ve hafıza sızıntısına yol açabilir.\n\n> [!tip] Çevreleyen örneğe **gerçekten** ihtiyacın yoksa her zaman `static` üye sınıf kullan. Bu, gizli referansı ve onunla gelen bellek/performans maliyetini ortadan kaldırır.\n> [!warn] `static` olmayan bir iç sınıfta `static` alan (sabitler hariç) tanımlayamazsın — Java 16 öncesinde `static` metot da tanımlayamazsın.",
+        "en": "The only visible difference is the `static` keyword, but the semantic difference is large.\n\nAn instance of an **inner class (non-static)** is **associated with an instance of the enclosing class** and holds a hidden reference to it. That is why you need an instance of the outer class to create an inner-class instance:\n\n```java\npublic class Outer {\n    private int value = 42;\n\n    class Inner {            // no static → inner class\n        int read() { return value; }   // accesses the outer instance's field\n    }\n\n    static class Nested {     // static → static member class\n        int answer() { return 7; }     // cannot access the outer instance\n    }\n}\n\nOuter outer = new Outer();\nOuter.Inner inner = outer.new Inner();  // via an outer instance\nOuter.Nested nested = new Outer.Nested(); // no outer instance needed\n```\n\nThe hidden reference an inner class keeps to its enclosing instance can prevent the outer object from being garbage-collected, causing a memory leak.\n\n> [!tip] If you don't **actually** need the enclosing instance, always use a `static` member class. This removes the hidden reference and the memory/performance cost that comes with it.\n> [!warn] You cannot declare `static` fields (other than constants) in a non-static inner class — and before Java 16 you cannot declare `static` methods either."
+      }
+    },
+    {
+      "heading": { "tr": "Yerel ve Anonim Sınıflar", "en": "Local and Anonymous Classes" },
+      "body": {
+        "tr": "**Yerel sınıf**, bir metodun (veya herhangi bir blok'un) içinde tanımlanır ve yalnızca o blok içinde görünür. Bir isme sahiptir ve birden çok kez örneklenebilir.\n\n**Anonim sınıf** ise ismi olmayan, aynı anda hem bildirilen hem örneklenen tek seferlik bir sınıftır. Genellikle bir arayüzü veya soyut sınıfı yerinde uygulamak için kullanılır.\n\n```java\ninterface Greeter { String greet(); }\n\npublic class Demo {\n    Greeter make(String name) {\n        // yerel sınıf\n        class Local implements Greeter {\n            public String greet() { return \"Hi \" + name; }\n        }\n        return new Local();\n    }\n\n    Greeter makeAnon(String name) {\n        // anonim sınıf\n        return new Greeter() {\n            public String greet() { return \"Hi \" + name; }\n        };\n    }\n}\n```\n\nHer ikisi de çevreleyen metodun **effectively final** (yeniden atanmayan) yerel değişkenlerini yakalayabilir (capture). Yukarıdaki `name` parametresi buna örnektir.\n\n> [!tip] Tek bir metot içeren bir arayüzü tek seferlik uygulamak istediğinde, anonim sınıf yerine genellikle daha kısa bir **lambda** tercih edilir: `Greeter g = () -> \"Hi\";`\n> [!note] Anonim sınıfların kısıtları vardır: yapıcı (constructor) tanımlayamazsın ve `extends`/`implements` içinden yalnızca birini, yalnızca bir tipi kullanabilirsin.",
+        "en": "A **local class** is defined inside a method (or any block) and is visible only within that block. It has a name and can be instantiated multiple times.\n\nAn **anonymous class** is a one-off class with no name that is declared and instantiated at the same time. It is typically used to implement an interface or abstract class on the spot.\n\n```java\ninterface Greeter { String greet(); }\n\npublic class Demo {\n    Greeter make(String name) {\n        // local class\n        class Local implements Greeter {\n            public String greet() { return \"Hi \" + name; }\n        }\n        return new Local();\n    }\n\n    Greeter makeAnon(String name) {\n        // anonymous class\n        return new Greeter() {\n            public String greet() { return \"Hi \" + name; }\n        };\n    }\n}\n```\n\nBoth can capture **effectively final** local variables (never reassigned) of the enclosing method. The `name` parameter above is an example.\n\n> [!tip] When you want to implement a single-method interface once, a shorter **lambda** is usually preferred over an anonymous class: `Greeter g = () -> \"Hi\";`\n> [!note] Anonymous classes have restrictions: you cannot declare a constructor, and you can either `extends` one type or `implements` one type, not both."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l65-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki türlerden hangisi çevreleyen örneğe (enclosing instance) gizli bir referans TUTMAZ?", "en": "Which of the following does NOT hold a hidden reference to the enclosing instance?" },
+      "options": [
+        { "id": "a", "text": { "tr": "static olmayan iç sınıf (inner class)", "en": "Non-static inner class" } },
+        { "id": "b", "text": { "tr": "Yerel sınıf (local class)", "en": "Local class" } },
+        { "id": "c", "text": { "tr": "Anonim sınıf", "en": "Anonymous class" } },
+        { "id": "d", "text": { "tr": "static üye sınıf (static member class)", "en": "Static member class" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "Yalnızca static üye sınıf çevreleyen örnekle ilişkilendirilmez; bu yüzden gizli referans tutmaz. Diğer üçü static değildir ve dış örneği yakalayabilir.", "en": "Only a static member class is not associated with an enclosing instance, so it holds no hidden reference. The other three are non-static and can capture the outer instance." }
+    },
+    {
+      "id": "l65-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Outer.Inner (static olmayan iç sınıf) örneğini doğru şekilde nasıl oluşturursun?", "en": "How do you correctly create an instance of Outer.Inner (a non-static inner class)?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "new Outer.Inner();", "en": "new Outer.Inner();" } },
+        { "id": "b", "text": { "tr": "outer.new Inner();", "en": "outer.new Inner();" } },
+        { "id": "c", "text": { "tr": "Outer.new Inner();", "en": "Outer.new Inner();" } },
+        { "id": "d", "text": { "tr": "new Inner(outer);", "en": "new Inner(outer);" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "static olmayan iç sınıf bir dış örneğe bağlıdır; bu yüzden onu `outerInstance.new Inner()` sözdizimiyle, mevcut bir dış örnek üzerinden yaratırsın.", "en": "A non-static inner class is tied to an outer instance, so you create it through an existing outer instance with the `outerInstance.new Inner()` syntax." }
+    },
+    {
+      "id": "l65-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Counter {\n        private int n = 0;\n        int next() { return ++n; }\n    }\n\n    class Box {\n        int doubled(int x) { return x * 2; }\n    }\n\n    public static void main(String[] args) {\n        Counter c = new Counter();\n        System.out.println(c.next());\n        System.out.println(c.next());\n\n        Main m = new Main();\n        Main.Box b = m.new Box();\n        System.out.println(b.doubled(10));\n    }\n}\n",
+      "expected": "1\n2\n20",
+      "explanation": { "tr": "Counter static üye sınıftır; doğrudan `new Counter()` ile yaratılır ve n alanını saydırır: 1, sonra 2. Box static olmayan iç sınıftır; bir Main örneği üzerinden `m.new Box()` ile yaratılır ve 10*2 = 20 döner.", "en": "Counter is a static member class created directly with `new Counter()`, incrementing n to 1 then 2. Box is a non-static inner class created via a Main instance with `m.new Box()`, returning 10*2 = 20." }
+    },
+    {
+      "id": "l65-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor. Helper yardımcı tipi yalnızca tek bir veri çiftini tutuyor ve dış örneğe ASLA erişmiyor. En iyi düzeltmeyi seç.", "en": "This code does not compile. The Helper type only holds a pair of data and NEVER accesses the outer instance. Pick the best fix." },
+      "code": "public class Service {\n    public class Helper {        // inner class\n        static final int MAX = 100;   // compile error\n        int value;\n        Helper(int v) { this.value = v; }\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "class Helper'ı static class Helper yap", "en": "Change class Helper to static class Helper" } },
+        { "id": "b", "text": { "tr": "MAX alanından final sözcüğünü kaldır", "en": "Remove final from the MAX field" } },
+        { "id": "c", "text": { "tr": "Helper yapıcısını sil", "en": "Delete the Helper constructor" } },
+        { "id": "d", "text": { "tr": "Service sınıfını static yap", "en": "Make the Service class static" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "static olmayan iç sınıfta static alan (sabit olmayan) tanımlanamaz. Üstelik Helper dış örneğe erişmediği için zaten static üye sınıf olmalıydı; static yapmak hem hatayı çözer hem de gizli referansı ortadan kaldırır.", "en": "A non-static inner class cannot declare a (non-constant) static field. Moreover, since Helper never touches the outer instance it should have been a static member class anyway; making it static fixes the error and removes the hidden reference." }
+    },
+    {
+      "id": "l65-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: dış örneğe gerek duymayan bir üye sınıf için doğru anahtar sözcük ve onu yaratma ifadesi.", "en": "Fill in the blanks: the correct keyword for a member class that needs no outer instance, and the expression to create it." },
+      "code": "public class Outer {\n    {{0}} class Node {\n        int data;\n    }\n}\n\n// elsewhere:\nOuter.Node n = new {{1}}();",
+      "blanks": [
+        { "accepted": ["static"], "width": 8 },
+        { "accepted": ["Outer.Node"], "width": 12 }
+      ],
+      "hint": { "tr": "Dış örneğe ihtiyaç duymayan üye sınıf için anahtar sözcük; ve onu yaratırken tip adını dış sınıfla nitelersin.", "en": "The keyword for a member class that needs no outer instance; and when creating it you qualify the type name with the outer class." },
+      "explanation": { "tr": "static üye sınıf dış örnekten bağımsızdır, bu yüzden onu doğrudan `new Outer.Node()` ile yaratırsın — outer.new biçimine gerek yoktur.", "en": "A static member class is independent of any outer instance, so you create it directly with `new Outer.Node()` — no outer.new form is needed." }
+    },
+    {
+      "id": "l65-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Outer sınıfının içine, bir String saran ve onu büyük harfe çeviren bir static üye sınıf Upper ekle. Upper'ın getUpper() metodu sarılan değerin büyük harfli halini döndürmeli. Outer.build(String) bir Upper döndürmeli.", "en": "Inside the Outer class, add a static member class Upper that wraps a String and uppercases it. Upper's getUpper() method must return the wrapped value in upper case. Outer.build(String) must return an Upper." },
+      "entryClass": "Outer",
+      "starter": "public class Outer {\n    // TODO: declare a static member class Upper that stores a String\n    // and exposes String getUpper() returning it in upper case.\n\n    public static Object build(String s) {\n        // TODO: return a new Upper wrapping s\n        return null;\n    }\n}\n",
+      "solution": "public class Outer {\n    public static class Upper {\n        private final String value;\n        Upper(String value) { this.value = value; }\n        public String getUpper() { return value.toUpperCase(); }\n    }\n\n    public static Upper build(String s) {\n        return new Upper(s);\n    }\n}\n",
+      "testClass": "OuterTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass OuterTest {\n    @Test\n    void buildReturnsUpper() {\n        Outer.Upper u = Outer.build(\"javabrew\");\n        assertEquals(\"JAVABREW\", u.getUpper());\n    }\n\n    @Test\n    void createdDirectlyWithoutOuterInstance() {\n        Outer.Upper u = new Outer.Upper(\"abc\");\n        assertEquals(\"ABC\", u.getUpper());\n    }\n}\n",
+      "hint": { "tr": "static üye sınıfa dış örnek gerekmediği için onu doğrudan `new Outer.Upper(...)` ile yaratabilirsin. toUpperCase() kullan.", "en": "A static member class needs no outer instance, so you can create it directly with `new Outer.Upper(...)`. Use toUpperCase()." },
+      "explanation": { "tr": "Upper'ı `static` yaptığımız için dış örneğe bağımlı değildir ve `new Outer.Upper(s)` ile doğrudan yaratılır. getUpper() sarılan değerin toUpperCase() halini döndürür.", "en": "Because Upper is `static`, it is independent of any outer instance and is created directly with `new Outer.Upper(s)`. getUpper() returns the wrapped value's toUpperCase() form." }
+    }
+  ]
+}

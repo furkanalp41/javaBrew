@@ -1,0 +1,100 @@
+{
+  "id": 168,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Metot parametrelerini neden ve nasıl doğrulayacağını öğrenmek", "en": "Learn why and how to validate method parameters" },
+    { "tr": "Doğru istisna tipini (IllegalArgumentException, NullPointerException, IndexOutOfBoundsException) seçmek", "en": "Choose the right exception type (IllegalArgumentException, NullPointerException, IndexOutOfBoundsException)" },
+    { "tr": "Objects.requireNonNull ve Objects.checkIndex gibi yardımcıları etkin kullanmak", "en": "Effectively use helpers like Objects.requireNonNull and Objects.checkIndex" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Erken Başarısız Olmalı?", "en": "Why Fail Fast?" },
+      "body": {
+        "tr": "Çoğu metot, kabul ettiği parametre değerlerine dair örtük varsayımlar yapar: bir indeksin negatif olmadığı, bir referansın `null` olmadığı, bir oranın `[0, 1]` aralığında olduğu gibi. Bu varsayımları metodun **başında** açıkça doğrulamalısın. Buna **erken başarısızlık** (fail-fast) denir.\n\nGeçersiz bir parametre kontrol edilmezse iki kötü senaryo doğar:\n\n1. Metot işin **ortasında** anlaşılması zor bir istisnayla çöker.\n2. Daha da kötüsü: metot sessizce yanlış bir sonuç döndürür ya da bir nesneyi tutarsız bir duruma sokar; hata çok sonra, ilgisiz bir yerde patlar.\n\nGeçersizliği hemen, anlamlı bir istisnayla bildirmek; çağıranın hatasını tam olarak çağrı noktasında bulmasını sağlar.\n\n```java\npublic BigInteger mod(BigInteger m) {\n    if (m.signum() <= 0)\n        throw new ArithmeticException(\"Modulus <= 0: \" + m);\n    // ... gerçek hesap; buradan sonra m'in pozitif olduğuna güvenebiliriz\n}\n```\n\n> [!ej 49] Parametreleri geçerlilik için kontrol et. Kısıtlamaları metodun başında zorla; böylece hata, kaynağına yakın ve anlaşılır bir istisnayla ortaya çıkar.",
+        "en": "Most methods make implicit assumptions about the parameter values they accept: that an index isn't negative, that a reference isn't `null`, that a ratio lies in `[0, 1]`. You should make these assumptions explicit by validating them at the **start** of the method. This is called **failing fast**.\n\nIf an invalid parameter goes unchecked, two bad outcomes follow:\n\n1. The method fails partway through with a confusing exception.\n2. Worse still: the method silently returns a wrong result, or leaves an object in an inconsistent state, and the failure surfaces much later, somewhere unrelated.\n\nReporting invalidity immediately, with a meaningful exception, lets the caller find their mistake exactly at the call site.\n\n```java\npublic BigInteger mod(BigInteger m) {\n    if (m.signum() <= 0)\n        throw new ArithmeticException(\"Modulus <= 0: \" + m);\n    // ... real work; from here on we can trust that m is positive\n}\n```\n\n> [!ej 49] Check parameters for validity. Enforce restrictions at the start of the method so a failure surfaces near its source with a clear exception."
+      }
+    },
+    {
+      "heading": { "tr": "Doğru İstisnayı Seçmek", "en": "Choosing the Right Exception" },
+      "body": {
+        "tr": "Public ve protected metotlar, fırlattıkları istisnaları `@throws` etiketiyle belgelemelidir. Geçersiz parametreler için üç standart istisna kullanılır:\n\n| Durum | Fırlatılacak istisna |\n|---|---|\n| `null` referans yasakken `null` geldi | `NullPointerException` |\n| İndeks dizinin/dizginin sınırları dışında | `IndexOutOfBoundsException` |\n| Diğer her türlü geçersiz değer | `IllegalArgumentException` |\n\nBu kontrolleri elle yazmak yerine `java.util.Objects` yardımcılarını kullan. Java 7'de gelen `requireNonNull` hem kontrol eder hem değeri döndürür, böylece tek satırda atayabilirsin:\n\n```java\nthis.strategy = Objects.requireNonNull(strategy, \"strategy must not be null\");\n```\n\nJava 9 ile gelen aralık kontrolleri de hem doğrular hem geçerli indeksi döndürür:\n\n```java\nObjects.checkIndex(i, size);            // 0 <= i < size değilse IndexOutOfBoundsException\nObjects.checkFromIndexSize(off, len, n); // alt-aralık doğrulama\n```\n\n> [!tip] İstisna mesajına geçersiz değeri **dahil et** (`\"index: \" + i`). Bu, hata ayıklamayı dramatik biçimde hızlandırır.\n\n> [!warn] `Objects.requireNonNull` yalnızca `null` kontrolü yapar; aralık veya iş kuralı doğrulaması için uygun değildir. Onlar için `Objects.checkIndex` ya da elle bir `if` kullan.",
+        "en": "Public and protected methods should document the exceptions they throw with the `@throws` tag. For invalid parameters there are three standard exceptions:\n\n| Situation | Exception to throw |\n|---|---|\n| `null` arrived where `null` is forbidden | `NullPointerException` |\n| Index out of an array/string's bounds | `IndexOutOfBoundsException` |\n| Any other kind of invalid value | `IllegalArgumentException` |\n\nRather than writing these checks by hand, use the `java.util.Objects` helpers. `requireNonNull`, added in Java 7, both checks and returns the value, so you can assign in one line:\n\n```java\nthis.strategy = Objects.requireNonNull(strategy, \"strategy must not be null\");\n```\n\nThe range checks added in Java 9 likewise validate and return the valid index:\n\n```java\nObjects.checkIndex(i, size);             // throws IndexOutOfBoundsException unless 0 <= i < size\nObjects.checkFromIndexSize(off, len, n); // sub-range validation\n```\n\n> [!tip] **Include** the offending value in the exception message (`\"index: \" + i`). This dramatically speeds up debugging.\n\n> [!warn] `Objects.requireNonNull` only checks for `null`; it is not for range or business-rule validation. Use `Objects.checkIndex` or a hand-written `if` for those."
+      }
+    },
+    {
+      "heading": { "tr": "İstisnalar, assert ve Maliyet", "en": "Exceptions, assert, and Cost" },
+      "body": {
+        "tr": "Tüm parametre kontrolleri istisna fırlatmaz. Bazı durumlarda doğrulama seçimi maliyete ve görünürlüğe bağlıdır.\n\n**Public API'lerde** kontroller her zaman aktif olmalıdır; çünkü çağıranlar senin kontrolün altında değildir. Bunlar istisna fırlatır.\n\n**Private (helper) metotlarda** ise parametrelerin yalnızca senin kontrolündeki kodlardan geldiğini bilirsin. Burada bir önkoşulun *kesinlikle* sağlandığını ileri sürmek için `assert` kullanabilirsin:\n\n```java\nprivate static void sort(long[] a, int offset, int length) {\n    assert a != null;\n    assert offset >= 0 && offset <= a.length;\n    assert length >= 0 && length <= a.length - offset;\n    // ...\n}\n```\n\n`assert` ifadeleri normalde **kapalıdır**; yalnızca JVM `-ea` (enable assertions) bayrağıyla çalıştırıldığında değerlendirilir. Yani üretimde maliyetleri sıfırdır ve başarısız olurlarsa `AssertionError` fırlatırlar.\n\n**Sonradan kullanılacak parametreler** özellikle önemlidir. Bir kurucu (constructor), aldığı parametreyi bir alana saklar ve geçersizliği ancak nesne çok sonra kullanıldığında ortaya çıkar. Bu yüzden kurucular parametrelerini titizlikle doğrulamalıdır.\n\n> [!note] Bir hesabın doğal akışında zaten anlamlı bir istisna oluşuyorsa (örneğin bir `null` zaten erken `NullPointerException`'a yol açıyorsa), gereksiz tekrar kontrolden kaçınabilirsin. Yine de açık kontroller genellikle daha net mesajlar verir.",
+        "en": "Not every parameter check throws an exception. In some cases the choice depends on cost and visibility.\n\nIn **public APIs** checks must always be active, because callers are not under your control. These throw exceptions.\n\nIn **private (helper) methods**, you know the parameters come only from code you control. Here you can use `assert` to assert that a precondition *definitely* holds:\n\n```java\nprivate static void sort(long[] a, int offset, int length) {\n    assert a != null;\n    assert offset >= 0 && offset <= a.length;\n    assert length >= 0 && length <= a.length - offset;\n    // ...\n}\n```\n\n`assert` statements are normally **disabled**; they are only evaluated when the JVM runs with the `-ea` (enable assertions) flag. So in production they cost nothing, and when they fail they throw an `AssertionError`.\n\n**Parameters stored for later use** are especially important. A constructor stores its parameter in a field, and the invalidity only surfaces when the object is used much later. That is why constructors must validate their parameters rigorously.\n\n> [!note] If a meaningful exception already arises in the natural course of a computation (for instance, a `null` already triggers an early `NullPointerException`), you may skip a redundant check. Still, explicit checks usually give clearer messages."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l168-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir indeks parametresi negatif olduğunda hangi standart istisna fırlatılmalıdır?", "en": "Which standard exception should be thrown when an index parameter is negative?" },
+      "options": [
+        { "id": "a", "text": { "tr": "NullPointerException", "en": "NullPointerException" } },
+        { "id": "b", "text": { "tr": "IndexOutOfBoundsException", "en": "IndexOutOfBoundsException" } },
+        { "id": "c", "text": { "tr": "ArithmeticException", "en": "ArithmeticException" } },
+        { "id": "d", "text": { "tr": "ClassCastException", "en": "ClassCastException" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sınır dışı (negatif dahil) indeksler için doğru standart istisna IndexOutOfBoundsException'dır. Objects.checkIndex tam olarak bunu fırlatır.", "en": "For out-of-bounds indices (including negative), the correct standard exception is IndexOutOfBoundsException. Objects.checkIndex throws exactly this." }
+    },
+    {
+      "id": "l168-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.Objects;\n\npublic class Main {\n    static int divide(int a, int b) {\n        if (b == 0)\n            throw new IllegalArgumentException(\"b must not be zero\");\n        return a / b;\n    }\n\n    public static void main(String[] args) {\n        try {\n            System.out.println(divide(10, 2));\n            System.out.println(divide(7, 0));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"caught: \" + e.getMessage());\n        }\n    }\n}\n",
+      "expected": "5\ncaught: b must not be zero",
+      "hint": { "tr": "İlk çağrı geçerli, ikincisi b == 0 koşulunu tetikler ve metot işe başlamadan istisna fırlar.", "en": "The first call is valid; the second triggers the b == 0 check and throws before the method does any work." },
+      "explanation": { "tr": "divide(10, 2) önce 5 yazdırır. divide(7, 0) ise erken kontrol nedeniyle bölme yapılmadan IllegalArgumentException fırlatır; catch bloğu mesajı yazdırır.", "en": "divide(10, 2) prints 5 first. divide(7, 0) throws IllegalArgumentException due to the early check before any division; the catch block prints the message." }
+    },
+    {
+      "id": "l168-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kurucu, name alanını sakladıktan SONRA null kontrolü yapıyor; bu yüzden tutarsız bir nesne oluşabiliyor. Doğru düzeltme hangisi?", "en": "This constructor checks for null AFTER storing the name field, so it can build an inconsistent object. Which is the correct fix?" },
+      "code": "public final class User {\n    private final String name;\n    public User(String name) {\n        this.name = name;\n        if (name == null) { /* too late */ }\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "this.name = Objects.requireNonNull(name, \"name\");", "en": "this.name = Objects.requireNonNull(name, \"name\");" } },
+        { "id": "b", "text": { "tr": "this.name = (name == null) ? \"\" : name;", "en": "this.name = (name == null) ? \"\" : name;" } },
+        { "id": "c", "text": { "tr": "assert name != null; this.name = name;", "en": "assert name != null; this.name = name;" } },
+        { "id": "d", "text": { "tr": "this.name = name.toString();", "en": "this.name = name.toString();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Objects.requireNonNull önce null'ı kontrol eder (null ise NullPointerException fırlatır), sonra değeri döndürür ve tek satırda alana atar. Public bir kurucuda assert güvenilir değildir (üretimde kapalıdır); null'ı sessizce boş stringe çevirmek ise hatayı gizler.", "en": "Objects.requireNonNull checks for null first (throwing NullPointerException if null), then returns the value to assign in one line. In a public constructor assert is unreliable (disabled in production); silently coercing null to an empty string hides the bug." }
+    },
+    {
+      "id": "l168-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları, parametreyi doğrulayıp saklayan idiyomatik kodla doldur.", "en": "Fill in the blanks with the idiomatic code that validates and stores the parameter." },
+      "code": "import java.util.Objects;\n\nclass Service {\n    private final Strategy strategy;\n    Service(Strategy strategy) {\n        this.strategy = Objects.{{0}}(strategy, \"strategy\");\n    }\n    int at(int[] a, int i) {\n        Objects.{{1}}(i, a.length);\n        return a[i];\n    }\n}",
+      "blanks": [
+        { "accepted": ["requireNonNull"], "width": 16 },
+        { "accepted": ["checkIndex"], "width": 12 }
+      ],
+      "hint": { "tr": "Biri null'a karşı kontrol edip değeri döndürür; diğeri 0 <= i < length aralığını doğrular.", "en": "One checks against null and returns the value; the other validates the range 0 <= i < length." },
+      "explanation": { "tr": "Objects.requireNonNull(strategy, \"strategy\") null'ı kontrol eder ve değeri döndürür. Objects.checkIndex(i, a.length) ise i'nin [0, length) aralığında olduğunu doğrular, değilse IndexOutOfBoundsException fırlatır.", "en": "Objects.requireNonNull(strategy, \"strategy\") checks for null and returns the value. Objects.checkIndex(i, a.length) verifies that i is in [0, length), throwing IndexOutOfBoundsException otherwise." }
+    },
+    {
+      "id": "l168-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "setPercentage(int p) metodunu, p değerini 0..100 aralığında doğrulayacak şekilde tamamla. Aralık dışında bir değer için mesajında geçersiz değeri içeren bir IllegalArgumentException fırlat; geçerliyse alanı güncelle. percentage() saklanan değeri döndürmelidir.", "en": "Complete setPercentage(int p) so it validates p within 0..100. For a value out of range, throw an IllegalArgumentException whose message contains the offending value; if valid, update the field. percentage() should return the stored value." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    private int percentage;\n\n    public void setPercentage(int p) {\n        // TODO: p, 0..100 aralığında değilse mesajında p'yi içeren bir\n        //       IllegalArgumentException fırlat; aksi halde alanı güncelle.\n    }\n\n    public int percentage() {\n        return percentage;\n    }\n}\n",
+      "solution": "public class Solution {\n    private int percentage;\n\n    public void setPercentage(int p) {\n        if (p < 0 || p > 100)\n            throw new IllegalArgumentException(\"percentage out of range: \" + p);\n        this.percentage = p;\n    }\n\n    public int percentage() {\n        return percentage;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void acceptsValidValue() {\n        Solution s = new Solution();\n        s.setPercentage(42);\n        assertEquals(42, s.percentage());\n    }\n\n    @Test\n    void acceptsBoundaries() {\n        Solution s = new Solution();\n        s.setPercentage(0);\n        assertEquals(0, s.percentage());\n        s.setPercentage(100);\n        assertEquals(100, s.percentage());\n    }\n\n    @Test\n    void rejectsTooHigh() {\n        Solution s = new Solution();\n        IllegalArgumentException ex = assertThrows(\n            IllegalArgumentException.class, () -> s.setPercentage(150));\n        assertTrue(ex.getMessage().contains(\"150\"));\n    }\n\n    @Test\n    void rejectsNegative() {\n        Solution s = new Solution();\n        assertThrows(IllegalArgumentException.class, () -> s.setPercentage(-1));\n    }\n}\n",
+      "hint": { "tr": "Önce sınırları bir if ile kontrol et (p < 0 || p > 100), mesaja p'yi ekle, sonra alanı ata. Erken başarısızlık ilkesini hatırla.", "en": "First check the bounds with an if (p < 0 || p > 100), include p in the message, then assign the field. Remember the fail-fast principle." },
+      "explanation": { "tr": "Metodun başında aralığı doğrulayıp, geçersizlikte değeri mesaja koyarak IllegalArgumentException fırlatmak erken başarısızlık (fail-fast) prensibinin tam uygulamasıdır. Geçerli değerler için alan güncellenir.", "en": "Validating the range at the start of the method and throwing IllegalArgumentException with the value in the message on invalidity is exactly the fail-fast principle. For valid values, the field is updated." }
+    }
+  ]
+}

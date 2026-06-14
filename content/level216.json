@@ -1,0 +1,120 @@
+{
+  "id": 216,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "JVM'in üç ana alt sistemini (ClassLoader, Runtime Data Areas, Execution Engine) tanımlamak", "en": "Identify the JVM's three main subsystems (ClassLoader, Runtime Data Areas, Execution Engine)" },
+    { "tr": "Heap, stack, Metaspace ve PC register'ın hangi veriyi tuttuğunu ayırt etmek", "en": "Distinguish what data lives in the heap, the stacks, Metaspace and the PC register" },
+    { "tr": "Yorumlayıcı ile JIT derleyicisinin birlikte nasıl çalıştığını açıklamak", "en": "Explain how the interpreter and the JIT compiler work together" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "JVM Bir Spesifikasyondur", "en": "The JVM Is a Specification" },
+      "body": {
+        "tr": "**JVM (Java Virtual Machine)**, fiziksel bir CPU'yu taklit eden soyut bir makinedir. Önemli ayrım şudur: JVM önce bir **spesifikasyon** (yazılı bir sözleşme), sonra o sözleşmeyi gerçekleyen bir **uygulamadır** (örneğin HotSpot, OpenJ9).\n\nJVM'in tek bildiği şey **bytecode**'dur — `.class` dosyalarındaki platformdan bağımsız komutlar. JVM, hangi dilden geldiğini umursamaz: Kotlin, Scala, Groovy ve Clojure de `.class` üretir ve aynı JVM üzerinde çalışır.\n\nBir JVM örneği üç büyük alt sistemden oluşur:\n\n1. **Class Loader Subsystem** — `.class` baytlarını yükler, doğrular ve hazırlar.\n2. **Runtime Data Areas** — çalışma sırasında verinin tutulduğu bellek bölgeleri.\n3. **Execution Engine** — bytecode'u gerçekten yürüten kısım (yorumlayıcı + JIT + GC).\n\n> [!note] \"JVM\" çoğunlukla **HotSpot** anlamına gelir; Oracle JDK ve OpenJDK'nin varsayılan uygulamasıdır. Spesifikasyon ile uygulamayı karıştırmamak, ileri seviye tartışmalarda kafa karışıklığını önler.",
+        "en": "The **JVM (Java Virtual Machine)** is an abstract machine that mimics a physical CPU. The key distinction: the JVM is first a **specification** (a written contract), and then an **implementation** that realizes that contract (for example HotSpot, OpenJ9).\n\nThe only thing the JVM knows is **bytecode** — the platform-independent instructions inside `.class` files. The JVM does not care which language produced them: Kotlin, Scala, Groovy and Clojure all emit `.class` files and run on the very same JVM.\n\nA JVM instance is made of three large subsystems:\n\n1. **Class Loader Subsystem** — loads, verifies and prepares the `.class` bytes.\n2. **Runtime Data Areas** — the memory regions that hold data while the program runs.\n3. **Execution Engine** — the part that actually runs the bytecode (interpreter + JIT + GC).\n\n> [!note] \"The JVM\" most often means **HotSpot**, the default implementation in the Oracle JDK and OpenJDK. Keeping the spec separate from the implementation avoids confusion in advanced discussions."
+      }
+    },
+    {
+      "heading": { "tr": "Runtime Data Areas — Belleğin Haritası", "en": "Runtime Data Areas — The Memory Map" },
+      "body": {
+        "tr": "Çalışan bir program bytecode'u yürütürken veriyi farklı bellek bölgelerinde tutar. Bunların ikisi tüm JVM'de **paylaşılır**, üçü ise **her iş parçacığına (thread) özeldir**.\n\n| Bölge | Paylaşım | Ne tutar |\n|---|---|---|\n| **Heap** | Paylaşılan | Tüm nesneler ve diziler (`new` ile oluşan her şey) |\n| **Method Area / Metaspace** | Paylaşılan | Sınıf meta verisi, metot bytecode'u, runtime constant pool, `static` alanlar |\n| **JVM Stacks** | Thread'e özel | Her metot çağrısı için bir **stack frame** (yerel değişkenler, ara sonuçlar) |\n| **PC Register** | Thread'e özel | O thread'in yürüttüğü güncel bytecode komutunun adresi |\n| **Native Method Stack** | Thread'e özel | `native` (C/C++) metot çağrıları için |\n\nTemel sezgi: **nesneler heap'te, referanslar (değişkenler) stack'te yaşar.**\n\n```java\nvoid demo() {\n    int count = 3;              // 'count' (ilkel) → stack frame\n    String name = \"Ada\";        // referans 'name' → stack; \"Ada\" → heap\n    int[] data = new int[count];// referans 'data' → stack; dizi → heap\n}                               // metot biter → frame atılır, nesneler GC'ye kalır\n```\n\nHer thread'in kendi stack'i olduğu için **yerel değişkenler doğal olarak thread-safe'tir** — iki thread aynı yerel değişkeni göremez. Heap ise paylaşıldığından, paylaşılan nesnelere erişim senkronizasyon gerektirir.\n\n> [!tip] Java 8'den itibaren eski **PermGen** kaldırıldı; sınıf meta verisi artık yönetilen heap dışında, yerel (native) bellekteki **Metaspace**'te tutulur. Bu yüzden eski `java.lang.OutOfMemoryError: PermGen space` hatası tarihe karıştı.\n\n> [!warn] Sınırsız özyineleme (recursion) her çağrıda yeni bir frame iter ve stack'i doldurur → `StackOverflowError`. Heap'i doldurmak ise `OutOfMemoryError: Java heap space` verir. İkisi farklı bölgeler, farklı hatalardır.",
+        "en": "While a running program executes bytecode it keeps data in different memory regions. Two of them are **shared** across the whole JVM, and three are **per-thread**.\n\n| Region | Sharing | What it holds |\n|---|---|---|\n| **Heap** | Shared | All objects and arrays (everything created with `new`) |\n| **Method Area / Metaspace** | Shared | Class metadata, method bytecode, the runtime constant pool, `static` fields |\n| **JVM Stacks** | Per-thread | One **stack frame** per method call (local variables, intermediate results) |\n| **PC Register** | Per-thread | The address of the current bytecode instruction that thread is executing |\n| **Native Method Stack** | Per-thread | For `native` (C/C++) method calls |\n\nThe core intuition: **objects live on the heap, references (variables) live on the stack.**\n\n```java\nvoid demo() {\n    int count = 3;              // 'count' (primitive) → stack frame\n    String name = \"Ada\";        // reference 'name' → stack; \"Ada\" → heap\n    int[] data = new int[count];// reference 'data' → stack; the array → heap\n}                               // method returns → frame popped, objects left to GC\n```\n\nBecause every thread has its own stack, **local variables are inherently thread-safe** — no two threads can see the same local. The heap, by contrast, is shared, so accessing shared objects requires synchronization.\n\n> [!tip] Since Java 8 the old **PermGen** is gone; class metadata now lives in **Metaspace**, in native memory outside the managed heap. That is why the old `java.lang.OutOfMemoryError: PermGen space` no longer appears.\n\n> [!warn] Unbounded recursion pushes a new frame on every call and fills the stack → `StackOverflowError`. Filling the heap instead gives `OutOfMemoryError: Java heap space`. Different regions, different errors."
+      }
+    },
+    {
+      "heading": { "tr": "Execution Engine — Yorumlama + JIT", "en": "Execution Engine — Interpret + JIT" },
+      "body": {
+        "tr": "Bytecode yüklendikten sonra onu yürütecek olan **Execution Engine**'dir. İki strateji birlikte çalışır:\n\n1. **Interpreter (Yorumlayıcı):** Bytecode'u komut komut okuyup hemen yürütür. Başlangıç (startup) hızlıdır çünkü beklemek gerekmez, ama sıcak (sık çalışan) kod için yavaştır.\n2. **JIT (Just-In-Time) Compiler:** JVM, sık çalışan \"hot\" metotları tespit eder ve bunları çalışma anında doğrudan yerel makine koduna derler. Sonraki çağrılar bu hızlı yerel koddan yürür.\n\nBu **karma (hybrid)** model HotSpot'un adının kaynağıdır: \"hot spot\"ları bulup optimize eder. Bu yüzden bir Java programı genelde **ısındıkça hızlanır** (warmup etkisi).\n\nHotSpot'ta JIT'in iki katmanı vardır:\n\n- **C1 (client compiler):** Hızlı derler, hafif optimize eder — kısa ömürlü uygulamalar için iyi.\n- **C2 (server compiler):** Yavaş derler ama agresif optimize eder (inlining, escape analysis) — uzun süre çalışan sunucular için iyi.\n\nModern JVM **tiered compilation** ile her ikisini kullanır: önce hızlı başlamak için C1, kod yeterince ısınınca tepe performans için C2.\n\nExecution Engine'in üçüncü kritik parçası **Garbage Collector (GC)**'dir: heap'te artık erişilemeyen nesneleri tespit edip belleği geri kazanır; böylece C/C++'taki gibi elle `free` yapmaya gerek kalmaz.\n\n> [!tip] Küçük mikro-benchmark'larda ilk birkaç çalıştırma yanıltıcı derecede yavaş görünür çünkü JIT henüz devreye girmemiştir. Ciddi ölçüm için JMH gibi araçlar bir **warmup** aşaması çalıştırır.",
+        "en": "Once bytecode is loaded, the **Execution Engine** is what runs it. Two strategies cooperate:\n\n1. **Interpreter:** reads bytecode instruction by instruction and executes it immediately. Startup is fast because there is no wait, but it is slow for hot (frequently run) code.\n2. **JIT (Just-In-Time) compiler:** the JVM detects frequently executed \"hot\" methods and compiles them to native machine code at run time. Subsequent calls run that fast native code.\n\nThis **hybrid** model is where the HotSpot name comes from: it finds the \"hot spots\" and optimizes them. That is why a Java program usually **gets faster as it warms up** (the warmup effect).\n\nHotSpot's JIT has two tiers:\n\n- **C1 (client compiler):** compiles quickly, optimizes lightly — good for short-lived apps.\n- **C2 (server compiler):** compiles slowly but optimizes aggressively (inlining, escape analysis) — good for long-running servers.\n\nA modern JVM uses both via **tiered compilation**: C1 first for a fast start, then C2 once the code is hot enough for peak performance.\n\nThe Execution Engine's third critical piece is the **Garbage Collector (GC)**: it finds objects on the heap that are no longer reachable and reclaims their memory, so you never call `free` by hand the way you would in C/C++.\n\n> [!tip] In tiny micro-benchmarks the first few runs look misleadingly slow because the JIT has not kicked in yet. For serious measurement, tools like JMH run a dedicated **warmup** phase."
+      }
+    },
+    {
+      "heading": { "tr": "Sınıf Yükleme Akışı", "en": "The Class Loading Flow" },
+      "body": {
+        "tr": "Bir sınıf ilk kez kullanıldığında Class Loader Subsystem üç aşamadan geçer:\n\n1. **Loading (Yükleme):** `.class` baytlarını bulup okur (dosya sistemi, JAR, ağ...) ve bu sınıfı temsil eden bir `Class<?>` nesnesi oluşturur.\n2. **Linking (Bağlama):** üç alt adım —\n   - **Verification:** bytecode güvenli ve geçerli mi? (Bozuk/kötü niyetli bytecode burada reddedilir.)\n   - **Preparation:** `static` alanlar varsayılan değerlerine (0, `false`, `null`) ayarlanır.\n   - **Resolution:** sembolik referanslar gerçek referanslara çözülür (kısmen tembel olabilir).\n3. **Initialization (İlklendirme):** `static` başlatıcılar ve `static` alan atamaları **yazıldıkları sırada** çalışır. Bu, sınıfın gerçekten ilk \"aktif kullanımında\" tetiklenir.\n\nClass loader'lar bir **hiyerarşi** ve **delegasyon (delegation)** modeli kullanır: bir loader, bir sınıfı kendisi yüklemeden önce isteği ebeveynine devreder. Sıralama yukarıdan aşağıya şöyledir:\n\n- **Bootstrap** → çekirdek JDK sınıfları (`java.lang.*` vb.)\n- **Platform** (eski adıyla extension) → platform modülleri\n- **Application/System** → senin classpath/modülün\n\n> [!note] Bu **parent-delegation** sayesinde kimse kendi `java.lang.String` sınıfını yazıp çekirdek sınıfların yerine geçiremez — istek her zaman önce Bootstrap'a gider ve gerçek `String` yüklenir.",
+        "en": "The first time a class is used, the Class Loader Subsystem goes through three phases:\n\n1. **Loading:** finds and reads the `.class` bytes (file system, JAR, network...) and creates a `Class<?>` object representing the class.\n2. **Linking:** three sub-steps —\n   - **Verification:** is the bytecode safe and valid? (Corrupt/malicious bytecode is rejected here.)\n   - **Preparation:** `static` fields are set to their default values (0, `false`, `null`).\n   - **Resolution:** symbolic references are resolved to real ones (can be partly lazy).\n3. **Initialization:** `static` initializers and `static` field assignments run **in source order**. This is triggered on the class's first real \"active use\".\n\nClass loaders use a **hierarchy** with a **delegation** model: before a loader loads a class itself, it delegates the request to its parent. Top to bottom:\n\n- **Bootstrap** → core JDK classes (`java.lang.*`, etc.)\n- **Platform** (formerly extension) → platform modules\n- **Application/System** → your classpath/module\n\n> [!note] Thanks to this **parent-delegation**, nobody can write their own `java.lang.String` and substitute it for the core classes — the request always goes to Bootstrap first and the real `String` is loaded."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l216-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki bellek bölgelerinden hangisi tüm thread'ler arasında PAYLAŞILIR?", "en": "Which of the following memory regions is SHARED across all threads?" },
+      "options": [
+        { "id": "a", "text": { "tr": "JVM Stack", "en": "The JVM Stack" } },
+        { "id": "b", "text": { "tr": "PC Register", "en": "The PC Register" } },
+        { "id": "c", "text": { "tr": "Heap", "en": "The Heap" } },
+        { "id": "d", "text": { "tr": "Native Method Stack", "en": "The Native Method Stack" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Heap ve Method Area/Metaspace tüm JVM'de paylaşılır; stack, PC register ve native method stack ise her thread'e özeldir. Bu yüzden yerel değişkenler doğal olarak thread-safe, paylaşılan heap nesneleri ise senkronizasyon gerektirir.", "en": "The heap and Method Area/Metaspace are shared across the whole JVM; the stack, PC register and native method stack are per-thread. That is why locals are inherently thread-safe while shared heap objects need synchronization." }
+    },
+    {
+      "id": "l216-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "JVM'deki JIT derleyicisinin temel amacı nedir?", "en": "What is the core purpose of the JIT compiler in the JVM?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kaynak kodu (.java) doğrudan .class'a derlemek", "en": "Compile source code (.java) directly to .class" } },
+        { "id": "b", "text": { "tr": "Sık çalışan \"hot\" bytecode'u çalışma anında yerel makine koduna derlemek", "en": "Compile frequently run \"hot\" bytecode to native machine code at run time" } },
+        { "id": "c", "text": { "tr": "Erişilemeyen nesneleri heap'ten temizlemek", "en": "Clean unreachable objects from the heap" } },
+        { "id": "d", "text": { "tr": ".class baytlarını doğrulamak", "en": "Verify the .class bytes" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Kaynaktan bytecode'a derleme javac'ın işidir. Nesne temizliği GC'nin, doğrulama ise class loader'ın işidir. JIT, yorumlanan hot metotları çalışma anında yerel koda derleyerek programı ısındıkça hızlandırır.", "en": "Compiling source to bytecode is javac's job. Cleaning objects is the GC's job, and verification is the class loader's. The JIT compiles hot interpreted methods to native code at run time, which is why a program speeds up as it warms up." }
+    },
+    {
+      "id": "l216-order-classload",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıfın yükleme yaşam döngüsündeki adımları doğru sıraya koy.", "en": "Put the steps of a class's loading lifecycle in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "Loading: .class baytlarını oku, Class nesnesi oluştur" },
+        { "id": "s2", "text": "Verification: bytecode güvenli/geçerli mi?" },
+        { "id": "s3", "text": "Preparation: static alanlara varsayılan değerler (0/false/null)" },
+        { "id": "s4", "text": "Resolution: sembolik referansları çöz" },
+        { "id": "s5", "text": "Initialization: static başlatıcılar çalışır" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Önce Loading, sonra Linking'in üç alt adımı (Verification → Preparation → Resolution) ve en son Initialization. Preparation'da static alanlar yalnızca varsayılan değer alır; gerçek atamalar Initialization'da olur.", "en": "First Loading, then the three sub-steps of Linking (Verification → Preparation → Resolution), and finally Initialization. In Preparation static fields only get defaults; the real assignments happen in Initialization." }
+    },
+    {
+      "id": "l216-fill-areas",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: nesneler nerede, sınıf meta verisi nerede yaşar?", "en": "Fill in the blanks: where do objects live, and where does class metadata live?" },
+      "code": "new ile oluşan tüm nesneler {{0}} bölgesinde yaşar.\nJava 8'den itibaren sınıf meta verisi {{1}} bölgesinde tutulur.",
+      "blanks": [
+        { "accepted": ["heap", "Heap", "the heap"], "width": 10 },
+        { "accepted": ["Metaspace", "metaspace"], "width": 12 }
+      ],
+      "hint": { "tr": "İlki tüm nesnelerin paylaşıldığı yer; ikincisi eski PermGen'in yerini alan native bellek bölgesi.", "en": "The first is where all objects are shared; the second is the native-memory region that replaced the old PermGen." },
+      "explanation": { "tr": "Nesneler heap'te yaşar. Sınıf meta verisi Java 8'de PermGen'den Metaspace'e taşındı; Metaspace native bellektedir, yönetilen heap'in dışındadır.", "en": "Objects live on the heap. Class metadata moved from PermGen to Metaspace in Java 8; Metaspace is in native memory, outside the managed heap." }
+    },
+    {
+      "id": "l216-predict-staticinit",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? Sınıf ilklendirmenin (initialization) ne zaman ve hangi sırada çalıştığına dikkat et.", "en": "What does this program print? Watch when and in what order class initialization runs." },
+      "code": "public class Main {\n    static class Engine {\n        static int started = init();\n        static int init() {\n            System.out.println(\"Engine initialized\");\n            return 42;\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"before\");\n        System.out.println(Engine.started);\n        System.out.println(Engine.started);\n    }\n}\n",
+      "expected": "before\nEngine initialized\n42\n42",
+      "hint": { "tr": "Bir sınıf ancak ilk aktif kullanımında ilklendirilir ve bu sadece bir kez olur.", "en": "A class is initialized only on its first active use, and that happens exactly once." },
+      "explanation": { "tr": "\"before\" önce yazılır çünkü Engine henüz kullanılmamıştır. Engine.started'a ilk erişim sınıfı ilklendirir ve static init() çalışıp \"Engine initialized\" yazar, ardından 42 yazılır. İkinci erişimde sınıf zaten ilklendirilmiş olduğundan init() tekrar çalışmaz; sadece 42 yazılır.", "en": "\"before\" prints first because Engine has not been used yet. The first access to Engine.started initializes the class, so the static init() runs and prints \"Engine initialized\", then 42 prints. On the second access the class is already initialized, so init() does not run again; only 42 prints." }
+    },
+    {
+      "id": "l216-code-recursion",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "Stack'i taşırmadan derinliği güvenle ölç: countDown(n) metodu n, n-1, ... , 1, 0 değerlerini özyinelemeli olarak toplayıp döndürmeli (yani 0..n toplamı). Her çağrı stack'te yeni bir frame iter; bu yüzden mantık doğru olmalı.", "en": "Measure depth safely without blowing the stack: countDown(n) must recursively add n, n-1, ... , 1, 0 and return the total (i.e. the sum 0..n). Each call pushes a new stack frame, so the logic must be correct." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int countDown(int n) {\n        // TODO: taban durum + özyineleme ile 0..n toplamını döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int countDown(int n) {\n        if (n <= 0) {\n            return 0;\n        }\n        return n + countDown(n - 1);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void zero() {\n        assertEquals(0, Solution.countDown(0));\n    }\n\n    @Test\n    void one() {\n        assertEquals(1, Solution.countDown(1));\n    }\n\n    @Test\n    void five() {\n        assertEquals(15, Solution.countDown(5));\n    }\n\n    @Test\n    void hundred() {\n        assertEquals(5050, Solution.countDown(100));\n    }\n}\n",
+      "hint": { "tr": "Taban durum n <= 0 olduğunda 0 döndürmek; özyineleme adımı n + countDown(n - 1).", "en": "The base case returns 0 when n <= 0; the recursive step is n + countDown(n - 1)." },
+      "explanation": { "tr": "Her countDown çağrısı kendi stack frame'ini alır (yerel n ve dönüş adresi). Taban durum (n <= 0 → 0) özyinelemeyi durdurur; aksi halde sınırsız çağrı stack'i doldurup StackOverflowError verirdi. 0..n toplamı n(n+1)/2'dir, yani countDown(100) = 5050.", "en": "Each countDown call gets its own stack frame (local n and a return address). The base case (n <= 0 → 0) stops the recursion; without it, unbounded calls would fill the stack and throw StackOverflowError. The sum 0..n is n(n+1)/2, so countDown(100) = 5050." }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": 53,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Comparable<T> arayüzünü implemente ederek bir tipe doğal sıralama vermek", "en": "Give a type a natural ordering by implementing the Comparable<T> interface" },
+    { "tr": "compareTo sözleşmesini (işaret, simetri, geçişlilik, equals ile tutarlılık) doğru uygulamak", "en": "Correctly honor the compareTo contract (sign, symmetry, transitivity, consistency with equals)" },
+    { "tr": "Birden fazla alanı güvenli biçimde karşılaştırmak için Integer.compare ve Comparator zincirlerini kullanmak", "en": "Use Integer.compare and Comparator chains to compare multiple fields safely" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Doğal Sıralama ve Comparable", "en": "Natural Ordering and Comparable" },
+      "body": {
+        "tr": "Bir tipin **doğal sıralaması** (natural ordering), o tipin nesnelerinin \"varsayılan\" olarak nasıl sıralandığını söyler. `Integer` sayısal olarak, `String` ise sözlük (lexicographic) sırasına göre doğal olarak sıralanır. Kendi sınıflarına bu yeteneği vermek için `java.lang.Comparable<T>` arayüzünü implemente edersin:\n\n```java\npublic interface Comparable<T> {\n    int compareTo(T o);\n}\n```\n\n`compareTo`, `this` ile verilen `o` nesnesini karşılaştırır ve bir **işaret** döndürür:\n\n| Dönüş | Anlamı |\n|---|---|\n| negatif (`< 0`) | `this`, `o`'dan **önce** gelir (küçüktür) |\n| `0` | sıralama açısından **eşit** |\n| pozitif (`> 0`) | `this`, `o`'dan **sonra** gelir (büyüktür) |\n\nÖnemli olan **işarettir**, kesin değer değil: `-1` ile `-9999` aynı anlama gelir. Bir tip `Comparable` implemente ettiğinde, `Collections.sort(list)`, `Arrays.sort(array)`, `TreeSet`, `TreeMap` ve birçok generic algoritma onu doğal sırasına göre kullanabilir.\n\n```java\nList<String> names = new ArrayList<>(List.of(\"Zeynep\", \"Ali\", \"Mert\"));\nCollections.sort(names);   // String'in doğal sırası kullanılır\n// [Ali, Mert, Zeynep]\n```\n\n> [!ej 14] Bir değer sınıfının doğal bir sıralaması varsa (alfabetik, sayısal, kronolojik), `Comparable`'ı implemente etmeyi düşün. Böylece sınıfın, sıralı koleksiyonlar ve sıralamaya dayanan tüm generic algoritmalarla sorunsuzca çalışır.",
+        "en": "A type's **natural ordering** tells how its objects sort \"by default\". `Integer` orders numerically, while `String` orders lexicographically. To give your own classes this ability, implement the `java.lang.Comparable<T>` interface:\n\n```java\npublic interface Comparable<T> {\n    int compareTo(T o);\n}\n```\n\n`compareTo` compares `this` with the given object `o` and returns a **sign**:\n\n| Return | Meaning |\n|---|---|\n| negative (`< 0`) | `this` comes **before** `o` (is less) |\n| `0` | **equal** for ordering purposes |\n| positive (`> 0`) | `this` comes **after** `o` (is greater) |\n\nWhat matters is the **sign**, not the exact value: `-1` means the same as `-9999`. Once a type implements `Comparable`, `Collections.sort(list)`, `Arrays.sort(array)`, `TreeSet`, `TreeMap`, and many generic algorithms can use it via its natural ordering.\n\n```java\nList<String> names = new ArrayList<>(List.of(\"Zeynep\", \"Ali\", \"Mert\"));\nCollections.sort(names);   // uses String's natural ordering\n// [Ali, Mert, Zeynep]\n```\n\n> [!ej 14] If a value class has a sensible natural ordering (alphabetical, numerical, chronological), consider implementing `Comparable`. Then your class interoperates smoothly with sorted collections and all the generic algorithms that depend on ordering."
+      }
+    },
+    {
+      "heading": { "tr": "compareTo Sözleşmesi", "en": "The compareTo Contract" },
+      "body": {
+        "tr": "`compareTo`'nun bir sözleşmesi vardır ve onu bozmak `TreeSet`, `TreeMap` veya `Collections.binarySearch` gibi yapıların sessizce yanlış davranmasına yol açar. Tüm `x`, `y`, `z` için:\n\n1. **İşaret simetrisi:** `sgn(x.compareTo(y)) == -sgn(y.compareTo(x))`.\n2. **Geçişlilik (transitivity):** `x.compareTo(y) > 0 && y.compareTo(z) > 0` ise `x.compareTo(z) > 0`.\n3. **Tutarlılık:** `x.compareTo(y) == 0` ise her `z` için `sgn(x.compareTo(z)) == sgn(y.compareTo(z))`.\n4. **equals ile tutarlılık (önerilir):** `x.compareTo(y) == 0` olması, `x.equals(y)` ile aynı sonucu vermelidir.\n\nEn klasik tuzak, sıralamayı **çıkarma** ile yapmaktır:\n\n```java\n// HATALI: int taşması (overflow) sözleşmeyi bozabilir\npublic int compareTo(Point o) {\n    return this.x - o.x;   // x çok büyük/küçükse taşar!\n}\n```\n\n`Integer.MIN_VALUE` gibi değerlerde çıkarma taşar ve işaret ters döner. Bunun yerine her zaman statik `compare` yardımcılarını kullan:\n\n```java\n// DOĞRU\npublic int compareTo(Point o) {\n    return Integer.compare(this.x, o.x);\n}\n```\n\n`Integer.compare`, `Long.compare`, `Double.compare` taşma olmadan doğru işareti döndürür (ayrıca `Double.compare`, `NaN` ve `-0.0`'ı da doğru ele alır).\n\n> [!warn] `compareTo` ile `equals` tutarsız olursa sınıfın hâlâ çalışır ama `TreeSet`/`TreeMap` `equals` yerine `compareTo`'yu kullanır. Örneğin `BigDecimal`'da `new BigDecimal(\"1.0\").equals(new BigDecimal(\"1.00\"))` false iken `compareTo` 0 döner; bu yüzden bir `HashSet` ikisini de tutar, bir `TreeSet` yalnızca birini.\n\n> [!ej 14] `compareTo`'nun döndürdüğü değerin işareti, `equals`'in eşit saydığı nesnelerde mümkünse `0` olmalıdır. equals ile tutarlı tutarsan sıralı koleksiyonlar (TreeSet/TreeMap) `Set`/`Map` genel sözleşmelerine de uyar.",
+        "en": "`compareTo` has a contract, and breaking it makes structures like `TreeSet`, `TreeMap`, or `Collections.binarySearch` silently misbehave. For all `x`, `y`, `z`:\n\n1. **Sign symmetry:** `sgn(x.compareTo(y)) == -sgn(y.compareTo(x))`.\n2. **Transitivity:** if `x.compareTo(y) > 0 && y.compareTo(z) > 0` then `x.compareTo(z) > 0`.\n3. **Consistency:** if `x.compareTo(y) == 0` then `sgn(x.compareTo(z)) == sgn(y.compareTo(z))` for every `z`.\n4. **Consistency with equals (recommended):** `x.compareTo(y) == 0` should agree with `x.equals(y)`.\n\nThe classic trap is ordering by **subtraction**:\n\n```java\n// WRONG: int overflow can break the contract\npublic int compareTo(Point o) {\n    return this.x - o.x;   // overflows if x is very large/small!\n}\n```\n\nWith values like `Integer.MIN_VALUE`, subtraction overflows and the sign flips. Instead, always use the static `compare` helpers:\n\n```java\n// CORRECT\npublic int compareTo(Point o) {\n    return Integer.compare(this.x, o.x);\n}\n```\n\n`Integer.compare`, `Long.compare`, and `Double.compare` return the right sign without overflow (and `Double.compare` even handles `NaN` and `-0.0` correctly).\n\n> [!warn] If `compareTo` is inconsistent with `equals` the class still works, but `TreeSet`/`TreeMap` use `compareTo` instead of `equals`. For example with `BigDecimal`, `new BigDecimal(\"1.0\").equals(new BigDecimal(\"1.00\"))` is false while `compareTo` returns 0; so a `HashSet` keeps both, a `TreeSet` keeps only one.\n\n> [!ej 14] When `equals` says two objects are equal, `compareTo` should return `0` for them whenever possible. Keeping it consistent with equals lets sorted collections (TreeSet/TreeMap) also obey the general `Set`/`Map` contracts."
+      }
+    },
+    {
+      "heading": { "tr": "Birden Fazla Alan ve Comparator", "en": "Multiple Fields and Comparator" },
+      "body": {
+        "tr": "Çoğu zaman birden fazla alana göre sıralarsın: önce soyada, eşitlik durumunda ada göre. En önemli alandan başlayıp, eşitlik (`0`) çıktıkça bir sonraki alana geçersin:\n\n```java\npublic int compareTo(Person o) {\n    int cmp = lastName.compareTo(o.lastName);\n    if (cmp != 0) return cmp;\n    cmp = firstName.compareTo(o.firstName);\n    if (cmp != 0) return cmp;\n    return Integer.compare(age, o.age);\n}\n```\n\nJava 8'den beri `Comparator`'ın akıcı (fluent) yapıcıları daha temiz bir alternatif sunar:\n\n```java\nprivate static final Comparator<Person> COMP =\n    Comparator.comparing(Person::lastName)\n              .thenComparing(Person::firstName)\n              .thenComparingInt(Person::age);\n\npublic int compareTo(Person o) {\n    return COMP.compare(this, o);\n}\n```\n\nDoğal sıralama tek bir sıralamadır; **farklı** sıralamalara ihtiyaç duyduğunda (örn. yaşa göre azalan) `compareTo`'yu değiştirme — bir `Comparator` ilet:\n\n```java\nlist.sort(Comparator.comparingInt(Person::age).reversed());\nlist.sort(COMP);                  // doğal sıraya eşdeğer\nlist.sort(Comparator.naturalOrder());   // Comparable'a delege eder\n```\n\n> [!tip] `Comparator.comparing` zinciri zariftir ama her karşılaştırmada anahtar çıkarımı yaptığı için minik bir performans bedeli vardır. Sıcak yollarda (hot path) elle yazılmış `compareTo` biraz daha hızlı olabilir; çoğu kod için zincir tercih edilir.\n\n> [!note] `Comparable` tipin **kendi** doğal sırasını tanımlar (sınıfın içinde); `Comparator` ise dışarıdan, isteğe bağlı alternatif sıralamalar tanımlar. İkisi de aynı işaret sözleşmesine uyar.",
+        "en": "Often you sort by multiple fields: by last name first, then by first name on a tie. Start from the most significant field and move to the next field whenever you get equality (`0`):\n\n```java\npublic int compareTo(Person o) {\n    int cmp = lastName.compareTo(o.lastName);\n    if (cmp != 0) return cmp;\n    cmp = firstName.compareTo(o.firstName);\n    if (cmp != 0) return cmp;\n    return Integer.compare(age, o.age);\n}\n```\n\nSince Java 8, `Comparator`'s fluent builders offer a cleaner alternative:\n\n```java\nprivate static final Comparator<Person> COMP =\n    Comparator.comparing(Person::lastName)\n              .thenComparing(Person::firstName)\n              .thenComparingInt(Person::age);\n\npublic int compareTo(Person o) {\n    return COMP.compare(this, o);\n}\n```\n\nNatural ordering is a single ordering; when you need a **different** order (e.g. descending by age) do not change `compareTo` — pass a `Comparator`:\n\n```java\nlist.sort(Comparator.comparingInt(Person::age).reversed());\nlist.sort(COMP);                  // equivalent to natural order\nlist.sort(Comparator.naturalOrder());   // delegates to Comparable\n```\n\n> [!tip] The `Comparator.comparing` chain is elegant, but it pays a tiny performance cost because it extracts the sort key on every comparison. On hot paths a hand-written `compareTo` can be a touch faster; for most code, prefer the chain.\n\n> [!note] `Comparable` defines a type's **own** natural order (inside the class); a `Comparator` defines optional, external alternative orderings. Both obey the same sign contract."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l53-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "a.compareTo(b) çağrısı negatif bir değer döndürüyorsa bu ne anlama gelir?", "en": "If a.compareTo(b) returns a negative value, what does it mean?" },
+      "options": [
+        { "id": "a", "text": { "tr": "a, b'ye eşittir", "en": "a equals b" } },
+        { "id": "b", "text": { "tr": "a, doğal sırada b'den önce gelir (a < b)", "en": "a comes before b in natural order (a < b)" } },
+        { "id": "c", "text": { "tr": "a, doğal sırada b'den sonra gelir (a > b)", "en": "a comes after b in natural order (a > b)" } },
+        { "id": "d", "text": { "tr": "Karşılaştırma yapılamadı", "en": "The comparison failed" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Negatif dönüş, this (yani a) nesnesinin argümandan (b) küçük olduğunu, dolayısıyla doğal sırada önce geldiğini gösterir. Önemli olan değerin kendisi değil işaretidir.", "en": "A negative return means this (a) is less than the argument (b), so it sorts before it. Only the sign matters, not the exact value." }
+    },
+    {
+      "id": "l53-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki compareTo neden hatalıdır?", "en": "Why is the following compareTo flawed?" },
+      "code": "public int compareTo(Item o) {\n    return this.priority - o.priority;   // priority is an int\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "compareTo asla int döndüremez", "en": "compareTo can never return an int" } },
+        { "id": "b", "text": { "tr": "Büyük/küçük int değerlerinde çıkarma taşabilir (overflow) ve işaret ters dönebilir", "en": "Subtraction can overflow for large/small int values and flip the sign" } },
+        { "id": "c", "text": { "tr": "priority alanına this üzerinden erişilemez", "en": "The priority field cannot be accessed through this" } },
+        { "id": "d", "text": { "tr": "compareTo içinde return kullanılamaz", "en": "You cannot use return inside compareTo" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Çıkarma tabanlı karşılaştırma, Integer.MIN_VALUE / MAX_VALUE gibi uç değerlerde taşarak işareti yanlış verir ve sözleşmeyi bozar. Doğrusu Integer.compare(this.priority, o.priority) kullanmaktır.", "en": "Subtraction-based comparison overflows for extreme values like Integer.MIN_VALUE / MAX_VALUE, producing the wrong sign and breaking the contract. Use Integer.compare(this.priority, o.priority) instead." }
+    },
+    {
+      "id": "l53-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    record Book(String title, int year) implements Comparable<Book> {\n        public int compareTo(Book o) {\n            int cmp = Integer.compare(this.year, o.year);\n            if (cmp != 0) return cmp;\n            return this.title.compareTo(o.title);\n        }\n    }\n\n    public static void main(String[] args) {\n        List<Book> books = new ArrayList<>(List.of(\n            new Book(\"Beta\", 2010),\n            new Book(\"Alpha\", 2010),\n            new Book(\"Gamma\", 2005)\n        ));\n        Collections.sort(books);\n        for (Book b : books) {\n            System.out.println(b.title() + \" \" + b.year());\n        }\n    }\n}",
+      "expected": "Gamma 2005\nAlpha 2010\nBeta 2010",
+      "explanation": { "tr": "Önce yıla göre artan sıralanır (2005 başa gelir). Aynı yıla (2010) sahip olanlar arasında title'a göre doğal (alfabetik) sıralama yapılır: Alpha, Beta.", "en": "It sorts by year ascending first (2005 comes first). Among the same year (2010), it falls back to natural ordering by title (alphabetical): Alpha, Beta." }
+    },
+    {
+      "id": "l53-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "compareTo, önce soyada sonra ada göre sıralamalı ama her zaman yalnızca soyadına bakıyor. Doğru sürümü seç.", "en": "compareTo should sort by last name, then first name, but it always only looks at last name. Pick the correct version." },
+      "code": "public int compareTo(Person o) {\n    int cmp = lastName.compareTo(o.lastName);\n    return firstName.compareTo(o.firstName);\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "int cmp = lastName.compareTo(o.lastName);\nif (cmp != 0) return cmp;\nreturn firstName.compareTo(o.firstName);", "en": "int cmp = lastName.compareTo(o.lastName);\nif (cmp != 0) return cmp;\nreturn firstName.compareTo(o.firstName);" } },
+        { "id": "b", "text": { "tr": "return lastName.compareTo(o.lastName) + firstName.compareTo(o.firstName);", "en": "return lastName.compareTo(o.lastName) + firstName.compareTo(o.firstName);" } },
+        { "id": "c", "text": { "tr": "return firstName.compareTo(o.firstName) - lastName.compareTo(o.lastName);", "en": "return firstName.compareTo(o.firstName) - lastName.compareTo(o.lastName);" } },
+        { "id": "d", "text": { "tr": "int cmp = lastName.compareTo(o.lastName);\nreturn cmp;", "en": "int cmp = lastName.compareTo(o.lastName);\nreturn cmp;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "En önemli alandan başlanır: soyad farklıysa (cmp != 0) o sonucu döndür; ancak soyad eşitse ada geç. İşaret değerlerini toplamak veya çıkarmak sözleşmeyi bozar.", "en": "Start with the most significant field: if last names differ (cmp != 0) return that; only fall back to first name on a tie. Adding or subtracting sign values breaks the contract." }
+    },
+    {
+      "id": "l53-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Temperature sınıfını taşmaya karşı güvenli, doğal sıralanabilir hale getirmek için boşlukları doldur.", "en": "Fill in the blanks to make the Temperature class naturally sortable in an overflow-safe way." },
+      "code": "class Temperature implements {{0}}<Temperature> {\n    int celsius;\n    public int {{1}}(Temperature o) {\n        return Integer.{{2}}(this.celsius, o.celsius);\n    }\n}",
+      "blanks": [
+        { "accepted": ["Comparable"], "width": 12 },
+        { "accepted": ["compareTo"], "width": 11 },
+        { "accepted": ["compare"], "width": 9 }
+      ],
+      "hint": { "tr": "Arayüz Comparable, metot compareTo, taşmasız yardımcı ise Integer.compare.", "en": "The interface is Comparable, the method is compareTo, and the overflow-safe helper is Integer.compare." },
+      "explanation": { "tr": "Comparable<Temperature> implemente edilir, tek soyut metot compareTo'dur ve içeride çıkarma yerine Integer.compare kullanmak taşmayı önler.", "en": "You implement Comparable<Temperature>, whose single abstract method is compareTo, and using Integer.compare instead of subtraction avoids overflow." }
+    },
+    {
+      "id": "l53-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Version sınıfını Comparable yapacak compareTo metodunu yaz: önce major, eşitse minor'a göre artan sırala. Taşmaya karşı güvenli ol (Integer.compare kullan).", "en": "Implement compareTo to make Version Comparable: order by major ascending, then by minor on a tie. Be overflow-safe (use Integer.compare)." },
+      "entryClass": "Version",
+      "starter": "public class Version implements Comparable<Version> {\n    private final int major;\n    private final int minor;\n\n    public Version(int major, int minor) {\n        this.major = major;\n        this.minor = minor;\n    }\n\n    public int major() { return major; }\n    public int minor() { return minor; }\n\n    @Override\n    public int compareTo(Version o) {\n        // TODO: önce major'a, eşitlik durumunda minor'a göre karşılaştır\n        return 0;\n    }\n}\n",
+      "solution": "public class Version implements Comparable<Version> {\n    private final int major;\n    private final int minor;\n\n    public Version(int major, int minor) {\n        this.major = major;\n        this.minor = minor;\n    }\n\n    public int major() { return major; }\n    public int minor() { return minor; }\n\n    @Override\n    public int compareTo(Version o) {\n        int cmp = Integer.compare(this.major, o.major);\n        if (cmp != 0) return cmp;\n        return Integer.compare(this.minor, o.minor);\n    }\n}\n",
+      "testClass": "VersionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass VersionTest {\n    @Test\n    void majorDominates() {\n        assertTrue(new Version(1, 9).compareTo(new Version(2, 0)) < 0);\n        assertTrue(new Version(2, 0).compareTo(new Version(1, 9)) > 0);\n    }\n\n    @Test\n    void minorBreaksTies() {\n        assertTrue(new Version(1, 2).compareTo(new Version(1, 5)) < 0);\n        assertEquals(0, new Version(3, 4).compareTo(new Version(3, 4)));\n    }\n\n    @Test\n    void sortsCorrectly() {\n        List<Version> list = new ArrayList<>(List.of(\n            new Version(2, 0), new Version(1, 5), new Version(1, 2), new Version(1, 5)));\n        Collections.sort(list);\n        assertEquals(1, list.get(0).major());\n        assertEquals(2, list.get(0).minor());\n        assertEquals(5, list.get(1).minor());\n        assertEquals(5, list.get(2).minor());\n        assertEquals(2, list.get(3).major());\n        assertEquals(0, list.get(3).minor());\n    }\n\n    @Test\n    void overflowSafe() {\n        assertTrue(new Version(Integer.MIN_VALUE, 0)\n            .compareTo(new Version(Integer.MAX_VALUE, 0)) < 0);\n    }\n}\n",
+      "hint": { "tr": "int cmp = Integer.compare(this.major, o.major); if (cmp != 0) return cmp; ardından minor'ı karşılaştır.", "en": "int cmp = Integer.compare(this.major, o.major); if (cmp != 0) return cmp; then compare minor." },
+      "explanation": { "tr": "En önemli alan major'dır; farklıysa onun sonucu döner. Eşitse minor'a geçilir. Integer.compare kullanmak, çıkarmanın aksine Integer.MIN_VALUE/MAX_VALUE gibi değerlerde taşmayı önler.", "en": "The most significant field is major; if it differs, its result is returned. On a tie, fall back to minor. Using Integer.compare avoids the overflow that subtraction would cause for values like Integer.MIN_VALUE/MAX_VALUE." }
+    }
+  ]
+}

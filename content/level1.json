@@ -1,0 +1,88 @@
+{
+  "id": 1,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "JDK, JRE ve JVM arasındaki farkı açıklayabilmek", "en": "Explain the difference between the JDK, JRE and JVM" },
+    { "tr": "Java kaynak kodunun nasıl çalıştığını anlamak", "en": "Understand how Java source code runs" },
+    { "tr": "javac ve java komutlarının görevini tanımak", "en": "Recognize what the javac and java commands do" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Java Platformu Nedir?", "en": "What Is the Java Platform?" },
+      "body": {
+        "tr": "Java, **\"bir kez yaz, her yerde çalıştır\"** (write once, run anywhere) felsefesiyle tasarlanmış bir platformdur. Yazdığın kaynak kod doğrudan işlemciye değil, **JVM (Java Virtual Machine)** adı verilen sanal bir makineye derlenir.\n\nKaynak kod (`.java`) önce **bytecode**'a (`.class`) derlenir. Bytecode, herhangi bir işletim sisteminden bağımsız, JVM'in anladığı ara bir dildir. Her platformun kendi JVM'i bu bytecode'u o platforma özel makine koduna çevirir.\n\n> [!tip] Bytecode sayesinde Windows'ta derlediğin bir programı, hiç değiştirmeden Linux veya macOS'ta çalıştırabilirsin.",
+        "en": "Java is a platform built around the philosophy of **\"write once, run anywhere\"**. The source code you write is not compiled directly to the CPU, but to a virtual machine called the **JVM (Java Virtual Machine)**.\n\nSource code (`.java`) is first compiled to **bytecode** (`.class`). Bytecode is an intermediate language, independent of any operating system, that the JVM understands. Each platform's own JVM translates that bytecode into machine code specific to that platform.\n\n> [!tip] Thanks to bytecode, a program you compile on Windows can run unchanged on Linux or macOS."
+      }
+    },
+    {
+      "heading": { "tr": "JDK vs JRE vs JVM", "en": "JDK vs JRE vs JVM" },
+      "body": {
+        "tr": "Bu üç kısaltma sık karıştırılır. Aralarındaki ilişki iç içe geçmiş halkalar gibidir: **JDK ⊃ JRE ⊃ JVM**.\n\n| Bileşen | Açılımı | İçerir | Ne işe yarar |\n|---|---|---|---|\n| **JVM** | Java Virtual Machine | — | Bytecode'u çalıştırır |\n| **JRE** | Java Runtime Environment | JVM + kütüphaneler | Java programlarını **çalıştırır** |\n| **JDK** | Java Development Kit | JRE + `javac`, araçlar | Java programları **geliştirir** |\n\nGeliştirici olarak sana **JDK** gerekir; çünkü kod yazıp derlemek için derleyici (`javac`) JDK içinde gelir.\n\n> [!note] Java 11'den itibaren ayrı bir JRE indirmesi çoğunlukla sunulmaz; JDK her şeyi içerir.",
+        "en": "These three abbreviations are often confused. Their relationship is like nested rings: **JDK ⊃ JRE ⊃ JVM**.\n\n| Component | Stands for | Contains | What it does |\n|---|---|---|---|\n| **JVM** | Java Virtual Machine | — | Runs bytecode |\n| **JRE** | Java Runtime Environment | JVM + libraries | **Runs** Java programs |\n| **JDK** | Java Development Kit | JRE + `javac`, tools | **Develops** Java programs |\n\nAs a developer you need the **JDK**, because the compiler (`javac`) used to write and compile code ships inside the JDK.\n\n> [!note] Since Java 11 a separate JRE download is usually not offered; the JDK includes everything."
+      }
+    },
+    {
+      "heading": { "tr": "Kod Nasıl Çalışır?", "en": "How Does Code Run?" },
+      "body": {
+        "tr": "Tipik bir Java programı şu yolculuğu yapar:\n\n1. **Yaz** — `.java` uzantılı kaynak dosyası.\n2. **Derle** — `javac` ile bytecode (`.class`) üret.\n3. **Çalıştır** — `java` ile JVM bytecode'u yürütür.\n\nİşte en küçük Java programı:\n\n```java\npublic class Hello {\n    public static void main(String[] args) {\n        System.out.println(\"Merhaba JavaBrew!\");\n    }\n}\n```\n\nVe komut satırında derleyip çalıştırmak:\n\n```bash\njavac Hello.java   # Hello.class üretir\njava Hello         # \"Merhaba JavaBrew!\" yazar\n```\n\n> [!warn] `java Hello.class` veya `java Hello.java` değil — sınıf adını veririz: `java Hello`.",
+        "en": "A typical Java program takes this journey:\n\n1. **Write** — a source file with a `.java` extension.\n2. **Compile** — produce bytecode (`.class`) with `javac`.\n3. **Run** — the JVM executes the bytecode with `java`.\n\nHere is the smallest Java program:\n\n```java\npublic class Hello {\n    public static void main(String[] args) {\n        System.out.println(\"Hello JavaBrew!\");\n    }\n}\n```\n\nAnd compiling & running it on the command line:\n\n```bash\njavac Hello.java   # produces Hello.class\njava Hello         # prints \"Hello JavaBrew!\"\n```\n\n> [!warn] Not `java Hello.class` nor `java Hello.java` — we pass the class name: `java Hello`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l1-mcq-jvm",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "JVM'in temel görevi nedir?", "en": "What is the JVM's core job?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kaynak kodu doğrudan yazmak", "en": "Writing source code directly" } },
+        { "id": "b", "text": { "tr": "Bytecode'u çalıştırmak", "en": "Running bytecode" } },
+        { "id": "c", "text": { "tr": "Sadece .java dosyaları oluşturmak", "en": "Only creating .java files" } },
+        { "id": "d", "text": { "tr": "İnterneti taramak", "en": "Browsing the internet" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "JVM, platformdan bağımsız bytecode'u alır ve o makinenin anlayacağı koda çevirip çalıştırır.", "en": "The JVM takes platform-independent bytecode and runs it, translating it to the machine's native code." }
+    },
+    {
+      "id": "l1-order-pipeline",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir Java programını çalıştırma adımlarını doğru sıraya koy.", "en": "Put the steps of running a Java program in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "Hello.java dosyasını yaz" },
+        { "id": "s2", "text": "javac Hello.java  →  Hello.class" },
+        { "id": "s3", "text": "java Hello" },
+        { "id": "s4", "text": "JVM bytecode'u çalıştırır" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce yazarsın, javac ile derlersin (.class), java ile JVM'e verirsin, JVM de çalıştırır.", "en": "First you write, compile with javac (.class), run with java, and the JVM executes it." }
+    },
+    {
+      "id": "l1-fill-commands",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doğru komutlarla doldur.", "en": "Fill in the correct commands." },
+      "code": "{{0}} Hello.java\n{{1}} Hello",
+      "blanks": [
+        { "accepted": ["javac"], "width": 7 },
+        { "accepted": ["java"], "width": 7 }
+      ],
+      "hint": { "tr": "Biri derler (compiler 'c' ile biter), diğeri çalıştırır.", "en": "One compiles (the compiler ends with 'c'), the other runs." },
+      "explanation": { "tr": "javac derler ve .class üretir; java ise sınıfı JVM'de çalıştırır.", "en": "javac compiles and produces .class; java runs the class on the JVM." }
+    },
+    {
+      "id": "l1-code-greet",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "greet() metodunu \"Merhaba JavaBrew\" döndürecek şekilde tamamla.", "en": "Complete greet() so it returns \"Merhaba JavaBrew\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String greet() {\n        // TODO: \"Merhaba JavaBrew\" döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String greet() {\n        return \"Merhaba JavaBrew\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsGreeting() {\n        assertEquals(\"Merhaba JavaBrew\", Solution.greet());\n    }\n}\n",
+      "hint": { "tr": "String değişmezleri çift tırnak içinde yazılır ve return ile döndürülür.", "en": "String literals go in double quotes and are returned with return." },
+      "explanation": { "tr": "Metot gövdesinde bir String değişmezi döndürmen yeterli: return \"Merhaba JavaBrew\";", "en": "Returning a String literal from the method body is enough: return \"Merhaba JavaBrew\";" }
+    }
+  ]
+}

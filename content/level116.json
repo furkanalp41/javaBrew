@@ -1,0 +1,113 @@
+{
+  "id": 116,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Consumer<T> arayüzünü ve accept metodunu kullanarak yan etkili işlemler yazabilmek", "en": "Use the Consumer<T> interface and its accept method to write side-effecting operations" },
+    { "tr": "Supplier<T> arayüzünü ve get metodunu kullanarak tembel değer üretebilmek", "en": "Use the Supplier<T> interface and its get method to produce values lazily" },
+    { "tr": "andThen ile Consumer'ları zincirleyebilmek ve BiConsumer / IntSupplier gibi varyantları tanımak", "en": "Chain Consumers with andThen and recognize variants like BiConsumer and IntSupplier" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Consumer<T>: Al ve Tüket", "en": "Consumer<T>: Take and Consume" },
+      "body": {
+        "tr": "`java.util.function` paketinin iki temel taşı **Consumer** ve **Supplier**'dır. İkisi de tek soyut metoda sahip (functional interface) olduğu için lambda veya metot referansıyla yazılabilir.\n\nBir **`Consumer<T>`** bir değer **alır** ama hiçbir şey **döndürmez** (`void`). Tek soyut metodu `accept`'tir:\n\n```java\n@FunctionalInterface\npublic interface Consumer<T> {\n    void accept(T t);\n}\n```\n\nYani Consumer, girdisiyle bir **yan etki** üretmek içindir: ekrana yazmak, listeye eklemek, log atmak gibi. Çünkü değer döndürmez, ondan beklediğin tek şey \"bir şey yapması\"dır.\n\n```java\nConsumer<String> printer = s -> System.out.println(\"Hello, \" + s);\nprinter.accept(\"Ada\");   // Hello, Ada\n\n// Metot referansı en sık görülen Consumer'dır:\nConsumer<String> p2 = System.out::println;\np2.accept(\"direct\");     // direct\n```\n\nStandart kütüphanede Consumer her yerdedir. En tanıdığı `Iterable.forEach`:\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nnames.forEach(System.out::println);   // her eleman için accept çağrılır\n```\n\n> [!tip] Consumer döndürmediği için bir akışın (stream/collection) **sonunda** kullanılır — veriyi dönüştürmek için değil, onunla bir şey yapmak için."
+      ,
+        "en": "Two cornerstones of the `java.util.function` package are **Consumer** and **Supplier**. Both have a single abstract method (functional interfaces), so you can write them with a lambda or a method reference.\n\nA **`Consumer<T>`** **takes** a value but **returns** nothing (`void`). Its single abstract method is `accept`:\n\n```java\n@FunctionalInterface\npublic interface Consumer<T> {\n    void accept(T t);\n}\n```\n\nSo a Consumer exists to produce a **side effect** from its input: printing, adding to a list, logging. Because it returns no value, the only thing you expect from it is that it \"does something\".\n\n```java\nConsumer<String> printer = s -> System.out.println(\"Hello, \" + s);\nprinter.accept(\"Ada\");   // Hello, Ada\n\n// A method reference is the most common Consumer:\nConsumer<String> p2 = System.out::println;\np2.accept(\"direct\");     // direct\n```\n\nConsumer is everywhere in the standard library. The most familiar one is `Iterable.forEach`:\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nnames.forEach(System.out::println);   // accept is called for each element\n```\n\n> [!tip] Because a Consumer returns nothing, it is used at the **end** of a pipeline (stream/collection) — not to transform data, but to do something with it."
+      }
+    },
+    {
+      "heading": { "tr": "Supplier<T>: Hiçbir Şey Al, Bir Değer Ver", "en": "Supplier<T>: Take Nothing, Give a Value" },
+      "body": {
+        "tr": "Bir **`Supplier<T>`** Consumer'ın tam tersidir: **girdi almaz**, bir **değer üretir**. Tek soyut metodu `get`'tir:\n\n```java\n@FunctionalInterface\npublic interface Supplier<T> {\n    T get();\n}\n```\n\nSupplier'ın en büyük gücü **tembelliktir** (laziness): değer ancak `get()` çağrıldığında üretilir. Bu yüzden pahalı bir hesaplamayı veya bir varsayılan değeri \"gerekirse\" çalıştırmak için idealdir.\n\n```java\nSupplier<Double> roll = () -> Math.random() * 6;\ndouble first = roll.get();   // şimdi üret\ndouble second = roll.get();  // tekrar üret (farklı değer)\n```\n\nKlasik kullanım: `Optional.orElseGet`. Aşağıda fark kritik — `orElse` argümanını **her zaman** hesaplar, `orElseGet` ise Supplier'ı **yalnızca değer yoksa** çağırır:\n\n```java\nString name = Optional.of(\"Ada\")\n    .orElseGet(() -> expensiveDefault());  // expensiveDefault() HİÇ çağrılmaz\n```\n\nAyrıca exception fabrikalarında çok görülür:\n\n```java\nUser u = repo.findById(id)\n    .orElseThrow(() -> new NotFoundException(id));\n```\n\n> [!note] `Logger`'larda da Supplier vardır: `log.debug(() -> buildExpensiveMessage())`. Mesaj sadece DEBUG seviyesi açıksa üretilir — boşuna String birleştirme yapılmaz."
+      ,
+        "en": "A **`Supplier<T>`** is the exact opposite of a Consumer: it takes **no input** and **produces a value**. Its single abstract method is `get`:\n\n```java\n@FunctionalInterface\npublic interface Supplier<T> {\n    T get();\n}\n```\n\nA Supplier's superpower is **laziness**: the value is produced only when `get()` is called. That makes it perfect for running an expensive computation, or a default value, only \"if needed\".\n\n```java\nSupplier<Double> roll = () -> Math.random() * 6;\ndouble first = roll.get();   // produce now\ndouble second = roll.get();  // produce again (a different value)\n```\n\nA classic use is `Optional.orElseGet`. The difference below is crucial — `orElse` evaluates its argument **always**, while `orElseGet` calls the Supplier **only when the value is absent**:\n\n```java\nString name = Optional.of(\"Ada\")\n    .orElseGet(() -> expensiveDefault());  // expensiveDefault() is NEVER called\n```\n\nIt also appears in exception factories:\n\n```java\nUser u = repo.findById(id)\n    .orElseThrow(() -> new NotFoundException(id));\n```\n\n> [!note] Loggers use Suppliers too: `log.debug(() -> buildExpensiveMessage())`. The message is built only if the DEBUG level is enabled — no wasted String concatenation."
+      }
+    },
+    {
+      "heading": { "tr": "Zincirleme ve Primitive Varyantlar", "en": "Chaining and Primitive Variants" },
+      "body": {
+        "tr": "`Consumer`'da kullanışlı bir `default` metot vardır: **`andThen`**. İki Consumer'ı sırayla çalıştıran yeni bir Consumer döndürür — önce soldaki, sonra sağdaki, **aynı** girdiyle:\n\n```java\nConsumer<String> log  = s -> System.out.print(\"[\" + s + \"]\");\nConsumer<String> bang = s -> System.out.println(\"!\");\nlog.andThen(bang).accept(\"go\");   // [go]!\n```\n\nİki argüman alan bir tüketici gerekiyorsa **`BiConsumer<T, U>`** vardır; `Map.forEach` tam olarak bunu kullanır:\n\n```java\nMap<String, Integer> ages = Map.of(\"Ada\", 36);\nages.forEach((k, v) -> System.out.println(k + \"=\" + v));\n```\n\nKutu açma (autoboxing) maliyetinden kaçınmak için **primitive** varyantlar vardır. Bunlar `Integer` yerine `int` ile çalışır:\n\n| Arayüz | Tek soyut metot | Örnek |\n|---|---|---|\n| `IntConsumer` | `void accept(int)` | `IntStream.forEach` |\n| `IntSupplier` | `int getAsInt()` | tohumsuz sayaç |\n| `LongSupplier` | `long getAsLong()` | `System::nanoTime` |\n| `BooleanSupplier` | `boolean getAsBoolean()` | koşul kontrolü |\n\nDikkat: primitive Supplier'larda metot adı `get` değil, `getAsInt`, `getAsLong`, `getAsBoolean`'dır.\n\n> [!warn] `Supplier<Integer>` ile `IntSupplier` aynı şey değildir. İlki her `get()`'te bir `Integer` kutular; sıcak döngülerde `IntSupplier` (`getAsInt`) tercih et."
+      ,
+        "en": "`Consumer` has a handy `default` method: **`andThen`**. It returns a new Consumer that runs two Consumers in order — first the left one, then the right one, with the **same** input:\n\n```java\nConsumer<String> log  = s -> System.out.print(\"[\" + s + \"]\");\nConsumer<String> bang = s -> System.out.println(\"!\");\nlog.andThen(bang).accept(\"go\");   // [go]!\n```\n\nIf you need a consumer that takes two arguments, there is **`BiConsumer<T, U>`**; `Map.forEach` uses exactly that:\n\n```java\nMap<String, Integer> ages = Map.of(\"Ada\", 36);\nages.forEach((k, v) -> System.out.println(k + \"=\" + v));\n```\n\nTo avoid the cost of autoboxing there are **primitive** variants. They work with `int` instead of `Integer`:\n\n| Interface | Single abstract method | Example |\n|---|---|---|\n| `IntConsumer` | `void accept(int)` | `IntStream.forEach` |\n| `IntSupplier` | `int getAsInt()` | a counter |\n| `LongSupplier` | `long getAsLong()` | `System::nanoTime` |\n| `BooleanSupplier` | `boolean getAsBoolean()` | a condition check |\n\nNote: on primitive Suppliers the method is not `get`, but `getAsInt`, `getAsLong`, `getAsBoolean`.\n\n> [!warn] `Supplier<Integer>` is not the same as `IntSupplier`. The former boxes an `Integer` on every `get()`; in hot loops prefer `IntSupplier` (`getAsInt`)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l116-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Consumer<T> ve Supplier<T> arasındaki temel fark nedir?", "en": "What is the fundamental difference between Consumer<T> and Supplier<T>?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Consumer bir değer alır ve void döner; Supplier hiçbir şey almaz ve bir değer döner", "en": "Consumer takes a value and returns void; Supplier takes nothing and returns a value" } },
+        { "id": "b", "text": { "tr": "Consumer bir değer döner; Supplier bir değer alır", "en": "Consumer returns a value; Supplier takes a value" } },
+        { "id": "c", "text": { "tr": "İkisi de iki argüman alır", "en": "Both take two arguments" } },
+        { "id": "d", "text": { "tr": "Hiçbir fark yoktur, eş anlamlıdırlar", "en": "There is no difference; they are synonyms" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Consumer girdiyi alıp yan etki üretir (accept, void döner). Supplier girdisizdir ve bir değer üretir (get). İkisi birbirinin tersidir.", "en": "Consumer takes input and produces a side effect (accept, returns void). Supplier takes no input and produces a value (get). They are mirror images." }
+    },
+    {
+      "id": "l116-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.function.Consumer;\n\npublic class Main {\n    public static void main(String[] args) {\n        Consumer<String> a = s -> System.out.print(\"[\" + s + \"]\");\n        Consumer<String> b = s -> System.out.println(s.length());\n        a.andThen(b).accept(\"go\");\n    }\n}\n",
+      "expected": "[go]2",
+      "hint": { "tr": "andThen önce a'yı sonra b'yi AYNI girdiyle çalıştırır.", "en": "andThen runs a first, then b, with the SAME input." },
+      "explanation": { "tr": "andThen iki Consumer'ı sırayla aynı girdiyle çalıştırır: önce a \"[go]\" yazar (print, satır sonu yok), sonra b \"go\".length() = 2 yazar. Sonuç: [go]2", "en": "andThen runs the two Consumers in sequence on the same input: first a prints \"[go]\" (print, no newline), then b prints \"go\".length() = 2. Result: [go]2" }
+    },
+    {
+      "id": "l116-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Supplier tembelliğine dikkat: bu program ne yazar?", "en": "Mind Supplier laziness: what does this program print?" },
+      "code": "import java.util.Optional;\nimport java.util.function.Supplier;\n\npublic class Main {\n    static String make() {\n        System.out.println(\"made\");\n        return \"default\";\n    }\n    public static void main(String[] args) {\n        Supplier<String> s = Main::make;\n        String r = Optional.of(\"value\").orElseGet(s);\n        System.out.println(r);\n    }\n}\n",
+      "expected": "value",
+      "hint": { "tr": "orElseGet, Supplier'ı yalnızca Optional boşsa çağırır.", "en": "orElseGet calls the Supplier only when the Optional is empty." },
+      "explanation": { "tr": "Optional dolu olduğu için orElseGet Supplier'ı HİÇ çağırmaz; dolayısıyla make() çalışmaz ve \"made\" yazılmaz. Yalnızca mevcut değer olan \"value\" yazılır.", "en": "Since the Optional is present, orElseGet never calls the Supplier, so make() does not run and \"made\" is not printed. Only the present value \"value\" is printed." }
+    },
+    {
+      "id": "l116-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bir int üreten Supplier isteniyor ama bu kod derlenmiyor. Doğru düzeltmeyi seç.", "en": "We want a Supplier that produces an int, but this code does not compile. Pick the correct fix." },
+      "code": "IntSupplier counter = () -> 42;\nint n = counter.get();",
+      "options": [
+        { "id": "a", "text": { "tr": "int n = counter.getAsInt();", "en": "int n = counter.getAsInt();" } },
+        { "id": "b", "text": { "tr": "int n = counter.accept();", "en": "int n = counter.accept();" } },
+        { "id": "c", "text": { "tr": "int n = counter.apply();", "en": "int n = counter.apply();" } },
+        { "id": "d", "text": { "tr": "int n = counter.get(0);", "en": "int n = counter.get(0);" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "IntSupplier'ın tek soyut metodu get() değil getAsInt()'tir. Primitive Supplier varyantlarında metot adı getAsInt / getAsLong / getAsDouble / getAsBoolean şeklindedir.", "en": "IntSupplier's single abstract method is getAsInt(), not get(). Primitive Supplier variants name the method getAsInt / getAsLong / getAsDouble / getAsBoolean." }
+    },
+    {
+      "id": "l116-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldurarak bir String Consumer ve bir String Supplier oluştur ve kullan.", "en": "Fill the blanks to create and use a String Consumer and a String Supplier." },
+      "code": "Consumer<String> printer = s -> System.out.println(s);\nprinter.{{0}}(\"hi\");\n\nSupplier<String> greeting = () -> \"hello\";\nString msg = greeting.{{1}}();",
+      "blanks": [
+        { "accepted": ["accept"], "width": 8 },
+        { "accepted": ["get"], "width": 6 }
+      ],
+      "hint": { "tr": "Consumer'ın metodu tüketmek, Supplier'ınki üretmek içindir.", "en": "Consumer's method is for consuming, Supplier's is for producing." },
+      "explanation": { "tr": "Consumer<T> değeri accept(t) ile tüketir; Supplier<T> değeri get() ile üretir.", "en": "Consumer<T> consumes a value via accept(t); Supplier<T> produces a value via get()." }
+    },
+    {
+      "id": "l116-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "repeat(Supplier<String> source, int times, Consumer<String> sink) metodunu yaz: source.get()'ten alınan değeri 'times' kez sink'e gönder. Her get() çağrısı yeni bir değer üretebilir, bu yüzden döngünün her turunda yeniden çağır.", "en": "Write repeat(Supplier<String> source, int times, Consumer<String> sink): take the value from source.get() and send it to sink 'times' times. Each get() may produce a new value, so call it on every iteration of the loop." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.Consumer;\nimport java.util.function.Supplier;\n\npublic class Solution {\n    public static void repeat(Supplier<String> source, int times, Consumer<String> sink) {\n        // TODO: source.get() değerini times kez sink.accept() ile gönder\n    }\n}\n",
+      "solution": "import java.util.function.Consumer;\nimport java.util.function.Supplier;\n\npublic class Solution {\n    public static void repeat(Supplier<String> source, int times, Consumer<String> sink) {\n        for (int i = 0; i < times; i++) {\n            sink.accept(source.get());\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.atomic.AtomicInteger;\n\nclass SolutionTest {\n    @Test\n    void sendsSuppliedValueTimes() {\n        List<String> out = new ArrayList<>();\n        Solution.repeat(() -> \"x\", 3, out::add);\n        assertEquals(List.of(\"x\", \"x\", \"x\"), out);\n    }\n\n    @Test\n    void callsSupplierEachIteration() {\n        AtomicInteger n = new AtomicInteger(0);\n        List<String> out = new ArrayList<>();\n        Solution.repeat(() -> \"v\" + n.getAndIncrement(), 4, out::add);\n        assertEquals(List.of(\"v0\", \"v1\", \"v2\", \"v3\"), out);\n    }\n\n    @Test\n    void zeroTimesProducesNothing() {\n        List<String> out = new ArrayList<>();\n        Solution.repeat(() -> \"y\", 0, out::add);\n        assertTrue(out.isEmpty());\n    }\n}\n",
+      "hint": { "tr": "Bir for döngüsü kur; her turda sink.accept(source.get()) çağır.", "en": "Use a for loop; on each pass call sink.accept(source.get())." },
+      "explanation": { "tr": "Döngünün her turunda source.get() yeni bir değer üretir (Supplier tembel ve tekrar çağrılabilir) ve bu değer sink.accept() ile tüketilir. times=0 için döngü hiç çalışmaz.", "en": "On each iteration source.get() produces a fresh value (a Supplier is lazy and re-callable) and the value is consumed via sink.accept(). For times=0 the loop never runs." }
+    }
+  ]
+}

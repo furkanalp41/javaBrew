@@ -1,0 +1,115 @@
+{
+  "id": 153,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Checked ve unchecked istisnaları ayırt edebilmek", "en": "Distinguish between checked and unchecked exceptions" },
+    { "tr": "Derleyicinin checked istisnaları neden zorladığını anlamak", "en": "Understand why the compiler enforces checked exceptions" },
+    { "tr": "Kurtarılabilir durumlar ile programlama hataları için doğru türü seçmek", "en": "Choose the right kind for recoverable conditions vs programming errors" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İki Tür İstisna", "en": "Two Kinds of Exceptions" },
+      "body": {
+        "tr": "Java'da fırlatılabilen her şey `Throwable` ağacının altındadır. Bu ağaç bizi iki gruba böler:\n\n- **Checked exceptions** — `Exception`'dan türeyen ama `RuntimeException`'dan türemeyen sınıflar (ör. `IOException`, `SQLException`). Derleyici bunları **zorunlu** tutar: ya `catch` ile yakalarsın ya da `throws` ile imzaya eklersin.\n- **Unchecked exceptions** — `RuntimeException` ve alt sınıfları (ör. `NullPointerException`, `IllegalArgumentException`, `ArrayIndexOutOfBoundsException`) **ile** `Error` ve alt sınıfları (ör. `OutOfMemoryError`). Derleyici bunları kontrol **etmez**; yakalamak veya bildirmek isteğe bağlıdır.\n\n```text\n            Throwable\n           /         \\\n      Error         Exception\n   (unchecked)      /        \\\n            RuntimeException   diğer Exception'lar\n             (unchecked)        (checked)\n```\n\nBir istisnanın checked olup olmadığı **yalnızca** kalıtım hiyerarşisindeki yerine bağlıdır; isminde \"Checked\" geçmesine değil.\n\n> [!note] `Error`, JVM düzeyindeki ciddi ve genellikle kurtarılamaz sorunlar içindir (yığın taşması, bellek yetersizliği). Uygulama kodun normalde `Error` fırlatmaz ve yakalamaz.",
+        "en": "Everything throwable in Java lives under the `Throwable` tree. That tree splits us into two groups:\n\n- **Checked exceptions** — classes that descend from `Exception` but **not** from `RuntimeException` (e.g. `IOException`, `SQLException`). The compiler **forces** you to handle them: either `catch` them or declare them with `throws`.\n- **Unchecked exceptions** — `RuntimeException` and its subclasses (e.g. `NullPointerException`, `IllegalArgumentException`, `ArrayIndexOutOfBoundsException`) **plus** `Error` and its subclasses (e.g. `OutOfMemoryError`). The compiler does **not** check these; catching or declaring them is optional.\n\n```text\n            Throwable\n           /         \\\n      Error         Exception\n   (unchecked)      /        \\\n            RuntimeException   other Exceptions\n             (unchecked)        (checked)\n```\n\nWhether an exception is checked depends **only** on its place in the inheritance hierarchy, not on whether its name contains the word \"Checked\".\n\n> [!note] `Error` is for serious, usually unrecoverable JVM-level problems (stack overflow, out of memory). Your application code normally neither throws nor catches an `Error`."
+      }
+    },
+    {
+      "heading": { "tr": "Derleyici Ne Zorlar?", "en": "What the Compiler Enforces" },
+      "body": {
+        "tr": "Bir metot checked istisna fırlatabiliyorsa, çağıran taraf bununla **ilgilenmek zorundadır**. Aksi halde kod derlenmez.\n\n```java\nimport java.io.*;\n\nstatic String firstLine(String path) throws IOException { // bildirilmiş\n    try (var r = new BufferedReader(new FileReader(path))) {\n        return r.readLine(); // readLine() IOException fırlatabilir\n    }\n}\n```\n\nÇağıran ya `try/catch` kullanır ya da `throws IOException`'ı kendi imzasına ekleyip sorumluluğu yukarı aktarır.\n\nUnchecked istisnalar için böyle bir zorunluluk yoktur:\n\n```java\nstatic int parse(String s) {\n    return Integer.parseInt(s); // NumberFormatException (unchecked) fırlatabilir\n    // throws gerekmez, derleyici sessizdir\n}\n```\n\n`Integer.parseInt` geçersiz girdide `NumberFormatException` fırlatır; bu `RuntimeException`'ın alt sınıfı olduğundan derleyici seni uyarmaz.\n\n> [!tip] Bir API ile çalışırken bir metodun checked mi unchecked mı fırlattığını görmek için imzasındaki `throws` listesine ve istisnanın `RuntimeException`'dan türeyip türemediğine bak.\n\n> [!warn] Checked bir istisnayı sadece derleyiciyi susturmak için boş bir `catch` bloğuyla yutma. Bu, hatayı görünmez kılar ve hata ayıklamayı kâbusa çevirir.",
+        "en": "If a method can throw a checked exception, the caller is **required to deal with it**. Otherwise the code will not compile.\n\n```java\nimport java.io.*;\n\nstatic String firstLine(String path) throws IOException { // declared\n    try (var r = new BufferedReader(new FileReader(path))) {\n        return r.readLine(); // readLine() may throw IOException\n    }\n}\n```\n\nThe caller either uses `try/catch` or adds `throws IOException` to its own signature, passing the responsibility upward.\n\nThere is no such requirement for unchecked exceptions:\n\n```java\nstatic int parse(String s) {\n    return Integer.parseInt(s); // may throw NumberFormatException (unchecked)\n    // no throws needed, the compiler stays silent\n}\n```\n\n`Integer.parseInt` throws `NumberFormatException` on invalid input; because it is a subclass of `RuntimeException`, the compiler does not warn you.\n\n> [!tip] When working with an API, to see whether a method throws a checked or unchecked exception, look at the `throws` list in its signature and whether the exception descends from `RuntimeException`.\n\n> [!warn] Do not swallow a checked exception with an empty `catch` block just to silence the compiler. That makes the failure invisible and turns debugging into a nightmare."
+      }
+    },
+    {
+      "heading": { "tr": "Hangisini Seçmeli?", "en": "Which Should You Choose?" },
+      "body": {
+        "tr": "Kendi metotların için doğru türü seçmenin net bir kuralı vardır:\n\n- **Kurtarılabilir** bir durum için **checked** istisna kullan. Çağıran taraf hatayı makul biçimde ele alıp telafi edebiliyorsa (örneğin yeniden dene, varsayılana dön, kullanıcıdan tekrar iste) checked uygundur. Tür, çağıranı bu durumu düşünmeye zorlar.\n- **Programlama hatası** için **unchecked** (genellikle `RuntimeException` alt sınıfı) kullan. Önkoşul ihlalleri — `null` argüman, negatif boyut, sınır dışı indis — bir hatadır (bug). Bunların kodla düzeltilmesi gerekir, çalışma anında yakalanması değil.\n\n```java\n// Programlama hatası → unchecked\nstatic double sqrt(double x) {\n    if (x < 0) throw new IllegalArgumentException(\"x negatif olamaz: \" + x);\n    return Math.sqrt(x);\n}\n\n// Kurtarılabilir → checked (çağıran yeniden deneyebilir)\nstatic Config load(String path) throws IOException {\n    // ... dosya okunamazsa IOException; çağıran başka kaynağa düşebilir\n}\n```\n\nİki uçtan da kaçın: aşırı checked kullanımı çağıranı `try/catch` veya `throws` ile boğar ve API'yi kullanmayı zorlaştırır; her şeyi unchecked yapmak ise gerçekten ele alınması gereken durumları sessizce gizler.\n\n> [!ej 70] Use checked exceptions for recoverable conditions and runtime exceptions for programming errors. If the caller can reasonably be expected to recover, throw a checked exception; if a failure reflects a precondition violation or other bug, throw an unchecked runtime exception. Reserve `Error` for the JVM.\n\n> [!tip] Bir kütüphane geliştiricisiyken, tek bir checked istisnayı bile eklemek tüm çağıranlarına yük bindirir. Önce \"çağıran bundan gerçekten kurtulabilir mi?\" diye sor.",
+        "en": "There is a clear rule for picking the right kind for your own methods:\n\n- Use a **checked** exception for a **recoverable** condition. If the caller can reasonably handle and compensate for the failure (for example retry, fall back to a default, or re-prompt the user), checked is appropriate. The type forces the caller to consider the situation.\n- Use an **unchecked** exception (usually a `RuntimeException` subclass) for a **programming error**. Precondition violations — a `null` argument, a negative size, an out-of-bounds index — are bugs. They should be fixed in code, not caught at runtime.\n\n```java\n// Programming error -> unchecked\nstatic double sqrt(double x) {\n    if (x < 0) throw new IllegalArgumentException(\"x cannot be negative: \" + x);\n    return Math.sqrt(x);\n}\n\n// Recoverable -> checked (the caller can retry)\nstatic Config load(String path) throws IOException {\n    // ... IOException if the file cannot be read; caller can fall back to another source\n}\n```\n\nAvoid both extremes: overusing checked exceptions drowns the caller in `try/catch` or `throws` and makes the API painful to use, while making everything unchecked silently hides conditions that really do need handling.\n\n> [!ej 70] Use checked exceptions for recoverable conditions and runtime exceptions for programming errors. If the caller can reasonably be expected to recover, throw a checked exception; if a failure reflects a precondition violation or other bug, throw an unchecked runtime exception. Reserve `Error` for the JVM.\n\n> [!tip] As a library author, even adding a single checked exception burdens every caller. First ask: \"can the caller realistically recover from this?\""
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l153-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi bir UNCHECKED istisnadır?", "en": "Which of the following is an UNCHECKED exception?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "IOException", "en": "IOException" } },
+        { "id": "b", "text": { "tr": "SQLException", "en": "SQLException" } },
+        { "id": "c", "text": { "tr": "IllegalArgumentException", "en": "IllegalArgumentException" } },
+        { "id": "d", "text": { "tr": "Exception", "en": "Exception" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "IllegalArgumentException, RuntimeException'ın alt sınıfıdır, dolayısıyla uncheckeddir. IOException ve SQLException checked'tir; düz Exception da (RuntimeException olmadığı için) checked sayılır.", "en": "IllegalArgumentException is a subclass of RuntimeException, so it is unchecked. IOException and SQLException are checked; plain Exception is also treated as checked since it is not a RuntimeException." }
+    },
+    {
+      "id": "l153-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir metot checked bir istisna fırlatabiliyorsa, çağıran ne YAPMALIDIR?", "en": "If a method can throw a checked exception, what MUST the caller do?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hiçbir şey; derleyici aldırmaz", "en": "Nothing; the compiler does not care" } },
+        { "id": "b", "text": { "tr": "Ya catch ile yakalamalı ya da throws ile bildirmeli", "en": "Either catch it or declare it with throws" } },
+        { "id": "c", "text": { "tr": "Metodu mutlaka static yapmalı", "en": "Make the method static" } },
+        { "id": "d", "text": { "tr": "İstisnayı Error'a dönüştürmeli", "en": "Convert the exception into an Error" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Checked istisnalar derleyici tarafından zorunlu tutulur: çağıran ya try/catch kullanır ya da throws ile imzasına ekleyip sorumluluğu yukarı aktarır. Aksi halde kod derlenmez.", "en": "Checked exceptions are enforced by the compiler: the caller either uses try/catch or adds throws to its signature, passing the responsibility upward. Otherwise the code will not compile." }
+    },
+    {
+      "id": "l153-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static int parse(String s) {\n        return Integer.parseInt(s); // unchecked: NumberFormatException\n    }\n    public static void main(String[] args) {\n        try {\n            System.out.println(parse(\"42\"));\n            System.out.println(parse(\"oops\"));\n            System.out.println(parse(\"99\"));\n        } catch (NumberFormatException e) {\n            System.out.println(\"caught\");\n        }\n    }\n}",
+      "expected": "42\ncaught",
+      "hint": { "tr": "parse(\"oops\") fırlattığında akış try bloğunun geri kalanını atlayıp catch'e gider.", "en": "When parse(\"oops\") throws, control skips the rest of the try block and jumps to catch." },
+      "explanation": { "tr": "parse(\"42\") başarıyla 42 yazdırır. parse(\"oops\") bir NumberFormatException fırlatır; bu unchecked olsa da burada yakalanır. try bloğunun kalanı (\"99\") asla çalışmaz, böylece \"caught\" yazdırılır.", "en": "parse(\"42\") succeeds and prints 42. parse(\"oops\") throws a NumberFormatException; even though it is unchecked, it is caught here. The rest of the try block (\"99\") never runs, so \"caught\" is printed." }
+    },
+    {
+      "id": "l153-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir Throwable'dan kök Throwable'a doğru kalıtım zincirini en özelden en genele sırala.", "en": "Order the inheritance chain from most specific to the root Throwable." },
+      "lines": [
+        { "id": "t1", "text": "NumberFormatException" },
+        { "id": "t2", "text": "IllegalArgumentException" },
+        { "id": "t3", "text": "RuntimeException" },
+        { "id": "t4", "text": "Exception" },
+        { "id": "t5", "text": "Throwable" }
+      ],
+      "correctOrder": ["t1", "t2", "t3", "t4", "t5"],
+      "explanation": { "tr": "NumberFormatException extends IllegalArgumentException extends RuntimeException extends Exception extends Throwable. RuntimeException ve altındakiler uncheckeddir.", "en": "NumberFormatException extends IllegalArgumentException extends RuntimeException extends Exception extends Throwable. RuntimeException and everything below it are unchecked." }
+    },
+    {
+      "id": "l153-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot bir programlama hatası (negatif boyut) için YANLIŞ tür kullanıyor. EJ 70'e göre doğru düzeltmeyi seç.", "en": "This method uses the WRONG kind for a programming error (negative size). Per EJ 70, pick the correct fix." },
+      "code": "static int[] make(int size) throws Exception {\n    if (size < 0) throw new Exception(\"size < 0\");\n    return new int[size];\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static int[] make(int size) throws Exception {\n    if (size < 0) throw new IOException(\"size < 0\");\n    return new int[size];\n}", "en": "static int[] make(int size) throws Exception {\n    if (size < 0) throw new IOException(\"size < 0\");\n    return new int[size];\n}" } },
+        { "id": "b", "text": { "tr": "static int[] make(int size) {\n    if (size < 0) throw new IllegalArgumentException(\"size < 0\");\n    return new int[size];\n}", "en": "static int[] make(int size) {\n    if (size < 0) throw new IllegalArgumentException(\"size < 0\");\n    return new int[size];\n}" } },
+        { "id": "c", "text": { "tr": "static int[] make(int size) {\n    if (size < 0) throw new Error(\"size < 0\");\n    return new int[size];\n}", "en": "static int[] make(int size) {\n    if (size < 0) throw new Error(\"size < 0\");\n    return new int[size];\n}" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Negatif boyut bir önkoşul ihlali, yani programlama hatasıdır. EJ 70'e göre bunun için unchecked bir RuntimeException (IllegalArgumentException) atılmalı; böylece throws gerekmez. IOException hâlâ checked ve anlamsızdır; Error ise JVM içindir, uygulama kodu için uygun değildir.", "en": "A negative size is a precondition violation, i.e. a programming error. Per EJ 70 you should throw an unchecked RuntimeException (IllegalArgumentException) for it, so no throws is needed. IOException is still checked and semantically wrong; Error is reserved for the JVM and inappropriate for application code." }
+    },
+    {
+      "id": "l153-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "isCheckedException(Throwable) metodunu tamamla: argüman checked bir istisna ise (Exception'ın alt sınıfı ama RuntimeException'ın değil) true, aksi halde (RuntimeException, Error veya bunların alt sınıfları) false döndürsün.", "en": "Complete isCheckedException(Throwable): return true if the argument is a checked exception (a subclass of Exception but not of RuntimeException), and false otherwise (RuntimeException, Error, or their subclasses)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static boolean isCheckedException(Throwable t) {\n        // TODO: Exception ama RuntimeException değilse true döndür\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static boolean isCheckedException(Throwable t) {\n        return (t instanceof Exception) && !(t instanceof RuntimeException);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.io.IOException;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void checkedAreTrue() {\n        assertTrue(Solution.isCheckedException(new IOException()));\n        assertTrue(Solution.isCheckedException(new Exception()));\n    }\n    @Test\n    void uncheckedAreFalse() {\n        assertFalse(Solution.isCheckedException(new RuntimeException()));\n        assertFalse(Solution.isCheckedException(new IllegalArgumentException()));\n        assertFalse(Solution.isCheckedException(new NullPointerException()));\n    }\n    @Test\n    void errorsAreFalse() {\n        assertFalse(Solution.isCheckedException(new Error()));\n        assertFalse(Solution.isCheckedException(new OutOfMemoryError()));\n    }\n}\n",
+      "hint": { "tr": "instanceof operatörünü kullan: Exception olmalı, RuntimeException OLMAMALI. Error, Exception olmadığı için zaten elenir.", "en": "Use the instanceof operator: it must be an Exception but NOT a RuntimeException. Error is excluded automatically since it is not an Exception." },
+      "explanation": { "tr": "Checked istisnalar tam olarak Exception'dan türeyen ama RuntimeException'dan türemeyenlerdir. (t instanceof Exception) && !(t instanceof RuntimeException) bunu tam olarak ifade eder. Error, Exception olmadığı için ilk koşulda elenir.", "en": "Checked exceptions are exactly those that descend from Exception but not from RuntimeException. (t instanceof Exception) && !(t instanceof RuntimeException) captures precisely that. Error fails the first condition because it is not an Exception." }
+    }
+  ]
+}

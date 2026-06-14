@@ -1,0 +1,117 @@
+{
+  "id": 105,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "EnumMap'in enum anahtarlı bir harita olarak nasıl kullanıldığını öğrenmek", "en": "Learn how to use EnumMap as a map keyed by an enum" },
+    { "tr": "Ordinal tabanlı dizi indekslemenin neden hatalı ve kırılgan olduğunu anlamak", "en": "Understand why ordinal-based array indexing is error-prone and fragile" },
+    { "tr": "EnumMap'in iterasyon sırasını ve performans avantajını tanımak", "en": "Recognize EnumMap's iteration order and performance advantage" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "EnumMap Nedir?", "en": "What Is an EnumMap?" },
+      "body": {
+        "tr": "`EnumMap`, anahtarları bir enum tipinden olan, özel olarak optimize edilmiş bir `Map` uygulamasıdır. İçeride bir dizi (array) ile saklandığı için olağanüstü hızlıdır ve `HashMap`'in genel yükünü taşımaz.\n\nBir `EnumMap` oluştururken, anahtar olarak kullanacağın enum'un `Class` nesnesini vermen gerekir:\n\n```java\nenum Day { MON, TUE, WED, THU, FRI, SAT, SUN }\n\nMap<Day, String> plan = new EnumMap<>(Day.class);\nplan.put(Day.MON, \"Sprint planning\");\nplan.put(Day.FRI, \"Demo\");\n\nString friday = plan.get(Day.FRI);   // \"Demo\"\n```\n\n`EnumMap` normal `Map` sözleşmesine tam uyar; `put`, `get`, `containsKey`, `entrySet` gibi tüm metotları beklediğin gibi çalışır. Farkı, içeride enum'un `ordinal()` değerini dizi indeksi olarak kullanmasıdır — ama bu detayı senin yerine güvenli biçimde o yönetir.\n\n> [!tip] `EnumMap` anahtarlarını **doğal sıralarına** (enum sabitlerinin tanımlanma sırasına) göre tutar. Bu yüzden `keySet()` ve `entrySet()` üzerinde dolaşırken sıra her zaman MON, TUE, WED... şeklindedir.",
+        "en": "`EnumMap` is a specially optimized `Map` implementation whose keys come from a single enum type. Because it is backed internally by an array, it is extremely fast and avoids the overhead of a `HashMap`.\n\nWhen you create an `EnumMap`, you must pass the `Class` object of the enum you will use as keys:\n\n```java\nenum Day { MON, TUE, WED, THU, FRI, SAT, SUN }\n\nMap<Day, String> plan = new EnumMap<>(Day.class);\nplan.put(Day.MON, \"Sprint planning\");\nplan.put(Day.FRI, \"Demo\");\n\nString friday = plan.get(Day.FRI);   // \"Demo\"\n```\n\n`EnumMap` fully honors the normal `Map` contract; all methods such as `put`, `get`, `containsKey` and `entrySet` behave exactly as you expect. The difference is that internally it uses the enum's `ordinal()` value as an array index, but it manages that detail safely on your behalf.\n\n> [!tip] An `EnumMap` keeps its keys in their **natural order** (the declaration order of the enum constants). So when you iterate over `keySet()` or `entrySet()` the order is always MON, TUE, WED..."
+      }
+    },
+    {
+      "heading": { "tr": "Anti-Desen: Ordinal İndeksleme", "en": "The Anti-Pattern: Ordinal Indexing" },
+      "body": {
+        "tr": "Eskiden, bir enum sabitine veri bağlamak için sık görülen kötü bir teknik, `ordinal()` değerini bir dizinin indeksi olarak kullanmaktı:\n\n```java\nenum Phase { SOLID, LIQUID, GAS }\n\n// KÖTÜ: ordinal() ile dizi indeksleme\nString[] labels = new String[Phase.values().length];\nlabels[Phase.SOLID.ordinal()]  = \"katı\";\nlabels[Phase.LIQUID.ordinal()] = \"sıvı\";\nlabels[Phase.GAS.ordinal()]    = \"gaz\";\n\nString s = labels[Phase.GAS.ordinal()];  // \"gaz\"\n```\n\nBu yaklaşımın birçok sorunu vardır:\n\n- **Tip güvenliği yok.** Dizi `Phase` ile ilişkili olduğunu bilmez; yanlış bir int indeksi verebilirsin.\n- **Kırılgan.** Enum sabitlerinin sırasını değiştirir, yeniden sıralar veya araya yeni bir sabit eklersen tüm indeksler bozulur ve sessizce yanlış sonuç alırsın.\n- **Sınır hataları.** Yanlış bir ordinal ile `ArrayIndexOutOfBoundsException` riski taşırsın.\n- **Okunaksız.** `labels[2]` ne demek? `EnumMap.get(Phase.GAS)` ise kendini anlatır.\n\n`EnumMap` tam olarak bu işi senin için güvenli, hızlı ve okunaklı biçimde yapar:\n\n```java\nMap<Phase, String> labels = new EnumMap<>(Phase.class);\nlabels.put(Phase.SOLID,  \"katı\");\nlabels.put(Phase.LIQUID, \"sıvı\");\nlabels.put(Phase.GAS,    \"gaz\");\n```\n\n> [!ej 37] `ordinal()` değerini dizi indeksi olarak kullanma; bunun yerine **`EnumMap`** kullan. EnumMap, ordinal indekslemenin hızını verirken tip güvenliğini ve okunabilirliğini geri kazandırır. Çok boyutlu ilişkilerde ise iç içe `EnumMap` (yani `EnumMap<..., EnumMap<...>>`) tercih edilir.\n\n> [!warn] Genel kural: bir enum'a göre veri saklaman gerektiğinde içgüdüsel olarak `ordinal()` + dizi yerine `EnumMap` düşün.",
+        "en": "Historically, a common bad technique to associate data with an enum constant was to use `ordinal()` as an index into an array:\n\n```java\nenum Phase { SOLID, LIQUID, GAS }\n\n// BAD: indexing an array by ordinal()\nString[] labels = new String[Phase.values().length];\nlabels[Phase.SOLID.ordinal()]  = \"solid\";\nlabels[Phase.LIQUID.ordinal()] = \"liquid\";\nlabels[Phase.GAS.ordinal()]    = \"gas\";\n\nString s = labels[Phase.GAS.ordinal()];  // \"gas\"\n```\n\nThis approach has many problems:\n\n- **No type safety.** The array does not know it is tied to `Phase`; you can pass a wrong int index.\n- **Fragile.** If you reorder the enum constants or insert a new one, every index shifts and you silently get wrong results.\n- **Bounds errors.** A wrong ordinal risks an `ArrayIndexOutOfBoundsException`.\n- **Unreadable.** What does `labels[2]` mean? `EnumMap.get(Phase.GAS)` documents itself.\n\nAn `EnumMap` does exactly this job for you, safely, quickly and readably:\n\n```java\nMap<Phase, String> labels = new EnumMap<>(Phase.class);\nlabels.put(Phase.SOLID,  \"solid\");\nlabels.put(Phase.LIQUID, \"liquid\");\nlabels.put(Phase.GAS,    \"gas\");\n```\n\n> [!ej 37] Never use `ordinal()` to index into an array; use an **`EnumMap`** instead. EnumMap gives you the speed of ordinal indexing while restoring type safety and readability. For multi-dimensional relationships, prefer a nested `EnumMap` (i.e. `EnumMap<..., EnumMap<...>>`).\n\n> [!warn] Rule of thumb: whenever you need to store data keyed by an enum, reach for `EnumMap` instead of `ordinal()` + an array."
+      }
+    },
+    {
+      "heading": { "tr": "EnumMap vs HashMap & Kurucu Yolları", "en": "EnumMap vs HashMap & Construction Paths" },
+      "body": {
+        "tr": "Anahtarın bir enum olduğunda neden `HashMap` yerine `EnumMap`? Çünkü `EnumMap`:\n\n| Özellik | EnumMap | HashMap |\n|---|---|---|\n| İç yapı | Dizi (ordinal indeksli) | Hash kovaları |\n| Anahtar tipi | Tek bir enum | Herhangi bir nesne |\n| Hız | Çok hızlı, hashing yok | Hashing gerektirir |\n| İterasyon sırası | Enum tanım sırası | Tanımsız |\n| null anahtar | İzin verilmez | Bir null anahtara izin verir |\n\n`EnumMap`'i oluşturmanın iki yaygın yolu vardır:\n\n```java\n// 1) Boş bir EnumMap — Class nesnesi şart\nMap<Day, Integer> a = new EnumMap<>(Day.class);\n\n// 2) Var olan bir Map'ten kopyalayarak\nMap<Day, Integer> seed = Map.of(Day.MON, 1, Day.TUE, 2);\nMap<Day, Integer> b = new EnumMap<>(seed);  // seed boş OLMAMALI\n```\n\nİkinci kurucu, kaynak harita boşsa anahtar tipini çıkaramayacağı için `IllegalArgumentException` fırlatır. Bu yüzden boş bir `EnumMap` istiyorsan her zaman `Class` alan kurucuyu kullan.\n\n```java\nenum Color { RED, GREEN, BLUE }\nMap<Color, Integer> counts = new EnumMap<>(Color.class);\ncounts.merge(Color.RED, 1, Integer::sum);\ncounts.merge(Color.RED, 1, Integer::sum);\nSystem.out.println(counts.get(Color.RED));  // 2\n```\n\n> [!note] `EnumMap` null **anahtar** kabul etmez (denersen `NullPointerException`), ama null **değer** saklayabilir.",
+        "en": "When the key is an enum, why prefer `EnumMap` over `HashMap`? Because `EnumMap`:\n\n| Feature | EnumMap | HashMap |\n|---|---|---|\n| Internal structure | Array (ordinal-indexed) | Hash buckets |\n| Key type | A single enum | Any object |\n| Speed | Very fast, no hashing | Requires hashing |\n| Iteration order | Enum declaration order | Undefined |\n| null key | Not allowed | Allows one null key |\n\nThere are two common ways to construct an `EnumMap`:\n\n```java\n// 1) An empty EnumMap — the Class object is required\nMap<Day, Integer> a = new EnumMap<>(Day.class);\n\n// 2) Copying from an existing Map\nMap<Day, Integer> seed = Map.of(Day.MON, 1, Day.TUE, 2);\nMap<Day, Integer> b = new EnumMap<>(seed);  // seed must NOT be empty\n```\n\nThe second constructor throws `IllegalArgumentException` if the source map is empty, because it cannot infer the key type. So whenever you want an empty `EnumMap`, always use the constructor that takes the `Class`.\n\n```java\nenum Color { RED, GREEN, BLUE }\nMap<Color, Integer> counts = new EnumMap<>(Color.class);\ncounts.merge(Color.RED, 1, Integer::sum);\ncounts.merge(Color.RED, 1, Integer::sum);\nSystem.out.println(counts.get(Color.RED));  // 2\n```\n\n> [!note] An `EnumMap` rejects a null **key** (you get a `NullPointerException` if you try), but it can store null **values**."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l105-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Anahtarları bir enum olan bir harita gerektiğinde tercih edilen tip hangisidir ve neden?", "en": "When you need a map whose keys are an enum, which type is preferred and why?" },
+      "options": [
+        { "id": "a", "text": { "tr": "HashMap, çünkü null anahtarlara izin verir", "en": "HashMap, because it allows null keys" } },
+        { "id": "b", "text": { "tr": "EnumMap, çünkü içeride dizi kullanır, hızlıdır ve enum sırasında dolaşır", "en": "EnumMap, because it is array-backed, fast and iterates in enum order" } },
+        { "id": "c", "text": { "tr": "TreeMap, çünkü tek seçenektir", "en": "TreeMap, because it is the only option" } },
+        { "id": "d", "text": { "tr": "ordinal() ile indekslenen bir dizi, çünkü en hızlısıdır", "en": "An array indexed by ordinal(), because it is the fastest" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "EnumMap enum anahtarlar için özel olarak optimize edilmiştir: içeride dizi kullanır (hashing yok), tip güvenlidir ve anahtarları enum tanım sırasında tutar. ordinal()+dizi ise tip güvenliğini ve okunabilirliği kaybettirir.", "en": "EnumMap is specially optimized for enum keys: it is array-backed (no hashing), type-safe and keeps keys in enum declaration order. An ordinal()+array approach loses type safety and readability." }
+    },
+    {
+      "id": "l105-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bu satır neden çalışma anında bir istisna fırlatır?", "en": "Why does this line throw an exception at runtime?" },
+      "code": "Map<Day, Integer> m = new EnumMap<>(Map.of());",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "EnumMap hiç boş olamaz", "en": "An EnumMap can never be empty" } },
+        { "id": "b", "text": { "tr": "Map kopyalayan kurucu boş bir kaynaktan anahtar tipini çıkaramaz", "en": "The copy constructor cannot infer the key type from an empty source" } },
+        { "id": "c", "text": { "tr": "Map.of() derleme hatası verir", "en": "Map.of() is a compile error" } },
+        { "id": "d", "text": { "tr": "EnumMap yalnızca String anahtar kabul eder", "en": "EnumMap only accepts String keys" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Map alan EnumMap kurucusu anahtar tipini kaynaktaki bir anahtardan öğrenir. Kaynak boşsa hangi enum tipini kullanacağını bilemez ve IllegalArgumentException fırlatır. Boş bir EnumMap için new EnumMap<>(Day.class) kurucusunu kullan.", "en": "The EnumMap constructor that takes a Map learns the key type from an existing key in the source. If the source is empty it cannot know which enum type to use, so it throws IllegalArgumentException. For an empty EnumMap use the new EnumMap<>(Day.class) constructor." }
+    },
+    {
+      "id": "l105-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.EnumMap;\nimport java.util.Map;\n\npublic class Main {\n    enum Day { MON, TUE, WED, THU, FRI }\n\n    public static void main(String[] args) {\n        Map<Day, String> plan = new EnumMap<>(Day.class);\n        plan.put(Day.FRI, \"Demo\");\n        plan.put(Day.MON, \"Planning\");\n        plan.put(Day.WED, \"Review\");\n        for (Map.Entry<Day, String> e : plan.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n    }\n}\n",
+      "expected": "MON=Planning\nWED=Review\nFRI=Demo",
+      "hint": { "tr": "EnumMap, ekleme sırasına değil, enum sabitlerinin tanım sırasına göre dolaşır.", "en": "An EnumMap iterates in the enum constants' declaration order, not in insertion order." },
+      "explanation": { "tr": "EnumMap anahtarlarını enum tanım sırasında tutar: MON, TUE, WED, THU, FRI. Ekleme sırası FRI, MON, WED olsa bile iterasyon MON, WED, FRI olur (TUE ve THU haritada yok).", "en": "An EnumMap keeps keys in enum declaration order: MON, TUE, WED, THU, FRI. Even though they were inserted as FRI, MON, WED, iteration yields MON, WED, FRI (TUE and THU are not in the map)." }
+    },
+    {
+      "id": "l105-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Color enum'una göre bir sayaç tutan EnumMap kullanan satırları doğru sıraya koy.", "en": "Put the lines that use an EnumMap to count by the Color enum in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "enum Color { RED, GREEN, BLUE }" },
+        { "id": "s2", "text": "Map<Color, Integer> counts = new EnumMap<>(Color.class);" },
+        { "id": "s3", "text": "counts.merge(Color.RED, 1, Integer::sum);" },
+        { "id": "s4", "text": "System.out.println(counts.get(Color.RED));" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce enum tipini tanımlarsın, sonra Class nesnesiyle boş bir EnumMap oluşturursun, ardından merge ile değeri günceller ve son olarak okursun.", "en": "First you declare the enum type, then create an empty EnumMap with the Class object, then update the value with merge, and finally read it." }
+    },
+    {
+      "id": "l105-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod enum'a veri bağlamak için ordinal() ile dizi indeksleme kullanıyor; bu kırılgan bir anti-desendir. Item 37'ye uygun en iyi düzeltme hangisi?", "en": "This code uses ordinal() array indexing to associate data with an enum, a fragile anti-pattern. Which fix best follows Item 37?" },
+      "code": "enum Phase { SOLID, LIQUID, GAS }\nString[] labels = new String[Phase.values().length];\nlabels[Phase.SOLID.ordinal()] = \"solid\";\nString s = labels[Phase.SOLID.ordinal()];",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Map<Phase, String> labels = new EnumMap<>(Phase.class);\nlabels.put(Phase.SOLID, \"solid\");\nString s = labels.get(Phase.SOLID);", "en": "Map<Phase, String> labels = new EnumMap<>(Phase.class);\nlabels.put(Phase.SOLID, \"solid\");\nString s = labels.get(Phase.SOLID);" } },
+        { "id": "b", "text": { "tr": "String[] labels = new String[10];\nlabels[Phase.SOLID.ordinal()] = \"solid\";\nString s = labels[0];", "en": "String[] labels = new String[10];\nlabels[Phase.SOLID.ordinal()] = \"solid\";\nString s = labels[0];" } },
+        { "id": "c", "text": { "tr": "Map<Phase, String> labels = new HashMap<>();\nlabels.put(Phase.SOLID.ordinal(), \"solid\");\nString s = labels.get(0);", "en": "Map<Phase, String> labels = new HashMap<>();\nlabels.put(Phase.SOLID.ordinal(), \"solid\");\nString s = labels.get(0);" } },
+        { "id": "d", "text": { "tr": "List<String> labels = new ArrayList<>();\nlabels.add(Phase.SOLID.ordinal(), \"solid\");\nString s = labels.get(Phase.SOLID.ordinal());", "en": "List<String> labels = new ArrayList<>();\nlabels.add(Phase.SOLID.ordinal(), \"solid\");\nString s = labels.get(Phase.SOLID.ordinal());" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Item 37: ordinal() ile dizi indekslemek yerine EnumMap kullan. Seçenek A enum'u doğrudan anahtar yapar; tip güvenli, okunaklı ve enum sırasında dolaşır. Diğer seçenekler hâlâ ordinal() kullanır (B, C, D) ve A'nın sağladığı tip güvenliğini vermez.", "en": "Item 37: use an EnumMap instead of indexing an array by ordinal(). Option A makes the enum the key directly; it is type-safe, readable and iterates in enum order. The others still rely on ordinal() (B, C, D) and lack the type safety A provides." }
+    },
+    {
+      "id": "l105-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "tally(List<Color> picks) metodunu, her Color'ın kaç kez göründüğünü sayan bir EnumMap döndürecek şekilde tamamla. Hiç görünmeyen renkler haritada bulunmamalıdır. ordinal() ile dizi indeksleme KULLANMA.", "en": "Complete tally(List<Color> picks) so it returns an EnumMap counting how many times each Color appears. Colors that never appear must not be in the map. Do NOT use ordinal() array indexing." },
+      "entryClass": "Solution",
+      "starter": "import java.util.EnumMap;\nimport java.util.List;\nimport java.util.Map;\n\npublic class Solution {\n    public enum Color { RED, GREEN, BLUE }\n\n    public static Map<Color, Integer> tally(List<Color> picks) {\n        // TODO: her Color'ı say ve bir EnumMap döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.EnumMap;\nimport java.util.List;\nimport java.util.Map;\n\npublic class Solution {\n    public enum Color { RED, GREEN, BLUE }\n\n    public static Map<Color, Integer> tally(List<Color> picks) {\n        Map<Color, Integer> counts = new EnumMap<>(Color.class);\n        for (Color c : picks) {\n            counts.merge(c, 1, Integer::sum);\n        }\n        return counts;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.EnumMap;\nimport java.util.List;\nimport java.util.Map;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsEachColor() {\n        Map<Solution.Color, Integer> m = Solution.tally(List.of(Solution.Color.RED, Solution.Color.RED, Solution.Color.GREEN));\n        assertEquals(2, m.get(Solution.Color.RED));\n        assertEquals(1, m.get(Solution.Color.GREEN));\n    }\n\n    @Test\n    void absentColorMissing() {\n        Map<Solution.Color, Integer> m = Solution.tally(List.of(Solution.Color.RED));\n        assertFalse(m.containsKey(Solution.Color.BLUE));\n        assertEquals(1, m.size());\n    }\n\n    @Test\n    void returnsEnumMap() {\n        Map<Solution.Color, Integer> m = Solution.tally(List.of(Solution.Color.BLUE));\n        assertTrue(m instanceof EnumMap);\n    }\n}\n",
+      "hint": { "tr": "Boş bir EnumMap'i new EnumMap<>(Color.class) ile oluştur, sonra her eleman için merge(c, 1, Integer::sum) çağır.", "en": "Create an empty EnumMap with new EnumMap<>(Color.class), then call merge(c, 1, Integer::sum) for each element." },
+      "explanation": { "tr": "Class nesnesiyle boş bir EnumMap oluşturup her renk için merge(c, 1, Integer::sum) çağırırsın: anahtar yoksa 1 olarak ekler, varsa mevcut değere 1 ekler. Hiç görünmeyen renkler eklenmediği için haritada bulunmaz. Bu, ordinal() dizisine kıyasla tip güvenli ve okunaklıdır.", "en": "You create an empty EnumMap with the Class object and call merge(c, 1, Integer::sum) for each color: it inserts 1 if the key is absent, otherwise adds 1 to the existing value. Colors that never appear are never inserted, so they are absent. This is type-safe and readable compared to an ordinal() array." }
+    }
+  ]
+}

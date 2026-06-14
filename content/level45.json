@@ -1,0 +1,113 @@
+{
+  "id": 45,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "super(...) ile bir üst sınıf yapıcısını çağırmayı öğrenmek", "en": "Learn to invoke a superclass constructor with super(...)" },
+    { "tr": "Yapıcı zincirinin (constructor chaining) çalışma sırasını anlamak", "en": "Understand the execution order of constructor chaining" },
+    { "tr": "this(...) ve super(...) kurallarını ve sınırlarını ayırt etmek", "en": "Distinguish the rules and limits of this(...) and super(...)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "super() Nedir?", "en": "What Is super()?" },
+      "body": {
+        "tr": "Bir alt sınıf nesnesi oluşturulduğunda, önce **üst sınıf kısmının** kurulması gerekir. Bu yüzden her alt sınıf yapıcısı, gövdesi çalışmadan önce bir üst sınıf yapıcısını çağırır. Bunu açıkça `super(...)` ile yaparsın; yapmazsan derleyici otomatik olarak **argümansız** `super()` çağrısını ekler.\n\n```java\nclass Animal {\n    private final String name;\n    Animal(String name) {\n        this.name = name;\n        System.out.println(\"Animal kuruldu: \" + name);\n    }\n}\n\nclass Dog extends Animal {\n    Dog(String name) {\n        super(name); // üst sınıf yapıcısını çağırır\n        System.out.println(\"Dog kuruldu\");\n    }\n}\n```\n\n`new Dog(\"Rex\")` çağrısı şunu yazar:\n\n```text\nAnimal kuruldu: Rex\nDog kuruldu\n```\n\nÜst sınıf gövdesi her zaman alt sınıf gövdesinden **önce** çalışır.\n\n> [!tip] `super(...)` çağrısı, eğer yazılırsa, yapıcının **ilk** ifadesi olmak zorundadır. Ondan önce başka hiçbir kod gelemez.",
+        "en": "When a subclass object is created, the **superclass part** of it must be set up first. That is why every subclass constructor invokes a superclass constructor before its own body runs. You do this explicitly with `super(...)`; if you don't, the compiler automatically inserts a call to the **no-argument** `super()`.\n\n```java\nclass Animal {\n    private final String name;\n    Animal(String name) {\n        this.name = name;\n        System.out.println(\"Animal built: \" + name);\n    }\n}\n\nclass Dog extends Animal {\n    Dog(String name) {\n        super(name); // calls the superclass constructor\n        System.out.println(\"Dog built\");\n    }\n}\n```\n\nCalling `new Dog(\"Rex\")` prints:\n\n```text\nAnimal built: Rex\nDog built\n```\n\nThe superclass body always runs **before** the subclass body.\n\n> [!tip] If you write `super(...)`, it must be the **first** statement in the constructor. No other code may precede it."
+      }
+    },
+    {
+      "heading": { "tr": "Otomatik super() ve Tuzakları", "en": "Implicit super() and Its Traps" },
+      "body": {
+        "tr": "Eğer bir yapıcı `super(...)` veya `this(...)` ile başlamıyorsa, derleyici sessizce **`super()`** ekler. Bu çoğu zaman sorun değildir; ama üst sınıfın argümansız bir yapıcısı **yoksa** kodun derlenmez.\n\n```java\nclass Base {\n    Base(int x) { } // argümansız yapıcı YOK\n}\n\nclass Child extends Base {\n    Child() {\n        // derleyici super() eklemek ister ama Base'de super() yok\n        // ⇒ DERLEME HATASI\n    }\n}\n```\n\nÇözüm: alt sınıf yapıcısında **açıkça** uygun bir üst yapıcıyı çağırmak.\n\n```java\nclass Child extends Base {\n    Child() {\n        super(0); // artık derlenir\n    }\n}\n```\n\nÜst sınıf zincirinin tepesinde `java.lang.Object` vardır; onun argümansız yapıcısı zinciri kapatır.\n\n> [!warn] Üst sınıfa argümanlı bir yapıcı eklediğinde, varsayılan argümansız yapıcı artık otomatik üretilmez. Bu, alt sınıflarda beklenmedik derleme hatalarına yol açabilir.\n\n> [!note] `super(...)` çalışırken alt sınıfın alanları henüz başlatılmamıştır. Bu yüzden üst sınıf yapıcısı bir metodu çağırırsa ve o metot alt sınıfta override edilmişse, alt sınıf alanlarına `null`/`0` olarak erişebilir. Bu nedenle yapıcılardan override edilebilir metot çağırmaktan kaçın.",
+        "en": "If a constructor does not begin with `super(...)` or `this(...)`, the compiler silently inserts **`super()`**. This is usually fine, but if the superclass has **no** no-argument constructor, your code will not compile.\n\n```java\nclass Base {\n    Base(int x) { } // NO no-arg constructor\n}\n\nclass Child extends Base {\n    Child() {\n        // the compiler wants to insert super(), but Base has no super()\n        // ⇒ COMPILE ERROR\n    }\n}\n```\n\nThe fix: **explicitly** call an appropriate superclass constructor from the subclass constructor.\n\n```java\nclass Child extends Base {\n    Child() {\n        super(0); // now it compiles\n    }\n}\n```\n\nAt the top of the superclass chain sits `java.lang.Object`; its no-argument constructor closes the chain.\n\n> [!warn] Once you add an argument-taking constructor to a superclass, the default no-argument constructor is no longer generated automatically. This can cause surprising compile errors in subclasses.\n\n> [!note] While `super(...)` runs, the subclass's fields are not yet initialized. So if the superclass constructor calls a method that is overridden in the subclass, that method may see subclass fields as `null`/`0`. For this reason, avoid calling overridable methods from constructors."
+      }
+    },
+    {
+      "heading": { "tr": "this(...) ile Yapıcı Zinciri", "en": "Constructor Chaining with this(...)" },
+      "body": {
+        "tr": "`this(...)`, **aynı sınıftaki** başka bir yapıcıyı çağırır. Bu, tekrarlanan başlatma kodunu tek bir yapıcıda toplamak için kullanılır.\n\n```java\nclass Point {\n    private final int x, y;\n\n    Point() {\n        this(0, 0); // (0,0)'a delege eder\n    }\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n```\n\nKurallar nettir:\n\n| Çağrı | Hedef | Yapıcının ilk ifadesi olmalı mı? |\n|---|---|---|\n| `super(...)` | Üst sınıf yapıcısı | Evet |\n| `this(...)` | Aynı sınıf yapıcısı | Evet |\n\nHer ikisi de **ilk ifade** olmak zorunda olduğundan, bir yapıcıda `this(...)` ve `super(...)` **birlikte** kullanılamaz. `this(...)` kullanırsan, o çağırdığın yapıcı eninde sonunda `super(...)`'a ulaşır.\n\n```java\nnew Point(); // this(0,0) → Point(int,int) → otomatik super() (Object)\n```\n\n> [!tip] Birden çok yapıcın varsa, gerçek başlatma mantığını tek bir \"ana\" yapıcıda topla ve diğerlerinin `this(...)` ile ona delege etmesini sağla. Bu, kod tekrarını ve hata olasılığını azaltır.",
+        "en": "`this(...)` invokes another constructor **in the same class**. It is used to consolidate repeated initialization logic into a single constructor.\n\n```java\nclass Point {\n    private final int x, y;\n\n    Point() {\n        this(0, 0); // delegates to (0,0)\n    }\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n```\n\nThe rules are clear:\n\n| Call | Target | Must be first statement? |\n|---|---|---|\n| `super(...)` | A superclass constructor | Yes |\n| `this(...)` | A constructor in the same class | Yes |\n\nBecause both must be the **first statement**, a single constructor cannot use `this(...)` and `super(...)` **together**. If you use `this(...)`, the constructor it calls eventually reaches `super(...)`.\n\n```java\nnew Point(); // this(0,0) → Point(int,int) → implicit super() (Object)\n```\n\n> [!tip] When you have several constructors, place the real initialization logic in a single \"primary\" constructor and have the others delegate to it with `this(...)`. This reduces duplication and the chance of bugs."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l45-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir alt sınıf yapıcısında super(...) çağrısı nereye yazılmalıdır?", "en": "Where must a super(...) call appear in a subclass constructor?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yapıcının ilk ifadesi olarak", "en": "As the first statement of the constructor" } },
+        { "id": "b", "text": { "tr": "Yapıcının son ifadesi olarak", "en": "As the last statement of the constructor" } },
+        { "id": "c", "text": { "tr": "İstediğin herhangi bir satırda", "en": "On any line you like" } },
+        { "id": "d", "text": { "tr": "Yapıcının dışında, alan tanımıyla birlikte", "en": "Outside the constructor, with a field declaration" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "super(...) (ve this(...)) çağrısı, yazılırsa yapıcının ilk ifadesi olmak zorundadır; çünkü üst sınıf kısmı, alt sınıf gövdesi çalışmadan önce kurulmalıdır.", "en": "A super(...) (and this(...)) call, if present, must be the first statement of the constructor, because the superclass part must be built before the subclass body runs." }
+    },
+    {
+      "id": "l45-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class A {\n        A() { System.out.println(\"A\"); }\n    }\n    static class B extends A {\n        B() { System.out.println(\"B\"); }\n    }\n    static class C extends B {\n        C() { System.out.println(\"C\"); }\n    }\n    public static void main(String[] args) {\n        new C();\n    }\n}",
+      "expected": "A\nB\nC",
+      "hint": { "tr": "Her yapıcı, kendi gövdesinden önce otomatik olarak super() çağırır. Zincir Object'e kadar yukarı çıkar, sonra aşağı doğru çalışır.", "en": "Each constructor implicitly calls super() before its own body. The chain goes up to Object, then the bodies run downward." },
+      "explanation": { "tr": "C() önce B()'yi (otomatik super()), B() de A()'yı çağırır. Çağrılar yukarı çıkar ama gövdeler en üstten aşağıya doğru çalışır: A, sonra B, sonra C.", "en": "C() implicitly calls B() (via super()), and B() calls A(). The calls go upward, but the bodies run top-down: A, then B, then C." }
+    },
+    {
+      "id": "l45-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor çünkü Base'in argümansız yapıcısı yok. Doğru düzeltmeyi seç.", "en": "This code does not compile because Base has no no-argument constructor. Pick the correct fix." },
+      "code": "class Base {\n    Base(int x) { }\n}\nclass Child extends Base {\n    Child() {\n        System.out.println(\"child\");\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Child() { super(0); System.out.println(\"child\"); }", "en": "Child() { super(0); System.out.println(\"child\"); }" } },
+        { "id": "b", "text": { "tr": "Child() { System.out.println(\"child\"); super(0); }", "en": "Child() { System.out.println(\"child\"); super(0); }" } },
+        { "id": "c", "text": { "tr": "Child() { this(0); System.out.println(\"child\"); }", "en": "Child() { this(0); System.out.println(\"child\"); }" } },
+        { "id": "d", "text": { "tr": "Child() { Base(0); System.out.println(\"child\"); }", "en": "Child() { Base(0); System.out.println(\"child\"); }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Üst sınıfta argümansız yapıcı olmadığı için açıkça super(0) çağrılmalı ve bu çağrı ilk ifade olmalıdır. (b) ilk ifade kuralını ihlal eder, (c) Child'da int alan bir yapıcı yoktur, (d) ise yapıcılar isimle çağrılamayacağı için geçersizdir.", "en": "Since the superclass has no no-arg constructor, super(0) must be called explicitly and as the first statement. (b) breaks the first-statement rule, (c) there is no int-taking constructor in Child, and (d) is invalid because constructors cannot be called by name." }
+    },
+    {
+      "id": "l45-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: argümansız yapıcı, iki argümanlı yapıcıya delege etsin ve iki argümanlı yapıcı üst sınıf yapıcısını çağırsın.", "en": "Fill in the blanks: the no-arg constructor delegates to the two-arg constructor, and the two-arg constructor calls the superclass constructor." },
+      "code": "class Shape {\n    Shape(String name) { }\n}\nclass Rect extends Shape {\n    Rect() {\n        {{0}}(2, 3);\n    }\n    Rect(int w, int h) {\n        {{1}}(\"rect\");\n    }\n}",
+      "blanks": [
+        { "accepted": ["this"], "width": 6 },
+        { "accepted": ["super"], "width": 6 }
+      ],
+      "hint": { "tr": "Aynı sınıftaki bir yapıcıyı çağırmak için this(...), üst sınıf yapıcısını çağırmak için super(...) kullanılır.", "en": "Use this(...) to call a constructor in the same class, and super(...) to call the superclass constructor." },
+      "explanation": { "tr": "Rect() aynı sınıftaki Rect(int,int)'e this(2,3) ile delege eder; Rect(int,int) ise üst sınıf Shape(String) yapıcısını super(\"rect\") ile çağırır.", "en": "Rect() delegates to the same class's Rect(int,int) via this(2,3); Rect(int,int) then calls the superclass Shape(String) constructor via super(\"rect\")." }
+    },
+    {
+      "id": "l45-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "new C() çağrıldığında yapıcı gövdelerinin çalışma sırasını koy (A ← B ← C kalıtım zinciri).", "en": "Order the execution of constructor bodies when new C() is called (inheritance chain A ← B ← C)." },
+      "lines": [
+        { "id": "o1", "text": "Object yapıcısı çalışır" },
+        { "id": "o2", "text": "A yapıcı gövdesi çalışır" },
+        { "id": "o3", "text": "B yapıcı gövdesi çalışır" },
+        { "id": "o4", "text": "C yapıcı gövdesi çalışır" }
+      ],
+      "correctOrder": ["o1", "o2", "o3", "o4"],
+      "explanation": { "tr": "Zincir en üste (Object) kadar çıkar, sonra gövdeler en üstten aşağıya doğru çalışır: Object, A, B, C.", "en": "The chain climbs to the top (Object), then the bodies run from the top down: Object, A, B, C." }
+    },
+    {
+      "id": "l45-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Employee, Person'ı genişletir. İki argümanlı Employee(String name, double salary) yapıcısını, name'i super(...) ile üst sınıfa iletip salary'yi kendi alanına atayacak şekilde tamamla. label() metodu \"name earns salary\" formatında döndürmeli.", "en": "Employee extends Person. Complete the two-arg Employee(String name, double salary) constructor so it passes name to the superclass via super(...) and assigns salary to its own field. label() must return the format \"name earns salary\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static class Person {\n        private final String name;\n        Person(String name) { this.name = name; }\n        String getName() { return name; }\n    }\n\n    static class Employee extends Person {\n        private final double salary;\n\n        Employee(String name, double salary) {\n            // TODO: super(...) ile name'i ilet, salary'yi ata\n            this.salary = 0;\n        }\n\n        String label() {\n            return getName() + \" earns \" + salary;\n        }\n    }\n\n    public static String describe(String name, double salary) {\n        return new Employee(name, salary).label();\n    }\n}\n",
+      "solution": "public class Solution {\n    static class Person {\n        private final String name;\n        Person(String name) { this.name = name; }\n        String getName() { return name; }\n    }\n\n    static class Employee extends Person {\n        private final double salary;\n\n        Employee(String name, double salary) {\n            super(name);\n            this.salary = salary;\n        }\n\n        String label() {\n            return getName() + \" earns \" + salary;\n        }\n    }\n\n    public static String describe(String name, double salary) {\n        return new Employee(name, salary).label();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void buildsLabel() {\n        assertEquals(\"Ada earns 5000.0\", Solution.describe(\"Ada\", 5000.0));\n    }\n\n    @Test\n    void passesNameToSuper() {\n        assertEquals(\"Bob earns 1234.5\", Solution.describe(\"Bob\", 1234.5));\n    }\n}\n",
+      "hint": { "tr": "super(name); yapıcının ilk ifadesi olmalı; ardından this.salary = salary; yaz.", "en": "super(name); must be the first statement; then write this.salary = salary;." },
+      "explanation": { "tr": "super(name) üst sınıf Person yapıcısını çağırarak name alanını kurar; sonra this.salary = salary alt sınıfın alanını başlatır. label() ikisini birleştirir.", "en": "super(name) calls the Person superclass constructor to set the name field; then this.salary = salary initializes the subclass field. label() combines the two." }
+    }
+  ]
+}

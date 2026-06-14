@@ -1,0 +1,111 @@
+{
+  "id": 242,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Yorumlayıcı, C1 ve C2 derleyicilerinin kademeli derlemedeki rollerini açıklayabilmek", "en": "Explain the roles of the interpreter, C1 and C2 compilers in tiered compilation" },
+    { "tr": "JVM ısınmasının (warmup) neden olduğunu ve mikro benchmark'ları nasıl bozduğunu anlamak", "en": "Understand why JVM warmup happens and how it skews micro-benchmarks" },
+    { "tr": "Derleme katmanlarını -XX:+PrintCompilation ile gözlemlemek ve ilgili bayrakları tanımak", "en": "Observe compilation tiers with -XX:+PrintCompilation and recognize the relevant flags" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Yorumlamadan Derlemeye: Kademeler", "en": "From Interpreting to Compiling: The Tiers" },
+      "body": {
+        "tr": "JIT dersinde JVM'in bytecode'u önce **yorumladığını**, sıcak (hot) metotları sonradan native koda derlediğini gördük. Peki bu geçiş tek adımda mı olur? Hayır. HotSpot, **kademeli derleme (tiered compilation)** kullanır: kodu birden çok seviyede, gittikçe daha agresif optimize ederek derler.\n\nİki ayrı JIT derleyicisi vardır:\n\n- **C1 (client compiler)** — hızlı derler, hafif optimizasyon yapar. Hızlı başlangıç için idealdir.\n- **C2 (server compiler)** — yavaş derler ama çok agresif optimize eder. Uzun süre çalışan, sıcak kod için idealdir.\n\nKademeli derleme bu ikisini birleştirir; toplam **5 seviye** vardır:\n\n| Seviye | Yürütücü | Açıklama |\n|---|---|---|\n| **0** | Yorumlayıcı | Profil toplamadan yorumlar (başlangıç) |\n| **1** | C1 | Tam optimize, profil **yok** (basit/önemsiz metotlar) |\n| **2** | C1 | Sınırlı profil (invocation + backedge sayaçları) |\n| **3** | C1 | Tam profil toplar (C2'ye hazırlık) |\n| **4** | C2 | Profile dayalı en agresif optimizasyon |\n\nTipik sıcak bir metot şu yolu izler: **0 → 3 → 4**. Yorumlayıcı ve C1-seviye-3 profil verisi (hangi dallar alınıyor, çağrılar monomorfik mi) toplar; C2 bu profili kullanarak inlining, dal tahmini ve döngü açma gibi optimizasyonları uygular.\n\n```text\n  bytecode\n     │  (Level 0: yorumla + say)\n     ▼\n  Level 3 (C1, tam profil)\n     │  (yeterince sıcak)\n     ▼\n  Level 4 (C2, agresif derleme)\n```\n\n> [!note] Java 8'den beri kademeli derleme varsayılan olarak **açıktır**. `-XX:-TieredCompilation` ile kapatırsan yalnızca C2 kullanılır ve başlangıç yavaşlar.",
+        "en": "In the JIT lesson we saw that the JVM first **interprets** bytecode and later compiles hot methods to native code. But is that switch a single step? No. HotSpot uses **tiered compilation**: it compiles code at several levels, each more aggressively optimized than the last.\n\nThere are two distinct JIT compilers:\n\n- **C1 (client compiler)** — compiles fast, optimizes lightly. Great for fast startup.\n- **C2 (server compiler)** — compiles slowly but optimizes very aggressively. Great for long-running, hot code.\n\nTiered compilation combines the two; there are **5 levels** in total:\n\n| Level | Executor | Description |\n|---|---|---|\n| **0** | Interpreter | Interprets without profiling (startup) |\n| **1** | C1 | Fully optimized, **no** profiling (trivial methods) |\n| **2** | C1 | Limited profiling (invocation + backedge counters) |\n| **3** | C1 | Full profiling (preparing for C2) |\n| **4** | C2 | Most aggressive, profile-guided optimization |\n\nA typical hot method follows the path **0 → 3 → 4**. The interpreter and C1-level-3 collect profile data (which branches are taken, whether calls are monomorphic); C2 then uses that profile to apply inlining, branch prediction and loop unrolling.\n\n```text\n  bytecode\n     │  (Level 0: interpret + count)\n     ▼\n  Level 3 (C1, full profile)\n     │  (hot enough)\n     ▼\n  Level 4 (C2, aggressive compile)\n```\n\n> [!note] Since Java 8 tiered compilation is **on** by default. Turning it off with `-XX:-TieredCompilation` uses only C2 and makes startup slower."
+      }
+    },
+    {
+      "heading": { "tr": "Isınma (Warmup) ve Benchmark Tuzakları", "en": "Warmup and Benchmark Pitfalls" },
+      "body": {
+        "tr": "**Isınma (warmup)**, bir uygulamanın sıcak yollarının yorumlanan koddan (Level 0) tam derlenmiş C2 koduna (Level 4) yükseldiği başlangıç dönemidir. Bu dönemde aynı kod, ısınmış halinden **onlarca kat** daha yavaş çalışabilir.\n\nIsınma neden olur? Bir metot ancak yeterince çağrıldığında veya döngüsü yeterince döndüğünde derleme eşiklerini aşar. Sayaçlar `-XX:CompileThreshold` (kademesiz mod) ve `Tier3/Tier4InvocationThreshold` gibi bayraklarla yönetilir. Derleme **arka plan iş parçacıklarında** yapılır; bu yüzden derleme bitene kadar yorumlanan sürüm çalışmaya devam eder.\n\nBu durum, naif **mikro benchmark'ları** felakete sürükler:\n\n```java\nlong start = System.nanoTime();\nfor (int i = 0; i < 10_000; i++) {\n    result = compute(i);   // ilk binlerce çağrı YORUMLANIR\n}\nlong elapsed = System.nanoTime() - start;  // ısınmayı ölçtün, kodu değil!\n```\n\nDoğru ölçüm için kodu önce **ısıtmalısın**, sonra ölçmelisin. Pratikte bunu elle yapmak yerine **JMH (Java Microbenchmark Harness)** kullanılır; JMH ayrı warmup ve measurement iterasyonları çalıştırır ve dead-code elimination gibi tuzakları engeller.\n\n> [!tip] Üretimde uzun süre çalışan servislerde ısınma genellikle önemsizdir; ama düşük gecikmeli (low-latency) sistemlerde ilk isteklerin yavaşlığını gidermek için kodu kasıtlı ısıtmak ya da AOT/CDS gibi teknikler kullanmak gerekebilir.\n\n> [!warn] `System.currentTimeMillis()` ile başlangıç ölçmek hem ısınma hem de düşük çözünürlük nedeniyle yanıltıcıdır. Süre ölçümü için `System.nanoTime()` kullan; mutlak zaman için değil.",
+        "en": "**Warmup** is the startup period during which an application's hot paths are promoted from interpreted code (Level 0) to fully compiled C2 code (Level 4). During this period the same code can run **tens of times** slower than its warmed-up form.\n\nWhy does warmup happen? A method only crosses the compilation thresholds once it has been called enough times, or its loop has iterated enough times. The counters are governed by flags like `-XX:CompileThreshold` (non-tiered mode) and `Tier3/Tier4InvocationThreshold`. Compilation runs on **background threads**, so the interpreted version keeps running until compilation finishes.\n\nThis wrecks naive **micro-benchmarks**:\n\n```java\nlong start = System.nanoTime();\nfor (int i = 0; i < 10_000; i++) {\n    result = compute(i);   // the first thousands of calls are INTERPRETED\n}\nlong elapsed = System.nanoTime() - start;  // you measured warmup, not the code!\n```\n\nTo measure correctly you must **warm up** the code first, then measure. In practice, rather than doing this by hand, use **JMH (Java Microbenchmark Harness)**; JMH runs separate warmup and measurement iterations and guards against pitfalls like dead-code elimination.\n\n> [!tip] For long-running production services warmup is usually negligible; but in low-latency systems you may need to deliberately warm code, or use techniques like AOT/CDS, to avoid slow first requests.\n\n> [!warn] Measuring startup with `System.currentTimeMillis()` is misleading due to both warmup and its low resolution. Use `System.nanoTime()` to measure durations, never for absolute time."
+      }
+    },
+    {
+      "heading": { "tr": "Derlemeyi Gözlemlemek ve Ayarlamak", "en": "Observing and Tuning Compilation" },
+      "body": {
+        "tr": "Kademeli derlemeyi kara kutu olarak bırakmana gerek yok; JVM neyi ne zaman derlediğini sana gösterebilir.\n\n```bash\njava -XX:+PrintCompilation Main\n```\n\nHer satır bir derleme olayını gösterir; satırlardaki seviye numarası (`1`, `3`, `4`) hangi katmanın devreye girdiğini belirtir. Örnek bir satır şöyle görünebilir:\n\n```text\n  142   45       4       Main::compute (12 bytes)\n```\n\nBuradaki `4`, metodun Level 4'e (C2) derlendiğini söyler. Bir `made not entrant` veya `made zombie` notu, bir metodun **de-optimize** edildiğini (örneğin spekülatif bir varsayım bozulduğunda C2 kodundan yorumlayıcıya geri dönüş) gösterir.\n\nFaydalı bayraklar:\n\n| Bayrak | Etki |\n|---|---|\n| `-XX:+PrintCompilation` | Derleme olaylarını bas |\n| `-XX:-TieredCompilation` | Sadece C2 (yavaş başlangıç, doğrudan tepe performans) |\n| `-XX:TieredStopAtLevel=1` | Sadece C1 kullan (hızlı başlangıç, daha düşük tepe) |\n| `-Xint` | Tamamen yorumla, hiç derleme yok (hata ayıklama) |\n| `-Xcomp` | Her metodu ilk çağrıda derle (test için; gerçek dışı) |\n| `-XX:+UnlockDiagnosticVMOptions -XX:+PrintInlining` | Inlining kararlarını göster |\n\n> [!tip] Kısa ömürlü CLI araçları veya testler için `-XX:TieredStopAtLevel=1` başlangıç süresini ciddi şekilde kısaltabilir; çünkü pahalı C2 derlemesi hiç yapılmaz. Uzun süre çalışan sunucularda ise varsayılan (Level 4'e kadar) en iyisidir.\n\n> [!note] **CDS (Class Data Sharing)** ve **AppCDS** sınıf yükleme/metadata maliyetini azaltarak başlangıcı hızlandırır; **Leyden** ve **GraalVM Native Image** gibi projeler ise ısınmayı tamamen ortadan kaldırmayı (AOT) hedefler. Bunlar kademeli derlemenin tamamlayıcılarıdır, yerine geçenleri değil.",
+        "en": "You don't have to treat tiered compilation as a black box; the JVM can show you what it compiled and when.\n\n```bash\njava -XX:+PrintCompilation Main\n```\n\nEach line is a compilation event; the level number on the line (`1`, `3`, `4`) tells you which tier kicked in. A sample line might look like:\n\n```text\n  142   45       4       Main::compute (12 bytes)\n```\n\nHere the `4` says the method was compiled to Level 4 (C2). A `made not entrant` or `made zombie` note shows that a method was **de-optimized** (for example, falling back from C2 code to the interpreter when a speculative assumption is invalidated).\n\nUseful flags:\n\n| Flag | Effect |\n|---|---|\n| `-XX:+PrintCompilation` | Print compilation events |\n| `-XX:-TieredCompilation` | C2 only (slow startup, direct peak performance) |\n| `-XX:TieredStopAtLevel=1` | Use only C1 (fast startup, lower peak) |\n| `-Xint` | Interpret everything, no compilation (debugging) |\n| `-Xcomp` | Compile every method on first call (testing; unrealistic) |\n| `-XX:+UnlockDiagnosticVMOptions -XX:+PrintInlining` | Show inlining decisions |\n\n> [!tip] For short-lived CLI tools or tests, `-XX:TieredStopAtLevel=1` can dramatically cut startup time because the expensive C2 compilation is never done. For long-running servers the default (up to Level 4) is best.\n\n> [!note] **CDS (Class Data Sharing)** and **AppCDS** speed up startup by reducing class-loading/metadata cost; projects like **Leyden** and **GraalVM Native Image** aim to remove warmup entirely (AOT). These complement tiered compilation rather than replace it."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l242-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Kademeli derlemede C1 ve C2 derleyicileri için en doğru ifade hangisidir?", "en": "Which statement about the C1 and C2 compilers in tiered compilation is most accurate?" },
+      "options": [
+        { "id": "a", "text": { "tr": "C1 yavaş derler ve agresif optimize eder; C2 hızlı derler", "en": "C1 compiles slowly and optimizes aggressively; C2 compiles fast" } },
+        { "id": "b", "text": { "tr": "C1 hızlı derler ve hafif optimize eder; C2 yavaş derler ama agresif optimize eder", "en": "C1 compiles fast with light optimization; C2 compiles slowly but optimizes aggressively" } },
+        { "id": "c", "text": { "tr": "C1 ve C2 aynıdır, sadece isimleri farklıdır", "en": "C1 and C2 are identical, only the names differ" } },
+        { "id": "d", "text": { "tr": "C2 yorumlayıcının bir parçasıdır, derleyici değildir", "en": "C2 is part of the interpreter, not a compiler" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "C1 (client) hızlı başlangıç için hızlı derler ve hafif optimize eder; C2 (server) sıcak kod için yavaş ama çok agresif optimize eder. Kademeli derleme ikisini birleştirir.", "en": "C1 (client) compiles fast with light optimization for quick startup; C2 (server) compiles slowly but optimizes very aggressively for hot code. Tiered compilation combines both." }
+    },
+    {
+      "id": "l242-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Sıcak bir metodun tipik kademeli derleme yolunu, başlangıçtan en agresif optimizasyona doğru sırala.", "en": "Order the typical tiered-compilation path of a hot method, from startup to the most aggressive optimization." },
+      "lines": [
+        { "id": "t0", "text": "Level 0: yorumlayıcı bytecode'u yürütür ve sayar" },
+        { "id": "t3", "text": "Level 3: C1 tam profil toplayarak derler" },
+        { "id": "t4", "text": "Level 4: C2 profile dayalı agresif derleme yapar" }
+      ],
+      "correctOrder": ["t0", "t3", "t4"],
+      "explanation": { "tr": "Tipik sıcak metot 0 → 3 → 4 yolunu izler: önce yorumlanır ve profillenir, sonra C1 tam profil için derler, en sonunda C2 bu profili kullanarak agresif derler.", "en": "A typical hot method follows 0 → 3 → 4: it is interpreted and profiled, then C1 compiles it for full profiling, and finally C2 compiles it aggressively using that profile." }
+    },
+    {
+      "id": "l242-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Süre ölçümünün değil, yalnızca deterministik çıktının ne olduğuna odaklan.", "en": "What does this program print? Focus only on the deterministic output, not on timing." },
+      "code": "public class Main {\n    static long compute(int n) {\n        long sum = 0;\n        for (int i = 0; i < n; i++) sum += i;\n        return sum;\n    }\n\n    public static void main(String[] args) {\n        // Warmup phase: results discarded, only used to trigger JIT.\n        for (int i = 0; i < 5; i++) compute(1000);\n        // Measured phase: print a deterministic result.\n        System.out.println(compute(5));\n        System.out.println(compute(0));\n    }\n}",
+      "expected": "10\n0",
+      "hint": { "tr": "compute(n), 0'dan n-1'e kadar olan tamsayıların toplamını döndürür. Isınma döngüsünün dönüş değerleri kullanılmaz.", "en": "compute(n) returns the sum of integers from 0 to n-1. The warmup loop's return values are unused." },
+      "explanation": { "tr": "compute(5) = 0+1+2+3+4 = 10; compute(0) toplama hiç girmez, 0 döner. Isınma döngüsü yalnızca JIT'i tetiklemek içindir ve çıktıyı etkilemez.", "en": "compute(5) = 0+1+2+3+4 = 10; compute(0) never enters the loop and returns 0. The warmup loop only triggers the JIT and does not affect output." }
+    },
+    {
+      "id": "l242-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Komut satırı bayraklarını tamamla: derleme olaylarını bas ve kademeli derlemeyi yalnızca C1'de durdur.", "en": "Complete the command-line flags: print compilation events, and stop tiered compilation at C1 only." },
+      "code": "java -XX:+{{0}} -XX:TieredStopAtLevel={{1}} Main",
+      "blanks": [
+        { "accepted": ["PrintCompilation"], "width": 18 },
+        { "accepted": ["1"], "width": 4 }
+      ],
+      "hint": { "tr": "Birincisi her derleme olayını yazdırır; ikincisi C1'in seviye numarasıdır.", "en": "The first prints every compilation event; the second is C1's level number." },
+      "explanation": { "tr": "-XX:+PrintCompilation derleme olaylarını basar; -XX:TieredStopAtLevel=1 derlemeyi Level 1 (C1) ile sınırlar, böylece pahalı C2 derlemesi hiç yapılmaz.", "en": "-XX:+PrintCompilation prints compilation events; -XX:TieredStopAtLevel=1 caps compilation at Level 1 (C1), so the expensive C2 compilation is never done." }
+    },
+    {
+      "id": "l242-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Naif bir mikro benchmark neden yanıltıcı sonuç verir?", "en": "Why does a naive micro-benchmark give misleading results?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İlk binlerce çağrı yorumlanan (Level 0) kodda çalışır, yani kodun değil ısınmanın hızı ölçülür", "en": "The first thousands of calls run as interpreted (Level 0) code, so it measures warmup speed, not the code" } },
+        { "id": "b", "text": { "tr": "System.nanoTime() asla doğru süre döndürmez", "en": "System.nanoTime() never returns a correct duration" } },
+        { "id": "c", "text": { "tr": "JVM döngüleri her zaman ters sırada çalıştırır", "en": "The JVM always runs loops in reverse order" } },
+        { "id": "d", "text": { "tr": "Derleme her zaman ana iş parçacığını bloklar ve ölçümü durdurur", "en": "Compilation always blocks the main thread and stops the measurement" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Eşikler aşılana kadar metot yorumlanır ve arka planda derlenir; bu yüzden ısıtılmamış bir döngü, ısınmış C2 kodundan onlarca kat yavaş ölçülebilir. Doğru ölçüm için önce ısıtmak (veya JMH kullanmak) gerekir.", "en": "Until thresholds are crossed the method is interpreted and compiled in the background; an un-warmed loop can therefore be tens of times slower than warm C2 code. Correct measurement requires warming up first (or using JMH)." }
+    },
+    {
+      "id": "l242-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "warmup(int rounds) metodunu tamamla: compute(1000) çağrısını rounds kez yaparak JIT'i tetiklesin ve toplam çağrı sayısını (rounds) döndürsün. compute zaten verildi.", "en": "Complete warmup(int rounds): call compute(1000) rounds times to trigger the JIT, and return the total number of calls (rounds). compute is already provided." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static long compute(int n) {\n        long sum = 0;\n        for (int i = 0; i < n; i++) sum += i;\n        return sum;\n    }\n\n    public static int warmup(int rounds) {\n        // TODO: compute(1000) çağrısını rounds kez yap, sonra rounds döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    static long compute(int n) {\n        long sum = 0;\n        for (int i = 0; i < n; i++) sum += i;\n        return sum;\n    }\n\n    public static int warmup(int rounds) {\n        for (int i = 0; i < rounds; i++) {\n            compute(1000);\n        }\n        return rounds;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsRoundCount() {\n        assertEquals(0, Solution.warmup(0));\n        assertEquals(1, Solution.warmup(1));\n        assertEquals(10_000, Solution.warmup(10_000));\n    }\n\n    @Test\n    void computeIsCorrect() {\n        assertEquals(0L, Solution.compute(0));\n        assertEquals(10L, Solution.compute(5));\n    }\n}\n",
+      "hint": { "tr": "rounds kez dönen basit bir for döngüsü içinde compute(1000) çağır, sonra rounds'u döndür.", "en": "Loop a simple for from 0 to rounds, call compute(1000) inside, then return rounds." },
+      "explanation": { "tr": "Isınma, sıcak yolu yeterince çalıştırıp derleme eşiklerini aşmaktan ibarettir. Burada compute'u rounds kez çağırıp çağrı sayısını döndürerek bu fikri modelliyoruz; dönüş değerleri kullanılmadığı için yalnızca yan etki (JIT tetikleme) önemlidir.", "en": "Warming up just means running the hot path enough to cross the compilation thresholds. Here we model that by calling compute rounds times and returning the count; the return values are unused, so only the side effect (triggering the JIT) matters." }
+    }
+  ]
+}

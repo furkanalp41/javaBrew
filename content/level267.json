@@ -1,0 +1,115 @@
+{
+  "id": 267,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "DateTimeFormatter ile java.time tiplerini desen (pattern) kullanarak metne çevirmeyi öğrenmek", "en": "Learn to turn java.time types into text with DateTimeFormatter using a pattern" },
+    { "tr": "Metni LocalDate/LocalDateTime gibi tiplere geri ayrıştırmayı (parse) ve Locale'in rolünü kavramak", "en": "Parse text back into types like LocalDate/LocalDateTime and grasp the role of Locale" },
+    { "tr": "Sık yapılan desen hatalarını (YYYY vs yyyy, MM vs mm, HH vs hh) ayırt edebilmek", "en": "Distinguish common pattern mistakes (YYYY vs yyyy, MM vs mm, HH vs hh)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "DateTimeFormatter: format ve parse", "en": "DateTimeFormatter: format and parse" },
+      "body": {
+        "tr": "`java.time` paketindeki tipler (`LocalDate`, `LocalDateTime`, `ZonedDateTime`, ...) tek başına bir gösterim biçimi taşımaz. Bir tarihi okunabilir metne çevirmek veya bir metni tarihe geri okumak için **`java.time.format.DateTimeFormatter`** kullanırız.\n\nİki yön vardır:\n\n- **format**: tip → `String`\n- **parse**: `String` → tip\n\n```java\nimport java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\n\nLocalDate d = LocalDate.of(2026, 6, 14);\nDateTimeFormatter f = DateTimeFormatter.ofPattern(\"dd/MM/yyyy\");\n\nString text = d.format(f);              // \"14/06/2026\"\nLocalDate back = LocalDate.parse(\"14/06/2026\", f);  // 2026-06-14\n```\n\nÇağrıyı iki şekilde de yazabilirsin: `d.format(f)` ile `f.format(d)` aynı sonucu verir. Parse ederken ise hedef tipin statik `parse` metodunu kullanırsın: `LocalDate.parse(text, f)`.\n\n> [!tip] Argümansız `LocalDate.parse(\"2026-06-14\")`, varsayılan olarak **ISO-8601** biçimini (`DateTimeFormatter.ISO_LOCAL_DATE`) bekler. Kendi biçimin farklıysa formatter'ı açıkça vermelisin.\n\n> [!note] `DateTimeFormatter` **değişmez (immutable)** ve **thread-safe**'tir. Eski `SimpleDateFormat` ise thread-safe değildi ve paylaşıldığında sessizce bozuk sonuçlar üretirdi — `java.time` bu tuzağı ortadan kaldırır.",
+        "en": "Types in the `java.time` package (`LocalDate`, `LocalDateTime`, `ZonedDateTime`, ...) carry no display format on their own. To turn a date into readable text, or to read text back into a date, we use **`java.time.format.DateTimeFormatter`**.\n\nThere are two directions:\n\n- **format**: type → `String`\n- **parse**: `String` → type\n\n```java\nimport java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\n\nLocalDate d = LocalDate.of(2026, 6, 14);\nDateTimeFormatter f = DateTimeFormatter.ofPattern(\"dd/MM/yyyy\");\n\nString text = d.format(f);              // \"14/06/2026\"\nLocalDate back = LocalDate.parse(\"14/06/2026\", f);  // 2026-06-14\n```\n\nYou can write the call either way: `d.format(f)` and `f.format(d)` give the same result. To parse, you call the target type's static `parse` method: `LocalDate.parse(text, f)`.\n\n> [!tip] The no-argument `LocalDate.parse(\"2026-06-14\")` expects the **ISO-8601** form (`DateTimeFormatter.ISO_LOCAL_DATE`) by default. If your format differs, you must pass the formatter explicitly.\n\n> [!note] `DateTimeFormatter` is **immutable** and **thread-safe**. The old `SimpleDateFormat` was not thread-safe and silently produced corrupt results when shared — `java.time` removes that trap."
+      }
+    },
+    {
+      "heading": { "tr": "Desen Harfleri ve Yaygın Tuzaklar", "en": "Pattern Letters and Common Traps" },
+      "body": {
+        "tr": "`ofPattern` içindeki harfler büyük/küçük harfe **duyarlıdır** ve karıştırılması en sık görülen hatadır. Sık kullanılanlar:\n\n| Harf | Anlamı | Örnek |\n|---|---|---|\n| `yyyy` | Yıl (year-of-era) | `2026` |\n| `YYYY` | **week-based year** (genellikle YANLIŞ) | `2026` (yıl sonunda kayar) |\n| `MM` | Ay (2 hane) | `06` |\n| `MMM` | Ay kısaltması (Locale'e bağlı) | `Jun` |\n| `MMMM` | Tam ay adı (Locale'e bağlı) | `June` |\n| `dd` | Ayın günü | `14` |\n| `HH` | Saat (0-23) | `09`, `23` |\n| `hh` | Saat (1-12, AM/PM ile) | `09` |\n| `mm` | Dakika | `05` |\n| `ss` | Saniye | `30` |\n| `a` | AM/PM işareti | `PM` |\n\nKlasik üç tuzak:\n\n1. **`YYYY` vs `yyyy`**: `YYYY` haftaya dayalı yıldır; yıl başında/sonunda beklenmedik değerler verir. Takvim yılı için **her zaman `yyyy`** kullan.\n2. **`MM` vs `mm`**: `MM` ay, `mm` dakikadır. `mm-dd` yazarsan ayı değil dakikayı biçimlendirirsin.\n3. **`HH` vs `hh`**: `HH` 24 saatlik, `hh` 12 saatliktir. `hh`'yi `a` (AM/PM) olmadan kullanmak öğleden sonrayı belirsiz bırakır.\n\n```java\nLocalTime t = LocalTime.of(14, 5);\nt.format(DateTimeFormatter.ofPattern(\"HH:mm\"));  // \"14:05\"\nt.format(DateTimeFormatter.ofPattern(\"hh:mm a\", Locale.US));  // \"02:05 PM\"\n```\n\n> [!warn] Metin (örn. \"of\") gömmek istersen tek tırnakla kaçış yap: `\"d 'of' MMMM\"`. Tek tırnağın kendisi `''` olarak yazılır. Kaçırılmamış harfler desen olarak yorumlanır ve şaşırtıcı çıktı verir.",
+        "en": "The letters inside `ofPattern` are **case-sensitive**, and confusing them is the most common mistake. The frequently used ones:\n\n| Letter | Meaning | Example |\n|---|---|---|\n| `yyyy` | Year (year-of-era) | `2026` |\n| `YYYY` | **week-based year** (usually WRONG) | `2026` (drifts near year end) |\n| `MM` | Month (2 digits) | `06` |\n| `MMM` | Month abbreviation (Locale-dependent) | `Jun` |\n| `MMMM` | Full month name (Locale-dependent) | `June` |\n| `dd` | Day of month | `14` |\n| `HH` | Hour (0-23) | `09`, `23` |\n| `hh` | Hour (1-12, with AM/PM) | `09` |\n| `mm` | Minute | `05` |\n| `ss` | Second | `30` |\n| `a` | AM/PM marker | `PM` |\n\nThe three classic traps:\n\n1. **`YYYY` vs `yyyy`**: `YYYY` is the week-based year; near the start/end of a year it gives unexpected values. For the calendar year, **always use `yyyy`**.\n2. **`MM` vs `mm`**: `MM` is month, `mm` is minute. Writing `mm-dd` formats the minute, not the month.\n3. **`HH` vs `hh`**: `HH` is 24-hour, `hh` is 12-hour. Using `hh` without `a` (AM/PM) leaves the afternoon ambiguous.\n\n```java\nLocalTime t = LocalTime.of(14, 5);\nt.format(DateTimeFormatter.ofPattern(\"HH:mm\"));  // \"14:05\"\nt.format(DateTimeFormatter.ofPattern(\"hh:mm a\", Locale.US));  // \"02:05 PM\"\n```\n\n> [!warn] To embed literal text (e.g. \"of\"), escape it with single quotes: `\"d 'of' MMMM\"`. A literal single quote is written as `''`. Unescaped letters are interpreted as pattern symbols and give surprising output."
+      }
+    },
+    {
+      "heading": { "tr": "Locale, Yerelleştirilmiş ve Hazır Formatter'lar", "en": "Locale, Localized and Predefined Formatters" },
+      "body": {
+        "tr": "Ay ve gün adları (`MMMM`, `EEEE`) ve AM/PM gibi alanlar **Locale**'e bağlıdır. Locale vermezsen JVM'in varsayılan locale'i kullanılır — bu, ortamdan ortama değişir ve testleri kırar. Bu yüzden çıktının dilini sabitlemek için **her zaman bir Locale belirt**:\n\n```java\nLocalDate d = LocalDate.of(2026, 6, 14);\nvar tr = DateTimeFormatter.ofPattern(\"d MMMM yyyy\", new Locale(\"tr\"));\nvar en = DateTimeFormatter.ofPattern(\"d MMMM yyyy\", Locale.ENGLISH);\nd.format(tr);  // \"14 Haziran 2026\"\nd.format(en);  // \"14 June 2026\"\n```\n\nKendi desenini yazmak yerine standart, ülkeye uygun biçimleri istiyorsan **yerelleştirilmiş** formatter'lar vardır:\n\n```java\nvar med = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)\n                           .withLocale(Locale.US);\nLocalDate.of(2026, 6, 14).format(med);  // \"Jun 14, 2026\"\n```\n\nAyrıca hiç kurulum gerektirmeyen **hazır sabitler** vardır: `DateTimeFormatter.ISO_LOCAL_DATE` (`2026-06-14`), `ISO_LOCAL_DATE_TIME`, `ISO_INSTANT`, `BASIC_ISO_DATE` (`20260614`). Makineler arası veri alışverişinde (loglar, API'ler) bu ISO biçimleri tercih edilir çünkü locale'den bağımsız ve kesindir.\n\n> [!tip] Loglama, dosya adı, JSON gibi makineye dönük çıktılarda **ISO-8601** kullan; kullanıcıya gösterilen metinlerde ise `ofLocalizedDate`/`ofLocalizedDateTime` ile kullanıcının locale'ini onurlandır.",
+        "en": "Month and day names (`MMMM`, `EEEE`) and fields like AM/PM depend on the **Locale**. If you do not pass a Locale, the JVM's default locale is used — which varies between environments and breaks tests. So **always specify a Locale** to pin the language of the output:\n\n```java\nLocalDate d = LocalDate.of(2026, 6, 14);\nvar tr = DateTimeFormatter.ofPattern(\"d MMMM yyyy\", new Locale(\"tr\"));\nvar en = DateTimeFormatter.ofPattern(\"d MMMM yyyy\", Locale.ENGLISH);\nd.format(tr);  // \"14 Haziran 2026\"\nd.format(en);  // \"14 June 2026\"\n```\n\nIf you want standard, country-appropriate formats instead of writing your own pattern, there are **localized** formatters:\n\n```java\nvar med = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)\n                           .withLocale(Locale.US);\nLocalDate.of(2026, 6, 14).format(med);  // \"Jun 14, 2026\"\n```\n\nThere are also **predefined constants** that need no setup at all: `DateTimeFormatter.ISO_LOCAL_DATE` (`2026-06-14`), `ISO_LOCAL_DATE_TIME`, `ISO_INSTANT`, `BASIC_ISO_DATE` (`20260614`). For machine-to-machine data exchange (logs, APIs), prefer these ISO formats because they are locale-independent and exact.\n\n> [!tip] For machine-facing output (logging, file names, JSON) use **ISO-8601**; for text shown to users, honor the user's locale with `ofLocalizedDate`/`ofLocalizedDateTime`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l267-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Takvim yılını (örn. 2026) biçimlendirmek için hangi desen harfini kullanmalısın?", "en": "Which pattern letter should you use to format the calendar year (e.g. 2026)?" },
+      "code": "DateTimeFormatter.ofPattern(\"___-MM-dd\")",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "YYYY", "en": "YYYY" } },
+        { "id": "b", "text": { "tr": "yyyy", "en": "yyyy" } },
+        { "id": "c", "text": { "tr": "yy", "en": "yy" } },
+        { "id": "d", "text": { "tr": "DD", "en": "DD" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "yyyy 'year-of-era' yani normal takvim yılıdır. YYYY ise haftaya dayalı yıldır (week-based year) ve yıl başı/sonundaki haftalarda beklenmedik değerler verir. DD ise yılın günüdür (day-of-year), yılı temsil etmez.", "en": "yyyy is the year-of-era, i.e. the normal calendar year. YYYY is the week-based year and produces unexpected values for weeks near the start/end of a year. DD is the day-of-year, not the year." }
+    },
+    {
+      "id": "l267-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Desen harflerine ve sabitlenmiş Locale'e dikkat et.", "en": "What does this program print? Pay attention to the pattern letters and the fixed Locale." },
+      "code": "import java.time.LocalDateTime;\nimport java.time.format.DateTimeFormatter;\nimport java.util.Locale;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDateTime dt = LocalDateTime.of(2026, 6, 14, 14, 5, 9);\n        var f = DateTimeFormatter.ofPattern(\"dd MMM yyyy HH:mm\", Locale.ENGLISH);\n        System.out.println(dt.format(f));\n    }\n}",
+      "expected": "14 Jun 2026 14:05",
+      "hint": { "tr": "MMM Locale.ENGLISH'te ayın üç harfli kısaltmasıdır; HH 24 saatlik formattır, mm dakikadır.", "en": "MMM is the three-letter month abbreviation in Locale.ENGLISH; HH is 24-hour, mm is minutes." },
+      "explanation": { "tr": "dd → 14, MMM (Locale.ENGLISH) → Jun, yyyy → 2026, HH → 14 (24 saatlik), mm → 05. Saniye desende olmadığı için yazılmaz. Sonuç: '14 Jun 2026 14:05'.", "en": "dd → 14, MMM (Locale.ENGLISH) → Jun, yyyy → 2026, HH → 14 (24-hour), mm → 05. Seconds are absent from the pattern, so they are not printed. Result: '14 Jun 2026 14:05'." }
+    },
+    {
+      "id": "l267-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu formatter '2026-14-06' gibi yanlış çıktı veriyor; ay yerine dakika biçimleniyor. Hangi desen doğrudur?", "en": "This formatter produces wrong output like '2026-14-06'; the minute is formatted instead of the month. Which pattern is correct?" },
+      "code": "LocalDate d = LocalDate.of(2026, 6, 14);\nvar f = DateTimeFormatter.ofPattern(\"yyyy-mm-dd\");\nString s = d.format(f);  // hatalı: ay yerine dakika",
+      "options": [
+        { "id": "a", "text": { "tr": "DateTimeFormatter.ofPattern(\"yyyy-MM-dd\")", "en": "DateTimeFormatter.ofPattern(\"yyyy-MM-dd\")" } },
+        { "id": "b", "text": { "tr": "DateTimeFormatter.ofPattern(\"YYYY-mm-DD\")", "en": "DateTimeFormatter.ofPattern(\"YYYY-mm-DD\")" } },
+        { "id": "c", "text": { "tr": "DateTimeFormatter.ofPattern(\"yyyy-mm-DD\")", "en": "DateTimeFormatter.ofPattern(\"yyyy-mm-DD\")" } },
+        { "id": "d", "text": { "tr": "DateTimeFormatter.ofPattern(\"yy-mm-dd\")", "en": "DateTimeFormatter.ofPattern(\"yy-mm-dd\")" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "mm dakikadır; ay için büyük MM gerekir. Ayrıca bir LocalDate'i mm (dakika) ile biçimlendirmek aslında UnsupportedTemporalTypeException fırlatır çünkü LocalDate dakika alanı taşımaz. Doğru desen 'yyyy-MM-dd'dir.", "en": "mm is the minute; the month needs uppercase MM. Moreover, formatting a LocalDate with mm (minute) actually throws UnsupportedTemporalTypeException because a LocalDate has no minute field. The correct pattern is 'yyyy-MM-dd'." }
+    },
+    {
+      "id": "l267-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir metni LocalDate'e ayrıştır ve sonra ISO biçimine çevir. Boşlukları doldur.", "en": "Parse a text into a LocalDate, then format it as ISO. Fill in the blanks." },
+      "code": "var f = DateTimeFormatter.ofPattern(\"dd/MM/yyyy\");\nLocalDate d = LocalDate.{{0}}(\"14/06/2026\", f);\nString iso = d.{{1}}(DateTimeFormatter.ISO_LOCAL_DATE);  // \"2026-06-14\"",
+      "blanks": [
+        { "accepted": ["parse"], "width": 7 },
+        { "accepted": ["format"], "width": 8 }
+      ],
+      "hint": { "tr": "Metinden tipe gitmek statik parse; tipten metne gitmek örnek metodu format.", "en": "Text to type is the static parse; type to text is the instance method format." },
+      "explanation": { "tr": "LocalDate.parse(text, formatter) metni belirtilen desene göre okur; d.format(formatter) ise tarihi metne çevirir. ISO_LOCAL_DATE hazır formatter '2026-06-14' üretir.", "en": "LocalDate.parse(text, formatter) reads the text using the given pattern; d.format(formatter) turns the date into text. The ISO_LOCAL_DATE predefined formatter produces '2026-06-14'." }
+    },
+    {
+      "id": "l267-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Eski SimpleDateFormat yerine DateTimeFormatter tercih etmenin temel teknik nedeni nedir?", "en": "What is the key technical reason to prefer DateTimeFormatter over the old SimpleDateFormat?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Daha kısa desen harfleri kullanır", "en": "It uses shorter pattern letters" } },
+        { "id": "b", "text": { "tr": "Değişmez (immutable) ve thread-safe'tir; paylaşılan örnek bozuk sonuç vermez", "en": "It is immutable and thread-safe; a shared instance won't produce corrupt results" } },
+        { "id": "c", "text": { "tr": "Locale'i tamamen yok sayar", "en": "It ignores Locale entirely" } },
+        { "id": "d", "text": { "tr": "Sadece ISO biçimini destekler", "en": "It only supports the ISO format" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "SimpleDateFormat değiştirilebilir (mutable) ve thread-safe değildir; birden çok iş parçacığı aynı örneği paylaştığında sessizce yanlış sonuçlar üretir. DateTimeFormatter değişmez ve thread-safe'tir, bu yüzden static final bir alanda güvenle paylaşılabilir.", "en": "SimpleDateFormat is mutable and not thread-safe; when multiple threads share one instance it silently produces wrong results. DateTimeFormatter is immutable and thread-safe, so it can be safely shared in a static final field." }
+    },
+    {
+      "id": "l267-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "format metodunu tamamla: verilen LocalDate'i 'dd.MM.yyyy' desenine göre biçimlendirilmiş bir String olarak döndürsün (örn. 2026-06-14 → \"14.06.2026\").", "en": "Complete format: return the given LocalDate formatted with the 'dd.MM.yyyy' pattern as a String (e.g. 2026-06-14 → \"14.06.2026\")." },
+      "entryClass": "Solution",
+      "starter": "import java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\n\npublic class Solution {\n    public static String format(LocalDate date) {\n        // TODO: 'dd.MM.yyyy' desenli bir DateTimeFormatter ile biçimlendir\n        return \"\";\n    }\n}\n",
+      "solution": "import java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\n\npublic class Solution {\n    private static final DateTimeFormatter F = DateTimeFormatter.ofPattern(\"dd.MM.yyyy\");\n\n    public static String format(LocalDate date) {\n        return date.format(F);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.time.LocalDate;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void formatsMidYearDate() {\n        assertEquals(\"14.06.2026\", Solution.format(LocalDate.of(2026, 6, 14)));\n    }\n\n    @Test\n    void padsSingleDigitDayAndMonth() {\n        assertEquals(\"05.01.2001\", Solution.format(LocalDate.of(2001, 1, 5)));\n    }\n\n    @Test\n    void formatsEndOfYear() {\n        assertEquals(\"31.12.1999\", Solution.format(LocalDate.of(1999, 12, 31)));\n    }\n}\n",
+      "hint": { "tr": "DateTimeFormatter.ofPattern(\"dd.MM.yyyy\") oluştur ve date.format(...) ile uygula. dd ve MM tek haneli gün/ayı sıfırla doldurur.", "en": "Create DateTimeFormatter.ofPattern(\"dd.MM.yyyy\") and apply it with date.format(...). dd and MM zero-pad single-digit day/month." },
+      "explanation": { "tr": "dd ve MM her zaman iki hane (gerekirse baştan sıfırla) üretir, yyyy ise dört haneli yıldır. Formatter'ı static final bir alanda saklamak hem verimli hem de thread-safe'tir çünkü DateTimeFormatter değişmezdir.", "en": "dd and MM always produce two digits (zero-padded if needed), and yyyy is the four-digit year. Storing the formatter in a static final field is both efficient and thread-safe because DateTimeFormatter is immutable." }
+    }
+  ]
+}

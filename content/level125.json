@@ -1,0 +1,115 @@
+{
+  "id": 125,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Stream'de forEach'in bir sonlandırıcı işlem olduğunu ve ne zaman uygun olduğunu anlamak", "en": "Understand that forEach is a terminal operation and when it is appropriate" },
+    { "tr": "Yan etki (side effect) kavramını tanımak ve onu saf (pure) fonksiyonlardan ayırmak", "en": "Recognize side effects and distinguish them from pure functions" },
+    { "tr": "Bir akış borusunu, dışarıdaki durumu mutasyona uğratmak yerine bir Collector ile bitirmek", "en": "Finish a stream pipeline with a Collector instead of mutating outside state" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "forEach: Sonlandırıcı Bir İşlem", "en": "forEach: A Terminal Operation" },
+      "body": {
+        "tr": "`forEach`, bir akış (stream) boru hattının **sonlandırıcı** (terminal) işlemidir: akıştaki her eleman için verilen `Consumer`'ı çalıştırır ve `void` döndürür. Bir değer üretmediği için tek amacı bir **yan etki** (side effect) yaratmaktır — örneğin ekrana yazmak.\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nnames.stream()\n     .filter(n -> n.length() > 3)\n     .forEach(System.out::println);  // Linus, Grace\n```\n\n`forEach` ile çok yakın görünen ama farklı olan iki şey vardır:\n\n| İşlem | Nereden gelir | Sıra garantisi |\n|---|---|---|\n| `stream.forEach` | Stream (sonlandırıcı) | Paralel akışta **garanti yok** |\n| `stream.forEachOrdered` | Stream (sonlandırıcı) | Karşılaşma sırasını korur |\n| `collection.forEach` | Iterable (Java 8+) | Koleksiyonun dolaşma sırası |\n\n> [!warn] Paralel bir akışta `forEach` elemanları **rastgele sırada** işleyebilir. Sıra önemliyse ya `forEachOrdered` kullan ya da akışı paralel yapma.",
+        "en": "`forEach` is a **terminal** operation of a stream pipeline: it runs the supplied `Consumer` for every element of the stream and returns `void`. Because it produces no value, its sole purpose is to cause a **side effect** — for example, printing to the screen.\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nnames.stream()\n     .filter(n -> n.length() > 3)\n     .forEach(System.out::println);  // Linus, Grace\n```\n\nThere are two things that look very close to `forEach` but differ:\n\n| Operation | Where it comes from | Order guarantee |\n|---|---|---|\n| `stream.forEach` | Stream (terminal) | **None** on a parallel stream |\n| `stream.forEachOrdered` | Stream (terminal) | Preserves encounter order |\n| `collection.forEach` | Iterable (Java 8+) | The collection's iteration order |\n\n> [!warn] On a parallel stream `forEach` may process elements in an **arbitrary order**. If order matters, use `forEachOrdered`, or do not run the stream in parallel."
+      }
+    },
+    {
+      "heading": { "tr": "Yan Etki Nedir? Saf Fonksiyonlar", "en": "What Is a Side Effect? Pure Functions" },
+      "body": {
+        "tr": "Bir fonksiyon, **yalnızca** girdilerine bağlı olarak bir sonuç hesaplıyor ve dışarıdaki hiçbir şeyi değiştirmiyorsa **saftır** (pure). Bir **yan etki**, fonksiyonun dönüş değeri dışında gözlemlenebilir bir şey yapmasıdır: bir alanı değiştirmek, bir koleksiyona eklemek, ekrana yazmak, dosyaya yazmak gibi.\n\n```java\n// Saf: sadece girdiden bir sonuç türetir\nFunction<Integer, Integer> square = x -> x * x;\n\n// Yan etkili: dışarıdaki listeyi mutasyona uğratır\nList<Integer> sink = new ArrayList<>();\nIntConsumer add = sink::add;   // dışarıyı değiştirir\n```\n\nAkış boru hatları, ara işlemlerinin (`map`, `filter`, `peek` ...) **saf** olduğu varsayımıyla tasarlanmıştır. Bu sayede tembel değerlendirme, yeniden sıralama ve paralelleştirme güvenli olur. Boru hattı içinde paylaşılan dış durumu değiştirirsen bu garantileri kaybedersin.\n\n> [!ej 46] Effective Java Öğe 46: *Akışlarda yan etkisiz fonksiyonları tercih et.* `forEach` yalnızca bir akışın sonucunu **raporlamak** için kullanılmalı, hesaplamayı **yapmak** için değil. Gerçek işi (toplama, gruplama, sayma) bir `Collector` ile bitir; `forEach`'i dış durumu mutasyona uğratan bir döngünün maskelenmiş hali olarak kullanma.",
+        "en": "A function is **pure** when it computes its result **only** from its inputs and changes nothing outside itself. A **side effect** is anything observable a function does beyond its return value: mutating a field, adding to a collection, printing to the screen, writing to a file, and so on.\n\n```java\n// Pure: derives a result purely from the input\nFunction<Integer, Integer> square = x -> x * x;\n\n// Side-effecting: mutates an outside list\nList<Integer> sink = new ArrayList<>();\nIntConsumer add = sink::add;   // changes outside state\n```\n\nStream pipelines are designed on the assumption that their intermediate operations (`map`, `filter`, `peek` ...) are **pure**. That is what makes lazy evaluation, reordering, and parallelization safe. If you mutate shared external state inside the pipeline, you lose those guarantees.\n\n> [!ej 46] Effective Java Item 46: *Prefer side-effect-free functions in streams.* `forEach` should be used only to **report** the result of a stream, never to **perform** the computation. Do the real work (summing, grouping, counting) with a `Collector`; do not use `forEach` as a disguised loop that mutates external state."
+      }
+    },
+    {
+      "heading": { "tr": "Yanlış forEach'i Collector ile Düzeltmek", "en": "Replacing a Bad forEach with a Collector" },
+      "body": {
+        "tr": "Yeni başlayanların en sık yaptığı hata, akışın **işini** `forEach` içinde yapmaktır. Aşağıdaki sayım kelimeleri sayar ama tüm hesabı bir yan etkiyle yürütür:\n\n```java\n// KÖTÜ: forEach içinde dış map'i mutasyona uğratıyor\nMap<String, Long> freq = new HashMap<>();\nwords.forEach(w -> freq.merge(w, 1L, Long::sum));\n```\n\nDoğrusu, sonucu doğrudan üreten bir `Collector` kullanmaktır:\n\n```java\n// İYİ: saf, bildirimsel, paralelleştirilebilir\nMap<String, Long> freq = words.stream()\n    .collect(Collectors.groupingBy(w -> w, Collectors.counting()));\n```\n\nİkinci sürüm hem daha kısa hem de **niyeti** açıktır: \"kelimeleri kendilerine göre grupla ve say\". `forEach`'i sadece sonucu kullanmak için sakla:\n\n```java\nfreq.forEach((word, count) -> System.out.println(word + \": \" + count));\n```\n\n> [!tip] Bir kural: akış boru hattı bir **değer** üretmeli (`collect`, `reduce`, `count` ...). `forEach`'i gördüğünde kendine sor: \"Bu gerçekten sadece raporluyor mu, yoksa hesabı burada mı yapıyorum?\"\n\n> [!note] `Collectors.toMap` ve `groupingBy`, eşzamanlılık güvenli birikim sağlar; bu yüzden paralel akışlarda dış `HashMap`'i `forEach` ile doldurmaya göre hem güvenli hem doğrudur.",
+        "en": "The most common beginner mistake is to do the stream's **work** inside `forEach`. The count below tallies words but runs the whole computation as a side effect:\n\n```java\n// BAD: mutates an external map inside forEach\nMap<String, Long> freq = new HashMap<>();\nwords.forEach(w -> freq.merge(w, 1L, Long::sum));\n```\n\nThe right way is a `Collector` that produces the result directly:\n\n```java\n// GOOD: pure, declarative, parallelizable\nMap<String, Long> freq = words.stream()\n    .collect(Collectors.groupingBy(w -> w, Collectors.counting()));\n```\n\nThe second version is both shorter and clear in **intent**: \"group the words by themselves and count\". Keep `forEach` only for consuming the result:\n\n```java\nfreq.forEach((word, count) -> System.out.println(word + \": \" + count));\n```\n\n> [!tip] A rule of thumb: a stream pipeline should produce a **value** (`collect`, `reduce`, `count` ...). When you see `forEach`, ask yourself: \"Am I really just reporting here, or am I doing the computation?\"\n\n> [!note] `Collectors.toMap` and `groupingBy` provide thread-safe accumulation, so on parallel streams they are both safer and more correct than filling an external `HashMap` with `forEach`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l125-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Öğe 46'ya göre, bir akış boru hattında `forEach` için doğru kullanım hangisidir?", "en": "According to Effective Java Item 46, what is the correct use of `forEach` in a stream pipeline?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Akışın asıl hesaplamasını yapmak (örn. dış bir map'i doldurmak)", "en": "Performing the stream's actual computation (e.g. filling an external map)" } },
+        { "id": "b", "text": { "tr": "Yalnızca bir akış hesaplamasının sonucunu raporlamak/tüketmek", "en": "Only reporting/consuming the result of a stream computation" } },
+        { "id": "c", "text": { "tr": "Bir ara işlem olarak elemanları dönüştürmek", "en": "Transforming elements as an intermediate operation" } },
+        { "id": "d", "text": { "tr": "Bir akıştan değer döndürmek", "en": "Returning a value from a stream" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Öğe 46, `forEach`'in sonucu **raporlamak** için kullanılması gerektiğini, hesaplamayı yapmak için kullanılmaması gerektiğini söyler. Asıl iş bir Collector ile yapılmalıdır. forEach bir ara işlem değil, void döndüren bir sonlandırıcıdır.", "en": "Item 46 says `forEach` should be used to **report** a result, not to perform the computation; the real work belongs in a Collector. forEach is a terminal operation returning void, not an intermediate one." }
+    },
+    {
+      "id": "l125-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki dört lambdadan hangisi **saf** (yan etkisiz) bir fonksiyondur?", "en": "Which of the following four lambdas is a **pure** (side-effect-free) function?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "x -> x * x", "en": "x -> x * x" } },
+        { "id": "b", "text": { "tr": "x -> { list.add(x); return x; }", "en": "x -> { list.add(x); return x; }" } },
+        { "id": "c", "text": { "tr": "x -> { System.out.println(x); return x; }", "en": "x -> { System.out.println(x); return x; }" } },
+        { "id": "d", "text": { "tr": "x -> { counter++; return x; }", "en": "x -> { counter++; return x; }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`x -> x * x` sonucu yalnızca girdisinden türetir ve dışarıda hiçbir şeyi değiştirmez; saftır. Diğerleri sırasıyla dış listeyi değiştirir, ekrana yazar ve dış bir sayacı mutasyona uğratır — hepsi yan etkidir.", "en": "`x -> x * x` derives its result only from its input and changes nothing outside; it is pure. The others mutate an external list, print to the screen, and mutate an external counter respectively — all side effects." }
+    },
+    {
+      "id": "l125-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.Map;\nimport java.util.TreeMap;\nimport java.util.stream.Collectors;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"apple\", \"banana\", \"avocado\", \"cherry\", \"blueberry\");\n        Map<Character, Long> byFirst = words.stream()\n            .collect(Collectors.groupingBy(w -> w.charAt(0), TreeMap::new, Collectors.counting()));\n        byFirst.forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}",
+      "expected": "a=2\nb=2\nc=1",
+      "hint": { "tr": "groupingBy ilk harfe göre gruplar; TreeMap::new anahtarları sıralı tutar; counting her grubun boyutunu verir.", "en": "groupingBy groups by the first letter; TreeMap::new keeps keys sorted; counting gives each group's size." },
+      "explanation": { "tr": "apple/avocado 'a' ile (2), banana/blueberry 'b' ile (2), cherry 'c' ile (1) başlar. TreeMap anahtarları artan sırada tuttuğu için çıktı a, b, c sırasındadır. Hesap forEach'te değil, Collector ile yapılır.", "en": "apple/avocado start with 'a' (2), banana/blueberry with 'b' (2), cherry with 'c' (1). Because TreeMap keeps keys in ascending order, the output is in the order a, b, c. The work is done by the Collector, not in forEach." }
+    },
+    {
+      "id": "l125-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki kod, çift sayıları toplamak için forEach içinde dış bir değişkeni mutasyona uğratıyor (ve effectively final olmadığı için zaten derlenmez). Öğe 46'ya uygun, yan etkisiz düzeltme hangisidir?", "en": "The code below mutates an external variable inside forEach to sum even numbers (and won't even compile, since the variable isn't effectively final). Which is the side-effect-free fix that follows Item 46?" },
+      "code": "int sum = 0;\nnums.stream()\n    .filter(n -> n % 2 == 0)\n    .forEach(n -> sum += n);   // mutates outside state",
+      "options": [
+        { "id": "a", "text": { "tr": "int sum = nums.stream().filter(n -> n % 2 == 0).mapToInt(Integer::intValue).sum();", "en": "int sum = nums.stream().filter(n -> n % 2 == 0).mapToInt(Integer::intValue).sum();" } },
+        { "id": "b", "text": { "tr": "int[] sum = {0}; nums.stream().filter(n -> n % 2 == 0).forEach(n -> sum[0] += n);", "en": "int[] sum = {0}; nums.stream().filter(n -> n % 2 == 0).forEach(n -> sum[0] += n);" } },
+        { "id": "c", "text": { "tr": "final int sum = 0; nums.stream().filter(n -> n % 2 == 0).forEach(n -> sum += n);", "en": "final int sum = 0; nums.stream().filter(n -> n % 2 == 0).forEach(n -> sum += n);" } },
+        { "id": "d", "text": { "tr": "Integer sum = 0; nums.forEach(n -> { if (n % 2 == 0) sum += n; });", "en": "Integer sum = 0; nums.forEach(n -> { if (n % 2 == 0) sum += n; });" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru çözüm hesabı bir sonlandırıcı toplulaştırma (`mapToInt(...).sum()`) ile yapmaktır; hiçbir dış durum değişmez. (b) `int[]` ile derleme hatasını saklar ama yine de yan etkilidir ve paralelde güvensizdir; (c) `final` bir değişkene atama yapamaz; (d) `Integer`'ı kapanışta mutasyona uğratamaz.", "en": "The correct fix performs the computation with a terminal aggregation (`mapToInt(...).sum()`); no external state changes. (b) hides the compile error with an `int[]` but is still side-effecting and unsafe in parallel; (c) cannot assign to a `final` variable; (d) cannot mutate the captured `Integer`." }
+    },
+    {
+      "id": "l125-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldurarak hesabı bir Collector ile yap ve sonucu raporlamak için forEach kullan.", "en": "Fill in the blanks to do the computation with a Collector and use forEach only to report the result." },
+      "code": "Map<String, Long> freq = words.stream()\n    .collect(Collectors.{{0}}(w -> w, Collectors.{{1}}()));\nfreq.{{2}}((word, count) -> System.out.println(word + \": \" + count));",
+      "blanks": [
+        { "accepted": ["groupingBy"], "width": 12 },
+        { "accepted": ["counting"], "width": 10 },
+        { "accepted": ["forEach"], "width": 9 }
+      ],
+      "hint": { "tr": "Gruplamak için groupingBy, saymak için counting; sonucu yazdırmak için Map.forEach.", "en": "Use groupingBy to group, counting to tally; use Map.forEach to print the result." },
+      "explanation": { "tr": "`groupingBy(w -> w, counting())` her kelimeyi kendine göre gruplayıp sayar — hesap saf ve bildirimseldir. Ardından `forEach` yalnızca hazır sonucu raporlamak için kullanılır; bu Öğe 46'ya tam uyar.", "en": "`groupingBy(w -> w, counting())` groups each word by itself and counts it — the computation is pure and declarative. Then `forEach` is used only to report the finished result, exactly as Item 46 advises." }
+    },
+    {
+      "id": "l125-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "wordCount metodunu, bir kelime listesinden her kelimenin geçiş sayısını veren bir Map döndürecek şekilde tamamla. Hesabı bir Collector ile yap; dış bir map'i forEach ile doldurma (Öğe 46).", "en": "Complete wordCount so it returns a Map of each word to its occurrence count from a list of words. Do the work with a Collector; do not fill an external map with forEach (Item 46)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static Map<String, Long> wordCount(List<String> words) {\n        // TODO: groupingBy + counting kullanarak yan etkisiz say\n        return null;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static Map<String, Long> wordCount(List<String> words) {\n        return words.stream()\n                .collect(Collectors.groupingBy(w -> w, Collectors.counting()));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.Map;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsRepeats() {\n        Map<String, Long> m = Solution.wordCount(List.of(\"a\", \"b\", \"a\", \"c\", \"a\", \"b\"));\n        assertEquals(3L, m.get(\"a\"));\n        assertEquals(2L, m.get(\"b\"));\n        assertEquals(1L, m.get(\"c\"));\n        assertEquals(3, m.size());\n    }\n\n    @Test\n    void emptyGivesEmptyMap() {\n        assertTrue(Solution.wordCount(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "words.stream().collect(Collectors.groupingBy(w -> w, Collectors.counting())) her kelimeyi anahtar, sayısını değer yapar.", "en": "words.stream().collect(Collectors.groupingBy(w -> w, Collectors.counting())) makes each word a key and its count the value." },
+      "explanation": { "tr": "`groupingBy(w -> w, counting())` akışın işini saf ve eşzamanlılık güvenli biçimde yapar ve doğrudan istenen Map'i üretir. Dış bir HashMap'i forEach ile doldurmaya gerek yoktur — bu hem daha kısa hem de Öğe 46'ya uygundur.", "en": "`groupingBy(w -> w, counting())` does the stream's work purely and thread-safely, producing the desired Map directly. There is no need to fill an external HashMap with forEach — this is both shorter and follows Item 46." }
+    }
+  ]
+}

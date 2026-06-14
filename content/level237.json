@@ -1,0 +1,115 @@
+{
+  "id": 237,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Unified GC logging (-Xlog:gc) ile bir GC olayının kıtalarını okumak: tür, neden, before→after heap ve duraklama süresi", "en": "Read the anatomy of a GC event from unified logging (-Xlog:gc): kind, cause, before→after heap and pause time" },
+    { "tr": "Throughput, latency (pause) ve footprint hedeflerini ayırt edip doğru GC bayraklarını seçmek", "en": "Distinguish throughput, latency (pause) and footprint goals and pick the right GC flags" },
+    { "tr": "Tahmine değil ölçüme dayanarak ayar yapmak: önce logla ve profille, sonra bayrak değiştir", "en": "Tune from measurement, not guesses: log and profile first, then change flags" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "GC Loglarını Okumak (Unified Logging)", "en": "Reading GC Logs (Unified Logging)" },
+      "body": {
+        "tr": "GC ayarının ilk kuralı: **önce log oku, sonra bayrak değiştir.** Java 9'dan beri tüm GC çıktıları **unified logging** çatısı altında, `-Xlog:gc*` ile açılır. Eski `-XX:+PrintGCDetails` artık yalnızca bunun bir alt kümesidir.\n\nEn sık kullanılan biçimler:\n\n```bash\n-Xlog:gc                       # her GC için tek satırlık özet\n-Xlog:gc*                      # alt aşamalar dahil ayrıntılı\n-Xlog:gc*:file=gc.log:time,uptime,level,tags  # dosyaya, zaman damgalı\n-Xlog:gc+heap=debug             # belirli bir konuyu (tag) detaylandır\n```\n\nTipik bir G1 satırı şöyle görünür:\n\n```text\n[2.345s][info][gc] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 512M->48M(1024M) 12.084ms\n```\n\nSatırı parçalara ayıralım:\n\n| Parça | Anlamı |\n|---|---|\n| `[2.345s]` | JVM başlangıcından beri geçen süre (uptime) |\n| `GC(7)` | Bu JVM'deki 7. GC olayının kimliği |\n| `Pause Young (Normal)` | GC türü: bir young-generation duraklaması |\n| `(G1 Evacuation Pause)` | **Neden (cause)**: G1 canlı nesneleri tahliye ediyor |\n| `512M->48M(1024M)` | GC **öncesi** heap → **sonrası** heap (toplam heap) |\n| `12.084ms` | Duraklamada uygulamanın durduğu süre (pause) |\n\nBuradaki en kritik üç sayı: **before→after** (ne kadar çöp temizlendi), **toplam heap** (parantez içi) ve **pause süresi**.\n\n> [!tip] `512M->48M` farkı (464M) tahliye edilen çöptür. `48M` ise GC'den hemen sonra hayatta kalan, gerçekten kullanımda olan veridir; bu sayı sürekli artıyorsa bir bellek sızıntısının habercisi olabilir.",
+        "en": "The first rule of GC tuning: **read the log first, change a flag second.** Since Java 9 all GC output lives under the **unified logging** framework, enabled with `-Xlog:gc*`. The old `-XX:+PrintGCDetails` is now just a subset of this.\n\nThe most common forms:\n\n```bash\n-Xlog:gc                       # one summary line per GC\n-Xlog:gc*                      # verbose, including sub-phases\n-Xlog:gc*:file=gc.log:time,uptime,level,tags  # to a file, time-stamped\n-Xlog:gc+heap=debug             # zoom into a specific topic (tag)\n```\n\nA typical G1 line looks like this:\n\n```text\n[2.345s][info][gc] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 512M->48M(1024M) 12.084ms\n```\n\nLet's break it apart:\n\n| Part | Meaning |\n|---|---|\n| `[2.345s]` | Time since JVM start (uptime) |\n| `GC(7)` | Id of the 7th GC event in this JVM |\n| `Pause Young (Normal)` | GC kind: a young-generation pause |\n| `(G1 Evacuation Pause)` | **Cause**: G1 is evacuating live objects |\n| `512M->48M(1024M)` | Heap **before** GC → **after** GC (total heap) |\n| `12.084ms` | Time the application was stopped during the pause |\n\nThe three numbers that matter most: **before→after** (how much garbage was reclaimed), the **total heap** (in parentheses) and the **pause time**.\n\n> [!tip] The gap `512M->48M` (464M) is the garbage that was evacuated. The `48M` is the live data that survived right after the GC; if that number keeps climbing it can be the early sign of a memory leak."
+      }
+    },
+    {
+      "heading": { "tr": "Üç Hedef: Throughput, Latency, Footprint", "en": "Three Goals: Throughput, Latency, Footprint" },
+      "body": {
+        "tr": "Hiçbir GC her şeyi aynı anda en iyi yapamaz. Üç hedef arasında bir **üçgen takas (trade-off)** vardır ve ayar dediğimiz şey aslında bu üçgende bir nokta seçmektir:\n\n- **Throughput (verim)** — uygulamanın GC dışında geçirdiği zamanın oranı. \"GC'ye toplam %2'den az zaman harcansın\" gibi.\n- **Latency / pause (gecikme)** — her bir GC duraklamasının ne kadar kısa olduğu. \"P99 duraklama 10ms altında kalsın\" gibi.\n- **Footprint (ayak izi)** — kullanılan toplam bellek (heap + metadata + GC yapıları).\n\nBirini iyileştirmek genelde diğerini kötüleştirir: büyük bir heap GC sıklığını düşürür (throughput artar) ama footprint büyür ve tek bir duraklama uzayabilir.\n\nJava 21'deki başlıca GC'ler ve sweet spot'ları:\n\n| GC | Bayrak | Güçlü olduğu hedef |\n|---|---|---|\n| **G1** (varsayılan) | `-XX:+UseG1GC` | Dengeli: makul pause + iyi throughput |\n| **Parallel** | `-XX:+UseParallelGC` | Maksimum throughput (batch işleri) |\n| **ZGC** | `-XX:+UseZGC` | Çok düşük latency (<1ms), büyük heap |\n| **Shenandoah** | `-XX:+UseShenandoahGC` | Düşük latency, heap'ten bağımsız pause |\n| **Serial** | `-XX:+UseSerialGC` | Küçük footprint, tek çekirdek/konteyner |\n\nHedefe göre en doğrudan iki bayrak:\n\n```bash\n# G1'e bir pause hedefi söyle (zorunlu garanti değil, hedeftir):\n-XX:MaxGCPauseMillis=50\n\n# Heap'i sabitle (ergonomiyi devre dışı bırakıp ölçümü kararlı kıl):\n-Xms4g -Xmx4g\n```\n\n> [!warn] `-Xms` ile `-Xmx`'i eşitlemek production'da yaygındır: heap'in çalışırken büyüyüp küçülmesini (ve buna eşlik eden full GC'leri) engeller, böylece davranış tahmin edilebilir olur.\n\n> [!ej 67] *Optimize judiciously* — Effective Java Item 67. \"Hızlı program değil, iyi program yazmaya çalış.\" Önce temiz, doğru bir mimari kur; performans hedeflerini belirle; **sonra ölç**. GC bayraklarını rastgele çevirmek, neyin yavaş olduğunu kanıtlamadan yapılan erken (premature) optimizasyondur ve çoğu zaman zarar verir.",
+        "en": "No GC can be best at everything at once. There is a **triangle trade-off** between three goals, and what we call tuning is really picking a point inside that triangle:\n\n- **Throughput** — the fraction of time the app spends *not* in GC. e.g. \"spend less than 2% of total time in GC\".\n- **Latency / pause** — how short each individual GC pause is. e.g. \"keep P99 pauses under 10ms\".\n- **Footprint** — the total memory used (heap + metadata + GC structures).\n\nImproving one usually worsens another: a big heap lowers GC frequency (throughput up) but grows footprint and can make a single pause longer.\n\nThe main GCs in Java 21 and their sweet spots:\n\n| GC | Flag | Goal it is strong at |\n|---|---|---|\n| **G1** (default) | `-XX:+UseG1GC` | Balanced: reasonable pause + good throughput |\n| **Parallel** | `-XX:+UseParallelGC` | Maximum throughput (batch jobs) |\n| **ZGC** | `-XX:+UseZGC` | Very low latency (<1ms), large heaps |\n| **Shenandoah** | `-XX:+UseShenandoahGC` | Low latency, pause independent of heap |\n| **Serial** | `-XX:+UseSerialGC` | Small footprint, single core/container |\n\nThe two most direct flags for a given goal:\n\n```bash\n# Tell G1 a pause goal (a target, not a hard guarantee):\n-XX:MaxGCPauseMillis=50\n\n# Pin the heap (disable ergonomic resizing so measurement is stable):\n-Xms4g -Xmx4g\n```\n\n> [!warn] Setting `-Xms` equal to `-Xmx` is common in production: it stops the heap from growing and shrinking at runtime (and the full GCs that come with that), making behavior predictable.\n\n> [!ej 67] *Optimize judiciously* — Effective Java Item 67. \"Strive to write good programs rather than fast ones.\" First build a clean, correct architecture; set performance goals; **then measure**. Flipping GC flags at random, without proving what is slow, is premature optimization and usually does more harm than good."
+      }
+    },
+    {
+      "heading": { "tr": "Ölç, Sonra Ayarla: Metrikleri Çıkarmak", "en": "Measure, Then Tune: Extracting Metrics" },
+      "body": {
+        "tr": "Bir bayrağı değiştirmeden önce **temel (baseline)** ölçümler almalısın. GC loglarından çıkaracağın anahtar metrikler:\n\n1. **Allocation rate (tahsis hızı)** — birim zamanda ne kadar bellek üretiliyor. Ardışık young GC'lerin `after` ile bir sonraki `before` farkından hesaplanır.\n2. **Promotion rate** — young'dan old'a ne kadar veri terfi ediyor; old'un dolması full GC'yi tetikler.\n3. **GC overhead (yük)** — toplam pause süresi / toplam çalışma süresi.\n4. **P99 / max pause** — kuyrukta en kötü duraklamalar; latency-duyarlı servisler için kritik.\n\nLogları elle taramak yerine, üretimde genelde araçlar kullanılır:\n\n- **JFR (Java Flight Recorder)** — `-XX:StartFlightRecording`; düşük maliyetli, GC olaylarını ve allocation'ı kaydeder.\n- **GCeasy / GCViewer** — `gc.log` dosyasını yükleyip throughput, pause dağılımı ve sızıntı belirtilerini grafikler.\n- **jstat -gcutil <pid> 1s** — her saniye nesil doluluk yüzdelerini canlı gösterir.\n\nGC overhead'i loglardan elle hesaplamanın özü şudur:\n\n```java\n// GC overhead = (toplam pause süresi) / (toplam çalışma süresi)\ndouble totalPauseMs = 480.0;     // tüm GC duraklamalarının toplamı\ndouble totalRuntimeMs = 60_000.0; // 60 saniyelik gözlem\ndouble overheadPct = totalPauseMs / totalRuntimeMs * 100.0; // 0.8%\n```\n\n%0.8'lik bir overhead gayet sağlıklıdır; %5'i aşan değerler genelde heap'in küçük veya allocation hızının yüksek olduğunu gösterir.\n\n> [!note] Tek seferlik bir log satırı yanıltıcıdır. Anlamlı bir karar için **kararlı durumda (steady state)**, yeterince uzun bir pencerede, üretime benzer bir yük altında ölçüm yap. JIT ısınması (warmup) bittikten sonrasına bak.\n\n> [!tip] Bir değişikliğin işe yaradığını iddia etmeden önce, **aynı yük** altında öncesi/sonrası iki log topla ve kıyasla. \"Daha hızlı hissettiriyor\" bir metrik değildir.",
+        "en": "Before you change a flag you must take **baseline** measurements. The key metrics to extract from GC logs:\n\n1. **Allocation rate** — how much memory is produced per unit time. Computed from the gap between one young GC's `after` and the next one's `before`.\n2. **Promotion rate** — how much data is promoted from young to old; a filling old gen triggers full GCs.\n3. **GC overhead** — total pause time / total wall-clock time.\n4. **P99 / max pause** — the worst pauses in the tail; critical for latency-sensitive services.\n\nInstead of scanning logs by hand, in production we usually reach for tools:\n\n- **JFR (Java Flight Recorder)** — `-XX:StartFlightRecording`; low-overhead, records GC events and allocation.\n- **GCeasy / GCViewer** — load a `gc.log` file and chart throughput, pause distribution and leak signs.\n- **jstat -gcutil <pid> 1s** — shows live generation occupancy percentages every second.\n\nThe essence of computing GC overhead from logs by hand is:\n\n```java\n// GC overhead = (total pause time) / (total wall-clock time)\ndouble totalPauseMs = 480.0;     // sum of all GC pauses\ndouble totalRuntimeMs = 60_000.0; // a 60-second observation\ndouble overheadPct = totalPauseMs / totalRuntimeMs * 100.0; // 0.8%\n```\n\nAn overhead of 0.8% is perfectly healthy; values above ~5% usually mean the heap is too small or the allocation rate is too high.\n\n> [!note] A single log line is misleading. For a meaningful decision, measure in **steady state**, over a long enough window, under a production-like load. Look at the period after JIT warmup is finished.\n\n> [!tip] Before claiming a change helped, collect two logs — before and after — under the **same load** and compare. \"It feels faster\" is not a metric."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l237-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Şu G1 log satırında `512M->48M(1024M)` parçası ne anlatır?", "en": "In this G1 log line, what does the `512M->48M(1024M)` part tell you?" },
+      "code": "[2.345s][info][gc] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 512M->48M(1024M) 12.084ms",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "GC öncesi heap 512M, sonrası 48M, toplam heap kapasitesi 1024M", "en": "Heap was 512M before GC, 48M after, total heap capacity is 1024M" } },
+        { "id": "b", "text": { "tr": "Duraklama 512ms sürdü, sonra 48ms, toplam 1024ms", "en": "The pause took 512ms, then 48ms, totaling 1024ms" } },
+        { "id": "c", "text": { "tr": "512 nesne yaratıldı, 48'i hayatta kaldı, 1024 toplam", "en": "512 objects created, 48 survived, 1024 total" } },
+        { "id": "d", "text": { "tr": "Young 512M, old 48M, metaspace 1024M", "en": "Young is 512M, old is 48M, metaspace is 1024M" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`before->after(total)` biçimi heap kullanımının GC öncesi/sonrası değerini ve parantez içinde toplam heap boyutunu verir. Buradaki gerçek pause ise satırın sonundaki 12.084ms'dir.", "en": "The `before->after(total)` format gives heap usage before and after GC, with total heap size in parentheses. The actual pause here is the 12.084ms at the end of the line." }
+    },
+    {
+      "id": "l237-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sürekli sub-millisecond (1ms altı) duraklamalara ihtiyaç duyan, çok büyük heap'li (örn. 64 GB) bir latency-duyarlı servis için Java 21'de hangi GC en uygun başlangıç noktasıdır?", "en": "For a latency-sensitive service with a very large heap (e.g. 64 GB) that needs consistent sub-millisecond pauses, which GC is the best starting point in Java 21?" },
+      "options": [
+        { "id": "a", "text": { "tr": "-XX:+UseSerialGC", "en": "-XX:+UseSerialGC" } },
+        { "id": "b", "text": { "tr": "-XX:+UseParallelGC", "en": "-XX:+UseParallelGC" } },
+        { "id": "c", "text": { "tr": "-XX:+UseZGC", "en": "-XX:+UseZGC" } },
+        { "id": "d", "text": { "tr": "-XX:+UseG1GC -XX:MaxGCPauseMillis=500", "en": "-XX:+UseG1GC -XX:MaxGCPauseMillis=500" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "ZGC, duraklama süresi heap boyutundan büyük ölçüde bağımsız olacak şekilde tasarlanmıştır ve büyük heap'lerde tipik olarak sub-millisecond pause verir. Serial ve Parallel throughput/footprint odaklıdır; G1 dengelidir ama bu kadar düşük latency hedefini sürekli garanti etmez.", "en": "ZGC is designed so pause time is largely independent of heap size and typically delivers sub-millisecond pauses even on large heaps. Serial and Parallel target throughput/footprint; G1 is balanced but does not consistently guarantee such low-latency targets." }
+    },
+    {
+      "id": "l237-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program iki GC log satırından tahliye edilen (reclaimed) çöpü ve GC overhead yüzdesini hesaplar. Ne yazdırır?", "en": "This program computes the reclaimed garbage from two GC log lines and the GC overhead percentage. What does it print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        // From a log line: heapBefore -> heapAfter (in MB)\n        int heapBefore = 512;\n        int heapAfter = 48;\n        int reclaimed = heapBefore - heapAfter;\n        System.out.println(\"reclaimed=\" + reclaimed + \"M\");\n\n        // GC overhead = totalPause / totalRuntime\n        double totalPauseMs = 480.0;\n        double totalRuntimeMs = 60000.0;\n        double overhead = totalPauseMs / totalRuntimeMs * 100.0;\n        System.out.println(\"overhead=\" + overhead + \"%\");\n\n        boolean healthy = overhead < 5.0;\n        System.out.println(\"healthy=\" + healthy);\n    }\n}",
+      "expected": "reclaimed=464M\noverhead=0.8%\nhealthy=true",
+      "explanation": { "tr": "512 - 48 = 464M çöp tahliye edildi. Overhead = 480 / 60000 * 100 = 0.8 (double olarak \"0.8\" yazılır). 0.8 < 5.0 olduğu için healthy=true. Java'da `0.8` değeri tam temsil edilir ve `0.8%` olarak basılır.", "en": "512 - 48 = 464M of garbage reclaimed. Overhead = 480 / 60000 * 100 = 0.8 (printed as \"0.8\" for a double). Since 0.8 < 5.0, healthy=true. In Java this value prints exactly as `0.8%`." }
+    },
+    {
+      "id": "l237-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "EJ Item 67 ruhuyla, sorumlu bir GC ayar iş akışını doğru sıraya koy.", "en": "In the spirit of EJ Item 67, order a responsible GC tuning workflow correctly." },
+      "lines": [
+        { "id": "goal", "text": "Define a measurable performance goal (e.g. P99 pause < 50ms)" },
+        { "id": "log", "text": "Enable -Xlog:gc* and collect a baseline under production-like load" },
+        { "id": "analyze", "text": "Analyze the log: allocation rate, overhead, P99 pause" },
+        { "id": "change", "text": "Change one flag (e.g. GC choice or -XX:MaxGCPauseMillis)" },
+        { "id": "compare", "text": "Re-measure under the same load and compare before/after" }
+      ],
+      "correctOrder": ["goal", "log", "analyze", "change", "compare"],
+      "explanation": { "tr": "Önce ölçülebilir bir hedef koy, sonra logla ve temel ölç, logu analiz et, ardından TEK bir bayrak değiştir ve aynı yük altında yeniden ölçüp kıyasla. Ölçmeden bayrak çevirmek erken optimizasyondur (Item 67).", "en": "First set a measurable goal, then log and baseline, analyze the log, change ONE flag, and re-measure under the same load to compare. Flipping flags without measuring is premature optimization (Item 67)." }
+    },
+    {
+      "id": "l237-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "JVM bayraklarını tamamla: unified GC logging'i aç, G1 GC'yi seç ve bir duraklama hedefi ver.", "en": "Complete the JVM flags: enable unified GC logging, select G1 GC, and give a pause target." },
+      "code": "java -Xlog:{{0}} -XX:+Use{{1}}GC -XX:MaxGCPauseMillis={{2}} -jar app.jar",
+      "blanks": [
+        { "accepted": ["gc", "gc*"], "width": 6 },
+        { "accepted": ["G1"], "width": 5 },
+        { "accepted": ["50", "100", "200"], "width": 6 }
+      ],
+      "hint": { "tr": "İlki log konusu (tag), ikincisi varsayılan GC'nin adı, üçüncüsü milisaniye cinsinden bir hedef sayıdır.", "en": "The first is the log tag, the second is the name of the default GC, the third is a target number in milliseconds." },
+      "explanation": { "tr": "`-Xlog:gc` GC loglarını açar, `-XX:+UseG1GC` G1'i (Java 21 varsayılanı) seçer, `-XX:MaxGCPauseMillis=50` ise G1'e bir yumuşak duraklama hedefi verir.", "en": "`-Xlog:gc` enables GC logs, `-XX:+UseG1GC` selects G1 (the Java 21 default), and `-XX:MaxGCPauseMillis=50` gives G1 a soft pause target." }
+    },
+    {
+      "id": "l237-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "gcOverheadPercent(totalPauseMs, totalRuntimeMs) metodunu yaz: GC overhead yüzdesini (toplam pause / toplam çalışma süresi * 100) double olarak döndür. totalRuntimeMs sıfır veya negatifse 0.0 döndür.", "en": "Write gcOverheadPercent(totalPauseMs, totalRuntimeMs): return the GC overhead percentage (total pause / total runtime * 100) as a double. If totalRuntimeMs is zero or negative, return 0.0." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // GC overhead percent = totalPauseMs / totalRuntimeMs * 100.\n    // Guard against a non-positive runtime by returning 0.0.\n    public static double gcOverheadPercent(double totalPauseMs, double totalRuntimeMs) {\n        // TODO: implement\n        return 0.0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static double gcOverheadPercent(double totalPauseMs, double totalRuntimeMs) {\n        if (totalRuntimeMs <= 0.0) {\n            return 0.0;\n        }\n        return totalPauseMs / totalRuntimeMs * 100.0;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void healthyOverhead() {\n        assertEquals(0.8, Solution.gcOverheadPercent(480.0, 60000.0), 1e-9);\n    }\n\n    @Test\n    void highOverhead() {\n        assertEquals(10.0, Solution.gcOverheadPercent(6000.0, 60000.0), 1e-9);\n    }\n\n    @Test\n    void zeroRuntimeGuard() {\n        assertEquals(0.0, Solution.gcOverheadPercent(480.0, 0.0), 1e-9);\n    }\n\n    @Test\n    void negativeRuntimeGuard() {\n        assertEquals(0.0, Solution.gcOverheadPercent(480.0, -5.0), 1e-9);\n    }\n\n    @Test\n    void noPauseIsZero() {\n        assertEquals(0.0, Solution.gcOverheadPercent(0.0, 60000.0), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "Önce totalRuntimeMs <= 0 durumunu ele al, sonra basit oranı 100 ile çarp.", "en": "Handle the totalRuntimeMs <= 0 case first, then multiply the simple ratio by 100." },
+      "explanation": { "tr": "GC overhead, GC'de geçen toplam zamanın toplam çalışma süresine oranıdır; 100 ile çarpınca yüzde olur. Sıfıra bölmeyi (NaN/Infinity) önlemek için runtime pozitif değilse 0.0 döndürürüz.", "en": "GC overhead is the ratio of total time spent in GC to total wall-clock time; multiplying by 100 gives a percentage. We return 0.0 when runtime is not positive to avoid a division-by-zero (NaN/Infinity)." }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": 49,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "equals'in beş maddelik genel sözleşmesini (refleksif, simetrik, geçişli, tutarlı, null-dışı) açıklayabilmek", "en": "State the five clauses of the equals general contract (reflexive, symmetric, transitive, consistent, non-null)" },
+    { "tr": "Doğru bir equals metodunu adım adım, getClass yerine instanceof ile yazabilmek", "en": "Write a correct equals method step by step, using instanceof rather than getClass" },
+    { "tr": "Kalıtımın simetri ve geçişliliği nasıl bozduğunu fark edip kompozisyonla kaçınabilmek", "en": "Recognize how inheritance breaks symmetry and transitivity, and avoid it with composition" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "equals Ne Zaman ve Neden Geçersiz Kılınır?", "en": "When and Why to Override equals" },
+      "body": {
+        "tr": "`Object.equals` varsayılan olarak **referans eşitliği** kontrol eder: `x.equals(y)` ancak `x == y` ise, yani ikisi aynı nesneyse `true` döner. Çoğu zaman bu doğru davranıştır. Şu durumlarda equals'i **geçersiz kılmamalısın**:\n\n- Her örnek özünde benzersizse (`Thread` gibi),\n- \"Mantıksal eşitlik\" testine ihtiyaç yoksa,\n- Üst sınıf zaten uygun bir equals sağlıyorsa,\n- Sınıf private/package-private ve equals hiç çağrılmayacaksa.\n\nequals'i **geçersiz kılman gereken** durum: sınıf bir **değer** taşıyorsa (value class) — örneğin `Integer`, `String` ya da bir `Point`. İki nesnenin aynı *kimlikte* değil, aynı *değerde* olup olmadığını sormak istersin. Bu sayede nesneler `Map` anahtarı ya da `Set` elemanı olarak beklendiği gibi çalışır.\n\n```java\nPoint a = new Point(1, 2);\nPoint b = new Point(1, 2);\nSystem.out.println(a == b);      // false — farklı nesneler\nSystem.out.println(a.equals(b)); // doğru equals ile true olmalı\n```\n\n> [!ej 10] equals'i geçersiz kıldığında genel sözleşmeye uy. Sözleşmeyi ihlal eden bir equals, koleksiyonlar ve diğer kütüphane kodları senin sınıfının kurallara uyduğunu varsaydığı için sinsi ve teşhisi zor hatalara yol açar.",
+        "en": "`Object.equals` checks **reference identity** by default: `x.equals(y)` is `true` only if `x == y`, i.e. they are the same object. Often that is exactly right. You should **not override** equals when:\n\n- Each instance is inherently unique (like `Thread`),\n- There is no need for a \"logical equality\" test,\n- A superclass already supplies a suitable equals,\n- The class is private or package-private and equals will never be called.\n\nThe case where you **must override** equals: the class is a **value class** — for example `Integer`, `String`, or a `Point`. You want to ask whether two objects are equal in *value*, not in *identity*. This is what makes objects work as expected as `Map` keys or `Set` elements.\n\n```java\nPoint a = new Point(1, 2);\nPoint b = new Point(1, 2);\nSystem.out.println(a == b);      // false — different objects\nSystem.out.println(a.equals(b)); // should be true with a correct equals\n```\n\n> [!ej 10] When you override equals, obey the general contract. An equals that violates the contract causes subtle, hard-to-diagnose failures, because collections and other library code assume your class plays by the rules."
+      }
+    },
+    {
+      "heading": { "tr": "Beş Maddelik Sözleşme", "en": "The Five-Clause Contract" },
+      "body": {
+        "tr": "`equals` metodu, `null` olmayan `x`, `y`, `z` referansları için şu beş özelliği sağlamalıdır:\n\n| Madde | Anlamı |\n|---|---|\n| **Refleksif** | `x.equals(x)` her zaman `true`. |\n| **Simetrik** | `x.equals(y)` ↔ `y.equals(x)` (ikisi de aynı sonucu verir). |\n| **Geçişli** | `x.equals(y)` ve `y.equals(z)` ise `x.equals(z)`. |\n| **Tutarlı** | Nesneler değişmediği sürece tekrarlı çağrılar aynı sonucu verir. |\n| **null-dışı** | `x.equals(null)` her zaman `false` (asla `NullPointerException` değil). |\n\nEn kolay bozulan maddeler **simetri** ve **geçişlilik**'tir. Klasik tuzak, `equals` içinde başka bir tipe \"esnek\" davranmaya çalışmaktır:\n\n```java\n// KÖTÜ: CaseInsensitiveString, String ile de eşit olmaya çalışıyor\n@Override public boolean equals(Object o) {\n    if (o instanceof CaseInsensitiveString cis)\n        return s.equalsIgnoreCase(cis.s);\n    if (o instanceof String str)            // tek yönlü köprü!\n        return s.equalsIgnoreCase(str);\n    return false;\n}\n```\n\nBurada `cis.equals(\"polish\")` `true` dönebilir ama `\"polish\".equals(cis)` her zaman `false`'tur — çünkü `String.equals` `CaseInsensitiveString`'i tanımaz. **Simetri ihlali.** Çözüm: başka tiplerle birlikte çalışmaya çalışma; equals'i kendi tipine sınırla.\n\n> [!warn] Bir koleksiyon, simetri ihlali olan nesnelerle çoğu zaman *belgelenmemiş* davranır: `contains` bazen `true`, bazen `false` döner, JDK sürümüne göre değişebilir. Sözleşmeye güvenen kodu asla kandıramazsın.",
+        "en": "The `equals` method must satisfy these five properties for non-`null` references `x`, `y`, `z`:\n\n| Clause | Meaning |\n|---|---|\n| **Reflexive** | `x.equals(x)` is always `true`. |\n| **Symmetric** | `x.equals(y)` ↔ `y.equals(x)` (both return the same answer). |\n| **Transitive** | if `x.equals(y)` and `y.equals(z)`, then `x.equals(z)`. |\n| **Consistent** | repeated calls return the same result as long as the objects don't change. |\n| **Non-null** | `x.equals(null)` is always `false` (never a `NullPointerException`). |\n\nThe clauses that break most easily are **symmetry** and **transitivity**. The classic trap is trying to make `equals` \"interoperate\" with another type:\n\n```java\n// BAD: CaseInsensitiveString tries to also equal String\n@Override public boolean equals(Object o) {\n    if (o instanceof CaseInsensitiveString cis)\n        return s.equalsIgnoreCase(cis.s);\n    if (o instanceof String str)            // one-way bridge!\n        return s.equalsIgnoreCase(str);\n    return false;\n}\n```\n\nHere `cis.equals(\"polish\")` may return `true`, but `\"polish\".equals(cis)` is always `false` — because `String.equals` doesn't know about `CaseInsensitiveString`. **Symmetry is broken.** The fix: don't try to interoperate with other types; restrict equals to your own type.\n\n> [!warn] A collection holding objects that violate symmetry behaves in mostly *unspecified* ways: `contains` may return `true` or `false`, and it can change between JDK versions. You can never fool code that relies on the contract."
+      }
+    },
+    {
+      "heading": { "tr": "Doğru equals'i Yazmanın Tarifi", "en": "A Recipe for a Correct equals" },
+      "body": {
+        "tr": "Yüksek kaliteli bir equals her zaman aynı beş adımı izler:\n\n1. `==` ile **kendisiyle karşılaştır**: aynı referanssa hemen `true` döndür (performans).\n2. `instanceof` ile **tipi kontrol et**: doğru tip değilse `false` döndür. Bu adım `null` durumunu da kapsar, çünkü `null instanceof X` her zaman `false`'tur.\n3. Argümanı **doğru tipe dönüştür** (instanceof kalıp değişkeniyle artık otomatik).\n4. Sözleşmedeki her **\"anlamlı\" alanı** karşılaştır; eşitse `true`.\n\n```java\npublic final class PhoneNumber {\n    private final short areaCode, prefix, lineNum;\n    // ... yapıcı ...\n    @Override public boolean equals(Object o) {\n        if (o == this) return true;              // 1\n        if (!(o instanceof PhoneNumber pn))      // 2 (+ null)\n            return false;\n        return pn.lineNum == lineNum             // 4\n            && pn.prefix == prefix\n            && pn.areaCode == areaCode;\n    }\n}\n```\n\n**getClass yerine instanceof.** `getClass` kullanmak alt sınıf örneklerinin asla üst sınıf örnekleriyle eşit sayılmamasına yol açar ve Liskov yerine geçme ilkesini bozar. Bunun yerine equals'i son (`final`) bir değer sınıfında tut ya da \"kalıtım yerine kompozisyon\" desenini kullan: alt sınıf bir görünüm/dekoratör değil, üst sınıf nesnesini bir alan olarak sarmalar.\n\nAyrıca **alan tipine göre karşılaştırma seç:**\n\n- `float` için `Float.compare(a, b)`, `double` için `Double.compare(a, b)` (NaN ve ±0.0 yüzünden `==` yanlış).\n- Nesne alanları için `Objects.equals(a, b)` (null-güvenli).\n- İlkel diğer tipler için doğrudan `==`.\n- Önce **farklı olma olasılığı yüksek** ya da **karşılaştırması ucuz** alanları kontrol et.\n\n> [!ej 10] equals'i geçersiz kıldığında **daima hashCode'u da** geçersiz kıl (Item 11). Eşit nesnelerin eşit hashCode'u olmazsa, `HashMap` ve `HashSet` nesneni kaybeder.\n\n> [!tip] equals parametresinin tipi `Object` olmak zorundadır. `public boolean equals(PhoneNumber pn)` yazarsan bu bir **aşırı yükleme**dir, geçersiz kılma değil. `@Override` ek açıklamasını kullan ki derleyici bu hatayı yakalasın.",
+        "en": "A high-quality equals always follows the same five steps:\n\n1. Use `==` to **compare with itself**: if it's the same reference, return `true` immediately (a performance shortcut).\n2. Use `instanceof` to **check the type**: if it's the wrong type, return `false`. This step also handles `null`, since `null instanceof X` is always `false`.\n3. **Cast** the argument to the right type (now automatic with the instanceof pattern variable).\n4. Compare each **\"significant\" field** in the contract; if they match, return `true`.\n\n```java\npublic final class PhoneNumber {\n    private final short areaCode, prefix, lineNum;\n    // ... constructor ...\n    @Override public boolean equals(Object o) {\n        if (o == this) return true;              // 1\n        if (!(o instanceof PhoneNumber pn))      // 2 (+ null)\n            return false;\n        return pn.lineNum == lineNum             // 4\n            && pn.prefix == prefix\n            && pn.areaCode == areaCode;\n    }\n}\n```\n\n**instanceof, not getClass.** Using `getClass` makes subclass instances never equal to superclass instances and breaks the Liskov substitution principle. Instead, keep equals in a `final` value class, or use \"composition over inheritance\": the extending class wraps the base object as a field rather than being a subclass.\n\nAlso **choose the comparison per field type:**\n\n- For `float` use `Float.compare(a, b)`, for `double` use `Double.compare(a, b)` (`==` is wrong because of NaN and ±0.0).\n- For object fields use `Objects.equals(a, b)` (null-safe).\n- For the other primitives use `==` directly.\n- Compare fields that are **more likely to differ** or **cheaper to compare** first.\n\n> [!ej 10] When you override equals, **always override hashCode too** (Item 11). If equal objects don't have equal hash codes, `HashMap` and `HashSet` will lose your object.\n\n> [!tip] The parameter of equals must be of type `Object`. If you write `public boolean equals(PhoneNumber pn)` that is an **overload**, not an override. Use the `@Override` annotation so the compiler catches this mistake."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l49-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi equals genel sözleşmesinin bir maddesi DEĞİLDİR?", "en": "Which of the following is NOT a clause of the equals general contract?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Refleksif", "en": "Reflexive" } },
+        { "id": "b", "text": { "tr": "Simetrik", "en": "Symmetric" } },
+        { "id": "c", "text": { "tr": "Geçişli", "en": "Transitive" } },
+        { "id": "d", "text": { "tr": "Sıralı (ordered)", "en": "Ordered" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "Sözleşmenin beş maddesi: refleksif, simetrik, geçişli, tutarlı ve null-dışı. \"Sıralı\" diye bir madde yoktur; sıralama Comparable'ın işidir.", "en": "The five clauses are: reflexive, symmetric, transitive, consistent, and non-null. There is no \"ordered\" clause; ordering is the job of Comparable." }
+    },
+    {
+      "id": "l49-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Bu equals hangi sözleşme maddesini ihlal eder?", "en": "Which contract clause does this equals violate?" },
+      "code": "final class CIString {\n    private final String s;\n    CIString(String s) { this.s = s; }\n    @Override public boolean equals(Object o) {\n        if (o instanceof CIString c) return s.equalsIgnoreCase(c.s);\n        if (o instanceof String str) return s.equalsIgnoreCase(str);\n        return false;\n    }\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Refleksiflik", "en": "Reflexivity" } },
+        { "id": "b", "text": { "tr": "Simetri", "en": "Symmetry" } },
+        { "id": "c", "text": { "tr": "Tutarlılık", "en": "Consistency" } },
+        { "id": "d", "text": { "tr": "null-dışı olma", "en": "Non-nullity" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "cis.equals(\"abc\") true dönebilir ama \"abc\".equals(cis) her zaman false'tur, çünkü String.equals CIString'i tanımaz. Bu simetri ihlalidir. Çözüm: başka tiplerle birlikte çalışmaya çalışma.", "en": "cis.equals(\"abc\") may return true but \"abc\".equals(cis) is always false, since String.equals doesn't know about CIString. That breaks symmetry. The fix: don't try to interoperate with other types." }
+    },
+    {
+      "id": "l49-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu equals geçersiz kılma yerine yanlışlıkla aşırı yükleme yapıyor ve Object o için NullPointerException riski taşıyor. Onu sözleşmeye uygun hale getiren düzeltmeyi seç.", "en": "This equals accidentally overloads instead of overriding and risks problems for the contract. Pick the fix that makes it contract-compliant." },
+      "code": "public final class Point {\n    private final int x, y;\n    public Point(int x, int y) { this.x = x; this.y = y; }\n    public boolean equals(Point p) {\n        return p.x == x && p.y == y;\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "@Override public boolean equals(Object o) {\n    if (o == this) return true;\n    if (!(o instanceof Point p)) return false;\n    return p.x == x && p.y == y;\n}", "en": "@Override public boolean equals(Object o) {\n    if (o == this) return true;\n    if (!(o instanceof Point p)) return false;\n    return p.x == x && p.y == y;\n}" } },
+        { "id": "b", "text": { "tr": "@Override public boolean equals(Object o) {\n    return ((Point) o).x == x && ((Point) o).y == y;\n}", "en": "@Override public boolean equals(Object o) {\n    return ((Point) o).x == x && ((Point) o).y == y;\n}" } },
+        { "id": "c", "text": { "tr": "public boolean equals(Point p) {\n    if (p == null) return false;\n    return p.x == x && p.y == y;\n}", "en": "public boolean equals(Point p) {\n    if (p == null) return false;\n    return p.x == x && p.y == y;\n}" } },
+        { "id": "d", "text": { "tr": "@Override public boolean equals(Object o) {\n    return getClass() == o.getClass();\n}", "en": "@Override public boolean equals(Object o) {\n    return getClass() == o.getClass();\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Parametre Object olmalı (yoksa override değil overload). instanceof hem tip hem null kontrolünü yapar, dönüşüm kalıp değişkeniyle güvenlidir ve tüm anlamlı alanlar karşılaştırılır. (b) sadece dönüşüm yapar ve null/yanlış tip için patlar; (c) hâlâ overload; (d) alanları karşılaştırmaz, her aynı tipli nesneyi eşit sayar.", "en": "The parameter must be Object (otherwise it's an overload, not an override). instanceof does both the type and the null check, the cast via the pattern variable is safe, and all significant fields are compared. (b) only casts and blows up on null/wrong type; (c) is still an overload; (d) compares no fields and treats every same-typed object as equal." }
+    },
+    {
+      "id": "l49-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? (Point doğru bir equals/hashCode'a sahip.)", "en": "What does this program print? (Point has a correct equals/hashCode.)" },
+      "code": "import java.util.HashSet;\nimport java.util.Objects;\nimport java.util.Set;\n\npublic class Main {\n    static final class Point {\n        final int x, y;\n        Point(int x, int y) { this.x = x; this.y = y; }\n        @Override public boolean equals(Object o) {\n            if (o == this) return true;\n            if (!(o instanceof Point p)) return false;\n            return p.x == x && p.y == y;\n        }\n        @Override public int hashCode() { return Objects.hash(x, y); }\n    }\n\n    public static void main(String[] args) {\n        Point a = new Point(1, 2);\n        Point b = new Point(1, 2);\n        System.out.println(a == b);\n        System.out.println(a.equals(b));\n        Set<Point> set = new HashSet<>();\n        set.add(a);\n        System.out.println(set.contains(b));\n        System.out.println(a.equals(null));\n    }\n}",
+      "expected": "false\ntrue\ntrue\nfalse",
+      "hint": { "tr": "== referansları, equals ise değeri karşılaştırır. Doğru hashCode olduğu için HashSet b'yi a olarak tanır.", "en": "== compares references, equals compares value. With a correct hashCode, the HashSet recognizes b as a." },
+      "explanation": { "tr": "a ve b farklı nesneler olduğu için a == b false'tur. Değerleri aynı olduğu için a.equals(b) true. equals ve hashCode tutarlı olduğundan set.contains(b) true döner. equals(null) sözleşme gereği false'tur.", "en": "a and b are different objects so a == b is false. Their values match so a.equals(b) is true. Because equals and hashCode are consistent, set.contains(b) returns true. equals(null) is false by contract." }
+    },
+    {
+      "id": "l49-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Doğru equals tarifindeki boşlukları doldur.", "en": "Fill in the blanks of the correct equals recipe." },
+      "code": "@Override public boolean equals(Object o) {\n    if (o == {{0}}) return true;\n    if (!(o {{1}} PhoneNumber pn)) return false;\n    return pn.areaCode == areaCode\n        && pn.prefix == prefix\n        && pn.lineNum == lineNum;\n}",
+      "blanks": [
+        { "accepted": ["this"], "width": 6 },
+        { "accepted": ["instanceof"], "width": 12 }
+      ],
+      "hint": { "tr": "1. adım nesnenin kendisiyle == kontrolüdür; 2. adım tip kontrolü için bir operatör kullanır (null'ı da kapsar).", "en": "Step 1 is a == check against the object itself; step 2 uses an operator for the type check (which also covers null)." },
+      "explanation": { "tr": "o == this performans için kısa devre yapar; o instanceof PhoneNumber pn hem tipi kontrol eder, hem null'ı eler, hem de pn kalıp değişkenine dönüştürür.", "en": "o == this short-circuits for performance; o instanceof PhoneNumber pn checks the type, rules out null, and casts into the pn pattern variable, all at once." }
+    },
+    {
+      "id": "l49-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Money sınıfı için sözleşmeye uygun bir equals yaz. İki Money nesnesi yalnızca amount VE currency alanları eşitse eşittir. currency null olabilir, bu yüzden null-güvenli karşılaştır.", "en": "Write a contract-compliant equals for the Money class. Two Money objects are equal only if both amount AND currency are equal. currency may be null, so compare it null-safely." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Objects;\n\npublic final class Solution {\n    private final int amount;\n    private final String currency;\n\n    public Solution(int amount, String currency) {\n        this.amount = amount;\n        this.currency = currency;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        // TODO: 1) o == this  2) instanceof  3) compare amount and currency (null-safe)\n        return false;\n    }\n\n    @Override\n    public int hashCode() {\n        return Objects.hash(amount, currency);\n    }\n}\n",
+      "solution": "import java.util.Objects;\n\npublic final class Solution {\n    private final int amount;\n    private final String currency;\n\n    public Solution(int amount, String currency) {\n        this.amount = amount;\n        this.currency = currency;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (o == this) return true;\n        if (!(o instanceof Solution other)) return false;\n        return amount == other.amount\n            && Objects.equals(currency, other.currency);\n    }\n\n    @Override\n    public int hashCode() {\n        return Objects.hash(amount, currency);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void reflexive() {\n        Solution a = new Solution(10, \"USD\");\n        assertTrue(a.equals(a));\n    }\n\n    @Test\n    void equalByValue() {\n        Solution a = new Solution(10, \"USD\");\n        Solution b = new Solution(10, \"USD\");\n        assertTrue(a.equals(b));\n        assertTrue(b.equals(a));\n        assertEquals(a.hashCode(), b.hashCode());\n    }\n\n    @Test\n    void differentAmountNotEqual() {\n        assertFalse(new Solution(10, \"USD\").equals(new Solution(11, \"USD\")));\n    }\n\n    @Test\n    void differentCurrencyNotEqual() {\n        assertFalse(new Solution(10, \"USD\").equals(new Solution(10, \"EUR\")));\n    }\n\n    @Test\n    void nullCurrencyHandled() {\n        Solution a = new Solution(10, null);\n        Solution b = new Solution(10, null);\n        assertTrue(a.equals(b));\n        assertFalse(a.equals(new Solution(10, \"USD\")));\n    }\n\n    @Test\n    void nullAndOtherTypeNotEqual() {\n        Solution a = new Solution(10, \"USD\");\n        assertFalse(a.equals(null));\n        assertFalse(a.equals(\"USD\"));\n    }\n}\n",
+      "hint": { "tr": "amount int olduğu için == kullan; currency için Objects.equals(currency, other.currency) null-güvenlidir.", "en": "amount is an int so use ==; for currency, Objects.equals(currency, other.currency) is null-safe." },
+      "explanation": { "tr": "Tarif: o == this kısa devresi, instanceof tip+null kontrolü, sonra her anlamlı alanı karşılaştır. amount ilkel olduğu için ==, currency referans olduğu için null-güvenli Objects.equals kullanılır.", "en": "The recipe: the o == this shortcut, the instanceof type+null check, then compare each significant field. amount is primitive so use ==, currency is a reference so use null-safe Objects.equals." }
+    }
+  ]
+}

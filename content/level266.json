@@ -1,0 +1,114 @@
+{
+  "id": 266,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "LocalDate, LocalTime ve LocalDateTime ile saat dilimi içermeyen insan zamanını temsil etmek", "en": "Represent zone-free human time with LocalDate, LocalTime and LocalDateTime" },
+    { "tr": "ZoneId, ZonedDateTime ve withZoneSameInstant ile saat dilimleri arasında doğru dönüşüm yapmak", "en": "Convert correctly between zones using ZoneId, ZonedDateTime and withZoneSameInstant" },
+    { "tr": "Tarih aritmetiğinde artık yıl, ay sonu ve yaz saati (DST) tuzaklarını tanımak", "en": "Recognize leap-year, end-of-month and daylight-saving (DST) traps in date arithmetic" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İnsan Zamanı: Local* Tipleri", "en": "Human Time: the Local* Types" },
+      "body": {
+        "tr": "Bir önceki seviyede `Instant` ve `Duration` ile **makine zamanını** (zaman çizgisindeki tek bir an) gördük. Bu seviyede ise **insan zamanını** ele alıyoruz: takvimde gördüğün tarih ve saat. `java.time` paketi bunun için saat dilimi bilgisi taşımayan üç değişmez (immutable) tip sunar:\n\n| Tip | Neyi temsil eder | Örnek |\n|---|---|---|\n| `LocalDate` | Yalnızca tarih | `2024-02-29` |\n| `LocalTime` | Yalnızca günün saati | `09:30` |\n| `LocalDateTime` | Tarih + saat (dilim yok) | `2024-02-29T09:30` |\n\nBu tiplerin tümü **değişmezdir**; her `plus`/`minus`/`with` çağrısı yeni bir nesne döndürür, mevcut nesneyi değiştirmez.\n\n```java\nLocalDate d = LocalDate.of(2024, 2, 28);\nLocalDate next = d.plusDays(1);   // 2024-02-29 (artık yıl!)\nSystem.out.println(d);            // 2024-02-28 (değişmedi)\nSystem.out.println(next);         // 2024-02-29\n\nLocalDateTime dt = LocalDate.of(2024, 6, 1).atTime(9, 30);\nSystem.out.println(dt.getDayOfWeek()); // SATURDAY\n```\n\nDeğerleri okumak için `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfWeek()` gibi metotlar; karşılaştırmak için `isBefore`, `isAfter`, `isEqual` vardır.\n\n> [!tip] Bir `LocalDateTime`, **belirli bir anı temsil etmez** çünkü saat dilimi bilgisi yoktur. \"2024-06-01 09:30\" Londra'da ve Tokyo'da farklı anlardır. Kesin bir an için `ZonedDateTime` veya `Instant` kullan.\n\n> [!warn] Eski `java.util.Date` ve `Calendar` sınıflarından kaçın: değişebilirler (mutable), 0-tabanlı aylar gibi tasarım hataları içerirler ve iş parçacığı güvenli değildirler. Java 8+ için `java.time` standarttır.",
+        "en": "In the previous level we saw **machine time** (a single point on the timeline) with `Instant` and `Duration`. This level covers **human time**: the date and time you read off a calendar. The `java.time` package offers three immutable types for this, none of which carries zone information:\n\n| Type | Represents | Example |\n|---|---|---|\n| `LocalDate` | A date only | `2024-02-29` |\n| `LocalTime` | A time of day only | `09:30` |\n| `LocalDateTime` | Date + time (no zone) | `2024-02-29T09:30` |\n\nAll of these are **immutable**; every `plus`/`minus`/`with` call returns a new object and never mutates the existing one.\n\n```java\nLocalDate d = LocalDate.of(2024, 2, 28);\nLocalDate next = d.plusDays(1);   // 2024-02-29 (leap year!)\nSystem.out.println(d);            // 2024-02-28 (unchanged)\nSystem.out.println(next);         // 2024-02-29\n\nLocalDateTime dt = LocalDate.of(2024, 6, 1).atTime(9, 30);\nSystem.out.println(dt.getDayOfWeek()); // SATURDAY\n```\n\nTo read values use methods like `getYear()`, `getMonthValue()`, `getDayOfMonth()`, `getDayOfWeek()`; to compare use `isBefore`, `isAfter`, `isEqual`.\n\n> [!tip] A `LocalDateTime` **does not represent a specific instant** because it has no zone. \"2024-06-01 09:30\" is a different moment in London than in Tokyo. For an exact instant use `ZonedDateTime` or `Instant`.\n\n> [!warn] Avoid the legacy `java.util.Date` and `Calendar` classes: they are mutable, carry design flaws (such as 0-based months), and are not thread-safe. For Java 8+, `java.time` is the standard."
+      }
+    },
+    {
+      "heading": { "tr": "Tarih Aritmetiği & Tuzaklar", "en": "Date Arithmetic & Traps" },
+      "body": {
+        "tr": "`java.time` aritmetiği **takvim kurallarına saygılıdır**: artık yılları, farklı ay uzunluklarını otomatik halleder. Ama bazı sonuçlar sezgilere ters gelebilir.\n\n**Ay sonu kırpılması (clamping).** Bir tarihe ay eklerken hedef ayda o gün yoksa, sonuç o ayın son gününe kırpılır:\n\n```java\nLocalDate jan31 = LocalDate.of(2021, 1, 31);\nSystem.out.println(jan31.plusMonths(1)); // 2021-02-28, 03-03 DEĞİL\n```\n\n**İki tür süre.** Tarihler arası farkı iki şekilde ifade edebilirsin:\n\n- `Period` — yıl/ay/gün cinsinden **takvim** tabanlı (`Period.between`).\n- `ChronoUnit.DAYS.between(...)` — saf **gün sayısı**.\n\n```java\nLocalDate a = LocalDate.of(2020, 1, 15);\nLocalDate b = LocalDate.of(2023, 3, 20);\nPeriod p = Period.between(a, b);\nSystem.out.println(p.getYears() + \"y \" + p.getMonths() + \"m \" + p.getDays() + \"d\");\n// 3y 2m 5d\nSystem.out.println(ChronoUnit.DAYS.between(a, b)); // 1160\n```\n\n**TemporalAdjusters** ile \"ayın ilk günü\", \"sonraki Pazartesi\" gibi ayarlamalar yapılır:\n\n```java\nimport static java.time.temporal.TemporalAdjusters.*;\nLocalDate firstOfMonth = LocalDate.of(2024, 3, 14).with(firstDayOfMonth());\nLocalDate nextMon = LocalDate.of(2024, 3, 14).with(next(DayOfWeek.MONDAY));\n```\n\n> [!note] `Period` ile `Duration` farklıdır: `Period` insan zamanı (gün/ay/yıl), `Duration` makine zamanı (saniye/nano) içindir. Bir aralığa `Period.ofMonths(1)` eklemek ile `Duration.ofDays(30)` eklemek genelde farklı tarihler verir.",
+        "en": "`java.time` arithmetic **respects calendar rules**: it handles leap years and varying month lengths automatically. But some results can feel counterintuitive.\n\n**End-of-month clamping.** When adding months to a date, if the target month lacks that day the result is clamped to the last day of that month:\n\n```java\nLocalDate jan31 = LocalDate.of(2021, 1, 31);\nSystem.out.println(jan31.plusMonths(1)); // 2021-02-28, NOT 03-03\n```\n\n**Two kinds of span.** You can express the gap between dates two ways:\n\n- `Period` — **calendar**-based in years/months/days (`Period.between`).\n- `ChronoUnit.DAYS.between(...)` — a plain **count of days**.\n\n```java\nLocalDate a = LocalDate.of(2020, 1, 15);\nLocalDate b = LocalDate.of(2023, 3, 20);\nPeriod p = Period.between(a, b);\nSystem.out.println(p.getYears() + \"y \" + p.getMonths() + \"m \" + p.getDays() + \"d\");\n// 3y 2m 5d\nSystem.out.println(ChronoUnit.DAYS.between(a, b)); // 1160\n```\n\n**TemporalAdjusters** handle adjustments like \"first day of month\" or \"next Monday\":\n\n```java\nimport static java.time.temporal.TemporalAdjusters.*;\nLocalDate firstOfMonth = LocalDate.of(2024, 3, 14).with(firstDayOfMonth());\nLocalDate nextMon = LocalDate.of(2024, 3, 14).with(next(DayOfWeek.MONDAY));\n```\n\n> [!note] `Period` and `Duration` differ: `Period` is for human time (days/months/years), `Duration` for machine time (seconds/nanos). Adding `Period.ofMonths(1)` to a span usually yields a different date than adding `Duration.ofDays(30)`."
+      }
+    },
+    {
+      "heading": { "tr": "Saat Dilimleri: ZoneId & ZonedDateTime", "en": "Time Zones: ZoneId & ZonedDateTime" },
+      "body": {
+        "tr": "Belirli bir anı **bir saat diliminde** temsil etmek için `ZonedDateTime` kullanılır. Saat dilimi bir `ZoneId` ile verilir; bunu `\"Bölge/Şehir\"` biçimindeki IANA kimliğiyle oluştururuz:\n\n```java\nZoneId istanbul = ZoneId.of(\"Europe/Istanbul\");\nZoneId tokyo    = ZoneId.of(\"Asia/Tokyo\");\nZonedDateTime now = ZonedDateTime.of(\n        2024, 6, 1, 12, 0, 0, 0, istanbul);\nSystem.out.println(now);            // 2024-06-01T12:00+03:00[Europe/Istanbul]\nSystem.out.println(now.getOffset()); // +03:00\n```\n\n**Aynı anı başka dilime çevirmek.** En kritik metot `withZoneSameInstant`: zaman çizgisindeki **anı korur**, yerel saati o dilime göre yeniden hesaplar:\n\n```java\nZonedDateTime inTokyo = now.withZoneSameInstant(tokyo);\nSystem.out.println(inTokyo.toLocalTime()); // 18:00 (İstanbul'da 12:00 iken)\n```\n\nBunu `withZoneSameLocal` ile karıştırma: o, yerel saati **aynı tutar** ama anı (instant) değiştirir.\n\n**Yaz saati (DST) tuzakları.** ZoneId, yaz saati geçişlerini ve UTC ofset değişimlerini bilir. Bir IANA dilimi ofseti yıl içinde değiştirebilir:\n\n```java\nZoneId ny = ZoneId.of(\"America/New_York\");\nSystem.out.println(LocalDateTime.of(2024, 1, 1, 12, 0).atZone(ny).getOffset()); // -05:00 (kış)\nSystem.out.println(LocalDateTime.of(2024, 7, 1, 12, 0).atZone(ny).getOffset()); // -04:00 (yaz)\n```\n\nDST **boşluk** anlarında (saat ileri alınınca var olmayan saatler) `atZone`/`of`, geçerli bir ana ileri kaydırır.\n\n> [!tip] Sabit bir UTC ofseti (örn. `+03:00`) ile bir IANA bölgesi (`Europe/Istanbul`) farklıdır. `ZoneOffset` ofseti sabit tutar; `ZoneId` ise DST kurallarını uygular. Gelecek tarihler için her zaman bölge kimliğini tercih et — ofset kuralları değişebilir.\n\n> [!warn] Verileri **UTC olarak sakla** (`Instant` veya UTC `ZonedDateTime`), kullanıcıya gösterirken o kişinin dilimine çevir. Yerel saatleri dilim bilgisi olmadan saklamak en yaygın tarih hatasıdır.",
+        "en": "To represent a specific instant **in a given zone**, use `ZonedDateTime`. The zone is given by a `ZoneId`, which we create from an IANA id in `\"Region/City\"` form:\n\n```java\nZoneId istanbul = ZoneId.of(\"Europe/Istanbul\");\nZoneId tokyo    = ZoneId.of(\"Asia/Tokyo\");\nZonedDateTime now = ZonedDateTime.of(\n        2024, 6, 1, 12, 0, 0, 0, istanbul);\nSystem.out.println(now);            // 2024-06-01T12:00+03:00[Europe/Istanbul]\nSystem.out.println(now.getOffset()); // +03:00\n```\n\n**Converting the same instant to another zone.** The crucial method is `withZoneSameInstant`: it **keeps the instant** on the timeline and recomputes the local time for that zone:\n\n```java\nZonedDateTime inTokyo = now.withZoneSameInstant(tokyo);\nSystem.out.println(inTokyo.toLocalTime()); // 18:00 (while it is 12:00 in Istanbul)\n```\n\nDo not confuse this with `withZoneSameLocal`, which **keeps the local time** but changes the instant.\n\n**Daylight-saving (DST) traps.** A ZoneId knows about DST transitions and UTC-offset changes. An IANA zone's offset can vary across the year:\n\n```java\nZoneId ny = ZoneId.of(\"America/New_York\");\nSystem.out.println(LocalDateTime.of(2024, 1, 1, 12, 0).atZone(ny).getOffset()); // -05:00 (winter)\nSystem.out.println(LocalDateTime.of(2024, 7, 1, 12, 0).atZone(ny).getOffset()); // -04:00 (summer)\n```\n\nDuring DST **gap** moments (times that don't exist when the clock springs forward) `atZone`/`of` shift forward to a valid instant.\n\n> [!tip] A fixed UTC offset (e.g. `+03:00`) and an IANA region (`Europe/Istanbul`) are different. `ZoneOffset` keeps the offset fixed; `ZoneId` applies DST rules. For future dates always prefer the region id — offset rules can change.\n\n> [!warn] **Store data in UTC** (an `Instant` or a UTC `ZonedDateTime`) and convert to the user's zone only for display. Storing local times without their zone is the most common date bug."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l266-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İstanbul'daki bir toplantı saatini, anı koruyarak Tokyo saatine çevirmek için hangi metot kullanılır?", "en": "Which method converts a meeting time in Istanbul to Tokyo time while preserving the same instant?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "withZoneSameLocal(tokyo)", "en": "withZoneSameLocal(tokyo)" } },
+        { "id": "b", "text": { "tr": "withZoneSameInstant(tokyo)", "en": "withZoneSameInstant(tokyo)" } },
+        { "id": "c", "text": { "tr": "toLocalDateTime()", "en": "toLocalDateTime()" } },
+        { "id": "d", "text": { "tr": "atZone(tokyo)", "en": "atZone(tokyo)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "withZoneSameInstant zaman çizgisindeki anı sabit tutar ve yerel saati hedef dilime göre yeniden hesaplar. withZoneSameLocal ise yerel saati aynı bırakıp anı değiştirir; bu yanlış olur.", "en": "withZoneSameInstant keeps the instant on the timeline fixed and recomputes the local time for the target zone. withZoneSameLocal instead keeps the local time and changes the instant, which would be wrong." }
+    },
+    {
+      "id": "l266-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Ay sonu kırpılması ve artık yıla dikkat et.", "en": "What does this program print? Watch for end-of-month clamping and the leap year." },
+      "code": "import java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDate launch = LocalDate.of(2024, 1, 31);\n        LocalDate later = launch.plusMonths(1);\n        System.out.println(later);\n        System.out.println(later.isLeapYear());\n        System.out.println(ChronoUnit.DAYS.between(launch, later));\n    }\n}\n",
+      "expected": "2024-02-29\ntrue\n29",
+      "hint": { "tr": "Ocak 31'e bir ay eklenince Şubat'ta 31 yok; 2024 artık yıl olduğu için Şubat'ın son günü 29'dur.", "en": "Adding a month to Jan 31 lands in February, which has no 31st; since 2024 is a leap year February's last day is the 29th." },
+      "explanation": { "tr": "plusMonths(1) Şubat'ta 31 olmadığı için ayın son gününe kırpar: 2024-02-29. 2024 artık yıldır (true). Ocak 31 ile Şubat 29 arası tam 29 gündür.", "en": "plusMonths(1) clamps to the last day because February has no 31st: 2024-02-29. 2024 is a leap year (true). From Jan 31 to Feb 29 is exactly 29 days." }
+    },
+    {
+      "id": "l266-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, bir LocalDate'e 7 gün eklemeye çalışıyor ama yazdırılan tarih değişmiyor. Hatayı düzelt.", "en": "This code tries to add 7 days to a LocalDate, but the printed date never changes. Fix the bug." },
+      "code": "LocalDate d = LocalDate.of(2024, 3, 1);\nd.plusDays(7);\nSystem.out.println(d); // beklenen: 2024-03-08",
+      "options": [
+        { "id": "a", "text": { "tr": "d.addDays(7); kullan", "en": "use d.addDays(7);" } },
+        { "id": "b", "text": { "tr": "d = d.plusDays(7);", "en": "d = d.plusDays(7);" } },
+        { "id": "c", "text": { "tr": "d.setDays(8); kullan", "en": "use d.setDays(8);" } },
+        { "id": "d", "text": { "tr": "d.plusDays(7).now();", "en": "d.plusDays(7).now();" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "LocalDate değişmezdir; plusDays mevcut nesneyi değiştirmez, yeni bir LocalDate döndürür. Dönen değeri yeniden ata: d = d.plusDays(7);", "en": "LocalDate is immutable; plusDays does not mutate the existing object, it returns a new LocalDate. Reassign the returned value: d = d.plusDays(7);" }
+    },
+    {
+      "id": "l266-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: 2024-06-01 saat 12:00 İstanbul zamanını oluştur ve aynı anı Tokyo'ya çevir.", "en": "Fill the blanks: build 2024-06-01 12:00 Istanbul time and convert the same instant to Tokyo." },
+      "code": "ZoneId istanbul = ZoneId.{{0}}(\"Europe/Istanbul\");\nZoneId tokyo = ZoneId.of(\"Asia/Tokyo\");\nZonedDateTime ist = ZonedDateTime.of(2024, 6, 1, 12, 0, 0, 0, istanbul);\nZonedDateTime tok = ist.{{1}}(tokyo);",
+      "blanks": [
+        { "accepted": ["of"], "width": 5 },
+        { "accepted": ["withZoneSameInstant"], "width": 22 }
+      ],
+      "hint": { "tr": "ZoneId bir fabrika metoduyla oluşturulur; dönüşüm metodunun adında 'Instant' geçer.", "en": "A ZoneId is built with a factory method; the conversion method's name contains 'Instant'." },
+      "explanation": { "tr": "ZoneId.of(...) bir saat dilimi oluşturur. withZoneSameInstant ise anı koruyarak yerel saati hedef dilime göre yeniden hesaplar.", "en": "ZoneId.of(...) creates a zone. withZoneSameInstant then preserves the instant while recomputing the local time for the target zone." }
+    },
+    {
+      "id": "l266-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir doğum gününe kalan gün sayısını hesaplamak için satırları doğru sıraya koy.", "en": "Order the lines to compute how many days remain until a birthday." },
+      "lines": [
+        { "id": "s1", "text": "LocalDate today = LocalDate.of(2024, 6, 14);" },
+        { "id": "s2", "text": "LocalDate birthday = LocalDate.of(2024, 9, 1);" },
+        { "id": "s3", "text": "long days = ChronoUnit.DAYS.between(today, birthday);" },
+        { "id": "s4", "text": "System.out.println(days);" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce iki tarihi oluşturursun, sonra ChronoUnit.DAYS.between ile aradaki gün farkını alır, son olarak yazdırırsın.", "en": "First build the two dates, then take the day difference with ChronoUnit.DAYS.between, and finally print it." }
+    },
+    {
+      "id": "l266-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Londra'da verilen bir toplantı (yıl, ay, gün, saat) için Tokyo'daki yerel saati \"HH:mm\" biçiminde String olarak döndüren meetingInTokyo metodunu yaz. Dakika alma; toLocalTime().toString() yeterli. DST'yi doğru hesaplaması için Europe/London ve Asia/Tokyo ZoneId'lerini kullan.", "en": "Write meetingInTokyo, returning the Tokyo local time as a String for a meeting given in London (year, month, day, hour). Minutes are zero; toLocalTime().toString() suffices. Use the Europe/London and Asia/Tokyo ZoneIds so DST is handled correctly." },
+      "entryClass": "Solution",
+      "starter": "import java.time.ZoneId;\nimport java.time.ZonedDateTime;\n\npublic class Solution {\n    public static String meetingInTokyo(int year, int month, int day, int hour) {\n        // TODO: build the London ZonedDateTime and convert the same instant to Tokyo,\n        //       then return its local time as a String (e.g. \"18:00\").\n        return \"\";\n    }\n}\n",
+      "solution": "import java.time.ZoneId;\nimport java.time.ZonedDateTime;\n\npublic class Solution {\n    public static String meetingInTokyo(int year, int month, int day, int hour) {\n        ZonedDateTime london = ZonedDateTime.of(\n                year, month, day, hour, 0, 0, 0, ZoneId.of(\"Europe/London\"));\n        ZonedDateTime tokyo = london.withZoneSameInstant(ZoneId.of(\"Asia/Tokyo\"));\n        return tokyo.toLocalTime().toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void winterMeeting() {\n        // 2024-01-15 09:00 London (GMT, +00:00) -> Tokyo (+09:00) = 18:00\n        assertEquals(\"18:00\", Solution.meetingInTokyo(2024, 1, 15, 9));\n    }\n\n    @Test\n    void summerMeeting() {\n        // 2024-07-15 09:00 London (BST, +01:00) -> Tokyo (+09:00) = 17:00\n        assertEquals(\"17:00\", Solution.meetingInTokyo(2024, 7, 15, 9));\n    }\n}\n",
+      "hint": { "tr": "ZonedDateTime.of(...) ile Londra zamanını kur, sonra withZoneSameInstant(ZoneId.of(\"Asia/Tokyo\")) ile çevir ve toLocalTime().toString() döndür.", "en": "Build the London time with ZonedDateTime.of(...), then convert with withZoneSameInstant(ZoneId.of(\"Asia/Tokyo\")) and return toLocalTime().toString()." },
+      "explanation": { "tr": "Europe/London dilimini kullandığın için kışın ofset +00:00, yazın BST ile +01:00 olur; Tokyo sabit +09:00 olduğundan kışın 18:00, yazın 17:00 elde edilir. ZoneId DST'yi senin için halleder.", "en": "Because you use the Europe/London zone the offset is +00:00 in winter and +01:00 (BST) in summer; since Tokyo is a fixed +09:00 you get 18:00 in winter and 17:00 in summer. The ZoneId handles DST for you." }
+    }
+  ]
+}

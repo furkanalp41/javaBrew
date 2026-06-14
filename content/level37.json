@@ -1,0 +1,114 @@
+{
+  "id": 37,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "static alanların ve metotların sınıfa ait olduğunu, örneğe değil, kavramak", "en": "Grasp that static fields and methods belong to the class, not to an instance" },
+    { "tr": "Örnek üyeler ile statik üyeleri ne zaman kullanacağını ayırt etmek", "en": "Tell apart when to use instance members versus static members" },
+    { "tr": "static bağlamın this'e ve örnek alanlara neden erişemediğini açıklamak", "en": "Explain why a static context cannot access this or instance fields" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Örneğe Değil, Sınıfa Ait", "en": "Belonging to the Class, Not the Instance" },
+      "body": {
+        "tr": "Bir alanı ya da metodu `static` ile işaretlediğinde, o üye artık **tek tek nesnelere değil, sınıfın kendisine** aittir. Sınıftan kaç nesne yaratırsan yarat, statik bir alan bellekte **yalnızca bir kez** bulunur ve tüm nesneler onu paylaşır.\n\nBuna karşılık `static` olmayan (örnek) alanlar her nesne için ayrı ayrı kopyalanır.\n\n```java\npublic class Counter {\n    static int total = 0;   // sınıfa ait: tüm nesneler paylaşır\n    int id;                 // örneğe ait: her nesnede ayrı\n\n    Counter() {\n        total++;            // ortak sayacı artır\n        id = total;         // bu nesneye özel kimlik\n    }\n}\n```\n\nKullanımı:\n\n```java\nCounter a = new Counter();   // total = 1, a.id = 1\nCounter b = new Counter();   // total = 2, b.id = 2\nSystem.out.println(Counter.total);  // 2\nSystem.out.println(a.id + \" \" + b.id);  // 1 2\n```\n\nStatik üyelere **sınıf adıyla** erişilir: `Counter.total`. Bu, kodun niyetini açıkça gösterir.\n\n> [!tip] Statik bir alana nesne referansı üzerinden de erişebilirsin (`a.total`), ama bu yanıltıcıdır çünkü paylaşılan bir değeri örneğe aitmiş gibi gösterir. Her zaman `Counter.total` yaz.",
+        "en": "When you mark a field or method `static`, that member belongs to **the class itself, not to individual objects**. No matter how many objects you create from the class, a static field exists in memory **exactly once** and every object shares it.\n\nBy contrast, non-`static` (instance) fields are copied separately for each object.\n\n```java\npublic class Counter {\n    static int total = 0;   // belongs to the class: shared by all objects\n    int id;                 // belongs to the instance: separate per object\n\n    Counter() {\n        total++;            // bump the shared counter\n        id = total;         // an identity unique to this object\n    }\n}\n```\n\nUsing it:\n\n```java\nCounter a = new Counter();   // total = 1, a.id = 1\nCounter b = new Counter();   // total = 2, b.id = 2\nSystem.out.println(Counter.total);  // 2\nSystem.out.println(a.id + \" \" + b.id);  // 1 2\n```\n\nYou access static members **through the class name**: `Counter.total`. This makes the code's intent explicit.\n\n> [!tip] You can also reach a static field through an object reference (`a.total`), but it is misleading because it presents a shared value as if it belonged to the instance. Always write `Counter.total`."
+      }
+    },
+    {
+      "heading": { "tr": "Statik Metotlar ve this Yokluğu", "en": "Static Methods and the Absence of this" },
+      "body": {
+        "tr": "Statik bir metot bir nesneye bağlı değildir; onu çağırmak için **bir örnek yaratmana gerek yoktur**. Bu yüzden yardımcı (utility) işlevler ve fabrika metotları genellikle statik yazılır. `Math.max(3, 7)` ve `Integer.parseInt(\"42\")` bunun klasik örnekleridir.\n\n```java\npublic class MathUtil {\n    static int square(int n) {\n        return n * n;\n    }\n}\n\nint r = MathUtil.square(5);   // nesne yok, doğrudan sınıftan\n```\n\nÖnemli kural: statik bir metodun içinde **`this` yoktur**. Çünkü `this`, \"üzerinde çalışılan nesne\" demektir ve statik bir metot herhangi bir nesneye bağlı değildir. Aynı sebeple statik metot, örnek alanlarına veya örnek metotlarına **doğrudan** erişemez.\n\n```java\npublic class Box {\n    int width;                 // örnek alanı\n    static int count;          // statik alan\n\n    static void bad() {\n        // width = 10;         // HATA: statik bağlamdan örnek alanına erişilemez\n        count = 0;             // OK: statik alan\n    }\n\n    void ok() {\n        width = 10;            // OK: örnek metodu örnek alanını görür\n        count = 0;             // OK: örnek metodu statik alanı da görür\n    }\n}\n```\n\nÖzetle: örnek metodu hem örnek hem statik üyeleri görür; statik metot ise yalnızca statik üyeleri (ve parametrelerini, yerel değişkenlerini) görür.\n\n> [!warn] `non-static variable cannot be referenced from a static context` derleme hatasını gördüğünde, çözüm genellikle metodu örnek metoduna çevirmek ya da nesneyi parametre olarak almaktır; ilgisiz alanı `static` yapmak değil.",
+        "en": "A static method is not tied to an object; you **don't need to create an instance** to call it. That is why utility helpers and factory methods are usually written as static. `Math.max(3, 7)` and `Integer.parseInt(\"42\")` are the classic examples.\n\n```java\npublic class MathUtil {\n    static int square(int n) {\n        return n * n;\n    }\n}\n\nint r = MathUtil.square(5);   // no object, straight from the class\n```\n\nA key rule: inside a static method there is **no `this`**. That is because `this` means \"the object being operated on\", and a static method is not bound to any object. For the same reason, a static method cannot access instance fields or instance methods **directly**.\n\n```java\npublic class Box {\n    int width;                 // instance field\n    static int count;          // static field\n\n    static void bad() {\n        // width = 10;         // ERROR: can't reach an instance field from a static context\n        count = 0;             // OK: static field\n    }\n\n    void ok() {\n        width = 10;            // OK: an instance method sees the instance field\n        count = 0;             // OK: an instance method sees the static field too\n    }\n}\n```\n\nIn short: an instance method sees both instance and static members; a static method sees only static members (plus its parameters and locals).\n\n> [!warn] When you hit the compile error `non-static variable cannot be referenced from a static context`, the fix is usually to make the method an instance method or to take the object as a parameter — not to make the unrelated field `static`."
+      }
+    },
+    {
+      "heading": { "tr": "Sabitler ve Statik Başlatma", "en": "Constants and Static Initialization" },
+      "body": {
+        "tr": "`static final` birlikte kullanıldığında bir **sabit** (constant) elde edersin: sınıfa ait, bir kez başlatılan ve sonra değişmeyen bir değer. Sabitler geleneksel olarak `UPPER_SNAKE_CASE` ile isimlendirilir.\n\n```java\npublic class Circle {\n    static final double PI = 3.14159;\n\n    static double area(double r) {\n        return PI * r * r;\n    }\n}\n```\n\nBazen bir statik alanı tek satırda başlatmak yetmez; çok adımlı bir kuruluma ihtiyaç duyarsın. Bunun için **statik başlatma bloğu** (`static { ... }`) kullanılır. Bu blok, sınıf belleğe ilk yüklendiğinde, herhangi bir nesne yaratılmadan ve `main` çalışmadan önce, yalnızca **bir kez** çalışır.\n\n```java\npublic class Config {\n    static final int[] SQUARES;\n\n    static {\n        SQUARES = new int[5];\n        for (int i = 0; i < SQUARES.length; i++) {\n            SQUARES[i] = i * i;\n        }\n    }\n}\n```\n\nStatik alanlar ve statik bloklar, kaynak kodda yazıldıkları **sıraya göre, yukarıdan aşağıya** bir kez çalıştırılır.\n\n> [!note] İlkel (primitive) `static final` sabitler derleme anında satır içine gömülebilir (inlining). Bu yüzden bir sabitin değerini değiştirip yalnızca o sınıfı yeniden derlersen, ona bağlı diğer sınıflar eski değeri taşımaya devam edebilir; tümünü yeniden derlemek gerekir.",
+        "en": "Used together, `static final` gives you a **constant**: a value that belongs to the class, is initialized once, and never changes afterwards. Constants are conventionally named in `UPPER_SNAKE_CASE`.\n\n```java\npublic class Circle {\n    static final double PI = 3.14159;\n\n    static double area(double r) {\n        return PI * r * r;\n    }\n}\n```\n\nSometimes initializing a static field on a single line is not enough; you need a multi-step setup. For that you use a **static initialization block** (`static { ... }`). This block runs **exactly once**, when the class is first loaded into memory — before any object is created and before `main` runs.\n\n```java\npublic class Config {\n    static final int[] SQUARES;\n\n    static {\n        SQUARES = new int[5];\n        for (int i = 0; i < SQUARES.length; i++) {\n            SQUARES[i] = i * i;\n        }\n    }\n}\n```\n\nStatic fields and static blocks run once, **top to bottom, in the order they appear** in the source.\n\n> [!note] Primitive `static final` constants can be inlined at compile time. So if you change a constant's value and recompile only that class, other classes that depend on it may keep carrying the old value; you must recompile them all."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l37-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıfta `static int total;` alanı için aşağıdakilerden hangisi doğrudur?", "en": "For a field `static int total;` in a class, which of the following is true?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her nesnenin kendine ait ayrı bir total kopyası vardır", "en": "Each object has its own separate copy of total" } },
+        { "id": "b", "text": { "tr": "Bellekte tek bir total bulunur ve tüm nesneler onu paylaşır", "en": "There is one single total in memory, shared by all objects" } },
+        { "id": "c", "text": { "tr": "total'a yalnızca bir nesne yaratıldıktan sonra erişilebilir", "en": "total can only be accessed after an object is created" } },
+        { "id": "d", "text": { "tr": "total otomatik olarak final olur ve değiştirilemez", "en": "total automatically becomes final and cannot be changed" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Statik alan sınıfa aittir: kaç nesne olursa olsun bellekte tek kopya vardır ve tüm nesneler onu paylaşır. Nesne yaratmadan da Sınıf.total ile erişilebilir.", "en": "A static field belongs to the class: there is a single copy in memory regardless of how many objects exist, and all objects share it. It can be reached as Class.total without creating an object." }
+    },
+    {
+      "id": "l37-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static int total = 0;\n    int id;\n\n    Main() {\n        total++;\n        id = total;\n    }\n\n    public static void main(String[] args) {\n        Main a = new Main();\n        Main b = new Main();\n        Main c = new Main();\n        System.out.println(Main.total);\n        System.out.println(a.id + \" \" + b.id + \" \" + c.id);\n    }\n}\n",
+      "expected": "3\n1 2 3",
+      "hint": { "tr": "total tüm nesneler tarafından paylaşılır; id her nesneye özeldir.", "en": "total is shared by all objects; id is unique per object." },
+      "explanation": { "tr": "Her yapıcı çağrısı paylaşılan total'ı artırır, dolayısıyla son değeri 3 olur. id ise o anki total değerini yakaladığı için nesneler sırasıyla 1, 2, 3 alır.", "en": "Each constructor call increments the shared total, so it ends at 3. Each id captures the current total at creation time, so the objects get 1, 2, 3 in order." }
+    },
+    {
+      "id": "l37-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod 'non-static variable count cannot be referenced from a static context' hatası veriyor. Hangi düzeltme doğrudur?", "en": "This code fails with 'non-static variable count cannot be referenced from a static context'. Which fix is correct?" },
+      "code": "public class Registry {\n    int count = 0;\n\n    public static void main(String[] args) {\n        count++;\n        System.out.println(count);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "static int count = 0;", "en": "static int count = 0;" } },
+        { "id": "b", "text": { "tr": "public void main(String[] args) {", "en": "public void main(String[] args) {" } },
+        { "id": "c", "text": { "tr": "final int count = 0;", "en": "final int count = 0;" } },
+        { "id": "d", "text": { "tr": "private int count = 0;", "en": "private int count = 0;" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "main statik bir metottur ve örnek alanlarına erişemez. Alanı static yaparsak (a) artık sınıfa ait olur ve statik bağlamdan erişilebilir. main'in static'liğini kaldırmak (b) JVM giriş noktasını bozardı.", "en": "main is a static method and cannot access instance fields. Making the field static (a) makes it belong to the class, accessible from the static context. Removing static from main (b) would break the JVM entry point." }
+    },
+    {
+      "id": "l37-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sınıfa ait, değişmeyen bir sabit tanımlayan satırı tamamla.", "en": "Complete the line that declares a class-level, unchanging constant." },
+      "code": "public class Circle {\n    {{0}} {{1}} double PI = 3.14159;\n}",
+      "blanks": [
+        { "accepted": ["static"], "width": 8 },
+        { "accepted": ["final"], "width": 8 }
+      ],
+      "hint": { "tr": "Biri 'sınıfa ait' anlamına gelir, diğeri 'bir daha atanamaz' anlamına gelir.", "en": "One means 'belongs to the class', the other means 'can never be reassigned'." },
+      "explanation": { "tr": "static, alanı sınıfa bağlar (örnek başına kopya yoktur); final ise ilk atamadan sonra değişmesini engeller. Birlikte bir sabit oluştururlar.", "en": "static binds the field to the class (no per-instance copy); final stops it from changing after its first assignment. Together they form a constant." }
+    },
+    {
+      "id": "l37-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Statik bir metodun içinde neden `this` kullanılamaz?", "en": "Why can `this` not be used inside a static method?" },
+      "options": [
+        { "id": "a", "text": { "tr": "this yalnızca yapıcılarda geçerlidir", "en": "this is only valid inside constructors" } },
+        { "id": "b", "text": { "tr": "Statik metot belirli bir nesneye bağlı değildir, dolayısıyla 'geçerli nesne' yoktur", "en": "A static method is not bound to a particular object, so there is no 'current object'" } },
+        { "id": "c", "text": { "tr": "this performans nedeniyle statik metotlarda yasaklanmıştır", "en": "this is banned in static methods for performance reasons" } },
+        { "id": "d", "text": { "tr": "this yalnızca final sınıflarda kullanılabilir", "en": "this can only be used in final classes" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "this 'üzerinde çalışılan nesne' demektir. Statik metotlar nesne yaratmadan çağrılabildiği ve bir örneğe bağlı olmadığı için ortada bir 'geçerli nesne' yoktur; bu yüzden this ve örnek üyelerine doğrudan erişim mümkün değildir.", "en": "this means 'the object being operated on'. Since static methods can be called without creating an object and are not bound to an instance, there is no 'current object', so this and direct access to instance members are not available." }
+    },
+    {
+      "id": "l37-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Yaratılan Widget nesnelerinin sayısını izleyen bir statik sayaç ekle. `Widget.created()` o ana kadar kaç Widget yaratıldığını döndürmeli; her `new Widget()` sayacı bir artırmalı.", "en": "Add a static counter that tracks how many Widget objects have been created. `Widget.created()` must return how many Widgets have been created so far; each `new Widget()` must increment the counter by one." },
+      "entryClass": "Widget",
+      "starter": "public class Widget {\n    // TODO: yaratılan nesneleri sayan bir statik alan ekle\n\n    public Widget() {\n        // TODO: her yaratılışta sayacı artır\n    }\n\n    public static int created() {\n        // TODO: o ana kadar yaratılan Widget sayısını döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Widget {\n    private static int count = 0;\n\n    public Widget() {\n        count++;\n    }\n\n    public static int created() {\n        return count;\n    }\n}\n",
+      "testClass": "WidgetTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass WidgetTest {\n    @Test\n    void countsAcrossInstances() {\n        int start = Widget.created();\n        new Widget();\n        new Widget();\n        new Widget();\n        assertEquals(start + 3, Widget.created());\n    }\n\n    @Test\n    void createdIsCallableWithoutInstance() {\n        assertTrue(Widget.created() >= 0);\n    }\n}\n",
+      "hint": { "tr": "Sayaç sınıfa ait olmalı (static), yapıcı her çağrıldığında count++ yap, created() metodu da bu paylaşılan değeri döndürsün.", "en": "The counter must belong to the class (static); do count++ each time the constructor runs, and have created() return that shared value." },
+      "explanation": { "tr": "Statik bir count alanı tüm Widget nesneleri tarafından paylaşılır. Yapıcı her çağrıldığında count++ yapılır, böylece toplam yaratım sayısı tek bir paylaşılan değişkende tutulur. created() statik metodu nesne gerektirmeden bu değeri döndürür.", "en": "A static count field is shared by all Widget objects. Each constructor call does count++, so the total number of creations is held in a single shared variable. The static method created() returns that value without needing an instance." }
+    }
+  ]
+}

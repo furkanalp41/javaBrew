@@ -1,0 +1,113 @@
+{
+  "id": 219,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bytecode'un ne olduğunu ve bir opcode'un yapısını açıklayabilmek", "en": "Explain what bytecode is and the structure of an opcode" },
+    { "tr": "JVM komut setinin ana kategorilerini ve tip öneklerini tanımak", "en": "Recognize the main categories of the JVM instruction set and its type prefixes" },
+    { "tr": "Basit Java ifadelerinin hangi komutlara karşılık geldiğini okuyabilmek", "en": "Read which instructions simple Java expressions map to" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bytecode ve Opcode Nedir?", "en": "What Are Bytecode and Opcodes?" },
+      "body": {
+        "tr": "`javac` kaynak kodunu doğrudan makine koduna değil, **bytecode**'a derler. Bytecode, JVM'in yorumladığı (ve sonra JIT ile makine koduna çevirdiği) düşük seviyeli bir komut dizisidir. Her metodun gövdesi, `Code` özniteliği içinde bir bytecode dizisi olarak saklanır.\n\nBu komutların her birine **opcode** (operation code) denir. Adı \"bytecode\" olmasının nedeni, her opcode'un tek bir **byte** (0–255) ile temsil edilmesidir. Bu yüzden JVM'in komut seti **en fazla 256 opcode** içerebilir; gerçekte yaklaşık 200 tanesi kullanılır.\n\nBir komut, bir opcode byte'ı ve onu izleyen sıfır veya daha fazla **operand** byte'ından oluşur:\n\n```text\n[opcode] [operand?] [operand?] ...\n```\n\nÖrneğin `iload_1` komutunun operandı yoktur (indeks adın içine gömülüdür), ama `bipush 100` komutu bir operand byte'ı taşır.\n\nİnsanların okuması için her opcode'un bir **mnemonik** adı vardır: `iadd`, `getfield`, `invokevirtual` gibi. Bytecode'u bu mnemoniklerle görmenin standart yolu `javap -c` aracıdır (bunu sonraki seviyede ayrıntılı göreceğiz).\n\n> [!note] Bytecode platformdan bağımsızdır: Windows'ta derlenen `.class` dosyasındaki opcode'lar, Linux veya macOS JVM'inde aynen çalışır.",
+        "en": "`javac` compiles source code not into machine code but into **bytecode** — a low-level instruction stream that the JVM interprets (and later compiles to machine code with the JIT). Each method's body is stored as a sequence of bytecode inside its `Code` attribute.\n\nEach of these instructions is called an **opcode** (operation code). The name \"bytecode\" comes from the fact that every opcode is represented by a single **byte** (0–255). That is why the JVM instruction set can hold **at most 256 opcodes**; in practice around 200 are used.\n\nAn instruction consists of one opcode byte followed by zero or more **operand** bytes:\n\n```text\n[opcode] [operand?] [operand?] ...\n```\n\nFor example, the `iload_1` instruction has no operand (the index is baked into the name), while `bipush 100` carries one operand byte.\n\nFor humans, every opcode has a **mnemonic** name such as `iadd`, `getfield`, or `invokevirtual`. The standard way to view bytecode with these mnemonics is the `javap -c` tool (covered in detail in the next level).\n\n> [!note] Bytecode is platform-independent: the opcodes in a `.class` file compiled on Windows run unchanged on a Linux or macOS JVM."
+      }
+    },
+    {
+      "heading": { "tr": "Tip Önekleri ve Komut Kategorileri", "en": "Type Prefixes and Instruction Categories" },
+      "body": {
+        "tr": "JVM, ayrı türler için ayrı komutlara sahiptir. Bir komutun ilk harfi genellikle üzerinde çalıştığı **tipi** belirtir:\n\n| Önek | Tip |\n|---|---|\n| `i` | int (ve boolean, byte, short, char hesapları) |\n| `l` | long |\n| `f` | float |\n| `d` | double |\n| `a` | referans (adres) — nesneler, diziler, `null` |\n\nÖrneğin `iadd` iki int'i toplar, `dadd` iki double'ı toplar, `areturn` bir referans döndürür. Bu yüzden `int` toplama ile `double` toplama farklı opcode'lardır.\n\nJVM komutları işlevlerine göre kabaca şu kategorilere ayrılır:\n\n- **Sabit yükleme:** `iconst_0`, `bipush`, `sipush`, `ldc` — değerleri operand yığınına iter.\n- **Yükleme/Saklama:** `iload`, `aload`, `istore`, `astore` — yerel değişkenler ile yığın arasında değer taşır.\n- **Yığın işlemleri:** `pop`, `dup`, `swap` — operand yığınını doğrudan düzenler.\n- **Aritmetik & mantık:** `iadd`, `isub`, `imul`, `idiv`, `irem`, `ishl`, `iand`.\n- **Tip dönüşümü:** `i2l`, `i2d`, `d2i`, `l2i` — bir sayısal tipi diğerine çevirir.\n- **Karşılaştırma & dallanma:** `if_icmpeq`, `ifeq`, `goto`, `tableswitch`.\n- **Nesne & alan:** `new`, `getfield`, `putfield`, `getstatic`, `putstatic`.\n- **Metot çağırma:** `invokevirtual`, `invokestatic`, `invokespecial`, `invokeinterface`, `invokedynamic`.\n- **Dönüş:** `ireturn`, `areturn`, `return` (void için).\n\n> [!tip] Küçük tam sayı sabitleri için JVM özel kısa opcode'lar sunar: `iconst_0`..`iconst_5` (ve `iconst_m1`). Bunlar operand taşımaz, bu yüzden hem hızlı hem küçüktür. Daha büyük değerler için `bipush` (−128..127), `sipush` (−32768..32767) veya sabit havuzundan `ldc` kullanılır.",
+        "en": "The JVM has separate instructions for separate types. The first letter of an instruction usually indicates the **type** it operates on:\n\n| Prefix | Type |\n|---|---|\n| `i` | int (and boolean, byte, short, char arithmetic) |\n| `l` | long |\n| `f` | float |\n| `d` | double |\n| `a` | reference (address) — objects, arrays, `null` |\n\nFor example `iadd` adds two ints, `dadd` adds two doubles, and `areturn` returns a reference. That is why adding `int`s and adding `double`s are different opcodes.\n\nJVM instructions fall roughly into these categories by purpose:\n\n- **Loading constants:** `iconst_0`, `bipush`, `sipush`, `ldc` — push values onto the operand stack.\n- **Loads/Stores:** `iload`, `aload`, `istore`, `astore` — move values between local variables and the stack.\n- **Stack operations:** `pop`, `dup`, `swap` — manipulate the operand stack directly.\n- **Arithmetic & logic:** `iadd`, `isub`, `imul`, `idiv`, `irem`, `ishl`, `iand`.\n- **Type conversion:** `i2l`, `i2d`, `d2i`, `l2i` — convert one numeric type to another.\n- **Comparison & branching:** `if_icmpeq`, `ifeq`, `goto`, `tableswitch`.\n- **Objects & fields:** `new`, `getfield`, `putfield`, `getstatic`, `putstatic`.\n- **Method invocation:** `invokevirtual`, `invokestatic`, `invokespecial`, `invokeinterface`, `invokedynamic`.\n- **Returns:** `ireturn`, `areturn`, `return` (for void).\n\n> [!tip] For small integer constants the JVM offers dedicated short opcodes: `iconst_0`..`iconst_5` (plus `iconst_m1`). They carry no operand, so they are both fast and compact. Larger values use `bipush` (−128..127), `sipush` (−32768..32767), or `ldc` from the constant pool."
+      }
+    },
+    {
+      "heading": { "tr": "Kaynak Koddan Bytecode'a Bir Örnek", "en": "From Source to Bytecode: An Example" },
+      "body": {
+        "tr": "JVM **yığın tabanlı** bir makinedir: çoğu komut operandlarını bir operand yığınından çeker ve sonucu geri iter (yığının mekaniği 221. seviyede). Şimdilik basit bir metodun nasıl bir komut dizisine dönüştüğünü görelim:\n\n```java\nint add(int a, int b) {\n    return a + b;\n}\n```\n\nBu metodun `javap -c` çıktısı şuna benzer:\n\n```text\nint add(int, int);\n  Code:\n     0: iload_1      // a'yı yığına it\n     1: iload_2      // b'yi yığına it\n     2: iadd         // ikisini topla, sonucu it\n     3: ireturn      // int sonucu döndür\n```\n\nDikkat et: `a` indeks 1'de, `b` indeks 2'de (örnek metotta indeks 0 `this`'tir). `iload_1` ve `iload_2` argümanları yığına iter, `iadd` onları toplar, `ireturn` int sonucu döndürür.\n\nKüçük bir sabiti döndüren metoda bakalım:\n\n```java\nint five() { return 5; }\n```\n\n```text\n0: iconst_5     // 5 sabitini it (operandsız!)\n1: ireturn\n```\n\nAma değer küçük opcode aralığının dışındaysa `bipush` kullanılır:\n\n```java\nint hundred() { return 100; }\n```\n\n```text\n0: bipush 100   // 100'ü it (1 operand byte taşır)\n2: ireturn\n```\n\n> [!warn] Bytecode'u ezberlemeye çalışma. Buradaki hedef, Java kodunun her satırının altında somut, küçük adımlardan oluşan bir komut dizisi olduğunu **kavramaktır**. Bu sezgi; performansı, derleyici davranışını ve `javap` çıktısını okumayı çok kolaylaştırır.",
+        "en": "The JVM is a **stack-based** machine: most instructions take their operands from an operand stack and push the result back (the mechanics come in level 221). For now, let's see how a simple method turns into a sequence of instructions:\n\n```java\nint add(int a, int b) {\n    return a + b;\n}\n```\n\nThe `javap -c` output for this method looks like:\n\n```text\nint add(int, int);\n  Code:\n     0: iload_1      // push a onto the stack\n     1: iload_2      // push b onto the stack\n     2: iadd         // add them, push the result\n     3: ireturn      // return the int result\n```\n\nNotice: `a` is at index 1 and `b` is at index 2 (in an instance method, index 0 is `this`). `iload_1` and `iload_2` push the arguments, `iadd` adds them, and `ireturn` returns the int result.\n\nNow a method returning a small constant:\n\n```java\nint five() { return 5; }\n```\n\n```text\n0: iconst_5     // push the constant 5 (no operand!)\n1: ireturn\n```\n\nBut if the value is outside the short-opcode range, `bipush` is used:\n\n```java\nint hundred() { return 100; }\n```\n\n```text\n0: bipush 100   // push 100 (carries 1 operand byte)\n2: ireturn\n```\n\n> [!warn] Don't try to memorize bytecode. The goal here is to **internalize** that every line of Java sits on top of a sequence of small, concrete instructions. That intuition makes performance, compiler behavior, and reading `javap` output far easier."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l219-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "JVM komut seti neden en fazla 256 farklı opcode içerebilir?", "en": "Why can the JVM instruction set hold at most 256 distinct opcodes?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Java'da 256 anahtar kelime olduğu için", "en": "Because Java has 256 keywords" } },
+        { "id": "b", "text": { "tr": "Her opcode tek bir byte ile temsil edildiği için (0–255)", "en": "Because each opcode is represented by a single byte (0–255)" } },
+        { "id": "c", "text": { "tr": "Sabit havuzu en fazla 256 girdi tuttuğu için", "en": "Because the constant pool holds at most 256 entries" } },
+        { "id": "d", "text": { "tr": "Operand yığını 256 girdi derinliğinde olduğu için", "en": "Because the operand stack is 256 entries deep" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Adı \"bytecode\": her opcode bir byte'tır, bir byte 0–255 arası 256 farklı değer alabilir. Operandlar ayrı byte'lardır, opcode sayısını sınırlamaz.", "en": "It's called \"bytecode\": each opcode is one byte, and a byte takes 256 distinct values (0–255). Operands are separate bytes and don't limit the number of opcodes." }
+    },
+    {
+      "id": "l219-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "İki double değerini toplayan opcode hangisidir?", "en": "Which opcode adds two double values?" },
+      "options": [
+        { "id": "a", "text": { "tr": "iadd", "en": "iadd" } },
+        { "id": "b", "text": { "tr": "ladd", "en": "ladd" } },
+        { "id": "c", "text": { "tr": "dadd", "en": "dadd" } },
+        { "id": "d", "text": { "tr": "fadd", "en": "fadd" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Önek tipi belirtir: `i`=int, `l`=long, `f`=float, `d`=double. Bu yüzden double toplama `dadd`'dir.", "en": "The prefix indicates the type: `i`=int, `l`=long, `f`=float, `d`=double. So adding doubles is `dadd`." }
+    },
+    {
+      "id": "l219-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "`int add(int a, int b) { return a + b; }` için bytecode komutlarını doğru yürütme sırasına koy (instance metot, a=indeks 1, b=indeks 2).", "en": "Put the bytecode for `int add(int a, int b) { return a + b; }` in correct execution order (instance method, a=index 1, b=index 2)." },
+      "lines": [
+        { "id": "c1", "text": "iload_1   // push a" },
+        { "id": "c2", "text": "iload_2   // push b" },
+        { "id": "c3", "text": "iadd      // add a + b" },
+        { "id": "c4", "text": "ireturn   // return int" }
+      ],
+      "correctOrder": ["c1", "c2", "c3", "c4"],
+      "explanation": { "tr": "Önce iki argüman yığına itilir (iload_1, iload_2), sonra iadd onları toplar, son olarak ireturn int sonucu döndürür.", "en": "First the two arguments are pushed (iload_1, iload_2), then iadd adds them, and finally ireturn returns the int result." }
+    },
+    {
+      "id": "l219-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Komut adlarını tamamla: küçük int sabiti `5`'i operandsız iten opcode {{0}}, bir int sonucu döndüren opcode ise {{1}}.", "en": "Complete the instruction names: the opcode that pushes the small int constant `5` with no operand is {{0}}, and the opcode that returns an int result is {{1}}." },
+      "code": "0: {{0}}     // push 5\n1: {{1}}     // return int",
+      "blanks": [
+        { "accepted": ["iconst_5"], "width": 10 },
+        { "accepted": ["ireturn"], "width": 10 }
+      ],
+      "hint": { "tr": "0–5 arası int sabitleri için `iconst_N` ailesi vardır; int dönüşü `i` öneki + `return`.", "en": "There is an `iconst_N` family for int constants 0–5; an int return is the `i` prefix + `return`." },
+      "explanation": { "tr": "`iconst_5` operand taşımayan kısa bir opcode'dur ve 5'i iter; `ireturn` yığının tepesindeki int'i metottan döndürür.", "en": "`iconst_5` is a short opcode with no operand that pushes 5; `ireturn` returns the int at the top of the stack from the method." }
+    },
+    {
+      "id": "l219-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? `iconst` opcode'larının kapsadığı 0–5 aralığı ile `bipush`'un kapsadığı 6–127 aralığını düşün.", "en": "What does this program print? Think about the 0–5 range covered by `iconst` opcodes versus the 6–127 range covered by `bipush`." },
+      "code": "public class Main {\n    static String pushOpcode(int v) {\n        if (v >= 0 && v <= 5) return \"iconst\";\n        if (v >= -128 && v <= 127) return \"bipush\";\n        if (v >= -32768 && v <= 32767) return \"sipush\";\n        return \"ldc\";\n    }\n\n    public static void main(String[] args) {\n        int[] values = { 5, 6, 100, 1000, 100000 };\n        for (int v : values) {\n            System.out.println(v + \" -> \" + pushOpcode(v));\n        }\n    }\n}\n",
+      "expected": "5 -> iconst\n6 -> bipush\n100 -> bipush\n1000 -> sipush\n100000 -> ldc",
+      "hint": { "tr": "5 küçük opcode aralığında; 6 ve 100 bir byte'a sığar (bipush); 1000 bir short'a sığar (sipush); 100000 ise sabit havuzundan ldc gerektirir.", "en": "5 is in the short-opcode range; 6 and 100 fit in one byte (bipush); 1000 fits in a short (sipush); 100000 needs ldc from the constant pool." },
+      "explanation": { "tr": "javac, sabitin büyüklüğüne göre en küçük komutu seçer: 0–5 için iconst_N, −128..127 için bipush, −32768..32767 için sipush, daha büyükler için ldc.", "en": "javac picks the smallest instruction for the constant's magnitude: iconst_N for 0–5, bipush for −128..127, sipush for −32768..32767, and ldc for anything larger." }
+    },
+    {
+      "id": "l219-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "Bir opcode mnemoniğinin tip önekini sınıflandıran `prefixType` metodunu tamamla. İlk harfi göz önüne alarak şu String'leri döndür: 'i'→\"int\", 'l'→\"long\", 'f'→\"float\", 'd'→\"double\", 'a'→\"reference\"; başka herhangi bir ilk harf için \"other\".", "en": "Complete `prefixType`, which classifies the type prefix of an opcode mnemonic. Based on the first letter return: 'i'→\"int\", 'l'→\"long\", 'f'→\"float\", 'd'→\"double\", 'a'→\"reference\"; for any other first letter return \"other\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String prefixType(String mnemonic) {\n        // TODO: ilk harfe göre tip adını döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String prefixType(String mnemonic) {\n        char c = mnemonic.charAt(0);\n        return switch (c) {\n            case 'i' -> \"int\";\n            case 'l' -> \"long\";\n            case 'f' -> \"float\";\n            case 'd' -> \"double\";\n            case 'a' -> \"reference\";\n            default -> \"other\";\n        };\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void intPrefix() {\n        assertEquals(\"int\", Solution.prefixType(\"iadd\"));\n        assertEquals(\"int\", Solution.prefixType(\"iload_1\"));\n    }\n\n    @Test\n    void otherTypes() {\n        assertEquals(\"long\", Solution.prefixType(\"ladd\"));\n        assertEquals(\"float\", Solution.prefixType(\"fmul\"));\n        assertEquals(\"double\", Solution.prefixType(\"dadd\"));\n        assertEquals(\"reference\", Solution.prefixType(\"areturn\"));\n    }\n\n    @Test\n    void unknownPrefix() {\n        assertEquals(\"other\", Solution.prefixType(\"goto\"));\n        assertEquals(\"other\", Solution.prefixType(\"new\"));\n    }\n}\n",
+      "hint": { "tr": "mnemonic.charAt(0) ilk harfi verir; bir switch ifadesi ile harften tip adına eşle.", "en": "mnemonic.charAt(0) gives the first letter; map letter to type name with a switch expression." },
+      "explanation": { "tr": "İlk harf opcode'un üzerinde çalıştığı tipi belirtir. Java 21 switch ifadesi (`->`) her durumu temiz biçimde bir String'e eşler, default ise bilinmeyen önekleri \"other\" olarak yakalar.", "en": "The first letter indicates the type the opcode operates on. A Java 21 switch expression (`->`) cleanly maps each case to a String, and default catches unknown prefixes as \"other\"." }
+    }
+  ]
+}

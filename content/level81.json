@@ -1,0 +1,116 @@
+{
+  "id": 81,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Tip güvenli heterojen konteyner (typesafe heterogeneous container) desenini açıklayabilmek", "en": "Explain the typesafe heterogeneous container pattern" },
+    { "tr": "Class<T> nesnelerini tip belirteci (type token) olarak kullanmayı öğrenmek", "en": "Use Class<T> objects as type tokens to key a container" },
+    { "tr": "cast ve asSubclass ile tip güvenliğini çalışma anında nasıl koruyacağını bilmek", "en": "Preserve type safety at runtime with cast and asSubclass" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sorun: Sabit Tip Parametresi Yetmiyor", "en": "The Problem: A Fixed Type Parameter Is Not Enough" },
+      "body": {
+        "tr": "Generic'leri normalde `Set<E>`, `Map<K,V>` gibi **bir konteynerde** veya `ThreadLocal<T>` gibi **bir anahtarda** kullanırız. Her durumda konteynerin tutabileceği tip parametre **sayısı sabittir**: bir `Map`'in tam olarak iki tip parametresi (anahtar ve değer) vardır.\n\nAma bazen daha fazla esneklik isteriz: her **anahtarın farklı bir tipi** olduğu bir kayıt (record) ya da veritabanı satırı düşün. Bunu tek bir `Map<String, Object>` ile yaparsak tip güvenliğini kaybederiz; `get` her zaman `Object` döndürür ve elle cast etmek zorunda kalırız.\n\n```java\nMap<String, Object> row = new HashMap<>();\nrow.put(\"age\", 30);\nString age = (String) row.get(\"age\"); // derlenir, ama ÇALIŞMA ANINDA ClassCastException\n```\n\nÇözüm fikri: konteyneri parametrelendirmek yerine **anahtarı** parametrelendir. Anahtar olarak değerin tipini taşıyan bir `Class<T>` nesnesi kullanırız. Bu desene **tip güvenli heterojen konteyner** (typesafe heterogeneous container) denir.\n\n> [!ej 33] Sabit sayıda tip parametresinden daha fazla esneklik gerektiğinde, anahtarın kendisini parametrelendiren tip güvenli heterojen konteynerleri değerlendir. Anahtar olarak `Class` nesnesi kullanıldığında buna **tip belirteci (type token)** denir.",
+        "en": "We usually use generics on a **container** like `Set<E>` or `Map<K,V>`, or on a **key** like `ThreadLocal<T>`. In every case the **number of type parameters the container can hold is fixed**: a `Map` has exactly two type parameters (key and value).\n\nSometimes we want more flexibility: think of a record or a database row where **each key has a different type**. If we model that with a single `Map<String, Object>` we lose type safety; `get` always returns `Object` and we are forced to cast by hand.\n\n```java\nMap<String, Object> row = new HashMap<>();\nrow.put(\"age\", 30);\nString age = (String) row.get(\"age\"); // compiles, but ClassCastException at RUNTIME\n```\n\nThe key idea: instead of parameterizing the container, parameterize the **key**. We use a `Class<T>` object — which carries the value's type — as the key. This pattern is the **typesafe heterogeneous container**.\n\n> [!ej 33] When you need more flexibility than a fixed number of type parameters allows, consider a typesafe heterogeneous container that parameterizes the key instead. When the key is a `Class` object it is called a **type token**."
+      }
+    },
+    {
+      "heading": { "tr": "Favorites: Kanonik Örnek", "en": "Favorites: The Canonical Example" },
+      "body": {
+        "tr": "Effective Java'nın klasik örneği `Favorites` sınıfıdır: her tipten **en fazla bir** favori değer saklar. Anahtarlar `Class<T>` nesneleridir, değerler de o tipin örnekleridir.\n\n```java\npublic class Favorites {\n    private final Map<Class<?>, Object> favorites = new HashMap<>();\n\n    public <T> void putFavorite(Class<T> type, T instance) {\n        favorites.put(Objects.requireNonNull(type), instance);\n    }\n\n    public <T> T getFavorite(Class<T> type) {\n        return type.cast(favorites.get(type)); // dinamik cast\n    }\n}\n```\n\nKullanımı tamamen tip güvenlidir; `getFavorite` doğru tipi döndürür, cast gerekmez:\n\n```java\nFavorites f = new Favorites();\nf.putFavorite(String.class, \"Java\");\nf.putFavorite(Integer.class, 0xcafe);\nString s = f.getFavorite(String.class);   // cast YOK\nInteger i = f.getFavorite(Integer.class);\nSystem.out.println(s + \" \" + i);          // Java 51966\n```\n\nİki ince nokta var:\n\n1. **Map tipi `Map<Class<?>, Object>`.** Bu, *sınırlanmamış joker tip içeren iç içe bir tip*tir. İlk bakışta hiçbir şey koyulamayacak gibi görünür, ama joker olan map'in **anahtarı** değil; her **anahtarın kendisi** farklı bir parametrelenmiş `Class` olabilir: `Class<String>`, `Class<Integer>`… İşte heterojenliği buradan gelir.\n2. **Değer tipi sadece `Object`.** Map, anahtar ile değer arasındaki tip ilişkisini *garanti etmez*. Bu ilişkiyi `putFavorite`/`getFavorite` metotları korur; bilgi `getFavorite` içindeki `type.cast(...)` ile geri kazanılır.\n\n`Class.cast`, `cast` operatörünün metot karşılığıdır: argümanının `Class` nesnesinin temsil ettiği tipin örneği olup olmadığını kontrol eder, öyleyse döndürür, değilse `ClassCastException` fırlatır.\n\n> [!tip] `type.cast(favorites.get(type))` ifadesinin dönüş tipi `T`'dir; çünkü `Class<T>.cast(Object)` metodu `T` döndürür. Derleyici böylece `getFavorite`'in `T` döndürdüğünden emin olur.",
+        "en": "Effective Java's classic example is the `Favorites` class: it stores **at most one** favorite value of each type. The keys are `Class<T>` objects and the values are instances of those types.\n\n```java\npublic class Favorites {\n    private final Map<Class<?>, Object> favorites = new HashMap<>();\n\n    public <T> void putFavorite(Class<T> type, T instance) {\n        favorites.put(Objects.requireNonNull(type), instance);\n    }\n\n    public <T> T getFavorite(Class<T> type) {\n        return type.cast(favorites.get(type)); // dynamic cast\n    }\n}\n```\n\nUsage is fully typesafe; `getFavorite` returns the right type and no cast is needed:\n\n```java\nFavorites f = new Favorites();\nf.putFavorite(String.class, \"Java\");\nf.putFavorite(Integer.class, 0xcafe);\nString s = f.getFavorite(String.class);   // NO cast\nInteger i = f.getFavorite(Integer.class);\nSystem.out.println(s + \" \" + i);          // Java 51966\n```\n\nThere are two subtle points:\n\n1. **The map type is `Map<Class<?>, Object>`.** That is a *nested type with an unbounded wildcard*. At first glance it looks like you can put nothing in it, but the wildcard is not on the map; it means every **key itself** may be a different parameterized `Class`: `Class<String>`, `Class<Integer>`… That is where the heterogeneity comes from.\n2. **The value type is merely `Object`.** The map does *not* guarantee the type relationship between key and value. That relationship is upheld by the `putFavorite`/`getFavorite` methods; the information is recovered with `type.cast(...)` inside `getFavorite`.\n\n`Class.cast` is the method analogue of the `cast` operator: it checks that its argument is an instance of the type the `Class` object represents, returns it if so, and throws `ClassCastException` otherwise.\n\n> [!tip] The expression `type.cast(favorites.get(type))` has type `T` because `Class<T>.cast(Object)` returns `T`. The compiler can therefore be sure `getFavorite` returns `T`."
+      }
+    },
+    {
+      "heading": { "tr": "Sınırlar ve Sağlamlaştırma", "en": "Limitations and Hardening" },
+      "body": {
+        "tr": "Bu desenin iki bilinen sınırı vardır:\n\n**1. Çıplak ham `Class` ile tip güvenliği bozulabilir.** Birisi ham tipte (raw) bir `Class` geçirirse derleyici sadece bir *uyarı* verir, hata değil. Konteyneri kötü niyetli ya da dikkatsiz çağrılara karşı sağlamlaştırmak için `putFavorite` içinde **dinamik cast** ekleyebilirsin:\n\n```java\npublic <T> void putFavorite(Class<T> type, T instance) {\n    favorites.put(Objects.requireNonNull(type), type.cast(instance));\n}\n```\n\nBu, `Collections.checkedSet`/`checkedList` gibi koleksiyonların yaptığıyla aynı tekniktir: tip uyumsuzluğunu *koyma anında* yakalar, ileride `getFavorite`'te değil.\n\n**2. Reifiable olmayan tipler saklanamaz.** `String` veya `String[]` için bir favori saklayabilirsin, ama `List<String>` için saklayamazsın; çünkü `List<String>.class` diye bir şey **yoktur**. `List<String>` ve `List<Integer>` aynı `Class` nesnesini (`List.class`) paylaşır (tip silme). Bu, dilin temel bir kısıtıdır; \"süper tip belirteçleri\" (super type tokens) gibi geçici çözümler vardır ama kusurludur.\n\n**Sınırlı tip belirteçleri (bounded type tokens).** Konteynere kabul edilen tipleri kısıtlamak istersen, `Class<T>` yerine `Class<? extends Annotation>` gibi sınırlı bir tip belirteci kullanılır. `AnnotatedElement.getAnnotation` tam olarak bunu yapar. Bir `Class<?>`'ı güvenli biçimde sınırlı bir tipe daraltmak için `asSubclass` kullanılır:\n\n```java\nstatic Annotation getAnnotation(AnnotatedElement element, String annotationTypeName) {\n    Class<?> annotationType; // sınırsız tip belirteci\n    try {\n        annotationType = Class.forName(annotationTypeName);\n    } catch (Exception ex) {\n        throw new IllegalArgumentException(ex);\n    }\n    return element.getAnnotation(annotationType.asSubclass(Annotation.class));\n}\n```\n\n> [!warn] `List<String>.class` derlenmez. Bir koleksiyonun *eleman tipiyle* anahtarlamak istiyorsan, generic değil ham `Class` nesnesi (örn. `List.class`) saklarsın ve tip ilişkisini kaybedersin.\n\n> [!note] `asSubclass`, çağrıldığı `Class` nesnesinin argüman olarak verilen sınıfın bir alt tipini temsil ettiğini doğrular; öyleyse `Class<? extends U>` döndürür, değilse `ClassCastException` fırlatır.",
+        "en": "This pattern has two known limitations:\n\n**1. A raw `Class` can break type safety.** If someone passes a raw-typed `Class`, the compiler only emits a *warning*, not an error. To harden the container against malicious or careless callers, add a **dynamic cast** inside `putFavorite`:\n\n```java\npublic <T> void putFavorite(Class<T> type, T instance) {\n    favorites.put(Objects.requireNonNull(type), type.cast(instance));\n}\n```\n\nThis is exactly the technique used by collections like `Collections.checkedSet`/`checkedList`: it catches a type mismatch *at insertion time*, not later in `getFavorite`.\n\n**2. Non-reifiable types cannot be stored.** You can store a favorite for `String` or `String[]`, but not for `List<String>`, because there is **no** `List<String>.class`. `List<String>` and `List<Integer>` share the same `Class` object (`List.class`) due to type erasure. This is a fundamental limitation of the language; workarounds such as \"super type tokens\" exist but are flawed.\n\n**Bounded type tokens.** If you want to restrict the types the container accepts, use a bounded type token such as `Class<? extends Annotation>` instead of `Class<T>`. `AnnotatedElement.getAnnotation` does exactly this. To safely narrow a `Class<?>` to a bounded type, use `asSubclass`:\n\n```java\nstatic Annotation getAnnotation(AnnotatedElement element, String annotationTypeName) {\n    Class<?> annotationType; // unbounded type token\n    try {\n        annotationType = Class.forName(annotationTypeName);\n    } catch (Exception ex) {\n        throw new IllegalArgumentException(ex);\n    }\n    return element.getAnnotation(annotationType.asSubclass(Annotation.class));\n}\n```\n\n> [!warn] `List<String>.class` does not compile. If you want to key by a collection's *element type*, you store a raw, non-generic `Class` object (e.g. `List.class`) and lose the type relationship.\n\n> [!note] `asSubclass` verifies that the `Class` object it is called on represents a subtype of the class passed as the argument; if so it returns `Class<? extends U>`, otherwise it throws `ClassCastException`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l81-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Tip güvenli heterojen konteyner deseninde anahtar olarak ne kullanılır?", "en": "In the typesafe heterogeneous container pattern, what is used as the key?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Değerin tipini taşıyan bir Class<T> nesnesi (tip belirteci)", "en": "A Class<T> object carrying the value's type (a type token)" } },
+        { "id": "b", "text": { "tr": "Her zaman bir String", "en": "Always a String" } },
+        { "id": "c", "text": { "tr": "Değerin hashCode() sonucu", "en": "The value's hashCode() result" } },
+        { "id": "d", "text": { "tr": "Bir enum sabiti", "en": "An enum constant" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Konteyneri değil anahtarı parametrelendiririz. Anahtar olarak değerin tipini temsil eden Class<T> nesnesi (tip belirteci) kullanılır; bu sayede her anahtar farklı bir tipte değerle eşleşebilir.", "en": "We parameterize the key, not the container. The key is a Class<T> object (a type token) representing the value's type, so each key can map to a value of a different type." }
+    },
+    {
+      "id": "l81-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    static class Favorites {\n        private final Map<Class<?>, Object> favorites = new HashMap<>();\n        public <T> void put(Class<T> type, T instance) {\n            favorites.put(Objects.requireNonNull(type), type.cast(instance));\n        }\n        public <T> T get(Class<T> type) {\n            return type.cast(favorites.get(type));\n        }\n    }\n\n    public static void main(String[] args) {\n        Favorites f = new Favorites();\n        f.put(String.class, \"Java\");\n        f.put(Integer.class, 21);\n        f.put(Class.class, Favorites.class);\n        String s = f.get(String.class);\n        int n = f.get(Integer.class);\n        String name = f.get(Class.class).getSimpleName();\n        System.out.println(s + \" \" + n + \" \" + name);\n    }\n}",
+      "expected": "Java 21 Favorites",
+      "hint": { "tr": "get(Class.class) bir Class<?> döndürür; üzerinde getSimpleName() çağrılabilir.", "en": "get(Class.class) returns a Class<?>; getSimpleName() can be called on it." },
+      "explanation": { "tr": "Her get çağrısı doğru tipte değeri döndürür. get(Class.class) ile sakladığımız Favorites.class nesnesini geri alırız ve getSimpleName() \"Favorites\" verir. Sonuç: \"Java 21 Favorites\".", "en": "Each get returns the value of the correct type. get(Class.class) returns the stored Favorites.class object and getSimpleName() yields \"Favorites\". Result: \"Java 21 Favorites\"." }
+    },
+    {
+      "id": "l81-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "getFavorite tip güvenli değil: ham cast kullanıyor ve uyarı veriyor. Tip güvenli, idiomatik düzeltme hangisidir?", "en": "getFavorite is not typesafe: it uses a raw cast and emits a warning. Which is the typesafe, idiomatic fix?" },
+      "code": "public <T> T getFavorite(Class<T> type) {\n    return (T) favorites.get(type); // unchecked warning\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return type.cast(favorites.get(type));", "en": "return type.cast(favorites.get(type));" } },
+        { "id": "b", "text": { "tr": "return (T) (Object) favorites.get(type);", "en": "return (T) (Object) favorites.get(type);" } },
+        { "id": "c", "text": { "tr": "return Class.cast(favorites.get(type));", "en": "return Class.cast(favorites.get(type));" } },
+        { "id": "d", "text": { "tr": "return favorites.get(type).getClass().cast(type);", "en": "return favorites.get(type).getClass().cast(type);" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "type.cast(...) dinamik cast'tir: Class<T>.cast(Object) metodu T döndürür, böylece denetlenmeyen uyarı olmaz ve tip uyumsuzluğu çalışma anında yakalanır. Class.cast statik çağrı olarak yazılamaz (static değildir), (T) cast'leri ise yine unchecked uyarı verir.", "en": "type.cast(...) is a dynamic cast: Class<T>.cast(Object) returns T, so there is no unchecked warning and a type mismatch is caught at runtime. Class.cast cannot be written as a static call (it is not static), and the (T) casts still produce an unchecked warning." }
+    },
+    {
+      "id": "l81-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Favorites alanının doğru tipini ve getFavorite'in gövdesini tamamla.", "en": "Complete the correct type of the Favorites field and the body of getFavorite." },
+      "code": "private final Map<{{0}}, Object> favorites = new HashMap<>();\n\npublic <T> T getFavorite(Class<T> type) {\n    return type.{{1}}(favorites.get(type));\n}",
+      "blanks": [
+        { "accepted": ["Class<?>"], "width": 10 },
+        { "accepted": ["cast"], "width": 8 }
+      ],
+      "hint": { "tr": "Anahtar herhangi bir parametrelenmiş Class olabilir (sınırsız joker). Değer Class<T>.cast ile geri kazanılır.", "en": "The key may be any parameterized Class (unbounded wildcard). The value is recovered with Class<T>.cast." },
+      "explanation": { "tr": "Map'in anahtar tipi Class<?>'dır: her anahtar farklı bir parametrelenmiş Class olabilir. getFavorite, type.cast(...) ile dinamik cast yaparak T döndürür.", "en": "The map's key type is Class<?>: each key may be a different parameterized Class. getFavorite returns T by doing a dynamic cast with type.cast(...)." }
+    },
+    {
+      "id": "l81-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi tip belirteci anahtarı olarak KULLANILAMAZ?", "en": "Which of the following CANNOT be used as a type-token key?" },
+      "code": "container.put( ??? , value);",
+      "options": [
+        { "id": "a", "text": { "tr": "String.class", "en": "String.class" } },
+        { "id": "b", "text": { "tr": "int[].class", "en": "int[].class" } },
+        { "id": "c", "text": { "tr": "List<String>.class", "en": "List<String>.class" } },
+        { "id": "d", "text": { "tr": "Integer.class", "en": "Integer.class" } }
+      ],
+      "correctOptionId": "c",
+      "optionsMono": true,
+      "explanation": { "tr": "Reifiable olmayan tiplerin Class değişmezi yoktur: List<String>.class derlenmez. List<String> ve List<Integer> tip silme nedeniyle aynı List.class nesnesini paylaşır. String.class, int[].class ve Integer.class ise geçerli Class değişmezleridir.", "en": "Non-reifiable types have no class literal: List<String>.class does not compile. List<String> and List<Integer> share the same List.class object due to erasure. String.class, int[].class and Integer.class are valid class literals." }
+    },
+    {
+      "id": "l81-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Tip güvenli heterojen konteyner olan TypedRegistry'yi tamamla. put(Class<T>, T) bir değeri tipiyle saklamalı; get(Class<T>) o değeri doğru tipte (cast'siz çağrılabilir) döndürmeli, hiç saklanmamışsa null döndürmeli. Tip güvenliği için dinamik cast kullan.", "en": "Complete TypedRegistry, a typesafe heterogeneous container. put(Class<T>, T) stores a value keyed by its type; get(Class<T>) returns that value in the correct type (callable without a cast), or null if none was stored. Use a dynamic cast for type safety." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    static class TypedRegistry {\n        private final Map<Class<?>, Object> map = new HashMap<>();\n\n        public <T> void put(Class<T> type, T value) {\n            // TODO: store the value, keyed by type, type-safely\n        }\n\n        public <T> T get(Class<T> type) {\n            // TODO: return the value cast to T (or null)\n            return null;\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    static class TypedRegistry {\n        private final Map<Class<?>, Object> map = new HashMap<>();\n\n        public <T> void put(Class<T> type, T value) {\n            map.put(Objects.requireNonNull(type), type.cast(value));\n        }\n\n        public <T> T get(Class<T> type) {\n            return type.cast(map.get(type));\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void storesAndRetrievesByType() {\n        Solution.TypedRegistry r = new Solution.TypedRegistry();\n        r.put(String.class, \"hello\");\n        r.put(Integer.class, 42);\n        String s = r.get(String.class);\n        int n = r.get(Integer.class);\n        assertEquals(\"hello\", s);\n        assertEquals(42, n);\n    }\n\n    @Test\n    void returnsNullWhenAbsent() {\n        Solution.TypedRegistry r = new Solution.TypedRegistry();\n        assertNull(r.get(Double.class));\n    }\n\n    @Test\n    void laterPutOverwrites() {\n        Solution.TypedRegistry r = new Solution.TypedRegistry();\n        r.put(String.class, \"a\");\n        r.put(String.class, \"b\");\n        assertEquals(\"b\", r.get(String.class));\n    }\n}\n",
+      "hint": { "tr": "put içinde map.put(type, type.cast(value)); get içinde return type.cast(map.get(type)); kullan. Class<T>.cast metodu T döndürür.", "en": "In put use map.put(type, type.cast(value)); in get use return type.cast(map.get(type)); Class<T>.cast returns T." },
+      "explanation": { "tr": "map alanı Map<Class<?>, Object>'tir. put içinde type.cast(value) ile koyma anında tip kontrolü yaparız; get içinde type.cast(map.get(type)) ile değeri T'ye geri kazanırız. cast(null) güvenle null döndürdüğü için yokken null elde ederiz.", "en": "The map field is Map<Class<?>, Object>. In put we check the type at insertion time with type.cast(value); in get we recover the value to T with type.cast(map.get(type)). Since cast(null) safely returns null, an absent key yields null." }
+    }
+  ]
+}

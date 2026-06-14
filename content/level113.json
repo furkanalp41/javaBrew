@@ -1,0 +1,114 @@
+{
+  "id": 113,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "java.util.function paketindeki altı temel fonksiyonel arayüzü ve onların ilkel/ariteli varyantlarını tanımak", "en": "Recognize the six basic functional interfaces in java.util.function plus their primitive and arity variants" },
+    { "tr": "Kendi fonksiyonel arayüzünü yazmak yerine standart bir arayüzü ne zaman tercih edeceğini bilmek", "en": "Know when to favor a standard interface instead of writing your own functional interface" },
+    { "tr": "@FunctionalInterface anotasyonunun ne sağladığını ve özel arayüzün ne zaman gerçekten gerektiğini açıklamak", "en": "Explain what @FunctionalInterface guarantees and when a custom interface is genuinely warranted" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Altı Temel Fonksiyonel Arayüz", "en": "The Six Basic Functional Interfaces" },
+      "body": {
+        "tr": "Bir önceki seviyede lambda'ların **fonksiyonel arayüzlerin** (tek soyut metodu olan arayüzler) somut örnekleri olduğunu gördük. `java.util.function` paketi, ihtiyacın olan davranışların çoğunu zaten karşılayan 43 hazır arayüz içerir. Bunların tamamını ezberlemene gerek yok; **altı temel arayüzü** öğrenirsen gerisini türetebilirsin.\n\n| Arayüz | Metot imzası | Örnek | İşlevi |\n|---|---|---|---|\n| `UnaryOperator<T>` | `T apply(T t)` | `String::trim` | Aynı tipte sonuç üretir |\n| `BinaryOperator<T>` | `T apply(T,T)` | `BigInteger::add` | Aynı tipten iki argümanı birleştirir |\n| `Predicate<T>` | `boolean test(T t)` | `s -> s.isEmpty()` | Bir koşulu sınar |\n| `Function<T,R>` | `R apply(T t)` | `Integer::parseInt` | Bir tipi başka tipe çevirir |\n| `Supplier<T>` | `T get()` | `() -> new ArrayList<>()` | Argümansız değer üretir |\n| `Consumer<T>` | `void accept(T t)` | `System.out::println` | Değeri tüketir, sonuç döndürmez |\n\nDikkat et: `UnaryOperator` ve `BinaryOperator`, `Function`/`BiFunction`'ın giriş ve çıkış tipleri aynı olan özel halleridir. Yani `UnaryOperator<T>`, `Function<T,T>`'nin kısaltmasıdır.\n\n```java\nUnaryOperator<String> upper = String::toUpperCase;\nPredicate<String> nonBlank = s -> !s.isBlank();\nFunction<String, Integer> length = String::length;\nSupplier<Long> now = System::currentTimeMillis;\nConsumer<Object> log = System.out::println;\nBinaryOperator<Integer> sum = Integer::sum;\n\nSystem.out.println(upper.apply(\"hi\"));   // HI\nSystem.out.println(length.apply(\"hi\"));  // 2\nSystem.out.println(sum.apply(2, 3));     // 5\n```\n\n> [!ej 44] Mümkün olduğunda standart fonksiyonel arayüzleri tercih et. `java.util.function`'daki arayüzler hem okuyan geliştiriciye tanıdık gelir hem de `andThen`, `compose`, `negate` gibi hazır default metotlarla birlikte gelir; kendi arayüzünü yazmak bu kazanımları kaybettirir.",
+        "en": "In the previous level we saw that lambdas are concrete instances of **functional interfaces** (interfaces with a single abstract method). The `java.util.function` package ships 43 ready-made interfaces that already cover most behaviors you need. You do not have to memorize them all; if you learn the **six basic interfaces** you can derive the rest.\n\n| Interface | Method signature | Example | Purpose |\n|---|---|---|---|\n| `UnaryOperator<T>` | `T apply(T t)` | `String::trim` | Produces a result of the same type |\n| `BinaryOperator<T>` | `T apply(T,T)` | `BigInteger::add` | Combines two arguments of one type |\n| `Predicate<T>` | `boolean test(T t)` | `s -> s.isEmpty()` | Tests a condition |\n| `Function<T,R>` | `R apply(T t)` | `Integer::parseInt` | Converts one type to another |\n| `Supplier<T>` | `T get()` | `() -> new ArrayList<>()` | Produces a value with no input |\n| `Consumer<T>` | `void accept(T t)` | `System.out::println` | Consumes a value, returns nothing |\n\nNote that `UnaryOperator` and `BinaryOperator` are special cases of `Function`/`BiFunction` where the input and output types are the same. In other words, `UnaryOperator<T>` is shorthand for `Function<T,T>`.\n\n```java\nUnaryOperator<String> upper = String::toUpperCase;\nPredicate<String> nonBlank = s -> !s.isBlank();\nFunction<String, Integer> length = String::length;\nSupplier<Long> now = System::currentTimeMillis;\nConsumer<Object> log = System.out::println;\nBinaryOperator<Integer> sum = Integer::sum;\n\nSystem.out.println(upper.apply(\"hi\"));   // HI\nSystem.out.println(length.apply(\"hi\"));  // 2\nSystem.out.println(sum.apply(2, 3));     // 5\n```\n\n> [!ej 44] Favor the use of standard functional interfaces whenever you can. The interfaces in `java.util.function` are familiar to every reader and come with ready default methods like `andThen`, `compose`, and `negate`; writing your own interface throws away those benefits."
+      }
+    },
+    {
+      "heading": { "tr": "Varyantlar: Arite, İlkel Tipler ve Aritmetik", "en": "Variants: Arity, Primitives, and Boxing" },
+      "body": {
+        "tr": "Altı temel arayüzün üç eksende **varyantları** vardır. Bu varyantları tanımak, kendi arayüzünü yazma isteğini büyük ölçüde ortadan kaldırır.\n\n**1) İki argümanlı (Bi) versiyonlar:**\n\n```java\nBiFunction<String, String, String> join = (a, b) -> a + b;\nBiPredicate<String, Integer> longerThan = (s, n) -> s.length() > n;\nBiConsumer<String, Integer> show = (s, n) -> System.out.println(s + \"=\" + n);\n```\n\n**2) İlkel tip versiyonları** — kutulamadan (boxing) kaçınmak için. `Function<Integer,Integer>` her çağrıda `Integer` kutular; sıcak döngülerde `IntUnaryOperator` çok daha verimlidir.\n\n```java\nIntUnaryOperator doubleIt = x -> x * 2;     // int -> int, kutulama yok\nIntPredicate isEven = x -> x % 2 == 0;      // int -> boolean\nToIntFunction<String> len = String::length; // T -> int\nIntFunction<String> toStr = Integer::toString; // int -> T\n```\n\n**3) Dönüş tipi varyantları:** `ToIntFunction`, `ToLongFunction`, `ToDoubleFunction` bir nesne alıp ilkel döndürür; `IntFunction`, `LongFunction`, `DoubleFunction` ilkel alıp nesne döndürür.\n\nİsimlendirme tutarlıdır, bu yüzden tahmin edebilirsin: `LongBinaryOperator` = `(long, long) -> long`, `DoubleConsumer` = `double -> void`.\n\n> [!warn] Sıcak yollarda ilkel tipli koleksiyonlar veya akışlar için kutulanmış (`Function<Integer,Integer>` gibi) arayüzleri **kullanma**. Otomatik kutulama hem yığın çöpü üretir hem de performansı düşürür. İlkel varyantı seç.\n\n> [!ej 61] Kutulanmış ilkel tipler yerine ilkel tipleri tercih et. Fonksiyonel arayüzlerin `IntFunction`, `ToIntFunction`, `IntUnaryOperator` gibi ilkel varyantları tam da bu amaç için vardır; performansa duyarlı kodda kutulama maliyetinden kurtulursun.",
+        "en": "The six basic interfaces have **variants** along three axes. Knowing these variants removes almost any urge to write your own interface.\n\n**1) Two-argument (Bi) versions:**\n\n```java\nBiFunction<String, String, String> join = (a, b) -> a + b;\nBiPredicate<String, Integer> longerThan = (s, n) -> s.length() > n;\nBiConsumer<String, Integer> show = (s, n) -> System.out.println(s + \"=\" + n);\n```\n\n**2) Primitive versions** — to avoid boxing. `Function<Integer,Integer>` boxes an `Integer` on every call; in hot loops `IntUnaryOperator` is far more efficient.\n\n```java\nIntUnaryOperator doubleIt = x -> x * 2;     // int -> int, no boxing\nIntPredicate isEven = x -> x % 2 == 0;      // int -> boolean\nToIntFunction<String> len = String::length; // T -> int\nIntFunction<String> toStr = Integer::toString; // int -> T\n```\n\n**3) Return-type variants:** `ToIntFunction`, `ToLongFunction`, `ToDoubleFunction` take an object and return a primitive; `IntFunction`, `LongFunction`, `DoubleFunction` take a primitive and return an object.\n\nThe naming is consistent, so you can predict them: `LongBinaryOperator` = `(long, long) -> long`, `DoubleConsumer` = `double -> void`.\n\n> [!warn] On hot paths, do **not** use boxed interfaces (like `Function<Integer,Integer>`) for primitive-heavy collections or streams. Autoboxing produces heap garbage and slows things down. Pick the primitive variant.\n\n> [!ej 61] Prefer primitive types to boxed primitives. The primitive variants of the functional interfaces — `IntFunction`, `ToIntFunction`, `IntUnaryOperator` and friends — exist precisely for this; in performance-sensitive code they spare you the cost of boxing."
+      }
+    },
+    {
+      "heading": { "tr": "Ne Zaman Kendi Arayüzünü Yazmalısın?", "en": "When Should You Write Your Own Interface?" },
+      "body": {
+        "tr": "Standart arayüzler güçlü olsa da, bazen kendi fonksiyonel arayüzünü yazmak doğrudur. Şu kriterlerden biri geçerliyse özel bir arayüz yazmayı düşün:\n\n- **Yaygın olarak kullanılacak ve açıklayıcı bir isimden fayda görecek.** Klasik örnek `Comparator<T>`: yapısal olarak `ToIntBiFunction<T,T>` ile aynıdır, ama `Comparator` adı niyeti çok daha net anlatır ve `compare` metodunun sözleşmesi (geçişlilik vb.) anlamlıdır.\n- **Üzerine güçlü bir sözleşme yüklenecek.** Belgelenmiş davranış kuralların varsa özel tip bunu taşıyabilir.\n- **Yararlı default metotlarla zenginleşecek.** `Comparator.reversed()`, `thenComparing()` gibi.\n\nKendi arayüzünü yazdığında, mutlaka **`@FunctionalInterface`** anotasyonunu ekle:\n\n```java\n@FunctionalInterface\npublic interface CircuitBreaker {\n    boolean shouldTrip(int failures, long windowMillis);\n}\n```\n\nBu anotasyon üç şey sağlar:\n1. Kodu okuyana arayüzün lambda için tasarlandığını söyler.\n2. Derleyici, arayüzde tam olarak **bir** soyut metot olmasını zorlar; yanlışlıkla ikinci bir soyut metot eklersen derleme hatası alırsın.\n3. Bakım sırasında birisinin yeni bir soyut metot ekleyip arayüzü bozmasını engeller.\n\n> [!tip] `@FunctionalInterface` anotasyonu bir arayüzü fonksiyonel *yapmaz* — tek soyut metotlu her arayüz zaten fonksiyoneldir. Anotasyon yalnızca bu durumu kontrol eder ve belgeler.\n\n> [!warn] Aynı argüman pozisyonunda hem `Function`'lı hem ilkel/farklı fonksiyonel arayüzlü **aşırı yüklemeler (overload)** sağlama. Çağıran taraf hangi lambda'nın hangi overload'a gittiğini çözmek için zorlanır; daha kötüsü, belirsizlik (ambiguity) derleme hatasına yol açabilir.",
+        "en": "Standard interfaces are powerful, but sometimes writing your own functional interface is the right call. Consider a custom interface if any of these criteria apply:\n\n- **It will be commonly used and benefits from a descriptive name.** The classic example is `Comparator<T>`: structurally it is identical to `ToIntBiFunction<T,T>`, but the name `Comparator` states intent far more clearly, and the contract of its `compare` method (transitivity, etc.) is meaningful.\n- **It will carry a strong contract.** If you have documented behavioral rules, a custom type can carry them.\n- **It will be enriched with useful default methods.** Like `Comparator.reversed()` and `thenComparing()`.\n\nWhen you do write your own interface, always add the **`@FunctionalInterface`** annotation:\n\n```java\n@FunctionalInterface\npublic interface CircuitBreaker {\n    boolean shouldTrip(int failures, long windowMillis);\n}\n```\n\nThis annotation gives you three things:\n1. It tells readers the interface is designed for lambdas.\n2. The compiler enforces that the interface has exactly **one** abstract method; if you accidentally add a second abstract method you get a compile error.\n3. It prevents someone during maintenance from adding a new abstract method and breaking the interface.\n\n> [!tip] The `@FunctionalInterface` annotation does not *make* an interface functional — any interface with a single abstract method is already functional. The annotation merely checks and documents that fact.\n\n> [!warn] Do not provide **overloads** that take a `Function` and a primitive/other functional interface in the same argument position. Callers struggle to figure out which lambda maps to which overload; worse, the ambiguity can cause a compile error."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l113-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir String alıp uzunluğunu (int) döndüren bir lambda'yı tutmak için en uygun standart fonksiyonel arayüz hangisidir?", "en": "Which standard functional interface best holds a lambda that takes a String and returns its length (an int)?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Function<Integer, String>", "en": "Function<Integer, String>" } },
+        { "id": "b", "text": { "tr": "ToIntFunction<String>", "en": "ToIntFunction<String>" } },
+        { "id": "c", "text": { "tr": "IntFunction<String>", "en": "IntFunction<String>" } },
+        { "id": "d", "text": { "tr": "Supplier<Integer>", "en": "Supplier<Integer>" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bir nesne (String) alıp ilkel int döndüren işlem `ToIntFunction<String>`'dir; `applyAsInt` ile kutulamadan sonuç verir. `IntFunction<String>` tam tersidir (int -> String), `Supplier` ise argüman almaz.", "en": "An operation that takes an object (String) and returns a primitive int is `ToIntFunction<String>`; its `applyAsInt` returns without boxing. `IntFunction<String>` is the reverse (int -> String), and `Supplier` takes no argument." }
+    },
+    {
+      "id": "l113-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.function.UnaryOperator;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        UnaryOperator<String> trim = String::trim;\n        Function<String, Integer> len = String::length;\n        Function<String, Integer> trimmedLen = trim.andThen(len);\n        System.out.println(trimmedLen.apply(\"  hi  \"));\n    }\n}\n",
+      "expected": "2",
+      "explanation": { "tr": "`UnaryOperator<String>` aslında `Function<String,String>` olduğu için `andThen` çağrılabilir. Önce `trim` \"  hi  \" -> \"hi\" yapar, sonra `len` 2 döndürür. Standart arayüzlerin hazır default metotlarla (`andThen`) gelmesi tam da onları tercih etme sebebidir.", "en": "Because `UnaryOperator<String>` is really a `Function<String,String>`, `andThen` is available. First `trim` turns \"  hi  \" into \"hi\", then `len` returns 2. Standard interfaces shipping ready default methods (`andThen`) is exactly why you favor them." }
+    },
+    {
+      "id": "l113-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "@FunctionalInterface anotasyonu hakkında hangisi DOĞRUDUR?", "en": "Which statement about the @FunctionalInterface annotation is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Bir arayüzü fonksiyonel hale getirmek için zorunludur; o olmadan lambda atanamaz.", "en": "It is required to make an interface functional; without it no lambda can be assigned." } },
+        { "id": "b", "text": { "tr": "Derleyiciyi, arayüzde tam olarak bir soyut metot olduğunu doğrulamaya zorlar.", "en": "It forces the compiler to verify the interface has exactly one abstract method." } },
+        { "id": "c", "text": { "tr": "Arayüze otomatik olarak andThen ve compose default metotlarını ekler.", "en": "It automatically adds the andThen and compose default methods to the interface." } },
+        { "id": "d", "text": { "tr": "Sadece java.util.function paketindeki arayüzlere uygulanabilir.", "en": "It can only be applied to interfaces in the java.util.function package." } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Anotasyon bir arayüzü fonksiyonel *yapmaz*: tek soyut metotlu her arayüz zaten fonksiyoneldir. Görevi, derleme zamanında bu kısıtı doğrulamak ve niyeti belgelemektir. Default metotları kendin yazmalısın.", "en": "The annotation does not *make* an interface functional: any interface with a single abstract method already is. Its job is to verify that constraint at compile time and document intent. You must write default methods yourself." }
+    },
+    {
+      "id": "l113-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Standart bir arayüz arandıktan sonra özel arayüz yazma kararına giden mantıksal sıralamayı kur.", "en": "Order the decision flow that leads to writing a custom interface only after searching for a standard one." },
+      "lines": [
+        { "id": "o1", "text": "java.util.function paketinde uygun standart arayüz var mı diye bak" },
+        { "id": "o2", "text": "Uygun yoksa: özel arayüzün belirgin bir isimden veya güçlü sözleşmeden fayda görür mü?" },
+        { "id": "o3", "text": "Görürse @FunctionalInterface ile kendi arayüzünü tanımla" },
+        { "id": "o4", "text": "Yararlı default metotları (örn. negate, andThen) ekle" }
+      ],
+      "correctOrder": ["o1", "o2", "o3", "o4"],
+      "explanation": { "tr": "Önce standart arayüzü ararsın (EJ 44). Yoksa özel tipin değer katıp katmadığını değerlendirir, sonra @FunctionalInterface ile yazar ve gerekirse default metotlarla zenginleştirirsin.", "en": "First you search for a standard interface (EJ 44). If none fits, you judge whether a custom type adds value, then write it with @FunctionalInterface and enrich it with default methods if useful." }
+    },
+    {
+      "id": "l113-fix-1",
+      "type": "fixBug",
+      "xp": 22,
+      "prompt": { "tr": "Bu arayüz lambda hedefi olarak tasarlandı ama @FunctionalInterface anotasyonuyla derlenmiyor. Sorunu giderecek düzeltmeyi seç.", "en": "This interface is meant as a lambda target but won't compile with @FunctionalInterface. Pick the fix." },
+      "code": "@FunctionalInterface\ninterface Validator<T> {\n    boolean isValid(T value);\n    boolean isInvalid(T value);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "default boolean isInvalid(T value) { return !isValid(value); }", "en": "default boolean isInvalid(T value) { return !isValid(value); }" } },
+        { "id": "b", "text": { "tr": "@FunctionalInterface anotasyonunu kaldır", "en": "Remove the @FunctionalInterface annotation" } },
+        { "id": "c", "text": { "tr": "isValid metodunu da abstract bırakıp isInvalid'i private yap", "en": "Keep isValid abstract and make isInvalid private" } },
+        { "id": "d", "text": { "tr": "interface yerine class anahtar kelimesi kullan", "en": "Use the class keyword instead of interface" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "@FunctionalInterface tam olarak bir soyut metot ister; iki soyut metot derleme hatası verir. `isInvalid`'i `default` yaparak (isValid üzerinden türeterek) tek soyut metot `isValid` kalır ve arayüz hem fonksiyonel olur hem de yararlı bir default davranış kazanır.", "en": "@FunctionalInterface requires exactly one abstract method; two abstract methods is a compile error. Making `isInvalid` a `default` (derived from isValid) leaves `isValid` as the single abstract method, so the interface stays functional and gains a useful default behavior." }
+    },
+    {
+      "id": "l113-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki standart fonksiyonel arayüz alan bir metot yaz: `transform`, verilen `Predicate<String>` true döndürürse girdiyi `UnaryOperator<String>` ile dönüştürsün, aksi halde girdiyi olduğu gibi döndürsün. Kendi arayüzünü TANIMLAMA — sadece standart arayüzleri parametre olarak kullan.", "en": "Write a method `transform` that takes two standard functional interfaces: if the given `Predicate<String>` returns true, transform the input with the `UnaryOperator<String>`, otherwise return the input unchanged. Do NOT define your own interface — use only the standard ones as parameters." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.Predicate;\nimport java.util.function.UnaryOperator;\n\npublic class Solution {\n    public static String transform(String input, Predicate<String> when, UnaryOperator<String> op) {\n        // TODO: when.test(input) true ise op uygula, değilse input'u döndür\n        return input;\n    }\n}\n",
+      "solution": "import java.util.function.Predicate;\nimport java.util.function.UnaryOperator;\n\npublic class Solution {\n    public static String transform(String input, Predicate<String> when, UnaryOperator<String> op) {\n        return when.test(input) ? op.apply(input) : input;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.function.Predicate;\nimport java.util.function.UnaryOperator;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void appliesWhenTrue() {\n        assertEquals(\"HELLO\", Solution.transform(\"hello\", s -> s.length() > 3, String::toUpperCase));\n    }\n\n    @Test\n    void skipsWhenFalse() {\n        assertEquals(\"hi\", Solution.transform(\"hi\", s -> s.length() > 3, String::toUpperCase));\n    }\n\n    @Test\n    void usesIdentityOperator() {\n        assertEquals(\"abc\", Solution.transform(\"abc\", s -> true, UnaryOperator.identity()));\n    }\n}\n",
+      "hint": { "tr": "Predicate'in metodu `test`, UnaryOperator'ın metodu `apply`'dır. Ternary operatör (?:) tek satırda işini görür.", "en": "Predicate's method is `test`, UnaryOperator's method is `apply`. A ternary operator (?:) does the job in one line." },
+      "explanation": { "tr": "Hiç özel arayüz yazmadan, `Predicate<String>` ve `UnaryOperator<String>` standart arayüzleriyle davranışı dışarıdan parametrize ettin. `when.test(input)` koşulu sınar, doğruysa `op.apply(input)` dönüşümü uygular. Bu, EJ 44'ün özüdür: standart arayüzleri tercih et.", "en": "Without writing any custom interface, you parameterized behavior from the outside using the standard `Predicate<String>` and `UnaryOperator<String>`. `when.test(input)` checks the condition, and if true `op.apply(input)` applies the transform. This is the essence of EJ 44: favor standard interfaces." }
+    }
+  ]
+}

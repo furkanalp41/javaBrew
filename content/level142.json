@@ -1,0 +1,113 @@
+{
+  "id": 142,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir Collector'ın dört (veya beş) bileşenini tanımlamak: supplier, accumulator, combiner, finisher", "en": "Identify the four (or five) components of a Collector: supplier, accumulator, combiner, finisher" },
+    { "tr": "Collector.of ile sıfırdan yeniden kullanılabilir özel bir Collector yazmak", "en": "Write a reusable custom Collector from scratch with Collector.of" },
+    { "tr": "Characteristics değerlerinin (UNORDERED, IDENTITY_FINISH, CONCURRENT) ne anlama geldiğini açıklamak", "en": "Explain what the Characteristics values (UNORDERED, IDENTITY_FINISH, CONCURRENT) mean" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bir Collector Aslında Nedir?", "en": "What Is a Collector, Really?" },
+      "body": {
+        "tr": "`collect(...)` çağrılarında genelde hazır `Collectors.toList()` veya `Collectors.groupingBy(...)` kullanırsın. Ama bunların hepsi tek bir arayüzün örneğidir: **`Collector<T, A, R>`**.\n\n- `T` — akıştaki eleman tipi (girdi)\n- `A` — biriktirme (accumulation) için kullanılan **değişebilir** ara konteyner tipi\n- `R` — sonuç tipi (çıktı)\n\nBir Collector dört parçadan oluşur. Beşincisi (characteristics) isteğe bağlıdır:\n\n| Parça | İmza | Görevi |\n|---|---|---|\n| **supplier** | `Supplier<A>` | Yeni, boş bir ara konteyner üretir |\n| **accumulator** | `BiConsumer<A, T>` | Bir elemanı konteynere ekler |\n| **combiner** | `BinaryOperator<A>` | İki kısmi konteyneri birleştirir (paralel için) |\n| **finisher** | `Function<A, R>` | Ara konteyneri son sonuca dönüştürür |\n\nÖrnek: `toList()`'i kavramsal olarak şöyle düşünebilirsin: supplier `ArrayList::new`, accumulator `List::add`, combiner \"iki listeyi birleştir\", finisher ise kimlik (identity) fonksiyonudur (`A` ile `R` aynıdır).\n\n> [!note] `A` (ara konteyner) ile `R` (sonuç) farklı tipler olabilir. Örneğin `StringBuilder` biriktirir, ama sonunda `String` döndürürsün; bu durumda finisher gerçekten iş yapar.",
+        "en": "When you call `collect(...)` you usually reach for a ready-made `Collectors.toList()` or `Collectors.groupingBy(...)`. But all of these are instances of one interface: **`Collector<T, A, R>`**.\n\n- `T` — the element type in the stream (input)\n- `A` — the **mutable** intermediate accumulation container type\n- `R` — the result type (output)\n\nA Collector is made of four parts. A fifth (characteristics) is optional:\n\n| Part | Signature | Role |\n|---|---|---|\n| **supplier** | `Supplier<A>` | Produces a fresh, empty intermediate container |\n| **accumulator** | `BiConsumer<A, T>` | Folds one element into the container |\n| **combiner** | `BinaryOperator<A>` | Merges two partial containers (for parallelism) |\n| **finisher** | `Function<A, R>` | Transforms the container into the final result |\n\nExample: you can think of `toList()` conceptually as supplier `ArrayList::new`, accumulator `List::add`, combiner \"merge two lists\", and an identity finisher (here `A` and `R` are the same type).\n\n> [!note] `A` (the intermediate container) and `R` (the result) can be different types. For instance you accumulate into a `StringBuilder` but return a `String` at the end; then the finisher really does work."
+      }
+    },
+    {
+      "heading": { "tr": "Collector.of ile Özel Bir Collector", "en": "A Custom Collector with Collector.of" },
+      "body": {
+        "tr": "Kendi Collector'ını yazmak için `Collector.of(...)` fabrika metodunu kullanırsın. İki aşırı yüklemesi vardır: biri finisher'lı, biri finisher'sız (finisher'sız olan `IDENTITY_FINISH`tir, yani `A == R`).\n\nDiyelim ki bir `List<String>`'i tek bir CSV satırına dönüştürmek istiyoruz. (Gerçek hayatta `Collectors.joining` daha iyidir; burada amaç mekanizmayı görmek.)\n\n```java\nCollector<String, StringBuilder, String> toCsv = Collector.of(\n    StringBuilder::new,                         // supplier: yeni konteyner\n    (sb, s) -> {                                // accumulator: eleman ekle\n        if (sb.length() > 0) sb.append(',');\n        sb.append(s);\n    },\n    (a, b) -> {                                // combiner: iki parçayı birleştir\n        if (a.length() > 0 && b.length() > 0) a.append(',');\n        return a.append(b);\n    },\n    StringBuilder::toString                     // finisher: StringBuilder -> String\n);\n\nString csv = Stream.of(\"a\", \"b\", \"c\").collect(toCsv); // \"a,b,c\"\n```\n\nDikkat: accumulator ve combiner **aynı** mantığı paylaşmalı. Sıralı (sequential) bir akışta combiner asla çağrılmaz; ama paralel akışta her parça ayrı bir konteynerde biriktirilir ve sonra combiner ile birleştirilir. İkisi tutarsızsa paralel sonuçların yanlış olur.\n\n> [!tip] Combiner'ı doğru yazmak istemiyorsan ve paralelliğe ihtiyacın yoksa bile, `Collector.of` yine de bir combiner ister. En azından `(a, b) -> { a.append(b); return a; }` gibi anlamlı bir birleştirme sağla — `null` döndürme.\n\n> [!warn] Ara konteyner (`A`) **değişebilir** olmalı ve accumulator onu yerinde günceller. `Integer` gibi değişmez bir tipi `A` olarak seçersen biriktiremezsin; bunun yerine `int[]` ya da `long[]` gibi tek elemanlı bir kutu kullan.",
+        "en": "To write your own Collector you use the `Collector.of(...)` factory method. It has two overloads: one with a finisher and one without (the finisher-less form is `IDENTITY_FINISH`, i.e. `A == R`).\n\nSuppose we want to turn a `List<String>` into a single CSV line. (In real life `Collectors.joining` is better; here the goal is to see the mechanism.)\n\n```java\nCollector<String, StringBuilder, String> toCsv = Collector.of(\n    StringBuilder::new,                         // supplier: a fresh container\n    (sb, s) -> {                                // accumulator: add an element\n        if (sb.length() > 0) sb.append(',');\n        sb.append(s);\n    },\n    (a, b) -> {                                // combiner: merge two partials\n        if (a.length() > 0 && b.length() > 0) a.append(',');\n        return a.append(b);\n    },\n    StringBuilder::toString                     // finisher: StringBuilder -> String\n);\n\nString csv = Stream.of(\"a\", \"b\", \"c\").collect(toCsv); // \"a,b,c\"\n```\n\nWatch out: the accumulator and combiner must share the **same** logic. In a sequential stream the combiner is never called; but in a parallel stream each chunk accumulates into its own container and they are then merged with the combiner. If the two are inconsistent, parallel results will be wrong.\n\n> [!tip] Even if you don't want to bother getting the combiner right and you don't need parallelism, `Collector.of` still requires one. At minimum supply a meaningful merge like `(a, b) -> { a.append(b); return a; }` — don't return `null`.\n\n> [!warn] The intermediate container (`A`) must be **mutable** and the accumulator updates it in place. If you pick an immutable type like `Integer` for `A` you can't accumulate into it; use a single-element box like `int[]` or `long[]` instead."
+      }
+    },
+    {
+      "heading": { "tr": "Characteristics: UNORDERED, IDENTITY_FINISH, CONCURRENT", "en": "Characteristics: UNORDERED, IDENTITY_FINISH, CONCURRENT" },
+      "body": {
+        "tr": "`Collector.of`'un son (varargs) parametresi `Collector.Characteristics` değerleridir. Bunlar runtime'a optimizasyon ipuçları verir:\n\n- **`IDENTITY_FINISH`** — finisher kimlik fonksiyonudur, yani `A` doğrudan `R` olarak kullanılabilir. `Collector.of`'un finisher'sız aşırı yüklemesini kullanırsan bu otomatik olarak eklenir.\n- **`UNORDERED`** — biriktirme sırası sonucu etkilemez (örneğin bir `Set` topluyorsan). Runtime bu durumda paralelde daha agresif optimizasyon yapabilir.\n- **`CONCURRENT`** — accumulator **aynı** konteyner üzerinde birden çok thread tarafından eşzamanlı çağrılabilir. Bu, ara konteynerin thread-safe olmasını gerektirir (ör. `ConcurrentHashMap`). Yanlış kullanılırsa veri yarışı (data race) oluşur.\n\n```java\nCollector<Integer, ?, Set<Integer>> toUnorderedSet = Collector.of(\n    HashSet::new,\n    Set::add,\n    (a, b) -> { a.addAll(b); return a; },\n    Collector.Characteristics.UNORDERED,\n    Collector.Characteristics.IDENTITY_FINISH\n);\n```\n\n> [!tip] Emin değilsen hiçbir characteristic verme. Doğruluk açısından güvenli olan varsayılan davranıştır; characteristics yalnızca performans içindir ve yanlış beyan edilirse sessizce hatalı sonuçlara yol açar.\n\n> [!warn] `CONCURRENT` beyan ettiğin bir Collector'ın supplier'ı paralel akışta yalnızca **bir** konteyner üretir ve tüm thread'ler aynı konteynere `accumulator` ile yazar. Konteynerin thread-safe olduğundan emin olmadan `CONCURRENT` ekleme.",
+        "en": "The final (varargs) parameter of `Collector.of` is a set of `Collector.Characteristics` values. They give the runtime optimization hints:\n\n- **`IDENTITY_FINISH`** — the finisher is the identity function, i.e. `A` can be used directly as `R`. If you use the finisher-less overload of `Collector.of`, this is added automatically.\n- **`UNORDERED`** — accumulation order does not affect the result (e.g. you are collecting into a `Set`). The runtime may then optimize more aggressively in parallel.\n- **`CONCURRENT`** — the accumulator may be invoked concurrently by multiple threads on the **same** container. This requires the intermediate container to be thread-safe (e.g. `ConcurrentHashMap`). Used incorrectly it causes a data race.\n\n```java\nCollector<Integer, ?, Set<Integer>> toUnorderedSet = Collector.of(\n    HashSet::new,\n    Set::add,\n    (a, b) -> { a.addAll(b); return a; },\n    Collector.Characteristics.UNORDERED,\n    Collector.Characteristics.IDENTITY_FINISH\n);\n```\n\n> [!tip] When in doubt, declare no characteristics at all. The default behavior is the one that is safe for correctness; characteristics are only for performance and, if declared wrongly, silently produce incorrect results.\n\n> [!warn] A Collector you declare `CONCURRENT` has its supplier produce only **one** container in a parallel stream, and all threads write into that same container via `accumulator`. Don't add `CONCURRENT` unless you are sure the container is thread-safe."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l142-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Collector<T, A, R>'da finisher fonksiyonunun imzası nedir?", "en": "In a Collector<T, A, R>, what is the signature of the finisher function?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Supplier<A>", "en": "Supplier<A>" } },
+        { "id": "b", "text": { "tr": "BiConsumer<A, T>", "en": "BiConsumer<A, T>" } },
+        { "id": "c", "text": { "tr": "Function<A, R>", "en": "Function<A, R>" } },
+        { "id": "d", "text": { "tr": "BinaryOperator<A>", "en": "BinaryOperator<A>" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "finisher, biriktirme bittikten sonra ara konteyneri (A) son sonuca (R) dönüştürür: Function<A, R>. Supplier<A> yeni konteyner üretir, BiConsumer<A, T> accumulator'dır, BinaryOperator<A> ise combiner'dır.", "en": "The finisher transforms the intermediate container (A) into the final result (R) once accumulation is done: Function<A, R>. Supplier<A> produces a new container, BiConsumer<A, T> is the accumulator, and BinaryOperator<A> is the combiner." }
+    },
+    {
+      "id": "l142-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir akış paralel (parallel) çalıştırıldığında bir Collector'ın hangi bileşeni kritik hale gelir ve sıralı akışta hiç çağrılmaz?", "en": "Which component of a Collector becomes critical when a stream runs in parallel and is never called in a sequential stream?" },
+      "options": [
+        { "id": "a", "text": { "tr": "supplier", "en": "the supplier" } },
+        { "id": "b", "text": { "tr": "accumulator", "en": "the accumulator" } },
+        { "id": "c", "text": { "tr": "combiner", "en": "the combiner" } },
+        { "id": "d", "text": { "tr": "finisher", "en": "the finisher" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Paralel akışta her parça (chunk) kendi ara konteynerinde biriktirilir; combiner bu kısmi konteynerleri birleştirir. Sıralı akışta tek bir konteyner kullanıldığı için combiner asla çağrılmaz. Bu yüzden combiner yanlış olsa bile sıralı testler bunu yakalayamaz.", "en": "In a parallel stream each chunk accumulates into its own intermediate container; the combiner merges these partial containers. In a sequential stream a single container is used, so the combiner is never called. That is why a wrong combiner can pass sequential tests unnoticed." }
+    },
+    {
+      "id": "l142-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.stream.Collector;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) {\n        Collector<String, StringBuilder, String> toCsv = Collector.of(\n            StringBuilder::new,\n            (sb, s) -> {\n                if (sb.length() > 0) sb.append(',');\n                sb.append(s);\n            },\n            (a, b) -> {\n                if (a.length() > 0 && b.length() > 0) a.append(',');\n                return a.append(b);\n            },\n            StringBuilder::toString\n        );\n        String result = Stream.of(\"x\", \"y\", \"z\").collect(toCsv);\n        System.out.println(result);\n        System.out.println(result.length());\n    }\n}\n",
+      "expected": "x,y,z\n5",
+      "explanation": { "tr": "Sıralı akışta supplier bir boş StringBuilder verir, accumulator her elemanı (ilk hariç önce virgül koyarak) ekler: \"x\", \"x,y\", \"x,y,z\". Sıralı olduğu için combiner çağrılmaz. finisher StringBuilder'ı String'e çevirir: \"x,y,z\". Uzunluğu 5 karakterdir (x , y , z).", "en": "In a sequential stream the supplier yields an empty StringBuilder, and the accumulator appends each element (prefixing a comma except for the first): \"x\", \"x,y\", \"x,y,z\". Since it is sequential the combiner is not called. The finisher turns the StringBuilder into a String: \"x,y,z\". Its length is 5 characters (x , y , z)." }
+    },
+    {
+      "id": "l142-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu özel Collector, bir Stream<Integer>'ı toplamayı (sum) amaçlıyor ama derlenmiyor / yanlış. accumulator değişmez bir Integer'a yazmaya çalışıyor. Doğru düzeltme hangisi?", "en": "This custom Collector aims to sum a Stream<Integer>, but it is broken: the accumulator tries to write into an immutable Integer. Which fix is correct?" },
+      "code": "Collector<Integer, Integer, Integer> summing = Collector.of(\n    () -> 0,\n    (acc, x) -> acc += x,        // bug: Integer değişmez, yerinde güncellenemez\n    (a, b) -> a + b,\n    a -> a\n);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Collector<Integer, int[], Integer> summing = Collector.of(\n    () -> new int[1],\n    (acc, x) -> acc[0] += x,\n    (a, b) -> { a[0] += b[0]; return a; },\n    a -> a[0]\n);", "en": "Collector<Integer, int[], Integer> summing = Collector.of(\n    () -> new int[1],\n    (acc, x) -> acc[0] += x,\n    (a, b) -> { a[0] += b[0]; return a; },\n    a -> a[0]\n);" } },
+        { "id": "b", "text": { "tr": "Collector<Integer, Integer, Integer> summing = Collector.of(\n    () -> 0,\n    (acc, x) -> { acc = acc + x; },\n    (a, b) -> a + b,\n    a -> a\n);", "en": "Collector<Integer, Integer, Integer> summing = Collector.of(\n    () -> 0,\n    (acc, x) -> { acc = acc + x; },\n    (a, b) -> a + b,\n    a -> a\n);" } },
+        { "id": "c", "text": { "tr": "Collector<Integer, Integer, Integer> summing = Collector.of(\n    () -> 0,\n    Integer::sum,\n    (a, b) -> a + b,\n    a -> a\n);", "en": "Collector<Integer, Integer, Integer> summing = Collector.of(\n    () -> 0,\n    Integer::sum,\n    (a, b) -> a + b,\n    a -> a\n);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Ara konteyner (A) değişebilir olmalı. Integer değişmezdir; accumulator'da acc += x yalnızca yerel kopyayı değiştirir, biriktirilen değere yansımaz. Çözüm tek elemanlı bir kutu (int[1]) kullanmak ve onu yerinde güncellemektir. B hâlâ değişmez Integer kullanır (yerel atama kaybolur). C'de accumulator BiConsumer olmalı (değer döndürmez); Integer::sum bir BinaryOperator'dır ve BiConsumer<Integer,Integer> ile uyumlu değildir, ayrıca biriktirilen değeri yine güncelleyemez.", "en": "The intermediate container (A) must be mutable. Integer is immutable; in the accumulator acc += x only changes a local copy and is not reflected in the accumulated value. The fix is to use a single-element box (int[1]) and update it in place. B still uses an immutable Integer (the local assignment is lost). In C the accumulator must be a BiConsumer (returns nothing); Integer::sum is a BinaryOperator and does not fit BiConsumer<Integer,Integer>, and it still cannot update the accumulated value." }
+    },
+    {
+      "id": "l142-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldurarak, akıştaki sayıları toplayan ve ortalamayı double olarak döndüren bir Collector.of çağrısını tamamla. Ara konteyner double[] (toplam ve adet için iki elemanlı).", "en": "Fill the blanks to complete a Collector.of call that sums the numbers in the stream and returns the average as a double. The intermediate container is a double[] (two elements: sum and count)." },
+      "code": "Collector<Double, double[], Double> averaging = Collector.{{0}}(\n    () -> new double[2],\n    (acc, x) -> { acc[0] += x; acc[1] += 1; },\n    (a, b) -> { a[0] += b[0]; a[1] += b[1]; {{1}} a; },\n    acc -> acc[1] == 0 ? 0.0 : acc[0] / acc[1]\n);",
+      "blanks": [
+        { "accepted": ["of"], "width": 5 },
+        { "accepted": ["return"], "width": 8 }
+      ],
+      "hint": { "tr": "Fabrika metodu Collector.of'tur. combiner bir BinaryOperator<double[]> olduğu için birleştirdiği konteyneri geri vermelidir.", "en": "The factory method is Collector.of. The combiner is a BinaryOperator<double[]>, so it must give back the merged container." },
+      "explanation": { "tr": "Collector.of fabrika metodudur. combiner bir lambda bloğu olduğundan birleştirilmiş konteyneri açıkça return etmelidir; BinaryOperator<double[]> bir double[] döndürür. accumulator ise BiConsumer olduğu için değer döndürmez.", "en": "Collector.of is the factory method. Because the combiner is a lambda block it must explicitly return the merged container; a BinaryOperator<double[]> returns a double[]. The accumulator, being a BiConsumer, returns nothing." }
+    },
+    {
+      "id": "l142-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Collector.of kullanarak, bir Stream<Integer>'ı toplayan (sum) yeniden kullanılabilir bir Collector döndüren summingCollector() metodunu tamamla. Ara konteyner olarak değişebilir bir kutu (örn. int[1] veya long[1]) kullan. Combiner doğru olmalı ki paralel akışlarda da çalışsın.", "en": "Using Collector.of, complete summingCollector() so it returns a reusable Collector that sums a Stream<Integer>. Use a mutable box (e.g. int[1] or long[1]) as the intermediate container. Make the combiner correct so it also works on parallel streams." },
+      "entryClass": "Solution",
+      "starter": "import java.util.stream.Collector;\n\npublic class Solution {\n    // Returns a Collector that sums all Integers in a stream into an Integer.\n    public static Collector<Integer, ?, Integer> summingCollector() {\n        // TODO: build it with Collector.of using a mutable box (e.g. int[1])\n        return null;\n    }\n}\n",
+      "solution": "import java.util.stream.Collector;\n\npublic class Solution {\n    public static Collector<Integer, ?, Integer> summingCollector() {\n        return Collector.of(\n            () -> new int[1],\n            (acc, x) -> acc[0] += x,\n            (a, b) -> { a[0] += b[0]; return a; },\n            acc -> acc[0]\n        );\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.stream.Stream;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsSequential() {\n        int total = Stream.of(1, 2, 3, 4, 5).collect(Solution.summingCollector());\n        assertEquals(15, total);\n    }\n\n    @Test\n    void emptyStreamIsZero() {\n        int total = Stream.<Integer>of().collect(Solution.summingCollector());\n        assertEquals(0, total);\n    }\n\n    @Test\n    void sumsParallel() {\n        int total = List.of(10, 20, 30, 40).parallelStream().collect(Solution.summingCollector());\n        assertEquals(100, total);\n    }\n}\n",
+      "hint": { "tr": "supplier: () -> new int[1]; accumulator: (acc, x) -> acc[0] += x; combiner: iki kutuyu topla ve birini döndür; finisher: acc -> acc[0].", "en": "supplier: () -> new int[1]; accumulator: (acc, x) -> acc[0] += x; combiner: add the two boxes and return one; finisher: acc -> acc[0]." },
+      "explanation": { "tr": "int[1] değişebilir bir kutudur; accumulator onu yerinde günceller. combiner iki kısmi kutuyu toplar (paralel akış için kritik) ve birleştirdiği kutuyu döndürür. finisher kutudan tek int'i alır. Bu sayede hem sıralı hem paralel akışta doğru çalışır.", "en": "int[1] is a mutable box; the accumulator updates it in place. The combiner adds the two partial boxes (critical for parallel streams) and returns the merged box. The finisher extracts the single int from the box. This makes it correct on both sequential and parallel streams." }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": 88,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "TreeMap'in anahtarları sıralı tuttuğunu ve NavigableMap navigasyon metotlarını kullanabilmek", "en": "Know that TreeMap keeps keys sorted and use the NavigableMap navigation methods" },
+    { "tr": "LinkedHashMap'in ekleme (veya erişim) sırasını koruduğunu anlamak", "en": "Understand that LinkedHashMap preserves insertion (or access) order" },
+    { "tr": "HashMap, TreeMap ve LinkedHashMap arasında doğru seçimi yapabilmek", "en": "Choose correctly between HashMap, TreeMap and LinkedHashMap" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sıra Önemliyse: Üç Map Uygulaması", "en": "When Order Matters: Three Map Implementations" },
+      "body": {
+        "tr": "`HashMap` hızlıdır ama **hiçbir sıra garantisi vermez** — yineleme sırası tahmin edilemez ve sürümler arasında değişebilir. Sıraya ihtiyacın olduğunda iki kardeş uygulama devreye girer:\n\n| Uygulama | Yineleme Sırası | Karmaşıklık (get/put) | Arayüz |\n|---|---|---|---|\n| `HashMap` | Tanımsız | O(1) ortalama | `Map` |\n| `LinkedHashMap` | **Ekleme** (veya erişim) sırası | O(1) ortalama | `Map` |\n| `TreeMap` | **Anahtara göre sıralı** | O(log n) | `NavigableMap` |\n\n`LinkedHashMap`, `HashMap`'in alt sınıfıdır: aynı hash tablosunu kullanır ama üzerine bir **çift yönlü bağlı liste** ekleyerek ekleme sırasını hatırlar. `TreeMap` ise tamamen farklıdır; bir **kırmızı-siyah ağaç** üzerine kuruludur ve anahtarları sürekli sıralı tutar.\n\n```java\nMap<String, Integer> hash   = new HashMap<>();\nMap<String, Integer> linked = new LinkedHashMap<>();\nMap<String, Integer> tree   = new TreeMap<>();\n```\n\n> [!tip] Hepsi `Map` arayüzünü uyguladığı için kodun geri kalanını değiştirmeden uygulamayı takas edebilirsin. Bu yüzden değişkeni somut tip yerine `Map` olarak bildir.",
+        "en": "`HashMap` is fast but gives **no ordering guarantee** — its iteration order is unpredictable and may change between releases. When you need order, two sibling implementations step in:\n\n| Implementation | Iteration order | Complexity (get/put) | Interface |\n|---|---|---|---|\n| `HashMap` | Undefined | O(1) average | `Map` |\n| `LinkedHashMap` | **Insertion** (or access) order | O(1) average | `Map` |\n| `TreeMap` | **Sorted by key** | O(log n) | `NavigableMap` |\n\n`LinkedHashMap` is a subclass of `HashMap`: it uses the same hash table but layers a **doubly-linked list** on top to remember insertion order. `TreeMap` is completely different; it is built on a **red-black tree** and keeps keys sorted at all times.\n\n```java\nMap<String, Integer> hash   = new HashMap<>();\nMap<String, Integer> linked = new LinkedHashMap<>();\nMap<String, Integer> tree   = new TreeMap<>();\n```\n\n> [!tip] Because all of them implement the `Map` interface, you can swap the implementation without touching the rest of your code. That is why you should declare the variable as `Map` rather than the concrete type."
+      }
+    },
+    {
+      "heading": { "tr": "TreeMap: Sıralı Anahtarlar ve Navigasyon", "en": "TreeMap: Sorted Keys and Navigation" },
+      "body": {
+        "tr": "`TreeMap` anahtarları **doğal sıralamaya** göre (anahtar `Comparable` olmalı) ya da yapıcıya verdiğin bir `Comparator`'a göre sıralı tutar. Bu yüzden anahtarlar üzerinde dolaşmak her zaman sıralı bir akış verir.\n\n```java\nTreeMap<String, Integer> scores = new TreeMap<>();\nscores.put(\"Cem\", 90);\nscores.put(\"Ada\", 75);\nscores.put(\"Bora\", 82);\nSystem.out.println(scores); // {Ada=75, Bora=82, Cem=90}\n```\n\nSıralı yapı, `HashMap`'te bulunmayan güçlü **navigasyon** metotları kazandırır (`NavigableMap` arayüzünden):\n\n| Metot | Anlamı |\n|---|---|\n| `firstKey()` / `lastKey()` | En küçük / en büyük anahtar |\n| `floorKey(k)` | `k`'ya eşit veya ondan küçük en büyük anahtar |\n| `ceilingKey(k)` | `k`'ya eşit veya ondan büyük en küçük anahtar |\n| `lowerKey(k)` / `higherKey(k)` | Kesinlikle küçük / büyük komşu |\n| `headMap(k)` / `tailMap(k)` | `k`'dan önceki / sonraki alt görünüm |\n\n```java\nTreeMap<Integer, String> t = new TreeMap<>();\nt.put(10, \"a\"); t.put(20, \"b\"); t.put(30, \"c\");\nt.floorKey(25);   // 20  (25'e eşit/küçük en büyük)\nt.ceilingKey(25); // 30  (25'e eşit/büyük en küçük)\nt.firstKey();     // 10\n```\n\n> [!warn] `TreeMap`, anahtarları `compareTo` (ya da `Comparator`) ile karşılaştırır, `equals` ile değil. `Comparator`'ın `compareTo` ile **tutarsız** olması beklenmedik davranışlara yol açar.\n> [!note] `TreeMap` `null` anahtara izin vermez (karşılaştıramaz); `HashMap` ve `LinkedHashMap` tek bir `null` anahtara izin verir.",
+        "en": "`TreeMap` keeps keys sorted either by their **natural ordering** (the key must be `Comparable`) or by a `Comparator` you pass to the constructor. As a result, iterating over the keys always yields a sorted stream.\n\n```java\nTreeMap<String, Integer> scores = new TreeMap<>();\nscores.put(\"Cem\", 90);\nscores.put(\"Ada\", 75);\nscores.put(\"Bora\", 82);\nSystem.out.println(scores); // {Ada=75, Bora=82, Cem=90}\n```\n\nThe sorted structure unlocks powerful **navigation** methods that `HashMap` lacks (from the `NavigableMap` interface):\n\n| Method | Meaning |\n|---|---|\n| `firstKey()` / `lastKey()` | Smallest / largest key |\n| `floorKey(k)` | Largest key `<= k` |\n| `ceilingKey(k)` | Smallest key `>= k` |\n| `lowerKey(k)` / `higherKey(k)` | Strictly smaller / larger neighbour |\n| `headMap(k)` / `tailMap(k)` | Sub-view before / from `k` |\n\n```java\nTreeMap<Integer, String> t = new TreeMap<>();\nt.put(10, \"a\"); t.put(20, \"b\"); t.put(30, \"c\");\nt.floorKey(25);   // 20  (largest key <= 25)\nt.ceilingKey(25); // 30  (smallest key >= 25)\nt.firstKey();     // 10\n```\n\n> [!warn] `TreeMap` compares keys with `compareTo` (or the `Comparator`), not with `equals`. A `Comparator` that is **inconsistent** with `compareTo` leads to surprising behaviour.\n> [!note] `TreeMap` does not allow a `null` key (it cannot compare it); `HashMap` and `LinkedHashMap` allow a single `null` key."
+      }
+    },
+    {
+      "heading": { "tr": "LinkedHashMap: Öngörülebilir Sıra ve LRU Önbellek", "en": "LinkedHashMap: Predictable Order and LRU Caches" },
+      "body": {
+        "tr": "`LinkedHashMap`, `HashMap`'in tüm hızını korur (O(1) ortalama) ama yineleme sırasının **eklenme sırasıyla** aynı olmasını garanti eder. Bu, çıktının deterministik olmasını istediğin durumlarda (test, JSON serileştirme, kullanıcıya gösterim) idealdir.\n\n```java\nMap<String, Integer> m = new LinkedHashMap<>();\nm.put(\"first\", 1);\nm.put(\"second\", 2);\nm.put(\"third\", 3);\nSystem.out.println(m); // {first=1, second=2, third=3} her zaman aynı\n```\n\nVar olan bir anahtarı tekrar `put` etmek **sırasını değiştirmez** — yalnızca değeri güncellenir.\n\n### Erişim sırası modu ve LRU\n`LinkedHashMap`'in özel bir yapıcısı erişim sırası modunu açar: `new LinkedHashMap<>(capacity, loadFactor, true)`. Bu modda her `get`/`put`, ilgili girdiyi listenin sonuna taşır. `removeEldestEntry` metodunu geçersiz kılarak çok az kodla bir **LRU (Least Recently Used) önbellek** elde edersin:\n\n```java\nclass LruCache<K, V> extends LinkedHashMap<K, V> {\n    private final int max;\n    LruCache(int max) {\n        super(16, 0.75f, true); // true = erişim sırası\n        this.max = max;\n    }\n    @Override protected boolean removeEldestEntry(Map.Entry<K, V> e) {\n        return size() > max; // kapasite aşılınca en eskiyi at\n    }\n}\n```\n\n> [!tip] Deterministik bir yineleme sırası isteyip sıralamaya ihtiyacın yoksa `LinkedHashMap` doğru seçimdir; `TreeMap`'in O(log n) maliyetini ödemezsin.",
+        "en": "`LinkedHashMap` keeps all the speed of `HashMap` (O(1) average) but guarantees that the iteration order matches the **insertion order**. This is ideal whenever you want deterministic output (tests, JSON serialization, showing results to a user).\n\n```java\nMap<String, Integer> m = new LinkedHashMap<>();\nm.put(\"first\", 1);\nm.put(\"second\", 2);\nm.put(\"third\", 3);\nSystem.out.println(m); // {first=1, second=2, third=3} always the same\n```\n\nRe-`put`ting an existing key **does not change its position** — only its value is updated.\n\n### Access-order mode and LRU\nA special constructor of `LinkedHashMap` turns on access-order mode: `new LinkedHashMap<>(capacity, loadFactor, true)`. In this mode every `get`/`put` moves the touched entry to the end of the list. By overriding `removeEldestEntry` you get an **LRU (Least Recently Used) cache** with very little code:\n\n```java\nclass LruCache<K, V> extends LinkedHashMap<K, V> {\n    private final int max;\n    LruCache(int max) {\n        super(16, 0.75f, true); // true = access order\n        this.max = max;\n    }\n    @Override protected boolean removeEldestEntry(Map.Entry<K, V> e) {\n        return size() > max; // drop the eldest once over capacity\n    }\n}\n```\n\n> [!tip] If you want a deterministic iteration order but do not need sorting, `LinkedHashMap` is the right choice; you avoid paying TreeMap's O(log n) cost."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l88-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Anahtarların her zaman sıralı şekilde dolaşılmasını istiyorsun. Hangi Map uygulamasını seçersin?", "en": "You want keys to always iterate in sorted order. Which Map implementation do you pick?" },
+      "options": [
+        { "id": "a", "text": { "tr": "HashMap", "en": "HashMap" } },
+        { "id": "b", "text": { "tr": "LinkedHashMap", "en": "LinkedHashMap" } },
+        { "id": "c", "text": { "tr": "TreeMap", "en": "TreeMap" } },
+        { "id": "d", "text": { "tr": "Hiçbiri sıra garantisi vermez", "en": "None of them guarantee order" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "TreeMap anahtarları doğal sıralamaya (veya Comparator'a) göre sıralı tutar. LinkedHashMap ekleme sırasını korur ama sıralamaz; HashMap hiçbir sıra garantisi vermez.", "en": "TreeMap keeps keys sorted by natural ordering (or a Comparator). LinkedHashMap preserves insertion order but does not sort; HashMap gives no order guarantee." }
+    },
+    {
+      "id": "l88-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Integer> m = new TreeMap<>();\n        m.put(\"banana\", 3);\n        m.put(\"apple\", 1);\n        m.put(\"cherry\", 2);\n        System.out.println(m);\n    }\n}\n",
+      "expected": "{apple=1, banana=3, cherry=2}",
+      "hint": { "tr": "TreeMap anahtarları alfabetik (doğal) sıraya göre dizer, ekleme sırasına göre değil.", "en": "TreeMap orders keys alphabetically (naturally), not by insertion order." },
+      "explanation": { "tr": "TreeMap String anahtarları compareTo ile sıralar: apple < banana < cherry. Değerler anahtarlarına bağlı kalır.", "en": "TreeMap sorts the String keys via compareTo: apple < banana < cherry. Values stay attached to their keys." }
+    },
+    {
+      "id": "l88-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "floorKey ve ceilingKey'in çıktısını tahmin et.", "en": "Predict the output of floorKey and ceilingKey." },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        TreeMap<Integer, String> t = new TreeMap<>();\n        t.put(10, \"a\");\n        t.put(20, \"b\");\n        t.put(30, \"c\");\n        System.out.println(t.floorKey(25));\n        System.out.println(t.ceilingKey(25));\n        System.out.println(t.firstKey() + \"-\" + t.lastKey());\n    }\n}\n",
+      "expected": "20\n30\n10-30",
+      "hint": { "tr": "floorKey: <= k en büyük anahtar; ceilingKey: >= k en küçük anahtar.", "en": "floorKey: largest key <= k; ceilingKey: smallest key >= k." },
+      "explanation": { "tr": "25 haritada yok. floorKey(25) = 25'e eşit/küçük en büyük anahtar = 20. ceilingKey(25) = 25'e eşit/büyük en küçük anahtar = 30. firstKey=10, lastKey=30.", "en": "25 is not in the map. floorKey(25) = largest key <= 25 = 20. ceilingKey(25) = smallest key >= 25 = 30. firstKey=10, lastKey=30." }
+    },
+    {
+      "id": "l88-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir LinkedHashMap'te var olan bir anahtarı tekrar put ettiğinde yineleme sırasına ne olur?", "en": "In a LinkedHashMap (default mode), what happens to the iteration order when you re-put an existing key?" },
+      "code": "Map<String,Integer> m = new LinkedHashMap<>();\nm.put(\"a\", 1);\nm.put(\"b\", 2);\nm.put(\"a\", 9); // re-put existing key",
+      "options": [
+        { "id": "a", "text": { "tr": "\"a\" listenin sonuna taşınır → b, a", "en": "\"a\" moves to the end → b, a" } },
+        { "id": "b", "text": { "tr": "Sıra değişmez → a, b (a'nın değeri 9 olur)", "en": "Order is unchanged → a, b (a's value becomes 9)" } },
+        { "id": "c", "text": { "tr": "\"a\" silinip yeniden eklenir, sıra rastgele olur", "en": "\"a\" is removed and re-added, order becomes random" } },
+        { "id": "d", "text": { "tr": "İkinci put yok sayılır, değer 1 kalır", "en": "The second put is ignored, the value stays 1" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Varsayılan ekleme-sırası modunda var olan bir anahtarı güncellemek konumunu değiştirmez; yalnızca değeri güncellenir. Konum taşıması yalnızca erişim-sırası modunda (üçüncü argüman true) gerçekleşir.", "en": "In the default insertion-order mode, updating an existing key does not move it; only its value changes. Repositioning happens only in access-order mode (third constructor argument true)." }
+    },
+    {
+      "id": "l88-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, kelime sayımı sonucunu kelimeler alfabetik sırada gösterecek şekilde yazdırmalı. Çıktı sırası şu an tahmin edilemez. Hangi düzeltme bunu garanti eder?", "en": "This code should print the word-count result with words in alphabetical order. The output order is currently unpredictable. Which fix guarantees it?" },
+      "code": "Map<String, Integer> counts = new HashMap<>();\nfor (String w : words) {\n    counts.merge(w, 1, Integer::sum);\n}\nSystem.out.println(counts);",
+      "options": [
+        { "id": "a", "text": { "tr": "Map<String, Integer> counts = new TreeMap<>();", "en": "Map<String, Integer> counts = new TreeMap<>();" } },
+        { "id": "b", "text": { "tr": "Map<String, Integer> counts = new LinkedHashMap<>();", "en": "Map<String, Integer> counts = new LinkedHashMap<>();" } },
+        { "id": "c", "text": { "tr": "counts.put(w, counts.get(w) + 1); kullan", "en": "use counts.put(w, counts.get(w) + 1);" } },
+        { "id": "d", "text": { "tr": "for döngüsünden sonra counts.clear(); çağır", "en": "call counts.clear(); after the loop" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Alfabetik (sıralı) çıktı için TreeMap gerekir; anahtarları doğal sıraya göre tutar. LinkedHashMap yalnızca ekleme sırasını korur, alfabetik garanti etmez.", "en": "Alphabetical (sorted) output requires a TreeMap, which keeps keys in natural order. LinkedHashMap only preserves insertion order, not alphabetical order." }
+    },
+    {
+      "id": "l88-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "TreeMap kullanarak verilen anahtardan kesinlikle büyük en küçük anahtarı döndüren strictlyAbove metodunu tamamla. Böyle bir anahtar yoksa null döndür.", "en": "Using a TreeMap, complete strictlyAbove which returns the smallest key strictly greater than the given key, or null if there is none." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    // Returns the smallest key strictly greater than `key`, or null if none.\n    public static Integer strictlyAbove(int[] keys, int key) {\n        TreeMap<Integer, Boolean> map = new TreeMap<>();\n        for (int k : keys) {\n            map.put(k, true);\n        }\n        // TODO: return the smallest key strictly greater than `key`\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static Integer strictlyAbove(int[] keys, int key) {\n        TreeMap<Integer, Boolean> map = new TreeMap<>();\n        for (int k : keys) {\n            map.put(k, true);\n        }\n        return map.higherKey(key);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void aboveMiddle() {\n        assertEquals(Integer.valueOf(30), Solution.strictlyAbove(new int[]{10, 20, 30, 40}, 25));\n    }\n\n    @Test\n    void strictlyGreaterSkipsEqual() {\n        assertEquals(Integer.valueOf(40), Solution.strictlyAbove(new int[]{10, 20, 30, 40}, 30));\n    }\n\n    @Test\n    void noneAbove() {\n        assertNull(Solution.strictlyAbove(new int[]{10, 20, 30}, 30));\n    }\n}\n",
+      "hint": { "tr": "NavigableMap'in higherKey(k) metodu k'ya KESİNLİKLE büyük en küçük anahtarı verir; ceilingKey eşit olanı da kabul eder.", "en": "NavigableMap's higherKey(k) returns the smallest key STRICTLY greater than k; ceilingKey would also accept an equal key." },
+      "explanation": { "tr": "higherKey(key) tam olarak istenen davranışı verir: k'ya eşit olanı atlar ve böyle bir anahtar yoksa null döndürür. floorKey/ceilingKey eşitliği dahil ederdi.", "en": "higherKey(key) gives exactly the requested behaviour: it skips an equal key and returns null when none exists. floorKey/ceilingKey would include equality." }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": 255,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir dosyanın tamamını Files.readString ile tek satırda okuyabilmek", "en": "Read a whole file in one line with Files.readString" },
+    { "tr": "Files.writeString ile metin yazmayı ve OpenOption'larla davranışı kontrol etmeyi öğrenmek", "en": "Write text with Files.writeString and control behavior with OpenOptions" },
+    { "tr": "Path, readAllLines ve karakter kodlamasının (charset) rolünü anlamak", "en": "Understand Path, readAllLines and the role of the charset" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Eski java.io'dan NIO.2'ye", "en": "From old java.io to NIO.2" },
+      "body": {
+        "tr": "Java 7'ye kadar küçük bir dosyayı okumak bile `FileReader`, `BufferedReader`, `try/finally` ve elle kapatma gerektiren sıkıcı bir işti. Java 7 ile gelen **NIO.2** (`java.nio.file`) bunu tek satıra indirdi. İki temel sınıf vardır:\n\n- **`Path`** — bir dosya veya dizinin yolunu temsil eder (henüz diskte var olması gerekmez).\n- **`Files`** — yol üzerinde işlem yapan tüm `static` yardımcı metotların durağı.\n\n```java\nimport java.nio.file.Path;\nimport java.nio.file.Files;\n\nPath path = Path.of(\"notes.txt\");        // yol nesnesi\nString text = Files.readString(path);    // tüm dosyayı String olarak oku\n```\n\nÖnceki yaklaşımla karşılaştır:\n\n```java\n// Java 6 tarzı — uzun, hataya açık\nBufferedReader r = new BufferedReader(new FileReader(\"notes.txt\"));\ntry {\n    StringBuilder sb = new StringBuilder();\n    String line;\n    while ((line = r.readLine()) != null) sb.append(line).append('\\n');\n} finally {\n    r.close();\n}\n```\n\n> [!tip] `Path.of(\"a\", \"b\", \"c.txt\")` parçaları platforma uygun ayraçla (`/` veya `\\`) birleştirir; yolu elle string olarak birleştirmekten kaçın.",
+        "en": "Until Java 7, even reading a small file was a tedious chore involving `FileReader`, `BufferedReader`, `try/finally` and manual closing. **NIO.2** (`java.nio.file`), introduced in Java 7, reduced this to a single line. There are two core types:\n\n- **`Path`** — represents the location of a file or directory (it need not exist on disk yet).\n- **`Files`** — the home of all the `static` helper methods that operate on a path.\n\n```java\nimport java.nio.file.Path;\nimport java.nio.file.Files;\n\nPath path = Path.of(\"notes.txt\");        // a path object\nString text = Files.readString(path);    // read the whole file as a String\n```\n\nCompare with the older approach:\n\n```java\n// Java 6 style — long, error-prone\nBufferedReader r = new BufferedReader(new FileReader(\"notes.txt\"));\ntry {\n    StringBuilder sb = new StringBuilder();\n    String line;\n    while ((line = r.readLine()) != null) sb.append(line).append('\\n');\n} finally {\n    r.close();\n}\n```\n\n> [!tip] `Path.of(\"a\", \"b\", \"c.txt\")` joins the parts with the platform-appropriate separator (`/` or `\\`); avoid concatenating paths by hand as strings."
+      }
+    },
+    {
+      "heading": { "tr": "Okuma: readString ve readAllLines", "en": "Reading: readString and readAllLines" },
+      "body": {
+        "tr": "**`Files.readString`** dosyanın tamamını tek bir `String` olarak döndürür. **`Files.readAllLines`** ise satır sonlarını ayırarak bir `List<String>` döndürür (her elemanda satır sonu karakteri **bulunmaz**).\n\n```java\nString whole = Files.readString(Path.of(\"poem.txt\"));\nList<String> lines = Files.readAllLines(Path.of(\"poem.txt\"));\nSystem.out.println(lines.size() + \" satır\");\n```\n\nHer iki metot da varsayılan olarak **UTF-8** kullanır (Java 18'den beri tüm platformlarda varsayılan charset UTF-8'dir). Farklı bir kodlama için açıkça belirtebilirsin:\n\n```java\nString text = Files.readString(path, StandardCharsets.ISO_8859_1);\n```\n\nÖnemli bir kısıt: `readString` ve `readAllLines` **tüm dosyayı belleğe** yükler. Çok büyük dosyalar (yüzlerce MB, GB) için bunun yerine `Files.lines(path)` (tembel `Stream<String>`) veya `Files.newBufferedReader(path)` tercih edilir.\n\n```java\ntry (Stream<String> s = Files.lines(Path.of(\"huge.log\"))) {\n    long errors = s.filter(l -> l.contains(\"ERROR\")).count();\n}\n```\n\n> [!warn] `Files.lines` tembel bir akış döndürür ve altta açık bir dosya tutar; mutlaka **try-with-resources** içinde kullan, yoksa dosya tanıtıcısı (file handle) sızar.\n\n> [!note] Dosya yoksa bu metotlar denetimli (checked) bir `NoSuchFileException` (bir `IOException` alt sınıfı) fırlatır; bu yüzden ya `throws IOException` bildirmeli ya da yakalamalısın.",
+        "en": "**`Files.readString`** returns the entire file as one `String`. **`Files.readAllLines`** splits on line terminators and returns a `List<String>` (each element does **not** contain its line terminator).\n\n```java\nString whole = Files.readString(Path.of(\"poem.txt\"));\nList<String> lines = Files.readAllLines(Path.of(\"poem.txt\"));\nSystem.out.println(lines.size() + \" lines\");\n```\n\nBoth methods default to **UTF-8** (since Java 18 the default charset is UTF-8 on every platform). You can name a different encoding explicitly:\n\n```java\nString text = Files.readString(path, StandardCharsets.ISO_8859_1);\n```\n\nAn important constraint: `readString` and `readAllLines` load the **whole file into memory**. For very large files (hundreds of MB, GB) prefer `Files.lines(path)` (a lazy `Stream<String>`) or `Files.newBufferedReader(path)` instead.\n\n```java\ntry (Stream<String> s = Files.lines(Path.of(\"huge.log\"))) {\n    long errors = s.filter(l -> l.contains(\"ERROR\")).count();\n}\n```\n\n> [!warn] `Files.lines` returns a lazy stream that keeps an open file underneath; always use it inside **try-with-resources**, or you will leak a file handle.\n\n> [!note] If the file is missing these methods throw a checked `NoSuchFileException` (a subclass of `IOException`), so you must either declare `throws IOException` or catch it."
+      }
+    },
+    {
+      "heading": { "tr": "Yazma ve OpenOption'lar", "en": "Writing and OpenOptions" },
+      "body": {
+        "tr": "**`Files.writeString`** (Java 11+) bir `String`'i dosyaya yazar. Varsayılan davranış: dosya yoksa **oluştur**, varsa **üzerine yaz (truncate)**.\n\n```java\nFiles.writeString(Path.of(\"out.txt\"), \"Merhaba\\n\");\n```\n\nDavranışı `StandardOpenOption` ile değiştirebilirsin:\n\n| Seçenek | Etkisi |\n|---|---|\n| `CREATE` | Yoksa oluştur (varsayılanın parçası) |\n| `TRUNCATE_EXISTING` | Varsa içeriği sil (varsayılanın parçası) |\n| `APPEND` | Sona ekle, üzerine yazma |\n| `CREATE_NEW` | Oluştur; **zaten varsa hata** fırlat |\n\n```java\nimport java.nio.file.StandardOpenOption;\n\n// dosyanın sonuna ekle\nFiles.writeString(Path.of(\"log.txt\"), \"yeni satır\\n\", StandardOpenOption.CREATE, StandardOpenOption.APPEND);\n```\n\nSatır listesi yazmak için `Files.write` kullanılır:\n\n```java\nList<String> lines = List.of(\"a\", \"b\", \"c\");\nFiles.write(Path.of(\"abc.txt\"), lines); // her elemandan sonra satır sonu ekler\n```\n\n> [!tip] `APPEND` ile `TRUNCATE_EXISTING`'i birlikte kullanamazsın; bunlar çelişir ve `IllegalArgumentException` fırlatır. Eklemek istiyorsan sadece `CREATE` + `APPEND` ver.\n\n> [!warn] `writeString`/`write` küçük-orta dosyalar için harikadır; ama döngüde tekrar tekrar açıp kapatmak pahalıdır. Çok sayıda parça yazacaksan `Files.newBufferedWriter(path)` ile tek bir akış aç ve onu kullan.",
+        "en": "**`Files.writeString`** (Java 11+) writes a `String` to a file. Default behavior: **create** the file if absent, **truncate (overwrite)** it if present.\n\n```java\nFiles.writeString(Path.of(\"out.txt\"), \"Hello\\n\");\n```\n\nYou can change the behavior with `StandardOpenOption`:\n\n| Option | Effect |\n|---|---|\n| `CREATE` | Create if absent (part of the default) |\n| `TRUNCATE_EXISTING` | Wipe contents if present (part of the default) |\n| `APPEND` | Append to the end, do not overwrite |\n| `CREATE_NEW` | Create; **fail if it already exists** |\n\n```java\nimport java.nio.file.StandardOpenOption;\n\n// append to the end of the file\nFiles.writeString(Path.of(\"log.txt\"), \"new line\\n\", StandardOpenOption.CREATE, StandardOpenOption.APPEND);\n```\n\nTo write a list of lines, use `Files.write`:\n\n```java\nList<String> lines = List.of(\"a\", \"b\", \"c\");\nFiles.write(Path.of(\"abc.txt\"), lines); // adds a line terminator after each element\n```\n\n> [!tip] You cannot combine `APPEND` with `TRUNCATE_EXISTING`; they conflict and throw an `IllegalArgumentException`. To append, just pass `CREATE` + `APPEND`.\n\n> [!warn] `writeString`/`write` are great for small-to-medium files, but reopening the file repeatedly in a loop is expensive. If you will write many pieces, open one stream with `Files.newBufferedWriter(path)` and use it."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l255-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Var olan bir dosyanın MEVCUT içeriğini silmeden sonuna metin eklemek istiyorsun. Hangi çağrı doğrudur?", "en": "You want to append text to the end of an existing file WITHOUT erasing its current contents. Which call is correct?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Files.writeString(p, s)", "en": "Files.writeString(p, s)" } },
+        { "id": "b", "text": { "tr": "Files.writeString(p, s, StandardOpenOption.APPEND)", "en": "Files.writeString(p, s, StandardOpenOption.APPEND)" } },
+        { "id": "c", "text": { "tr": "Files.writeString(p, s, StandardOpenOption.TRUNCATE_EXISTING)", "en": "Files.writeString(p, s, StandardOpenOption.TRUNCATE_EXISTING)" } },
+        { "id": "d", "text": { "tr": "Files.writeString(p, s, StandardOpenOption.CREATE_NEW)", "en": "Files.writeString(p, s, StandardOpenOption.CREATE_NEW)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Varsayılan çağrı (a) içeriği truncate eder. (c) açıkça siler. (d) dosya zaten varsa hata fırlatır. Sadece APPEND, var olan içeriği koruyup sona ekler.", "en": "The default call (a) truncates the contents. (c) explicitly wipes them. (d) fails because the file already exists. Only APPEND keeps the existing contents and adds to the end." }
+    },
+    {
+      "id": "l255-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardOpenOption;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Path p = Files.createTempFile(\"jb\", \".txt\");\n        Files.writeString(p, \"Hello\\n\");\n        Files.writeString(p, \"World\\n\", StandardOpenOption.APPEND);\n        String text = Files.readString(p);\n        System.out.print(text);\n        System.out.println(Files.readAllLines(p).size());\n        Files.delete(p);\n    }\n}\n",
+      "expected": "Hello\nWorld\n2",
+      "explanation": { "tr": "İlk writeString \"Hello\\n\" yazar; ikincisi APPEND ile \"World\\n\" ekler. readString ikisini birleştirir. readAllLines satır sonlarına böler ve 2 satır bulur.", "en": "The first writeString writes \"Hello\\n\"; the second appends \"World\\n\". readString returns both joined. readAllLines splits on line terminators and finds 2 lines." }
+    },
+    {
+      "id": "l255-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod büyük bir log dosyasındaki satırları sayıyor ama bir dosya tanıtıcısı sızdırıyor. Hangi düzeltme bunu giderir?", "en": "This code counts lines in a large log file but it leaks a file handle. Which fix resolves it?" },
+      "code": "long count = Files.lines(Path.of(\"big.log\")).count();\nSystem.out.println(count);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "long count = Files.readString(Path.of(\"big.log\")).count();", "en": "long count = Files.readString(Path.of(\"big.log\")).count();" } },
+        { "id": "b", "text": { "tr": "try (var s = Files.lines(Path.of(\"big.log\"))) { System.out.println(s.count()); }", "en": "try (var s = Files.lines(Path.of(\"big.log\"))) { System.out.println(s.count()); }" } },
+        { "id": "c", "text": { "tr": "long count = Files.lines(Path.of(\"big.log\")).close();", "en": "long count = Files.lines(Path.of(\"big.log\")).close();" } },
+        { "id": "d", "text": { "tr": "long count = Path.of(\"big.log\").lines().count();", "en": "long count = Path.of(\"big.log\").lines().count();" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Files.lines tembeldir ve altta açık bir dosya tutar; akışı try-with-resources içine almak onu otomatik kapatır. (a) String'in count() metodu yoktur, (c) Stream.count() long döndürür ve close() void'tir, (d) Path.lines() diye bir metot yoktur.", "en": "Files.lines is lazy and holds an open file underneath; putting the stream in try-with-resources closes it automatically. (a) String has no count(), (c) Stream.count() returns long and close() is void, (d) there is no Path.lines() method." }
+    },
+    {
+      "id": "l255-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: bir Path oluştur ve dosyanın tamamını tek bir String olarak oku.", "en": "Fill in the blanks: build a Path and read the whole file as a single String." },
+      "code": "Path p = Path.{{0}}(\"data.txt\");\nString text = Files.{{1}}(p);",
+      "blanks": [
+        { "accepted": ["of"], "width": 6 },
+        { "accepted": ["readString"], "width": 12 }
+      ],
+      "hint": { "tr": "Birincisi Path nesnesi üreten fabrika metodu, ikincisi dosyayı tek String olarak okur.", "en": "The first is the factory method that builds a Path; the second reads the file as one String." },
+      "explanation": { "tr": "Path.of(...) bir Path üretir; Files.readString(path) ise dosyanın tüm içeriğini UTF-8 olarak tek bir String'e okur.", "en": "Path.of(...) builds a Path; Files.readString(path) reads the whole file as one String in UTF-8." }
+    },
+    {
+      "id": "l255-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir dosyaya yazıp sonra geri okuyan adımları doğru sıraya koy.", "en": "Put the steps that write a file and then read it back into the correct order." },
+      "lines": [
+        { "id": "a", "text": "Path p = Path.of(\"greeting.txt\");" },
+        { "id": "b", "text": "Files.writeString(p, \"Hi\\n\");" },
+        { "id": "c", "text": "String back = Files.readString(p);" },
+        { "id": "d", "text": "System.out.println(back);" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Önce yolu tanımlarsın, sonra yazarsın, sonra aynı yoldan geri okursun ve en son sonucu yazdırırsın.", "en": "First define the path, then write, then read back from the same path, and finally print the result." }
+    },
+    {
+      "id": "l255-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "writeThenCount metodunu tamamla: verilen Path'e verilen metni yaz, sonra dosyayı geri oku ve içindeki satır sayısını döndür (Files.readAllLines kullan).", "en": "Complete writeThenCount: write the given text to the given Path, then read the file back and return its line count (use Files.readAllLines)." },
+      "entryClass": "Solution",
+      "starter": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.io.IOException;\nimport java.util.List;\n\npublic class Solution {\n    public static int writeThenCount(Path path, String text) throws IOException {\n        // TODO: text'i path'e yaz, sonra geri oku ve satır sayısını döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.io.IOException;\nimport java.util.List;\n\npublic class Solution {\n    public static int writeThenCount(Path path, String text) throws IOException {\n        Files.writeString(path, text);\n        List<String> lines = Files.readAllLines(path);\n        return lines.size();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\n\nclass SolutionTest {\n    @Test\n    void countsThreeLines() throws Exception {\n        Path p = Files.createTempFile(\"jb\", \".txt\");\n        int n = Solution.writeThenCount(p, \"a\\nb\\nc\\n\");\n        assertEquals(3, n);\n        assertEquals(\"a\\nb\\nc\\n\", Files.readString(p));\n        Files.deleteIfExists(p);\n    }\n\n    @Test\n    void overwritesPreviousContent() throws Exception {\n        Path p = Files.createTempFile(\"jb\", \".txt\");\n        Files.writeString(p, \"old\\nold\\nold\\n\");\n        int n = Solution.writeThenCount(p, \"only\\n\");\n        assertEquals(1, n);\n        assertEquals(\"only\\n\", Files.readString(p));\n        Files.deleteIfExists(p);\n    }\n}\n",
+      "hint": { "tr": "Files.writeString(path, text) yazar; Files.readAllLines(path).size() satır sayısını verir.", "en": "Files.writeString(path, text) writes; Files.readAllLines(path).size() gives the line count." },
+      "explanation": { "tr": "writeString varsayılan olarak üzerine yazar, bu yüzden ikinci test eski içeriği değil yalnızca yeni metni görür. readAllLines satır sonlarına bölerek listenin boyutunu satır sayısı olarak verir.", "en": "writeString overwrites by default, so the second test sees only the new text rather than the old content. readAllLines splits on line terminators, and the list size is the line count." }
+    }
+  ]
+}

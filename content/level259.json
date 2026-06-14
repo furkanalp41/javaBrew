@@ -1,0 +1,119 @@
+{
+  "id": 259,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Buffer'in position, limit ve capacity üçlüsünü ve aralarındaki değişmez (invariant) ilişkiyi açıklayabilmek", "en": "Explain a Buffer's position, limit and capacity and the invariant that ties them together" },
+    { "tr": "flip(), clear(), rewind(), compact(), mark() ve reset() metotlarının ne yaptığını ayırt edebilmek", "en": "Distinguish what flip(), clear(), rewind(), compact(), mark() and reset() do" },
+    { "tr": "Channel ile Buffer kullanarak veriyi okuyup yazma akışını kurabilmek", "en": "Set up the read/write flow of data using a Channel together with a Buffer" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Buffer Nedir? Üç Sihirli İmleç", "en": "What Is a Buffer? Three Magic Cursors" },
+      "body": {
+        "tr": "Klasik `java.io` akışları (stream) veriyi **bayt bayt** itip çeker. Java 1.4 ile gelen **NIO (New I/O)** ise veriyi bir **`Buffer`** içinde **toplu** halde tutar ve bu buffer'ı bir **`Channel`** üzerinden işletim sistemine taşır. Bu, daha az sistem çağrısı ve daha yüksek verim demektir.\n\nBir `Buffer` aslında sabit boyutlu bir dizinin etrafına sarılmış üç tamsayı imlecidir:\n\n| İmleç | Anlamı |\n|---|---|\n| **capacity** | Buffer'in toplam boyutu; oluşturulduktan sonra **asla değişmez**. |\n| **limit** | Okunabilecek/yazılabilecek **ilk geçersiz** indeks. |\n| **position** | Bir sonraki `get`/`put` işleminin yapılacağı indeks. |\n\nHer zaman geçerli olan değişmez (invariant) şudur:\n\n```text\n0 <= mark <= position <= limit <= capacity\n```\n\nEn yaygın alt sınıf `ByteBuffer`'dır; ayrıca `IntBuffer`, `CharBuffer`, `DoubleBuffer` gibi tip-özel buffer'lar da vardır.\n\n```java\nByteBuffer buf = ByteBuffer.allocate(8); // capacity=8, limit=8, position=0\nbuf.put((byte) 10);                      // position 0 -> 1\nbuf.put((byte) 20);                      // position 1 -> 2\n// Şu an: position=2, limit=8, capacity=8\n```\n\n> [!note] `allocate(n)` JVM yığını (heap) üzerinde bir buffer oluşturur. `allocateDirect(n)` ise GC dışı, OS'a yakın **direct buffer** verir; büyük ve uzun ömürlü I/O için hızlıdır ama tahsisi pahalıdır.",
+        "en": "Classic `java.io` streams push and pull data **one byte at a time**. **NIO (New I/O)**, introduced in Java 1.4, instead holds data **in bulk** inside a **`Buffer`** and moves that buffer to the operating system through a **`Channel`**. This means fewer system calls and higher throughput.\n\nA `Buffer` is really three integer cursors wrapped around a fixed-size array:\n\n| Cursor | Meaning |\n|---|---|\n| **capacity** | The total size of the buffer; it **never changes** after creation. |\n| **limit** | The **first index that may NOT** be read or written. |\n| **position** | The index where the next `get`/`put` will happen. |\n\nThe invariant that always holds is:\n\n```text\n0 <= mark <= position <= limit <= capacity\n```\n\nThe most common subclass is `ByteBuffer`; there are also type-specific buffers such as `IntBuffer`, `CharBuffer`, `DoubleBuffer`.\n\n```java\nByteBuffer buf = ByteBuffer.allocate(8); // capacity=8, limit=8, position=0\nbuf.put((byte) 10);                      // position 0 -> 1\nbuf.put((byte) 20);                      // position 1 -> 2\n// Now: position=2, limit=8, capacity=8\n```\n\n> [!note] `allocate(n)` creates a buffer on the JVM heap. `allocateDirect(n)` gives you an off-heap **direct buffer** that lives close to the OS; it is fast for large, long-lived I/O but expensive to allocate."
+      }
+    },
+    {
+      "heading": { "tr": "flip / clear / rewind / compact — Yazmaktan Okumaya", "en": "flip / clear / rewind / compact — From Writing to Reading" },
+      "body": {
+        "tr": "Bir buffer aynı anda hem \"yazma modunda\" hem \"okuma modunda\" değildir; sen `position` ve `limit`'i ayarlayarak modlar arasında geçersin. En kritik metot **`flip()`**'tir.\n\n- **`flip()`** → `limit = position; position = 0;` Yazdıklarını **baştan okumaya** hazırlar.\n- **`clear()`** → `position = 0; limit = capacity;` Buffer'i **yeniden yazmaya** hazırlar. Veriyi **silmez**, sadece imleçleri sıfırlar.\n- **`rewind()`** → `position = 0;` (limit'e dokunmaz) Aynı veriyi **tekrar okur**.\n- **`compact()`** → Okunmamış (kalan) baytları başa kaydırır, `position`'ı kalan sayının sonuna koyar, `limit = capacity` yapar. Kısmi okuma sonrası yazmaya devam etmek için idealdir.\n\nKlasik döngü:\n\n```java\nByteBuffer buf = ByteBuffer.allocate(64);\nbuf.put(\"AB\".getBytes());  // yaz: position=2\nbuf.flip();                // oku moduna geç: limit=2, position=0\nwhile (buf.hasRemaining()) {\n    byte b = buf.get();    // her get position'ı bir artırır\n    System.out.print((char) b);\n}\nbuf.clear();               // tekrar yazmaya hazır\n```\n\n> [!warn] En sık hata: yazdıktan sonra **`flip()` çağırmayı unutmak**. flip yoksa `position` yazılan yerin sonunda kalır, `get()` ya yanlış (boş) baytları okur ya da hiç \"remaining\" görmez.\n\n> [!tip] `hasRemaining()` aslında `position < limit` demektir; `remaining()` ise `limit - position` döndürür.",
+        "en": "A buffer is not simultaneously in \"write mode\" and \"read mode\"; you switch modes by adjusting `position` and `limit`. The most critical method is **`flip()`**.\n\n- **`flip()`** → `limit = position; position = 0;` Prepares what you wrote to be **read from the start**.\n- **`clear()`** → `position = 0; limit = capacity;` Prepares the buffer for **writing again**. It does **not** erase data, it only resets the cursors.\n- **`rewind()`** → `position = 0;` (leaves limit alone) Lets you **re-read** the same data.\n- **`compact()`** → Shifts the unread (remaining) bytes to the front, sets `position` to the end of those bytes and `limit = capacity`. Ideal for continuing to write after a partial read.\n\nThe classic loop:\n\n```java\nByteBuffer buf = ByteBuffer.allocate(64);\nbuf.put(\"AB\".getBytes());  // write: position=2\nbuf.flip();                // switch to read mode: limit=2, position=0\nwhile (buf.hasRemaining()) {\n    byte b = buf.get();    // each get advances position by one\n    System.out.print((char) b);\n}\nbuf.clear();               // ready to write again\n```\n\n> [!warn] The most common mistake: **forgetting to call `flip()`** after writing. Without flip, `position` stays at the end of the written data, and `get()` either reads the wrong (empty) bytes or sees nothing \"remaining\".\n\n> [!tip] `hasRemaining()` really means `position < limit`; `remaining()` returns `limit - position`."
+      }
+    },
+    {
+      "heading": { "tr": "mark / reset, Mutlak Erişim ve Byte Order", "en": "mark / reset, Absolute Access and Byte Order" },
+      "body": {
+        "tr": "**`mark()`** o anki `position`'ı bir yer imi olarak kaydeder; **`reset()`** ise `position`'ı o yer imine geri götürür. `mark`'tan sonra `position` mark'ın altına düşerse (örn. `flip`, `rewind`, `clear`) mark **silinir** ve reset çağrısı `InvalidMarkException` fırlatır.\n\n**Göreli (relative)** metotlar imleci kullanır ve ilerletir: `get()`, `put(b)`. **Mutlak (absolute)** metotlar bir indeks alır ve **`position`'a dokunmaz**: `get(i)`, `put(i, b)`.\n\n```java\nIntBuffer ib = IntBuffer.allocate(5);\nib.put(new int[]{1, 2, 3, 4}); // position=4\nib.flip();                     // limit=4, position=0\nib.get();                      // 1 oku, position=1\nib.mark();                     // mark=1\nib.get(); ib.get();            // position=3\nib.reset();                    // position=1\n```\n\nÇok baytlı sayılar için **byte sırası (endianness)** önemlidir. `ByteBuffer.order(...)` ile `BIG_ENDIAN` (varsayılan, ağ/Java standardı) veya `LITTLE_ENDIAN` seçilir. Bu, `putInt`/`getInt`/`getLong` gibi metotların baytları nasıl dizdiğini etkiler.\n\n```java\nByteBuffer b = ByteBuffer.allocate(4);\nb.putInt(0x01020304);          // BIG_ENDIAN: [01,02,03,04]\nb.flip();\nb.get(0); // 1\nb.get(3); // 4\n```\n\n> [!note] `wrap(byte[])` mevcut bir diziyi **kopyalamadan** sarar: buffer ile dizi aynı belleği paylaşır, birinde yapılan değişiklik diğerine yansır.",
+        "en": "**`mark()`** records the current `position` as a bookmark; **`reset()`** moves `position` back to that bookmark. If `position` drops below the mark afterwards (e.g. via `flip`, `rewind`, `clear`), the mark is **discarded** and calling reset throws `InvalidMarkException`.\n\n**Relative** methods use and advance the cursor: `get()`, `put(b)`. **Absolute** methods take an index and **leave `position` untouched**: `get(i)`, `put(i, b)`.\n\n```java\nIntBuffer ib = IntBuffer.allocate(5);\nib.put(new int[]{1, 2, 3, 4}); // position=4\nib.flip();                     // limit=4, position=0\nib.get();                      // read 1, position=1\nib.mark();                     // mark=1\nib.get(); ib.get();            // position=3\nib.reset();                    // position=1\n```\n\nFor multi-byte numbers, **byte order (endianness)** matters. `ByteBuffer.order(...)` selects `BIG_ENDIAN` (the default, the network/Java standard) or `LITTLE_ENDIAN`. This affects how methods like `putInt`/`getInt`/`getLong` lay out the bytes.\n\n```java\nByteBuffer b = ByteBuffer.allocate(4);\nb.putInt(0x01020304);          // BIG_ENDIAN: [01,02,03,04]\nb.flip();\nb.get(0); // 1\nb.get(3); // 4\n```\n\n> [!note] `wrap(byte[])` wraps an existing array **without copying**: the buffer and the array share the same memory, so a change to one is visible in the other."
+      }
+    },
+    {
+      "heading": { "tr": "Channel: Buffer ile Gerçek I/O", "en": "Channel: Real I/O with a Buffer" },
+      "body": {
+        "tr": "**`Channel`** bir dosya, soket veya başka bir veri kaynağına açık bir bağlantıdır. Stream'lerin aksine channel'lar **iki yönlü** olabilir ve her zaman bir **`Buffer` ile** çalışır: `channel.read(buffer)` veriyi buffer'a **yazar** (yani buffer'ı doldurur), `channel.write(buffer)` ise buffer'dan **okuyup** kanala gönderir.\n\nDikkat: `read()` buffer'ı doldurduğunda buffer **yazma** modundadır; tüketmeden önce **`flip()`** gerekir. `write()`'tan önce de veri zaten okunmaya hazır (flip edilmiş) olmalıdır.\n\n```java\nimport java.nio.ByteBuffer;\nimport java.nio.channels.FileChannel;\nimport java.nio.file.*;\nimport java.io.IOException;\n\ntry (FileChannel ch = FileChannel.open(\n        Path.of(\"data.bin\"), StandardOpenOption.READ)) {\n    ByteBuffer buf = ByteBuffer.allocate(1024);\n    int n;\n    while ((n = ch.read(buf)) != -1) { // n = okunan bayt; -1 = dosya sonu\n        buf.flip();                    // doldurmadan tüketmeye geç\n        while (buf.hasRemaining()) {\n            process(buf.get());\n        }\n        buf.clear();                   // bir sonraki read için hazırla\n    }\n}\n```\n\n`read()` dönüş değeri okunan bayt sayısıdır; **akış sonunda `-1`** döner ve döngüyü bu değerle bitirirsin.\n\n> [!tip] FileChannel'ı `try-with-resources` içinde aç; AutoCloseable olduğu için blok bitince OS kaynağı (file descriptor) güvenle serbest bırakılır.\n\n> [!warn] `read()`'ten sonra `flip()` ve sonraki tura geçmeden önce `clear()` (veya kısmi tüketimde `compact()`) çağırmayı unutma; yoksa imleçler bozulur ve sonsuz döngü ya da veri kaybı yaşarsın.",
+        "en": "A **`Channel`** is an open connection to a file, socket or other data source. Unlike streams, channels can be **bidirectional** and always work **with a `Buffer`**: `channel.read(buffer)` **writes** data into the buffer (it fills it), while `channel.write(buffer)` **reads** from the buffer and sends it to the channel.\n\nNote: after `read()` fills the buffer, the buffer is in **write** mode; you must **`flip()`** before consuming it. Before `write()`, the data must already be ready to read (flipped).\n\n```java\nimport java.nio.ByteBuffer;\nimport java.nio.channels.FileChannel;\nimport java.nio.file.*;\nimport java.io.IOException;\n\ntry (FileChannel ch = FileChannel.open(\n        Path.of(\"data.bin\"), StandardOpenOption.READ)) {\n    ByteBuffer buf = ByteBuffer.allocate(1024);\n    int n;\n    while ((n = ch.read(buf)) != -1) { // n = bytes read; -1 = end of file\n        buf.flip();                    // switch from filling to consuming\n        while (buf.hasRemaining()) {\n            process(buf.get());\n        }\n        buf.clear();                   // make ready for the next read\n    }\n}\n```\n\nThe return value of `read()` is the number of bytes read; it returns **`-1` at end of stream**, and you end the loop on that value.\n\n> [!tip] Open the FileChannel in a `try-with-resources`; because it is AutoCloseable, the OS resource (file descriptor) is safely released when the block ends.\n\n> [!warn] Don't forget to `flip()` after `read()` and `clear()` (or `compact()` for partial consumption) before the next round; otherwise the cursors get corrupted and you get an infinite loop or data loss."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l259-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "flip() metodu position ve limit'i nasıl ayarlar?", "en": "How does flip() set position and limit?" },
+      "options": [
+        { "id": "a", "text": { "tr": "limit = capacity; position = 0;", "en": "limit = capacity; position = 0;" } },
+        { "id": "b", "text": { "tr": "limit = position; position = 0;", "en": "limit = position; position = 0;" } },
+        { "id": "c", "text": { "tr": "position = limit; limit = capacity;", "en": "position = limit; limit = capacity;" } },
+        { "id": "d", "text": { "tr": "position = 0; (limit değişmez)", "en": "position = 0; (limit unchanged)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "flip(), o ana kadar yazılanı okumaya hazırlar: önce limit'i mevcut position'a (yazılan son indeks) çeker, sonra position'ı 0'a alır. (a) clear(), (d) ise rewind() davranışıdır.", "en": "flip() prepares what was written for reading: it sets limit to the current position (the last written index), then moves position to 0. (a) is clear() and (d) is the behavior of rewind()." }
+    },
+    {
+      "id": "l259-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.nio.ByteBuffer;\n\npublic class Main {\n    public static void main(String[] args) {\n        ByteBuffer buf = ByteBuffer.allocate(8);\n        buf.put((byte) 10);\n        buf.put((byte) 20);\n        buf.put((byte) 30);\n        System.out.println(\"pos=\" + buf.position() + \" lim=\" + buf.limit());\n        buf.flip();\n        System.out.println(\"pos=\" + buf.position() + \" lim=\" + buf.limit());\n        int sum = 0;\n        while (buf.hasRemaining()) {\n            sum += buf.get();\n        }\n        System.out.println(\"sum=\" + sum);\n        System.out.println(\"pos=\" + buf.position() + \" lim=\" + buf.limit());\n    }\n}\n",
+      "expected": "pos=3 lim=8\npos=0 lim=3\nsum=60\npos=3 lim=3",
+      "hint": { "tr": "3 put sonrası position=3, limit=8. flip(): limit=3, position=0. Tüm okumadan sonra position limit'e eşitlenir.", "en": "After 3 puts position=3, limit=8. flip(): limit=3, position=0. After reading everything, position equals limit." },
+      "explanation": { "tr": "Üç put position'ı 3 yapar (limit hâlâ 8). flip() limit'i 3'e, position'ı 0'a çeker. Döngü 10+20+30=60 toplar ve position'ı limit'e (3) kadar ilerletir.", "en": "Three puts make position 3 (limit still 8). flip() sets limit to 3 and position to 0. The loop sums 10+20+30=60 and advances position up to the limit (3)." }
+    },
+    {
+      "id": "l259-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "mark() / reset() ile bu program ne yazdırır?", "en": "With mark() / reset(), what does this program print?" },
+      "code": "import java.nio.IntBuffer;\n\npublic class Main {\n    public static void main(String[] args) {\n        IntBuffer buf = IntBuffer.allocate(5);\n        buf.put(new int[]{1, 2, 3, 4});\n        buf.flip();\n        buf.get();\n        buf.mark();\n        buf.get();\n        buf.get();\n        buf.reset();\n        System.out.println(buf.get());\n        System.out.println(\"remaining=\" + buf.remaining());\n        buf.rewind();\n        System.out.println(\"pos=\" + buf.position());\n    }\n}\n",
+      "expected": "2\nremaining=2\npos=0",
+      "hint": { "tr": "flip sonrası limit=4. İlk get 1'i okur (pos=1), mark burada. İki get sonra pos=3, reset pos'u 1'e döndürür.", "en": "After flip, limit=4. The first get reads 1 (pos=1), mark is here. After two gets pos=3, reset returns pos to 1." },
+      "explanation": { "tr": "flip() ile limit=4, position=0. İlk get 1 okur (pos=1) ve mark() burayı kaydeder. İki get daha pos'u 3 yapar; reset() pos'u 1'e döndürür, böylece get() 2 okur (pos=2). remaining = limit - position = 4 - 2 = 2. rewind() position'ı 0 yapar.", "en": "flip() gives limit=4, position=0. The first get reads 1 (pos=1) and mark() records here. Two more gets make pos=3; reset() returns pos to 1, so get() reads 2 (pos=2). remaining = limit - position = 4 - 2 = 2. rewind() sets position to 0." }
+    },
+    {
+      "id": "l259-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod buffer'a yazıyor ama okurken hiçbir şey çıkmıyor. Eksik satır hangisi?", "en": "This code writes to the buffer but reading produces nothing. Which line is missing?" },
+      "code": "ByteBuffer buf = ByteBuffer.allocate(16);\nbuf.put((byte) 'H');\nbuf.put((byte) 'i');\n// ??? eksik satır / missing line\nwhile (buf.hasRemaining()) {\n    System.out.print((char) buf.get());\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "buf.clear();", "en": "buf.clear();" } },
+        { "id": "b", "text": { "tr": "buf.flip();", "en": "buf.flip();" } },
+        { "id": "c", "text": { "tr": "buf.rewind();", "en": "buf.rewind();" } },
+        { "id": "d", "text": { "tr": "buf.compact();", "en": "buf.compact();" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yazdıktan sonra position=2, limit=16, yani hasRemaining() true olsa da position 2'den başlayıp boş baytları okur. Doğru çözüm flip(): limit=2, position=0 yaparak yazılan 'Hi'yi okutur. clear() position'ı 0 yapar ama limit'i 16 bırakır (boş baytlar okunur); rewind() limit'i düzeltmez.", "en": "After writing, position=2 and limit=16, so even though hasRemaining() is true, reading starts at 2 over empty bytes. The correct fix is flip(): it sets limit=2, position=0 so 'Hi' is read. clear() sets position to 0 but leaves limit at 16 (empty bytes get read); rewind() does not fix limit." }
+    },
+    {
+      "id": "l259-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "FileChannel'dan dosya sonuna kadar okuyan döngüyü tamamla.", "en": "Complete the loop that reads from a FileChannel until end of file." },
+      "code": "ByteBuffer buf = ByteBuffer.allocate(1024);\nint n;\nwhile ((n = channel.read(buf)) != {{0}}) {\n    buf.{{1}}();\n    while (buf.hasRemaining()) {\n        process(buf.get());\n    }\n    buf.{{2}}();\n}",
+      "blanks": [
+        { "accepted": ["-1"], "width": 4 },
+        { "accepted": ["flip"], "width": 8 },
+        { "accepted": ["clear"], "width": 8 }
+      ],
+      "hint": { "tr": "read() akış sonunda hangi değeri döndürür? Doldurduktan sonra okumaya, okuduktan sonra tekrar yazmaya hazırla.", "en": "What value does read() return at end of stream? After filling, switch to reading; after reading, get ready to write again." },
+      "explanation": { "tr": "read() okunan bayt sayısını, dosya sonunda -1 döndürür. Her turda read buffer'ı doldurur, flip() okumaya geçirir, tüketim sonrası clear() bir sonraki read için imleçleri sıfırlar.", "en": "read() returns the number of bytes read, or -1 at end of file. Each round read fills the buffer, flip() switches to reading, and after consuming, clear() resets the cursors for the next read." }
+    },
+    {
+      "id": "l259-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumBytes(byte[] data): verilen baytları bir ByteBuffer'a yazıp flip ile okuyarak (int olarak işaretli) toplamlarını döndür.", "en": "sumBytes(byte[] data): write the given bytes into a ByteBuffer, then read them back with flip and return their (signed, as int) sum." },
+      "entryClass": "Solution",
+      "starter": "import java.nio.ByteBuffer;\n\npublic class Solution {\n    public static int sumBytes(byte[] data) {\n        // TODO: data'yi bir ByteBuffer'a yaz, flip() ile okumaya geç,\n        // tum baytlari (int olarak) topla ve dondur.\n        return 0;\n    }\n}\n",
+      "solution": "import java.nio.ByteBuffer;\n\npublic class Solution {\n    public static int sumBytes(byte[] data) {\n        ByteBuffer buf = ByteBuffer.allocate(data.length);\n        buf.put(data);\n        buf.flip();\n        int sum = 0;\n        while (buf.hasRemaining()) {\n            sum += buf.get();\n        }\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsSmallArray() {\n        assertEquals(60, Solution.sumBytes(new byte[]{10, 20, 30}));\n    }\n\n    @Test\n    void emptyArrayIsZero() {\n        assertEquals(0, Solution.sumBytes(new byte[]{}));\n    }\n\n    @Test\n    void signedBytesSumNegative() {\n        assertEquals(-2, Solution.sumBytes(new byte[]{-1, -1}));\n    }\n}\n",
+      "hint": { "tr": "allocate(data.length), put(data), flip(); sonra hasRemaining() döngüsünde get() ile topla. byte->int genişlemesi işaretlidir.", "en": "allocate(data.length), put(data), flip(); then sum with get() in a hasRemaining() loop. byte->int widening is signed." },
+      "explanation": { "tr": "Buffer'i tam veri boyutunda ayır, put(data) ile yaz (position=length), flip() limit'i length'e ve position'i 0'a çeker. get() her baytı işaretli int'e genişleterek toplar; boş dizi için döngü hiç çalışmaz ve 0 döner.", "en": "Allocate the buffer at the exact data size, write with put(data) (position=length), and flip() sets limit to length and position to 0. get() widens each byte to a signed int while summing; for an empty array the loop never runs and 0 is returned." }
+    }
+  ]
+}

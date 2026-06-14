@@ -1,0 +1,124 @@
+{
+  "id": 215,
+  "xpReward": 75,
+  "objectives": [
+    { "tr": "Bir önbelleği iş parçacığı güvenli yapmanın katmanlı yollarını uygulamak", "en": "Apply the layered ways to make a cache thread-safe" },
+    { "tr": "computeIfAbsent ile atomik, yarış koşulsuz önbellekleme yazmak", "en": "Write atomic, race-free caching with computeIfAbsent" },
+    { "tr": "Tembel başlatma deyimlerini (holder, çift kontrollü kilitleme) doğru seçmek", "en": "Correctly choose lazy initialization idioms (holder, double-checked locking)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sorun: Naif Önbellek Bozulur", "en": "The Problem: A Naive Cache Breaks" },
+      "body": {
+        "tr": "Bu modülün **capstone** seviyesindeyiz. Buraya kadar öğrendiğin her şeyi tek bir gerçek problemde birleştireceğiz: **iş parçacığı güvenli bir önbellek (cache)**. Önbellek, pahalı bir hesaplamanın sonucunu saklayıp tekrar tekrar kullanmaktır; ama paylaşılan değişebilir durum olduğu için eşzamanlılık tuzaklarının vitrinidir.\n\nİşte klasik, **bozuk** bir başlangıç:\n\n```java\npublic class NaiveCache<K, V> {\n    private final Map<K, V> map = new HashMap<>();   // güvensiz!\n    private final Function<K, V> compute;\n\n    NaiveCache(Function<K, V> compute) { this.compute = compute; }\n\n    V get(K key) {\n        V v = map.get(key);\n        if (v == null) {\n            v = compute.apply(key);   // birden çok thread aynı anda hesaplar\n            map.put(key, v);          // HashMap eşzamanlı yazmada BOZULUR\n        }\n        return v;\n    }\n}\n```\n\nBuradaki iki ayrı hata:\n1. **Görünürlük & veri yarışı:** `HashMap` eşzamanlı erişim için tasarlanmadı. Aynı anda iki `put` çağrısı iç tabloyu bozabilir — sonsuz döngü, kaybolan girdiler, hatta `NullPointerException`.\n2. **\"Önce kontrol et, sonra davran\" (check-then-act):** `get` ve `put` arası atomik değil. İki thread aynı anahtar için `null` görüp `compute`'u **iki kez** çalıştırır.\n\n> [!warn] Eşzamanlı erişilecek bir `Map`'i asla düz `HashMap` ile paylaşma. Bozulma sessizdir ve üretimde patlar.",
+        "en": "We are at this module's **capstone** level. We will combine everything you have learned so far into one real problem: a **thread-safe cache**. A cache stores the result of an expensive computation for reuse; but because it is shared mutable state, it is a showcase of concurrency pitfalls.\n\nHere is the classic, **broken** starting point:\n\n```java\npublic class NaiveCache<K, V> {\n    private final Map<K, V> map = new HashMap<>();   // unsafe!\n    private final Function<K, V> compute;\n\n    NaiveCache(Function<K, V> compute) { this.compute = compute; }\n\n    V get(K key) {\n        V v = map.get(key);\n        if (v == null) {\n            v = compute.apply(key);   // multiple threads compute at once\n            map.put(key, v);          // HashMap BREAKS under concurrent writes\n        }\n        return v;\n    }\n}\n```\n\nThere are two distinct bugs here:\n1. **Visibility & data race:** `HashMap` is not designed for concurrent access. Two simultaneous `put` calls can corrupt the internal table — infinite loops, lost entries, even a `NullPointerException`.\n2. **Check-then-act:** the gap between `get` and `put` is not atomic. Two threads can both see `null` for one key and run `compute` **twice**.\n\n> [!warn] Never share a plain `HashMap` for concurrent access. The corruption is silent and blows up in production."
+      }
+    },
+    {
+      "heading": { "tr": "Çözüm: ConcurrentHashMap + computeIfAbsent", "en": "The Fix: ConcurrentHashMap + computeIfAbsent" },
+      "body": {
+        "tr": "İlk refleks `synchronized` eklemektir, ama tüm `get`'i kilitlemek okumaları seri hale getirir ve ölçeklenmez. Doğru araç **`ConcurrentHashMap`**'tir: dahili olarak parçalanmış (lock striping benzeri) güncellemelerle yüksek eşzamanlılık sağlar.\n\nKritik metot **`computeIfAbsent`**'tir: anahtar yoksa, fonksiyonu **anahtar başına atomik olarak** çalıştırır ve sonucu yerleştirir. \"Önce kontrol et, sonra davran\" yarışını tek atomik adıma indirir:\n\n```java\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.ConcurrentMap;\nimport java.util.function.Function;\n\npublic final class Cache<K, V> {\n    private final ConcurrentMap<K, V> map = new ConcurrentHashMap<>();\n    private final Function<K, V> compute;\n\n    public Cache(Function<K, V> compute) { this.compute = compute; }\n\n    public V get(K key) {\n        return map.computeIfAbsent(key, compute);  // atomik, yarış yok\n    }\n}\n```\n\nArtık aynı anahtar için `compute` (pratikte) bir kez çalışır ve `HashMap` bozulması yoktur.\n\n> [!tip] `computeIfAbsent`'e verdiğin fonksiyon **kısa ve yan etkisiz** olmalı. İçinde aynı `map`'i değiştirme; bu, kilit altında yeniden giriş yaratır ve `ConcurrentModificationException` ya da kilitlenmeye yol açabilir.\n\n> [!note] Çok pahalı hesaplamalarda değeri doğrudan değil, bir `Future` ya da `CompletableFuture` saklamak daha iyidir (memoizer deseni). Böylece ilk thread hesaplarken diğerleri aynı `Future`'ı bekler, kopya hesaplama hiç olmaz.",
+        "en": "The first reflex is to add `synchronized`, but locking the whole `get` serializes reads and does not scale. The right tool is **`ConcurrentHashMap`**: it provides high concurrency through internally partitioned (lock-striping-like) updates.\n\nThe key method is **`computeIfAbsent`**: if the key is absent, it runs the function **atomically per key** and stores the result. It collapses the check-then-act race into a single atomic step:\n\n```java\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.ConcurrentMap;\nimport java.util.function.Function;\n\npublic final class Cache<K, V> {\n    private final ConcurrentMap<K, V> map = new ConcurrentHashMap<>();\n    private final Function<K, V> compute;\n\n    public Cache(Function<K, V> compute) { this.compute = compute; }\n\n    public V get(K key) {\n        return map.computeIfAbsent(key, compute);  // atomic, no race\n    }\n}\n```\n\nNow `compute` runs (effectively) once per key and there is no `HashMap` corruption.\n\n> [!tip] The function you pass to `computeIfAbsent` must be **short and side-effect-free**. Do not mutate the same `map` inside it; that creates reentrancy under the lock and can cause a `ConcurrentModificationException` or a deadlock.\n\n> [!note] For very expensive computations it is better to store a `Future` or `CompletableFuture` rather than the value directly (the memoizer pattern). That way, while the first thread computes, others await the same `Future`, and duplicate computation never happens."
+      }
+    },
+    {
+      "heading": { "tr": "Tembel Başlatma: Önbelleğin Kendisi", "en": "Lazy Initialization: The Cache Itself" },
+      "body": {
+        "tr": "Çoğu zaman önbelleğin **kendisini** tembel başlatmak isteriz: pahalı bir kaynaktır, sadece gerçekten gerekirse oluşturulsun. Tembel başlatma performans için değil, **gerekliliği görene kadar bedeli ertelemek** içindir — ama yanlış yapılırsa eşzamanlılık hatası doğurur.\n\n**1. Statik alan için: holder sınıfı deyimi.** En temiz ve en hızlı yol. Sınıf başlatma kilidini JVM bedava verir; alan kullanılana kadar `Holder` yüklenmez.\n\n```java\nprivate static class Holder {\n    static final Cache<String, Integer> INSTANCE = buildCache();\n}\nstatic Cache<String, Integer> cache() { return Holder.INSTANCE; }\n```\n\n**2. Örnek (instance) alanı için: çift kontrollü kilitleme (double-checked locking).** `volatile` ŞARTTIR; aksi halde yarı kurulmuş bir nesneyi başka thread görebilir.\n\n```java\nprivate volatile Cache<K, V> cache;   // volatile zorunlu!\nCache<K, V> cache() {\n    Cache<K, V> c = cache;            // yerel değişkene oku (performans)\n    if (c == null) {\n        synchronized (this) {\n            c = cache;\n            if (c == null) cache = c = buildCache();\n        }\n    }\n    return c;\n}\n```\n\n> [!ej 83] Tembel başlatmayı ölçülü kullan. Çoğu alan için sade, hevesli (eager) başlatma daha açıktır. Tembel başlatmaya yalnızca başlatma maliyetinden kaçınmak gerçekten kazandırıyorsa başvur. **Statik** alan için *holder sınıfı* deyimini, **örnek** alanı için `volatile` ile *çift kontrollü kilitleme* deyimini kullan.\n\n> [!warn] Çift kontrollü kilitlemede `volatile`'ı unutmak en sık görülen eşzamanlılık hatasıdır. `volatile` olmadan derleyici/CPU yeniden sıralaması, referans atanmış ama alanları henüz görünür olmamış bir nesne sızdırabilir.",
+        "en": "Often we want to lazily initialize the **cache itself**: it is an expensive resource that should be created only if it is actually needed. Lazy initialization is not for performance per se, but to **defer the cost until you see it is required** — yet done wrong it introduces concurrency bugs.\n\n**1. For a static field: the holder class idiom.** The cleanest and fastest way. The JVM gives you the class-initialization lock for free; `Holder` is not loaded until the field is used.\n\n```java\nprivate static class Holder {\n    static final Cache<String, Integer> INSTANCE = buildCache();\n}\nstatic Cache<String, Integer> cache() { return Holder.INSTANCE; }\n```\n\n**2. For an instance field: double-checked locking.** `volatile` is MANDATORY; otherwise another thread could see a half-constructed object.\n\n```java\nprivate volatile Cache<K, V> cache;   // volatile is required!\nCache<K, V> cache() {\n    Cache<K, V> c = cache;            // read into a local (for performance)\n    if (c == null) {\n        synchronized (this) {\n            c = cache;\n            if (c == null) cache = c = buildCache();\n        }\n    }\n    return c;\n}\n```\n\n> [!ej 83] Use lazy initialization judiciously. For most fields, plain eager initialization is clearer. Reach for lazy initialization only when avoiding the initialization cost genuinely pays off. For a **static** field use the *lazy initialization holder class* idiom; for an **instance** field use the *double-checked locking* idiom with `volatile`.\n\n> [!warn] Forgetting `volatile` in double-checked locking is the most common concurrency bug. Without `volatile`, compiler/CPU reordering can leak an object whose reference is assigned but whose fields are not yet visible."
+      }
+    },
+    {
+      "heading": { "tr": "Toparlama: İş Parçacığı Güvenli Önbellek Kontrol Listesi", "en": "Wrap-up: Thread-Safe Cache Checklist" },
+      "body": {
+        "tr": "Üretime hazır bir önbellek için kontrol listesi:\n\n| Kaygı | Yanlış | Doğru |\n|---|---|---|\n| Depo | `HashMap` | `ConcurrentHashMap` |\n| Atomik yerleştirme | `get` + `put` | `computeIfAbsent` |\n| Kopya hesaplama | değer sakla | `Future`/`CompletableFuture` sakla |\n| Statik tembel alan | senkronize getter | holder sınıfı deyimi |\n| Örnek tembel alan | `volatile`'sız DCL | `volatile` + çift kontrol |\n| Tahliye (eviction) | el ile sınırsız büyüme | Caffeine gibi bir kütüphane |\n\n> [!tip] Gerçek projelerde önbelleği elle yazmak yerine **Caffeine** gibi olgun bir kütüphane kullan: TTL, boyut sınırı, istatistik ve doğru eşzamanlılık hazır gelir. Yine de altında yatan tüm bu deyimleri bilmek, neden doğru çalıştığını anlamanı sağlar.\n\n> [!note] `Collections.synchronizedMap(new HashMap<>())` de iş parçacığı güvenlidir, ama tüm haritayı tek kilitle korur; yoğun okuma altında `ConcurrentHashMap` çok daha iyi ölçeklenir.",
+        "en": "A checklist for a production-ready cache:\n\n| Concern | Wrong | Right |\n|---|---|---|\n| Storage | `HashMap` | `ConcurrentHashMap` |\n| Atomic insert | `get` + `put` | `computeIfAbsent` |\n| Duplicate compute | store value | store `Future`/`CompletableFuture` |\n| Static lazy field | synchronized getter | holder class idiom |\n| Instance lazy field | DCL without `volatile` | `volatile` + double-check |\n| Eviction | manual, unbounded growth | a library like Caffeine |\n\n> [!tip] In real projects, rather than hand-rolling a cache, use a mature library like **Caffeine**: TTL, size bounds, statistics, and correct concurrency come built in. Still, knowing all these underlying idioms lets you understand why it works.\n\n> [!note] `Collections.synchronizedMap(new HashMap<>())` is also thread-safe, but it guards the whole map with a single lock; under read-heavy load `ConcurrentHashMap` scales far better."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l215-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Eşzamanlı erişilen bir önbellekte \"önce kontrol et, sonra davran\" yarışını ve HashMap bozulmasını aynı anda hangi seçim çözer?", "en": "Which choice fixes both the check-then-act race and HashMap corruption in a concurrently accessed cache?" },
+      "options": [
+        { "id": "a", "text": { "tr": "HashMap kullan ama get'i synchronized yap", "en": "Use HashMap but make get synchronized" } },
+        { "id": "b", "text": { "tr": "ConcurrentHashMap.computeIfAbsent kullan", "en": "Use ConcurrentHashMap.computeIfAbsent" } },
+        { "id": "c", "text": { "tr": "HashMap'i volatile alan yap", "en": "Make the HashMap field volatile" } },
+        { "id": "d", "text": { "tr": "get içinde get ve put'u ayrı ayrı çağır", "en": "Call get and put separately inside get" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "computeIfAbsent yerleştirmeyi anahtar başına atomik yapar (yarışı bitirir) ve ConcurrentHashMap eşzamanlı yazmada bozulmaz. volatile bir alanı tek seferde görünür kılar ama Map içeriğini korumaz; tek bir synchronized get ise ölçeklenmez.", "en": "computeIfAbsent makes the insert atomic per key (ending the race) and ConcurrentHashMap does not corrupt under concurrent writes. volatile makes a single field visible but does not protect Map contents; a single synchronized get does not scale." }
+    },
+    {
+      "id": "l215-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki çift kontrollü kilitleme kodundaki kritik hata nedir?", "en": "What is the critical bug in the double-checked locking code below?" },
+      "code": "private Cache cache;            // bir alan\nCache cache() {\n    if (cache == null) {\n        synchronized (this) {\n            if (cache == null) cache = build();\n        }\n    }\n    return cache;\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "İç if gereksizdir, kaldırılmalı", "en": "The inner if is redundant and should be removed" } },
+        { "id": "b", "text": { "tr": "cache alanı volatile olmalı", "en": "The cache field must be volatile" } },
+        { "id": "c", "text": { "tr": "synchronized (this) yerine static kilit gerekir", "en": "It needs a static lock instead of synchronized (this)" } },
+        { "id": "d", "text": { "tr": "build() metodu synchronized olmalı", "en": "The build() method must be synchronized" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "volatile olmadan, ilk (kilitsiz) okuma yarı kurulmuş bir nesneye referans görebilir: derleyici/CPU yeniden sıralaması referansı, nesnenin alanları başka thread'lere görünür olmadan önce yayımlayabilir. volatile bu okuma/yazma görünürlüğünü ve sıralamasını garanti eder.", "en": "Without volatile, the first (lock-free) read can see a reference to a half-constructed object: compiler/CPU reordering may publish the reference before the object's fields are visible to other threads. volatile guarantees that read/write visibility and ordering." }
+    },
+    {
+      "id": "l215-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (computeIfAbsent davranışı)", "en": "What does this program print? (computeIfAbsent behavior)" },
+      "code": "import java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) {\n        ConcurrentHashMap<String, Integer> map = new ConcurrentHashMap<>();\n        AtomicInteger computeCalls = new AtomicInteger();\n\n        for (int i = 0; i < 3; i++) {\n            map.computeIfAbsent(\"x\", k -> {\n                computeCalls.incrementAndGet();\n                return 42;\n            });\n        }\n        map.computeIfAbsent(\"y\", k -> {\n            computeCalls.incrementAndGet();\n            return 7;\n        });\n\n        System.out.println(map.get(\"x\"));\n        System.out.println(map.get(\"y\"));\n        System.out.println(computeCalls.get());\n    }\n}",
+      "expected": "42\n7\n2",
+      "explanation": { "tr": "\"x\" ilk çağrıda hesaplanıp 42 olarak yerleşir; sonraki iki computeIfAbsent anahtarı mevcut bulduğu için fonksiyonu çalıştırmaz. \"y\" bir kez hesaplanır. Böylece toplam compute çağrısı 2'dir.", "en": "\"x\" is computed once on the first call and stored as 42; the next two computeIfAbsent calls find the key present and do not run the function. \"y\" is computed once. So the total number of compute calls is 2." }
+    },
+    {
+      "id": "l215-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu memoizer pahalı görevi bazen iki kez çalıştırıyor (yarış koşulu). Doğru düzeltme hangisi?", "en": "This memoizer sometimes runs the expensive task twice (race condition). Which is the correct fix?" },
+      "code": "private final Map<K, Future<V>> cache = new ConcurrentHashMap<>();\nV get(K key, Callable<V> task) throws Exception {\n    Future<V> f = cache.get(key);\n    if (f == null) {\n        FutureTask<V> ft = new FutureTask<>(task);\n        cache.put(key, ft);   // yarış: iki thread aynı anda put yapar\n        ft.run();\n        f = ft;\n    }\n    return f.get();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "cache.get(key) yerine cache.containsKey(key) kullan", "en": "Use cache.containsKey(key) instead of cache.get(key)" } },
+        { "id": "b", "text": { "tr": "FutureTask ft = new FutureTask<>(task); Future<V> f = cache.putIfAbsent(key, ft); if (f == null) { f = ft; ft.run(); } return f.get();", "en": "FutureTask ft = new FutureTask<>(task); Future<V> f = cache.putIfAbsent(key, ft); if (f == null) { f = ft; ft.run(); } return f.get();" } },
+        { "id": "c", "text": { "tr": "cache alanını volatile yap", "en": "Make the cache field volatile" } },
+        { "id": "d", "text": { "tr": "get metodunu synchronized yap", "en": "Make the get method synchronized" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "putIfAbsent atomiktir: yalnızca anahtar yoksa yerleştirir ve önceki değeri (varsa) döndürür. Dönen null ise bu thread kazanmıştır, task'ı çalıştırır; değilse başka thread'in Future'ını bekler. Görev anahtar başına bir kez çalışır. synchronized get doğru ama tüm okumaları seri hale getirip ölçeklenmeyi öldürür; volatile içeriği korumaz; containsKey hâlâ check-then-act yarışıdır.", "en": "putIfAbsent is atomic: it inserts only if the key is absent and returns the previous value (if any). If it returns null this thread won and runs the task; otherwise it awaits the other thread's Future. The task runs once per key. A synchronized get is correct but serializes all reads and kills scalability; volatile does not protect contents; containsKey is still a check-then-act race." }
+    },
+    {
+      "id": "l215-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Statik tembel başlatma holder deyimi için satırları doğru sıraya koy.", "en": "Order the lines for the static lazy-initialization holder idiom." },
+      "lines": [
+        { "id": "a", "text": "private static class Holder {" },
+        { "id": "b", "text": "    static final Cache INSTANCE = buildCache();" },
+        { "id": "c", "text": "}" },
+        { "id": "d", "text": "static Cache cache() {" },
+        { "id": "e", "text": "    return Holder.INSTANCE;" },
+        { "id": "f", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e", "f"],
+      "explanation": { "tr": "Önce Holder iç sınıfı static final alanıyla tanımlanır; Holder yalnızca cache() ilk çağrıldığında yüklenir ve buildCache() bir kez, thread-güvenli (sınıf başlatma kilidiyle) çalışır.", "en": "First the Holder inner class is defined with its static final field; Holder is loaded only when cache() is first called, and buildCache() runs once, thread-safely (via the class-initialization lock)." }
+    },
+    {
+      "id": "l215-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İş parçacığı güvenli, yarış koşulsuz bir önbellek tamamla. get(key), değer yoksa supplier'ı anahtar başına atomik olarak çağırıp sonucu saklamalı; computeCount(), supplier'ın toplam kaç kez çalıştığını döndürmeli.", "en": "Complete a thread-safe, race-free cache. get(key) must atomically invoke the supplier per key when the value is absent and store the result; computeCount() must return how many times the supplier ran in total." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.ConcurrentMap;\nimport java.util.concurrent.atomic.AtomicInteger;\nimport java.util.function.Function;\n\npublic final class Solution {\n    private final ConcurrentMap<String, Integer> map = new ConcurrentHashMap<>();\n    private final AtomicInteger computeCount = new AtomicInteger();\n    private final Function<String, Integer> supplier;\n\n    public Solution(Function<String, Integer> supplier) {\n        this.supplier = supplier;\n    }\n\n    public int get(String key) {\n        // TODO: anahtar yoksa supplier'ı atomik çalıştır, sayacı artır, sonucu sakla ve döndür\n        return 0;\n    }\n\n    public int computeCount() {\n        return computeCount.get();\n    }\n}\n",
+      "solution": "import java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.ConcurrentMap;\nimport java.util.concurrent.atomic.AtomicInteger;\nimport java.util.function.Function;\n\npublic final class Solution {\n    private final ConcurrentMap<String, Integer> map = new ConcurrentHashMap<>();\n    private final AtomicInteger computeCount = new AtomicInteger();\n    private final Function<String, Integer> supplier;\n\n    public Solution(Function<String, Integer> supplier) {\n        this.supplier = supplier;\n    }\n\n    public int get(String key) {\n        return map.computeIfAbsent(key, k -> {\n            computeCount.incrementAndGet();\n            return supplier.apply(k);\n        });\n    }\n\n    public int computeCount() {\n        return computeCount.get();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\nclass SolutionTest {\n    @Test\n    void cachesPerKeyAndComputesOnce() {\n        AtomicInteger calls = new AtomicInteger();\n        Solution s = new Solution(k -> {\n            calls.incrementAndGet();\n            return k.length();\n        });\n        assertEquals(3, s.get(\"abc\"));\n        assertEquals(3, s.get(\"abc\"));\n        assertEquals(3, s.get(\"abc\"));\n        assertEquals(5, s.get(\"hello\"));\n        assertEquals(2, s.computeCount());\n        assertEquals(2, calls.get());\n    }\n\n    @Test\n    void differentKeysComputeSeparately() {\n        Solution s = new Solution(k -> k.length());\n        assertEquals(1, s.get(\"a\"));\n        assertEquals(2, s.get(\"bb\"));\n        assertEquals(0, s.get(\"\"));\n        assertEquals(3, s.computeCount());\n    }\n}\n",
+      "hint": { "tr": "ConcurrentMap.computeIfAbsent(key, fn) tam da bunu yapar: anahtar yoksa fn'i anahtar başına atomik çalıştırır, sonucu yerleştirir ve döndürür. Sayacı bu fonksiyonun içinde artır.", "en": "ConcurrentMap.computeIfAbsent(key, fn) does exactly this: if the key is absent it runs fn atomically per key, stores the result, and returns it. Increment the counter inside that function." },
+      "explanation": { "tr": "computeIfAbsent yerleştirmeyi anahtar başına atomik yapar, yani 'önce kontrol et sonra davran' yarışı oluşmaz. Sayacı mapping fonksiyonunun içinde artırdığımız için sayaç tam olarak gerçekleşen hesaplama sayısını yansıtır.", "en": "computeIfAbsent makes the insert atomic per key, so no 'check-then-act' race arises. Because we increment the counter inside the mapping function, the counter reflects exactly the number of computations that actually happened." }
+    }
+  ]
+}

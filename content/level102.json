@@ -1,0 +1,109 @@
+{
+  "id": 102,
+  "xpReward": 50,
+  "objectives": [
+    { "tr": "Bir Map'i entrySet, keySet ve values üzerinden dolaşmayı öğrenmek", "en": "Learn to iterate a Map via entrySet, keySet and values" },
+    { "tr": "Neden entrySet'in çoğu zaman en verimli yol olduğunu anlamak", "en": "Understand why entrySet is usually the most efficient way" },
+    { "tr": "forEach ve Map.Entry yardımcılarıyla modern dolaşmayı uygulayabilmek", "en": "Apply modern iteration with forEach and Map.Entry helpers" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bir Map'i Dolaşmanın Üç Yolu", "en": "Three Ways to Iterate a Map" },
+      "body": {
+        "tr": "Bir `Map<K, V>` doğrudan `for-each` ile dolaşılamaz; çünkü `Map`, `Iterable` arayüzünü uygulamaz. Bunun yerine `Map`, dolaşılabilir üç **görünüm** (view) sunar:\n\n| Görünüm | Tipi | Ne içerir |\n|---|---|---|\n| `keySet()` | `Set<K>` | Sadece anahtarlar |\n| `values()` | `Collection<V>` | Sadece değerler |\n| `entrySet()` | `Set<Map.Entry<K, V>>` | Anahtar-değer çiftleri |\n\nHer `Map.Entry`, tek bir çifti temsil eder; `getKey()` ve `getValue()` metotlarıyla okunur.\n\n```java\nMap<String, Integer> ages = new LinkedHashMap<>();\nages.put(\"Ada\", 36);\nages.put(\"Linus\", 54);\n\nfor (Map.Entry<String, Integer> e : ages.entrySet()) {\n    System.out.println(e.getKey() + \" -> \" + e.getValue());\n}\n```\n\n> [!note] Bu görünümler **canlıdır** (live): `Map`'i değiştirirsen görünüm de değişir; görünümü değiştirmek (örneğin `keySet().remove(k)`) `Map`'i de değiştirir.",
+        "en": "A `Map<K, V>` cannot be iterated directly with `for-each`, because `Map` does not implement `Iterable`. Instead, `Map` exposes three iterable **views**:\n\n| View | Type | Holds |\n|---|---|---|\n| `keySet()` | `Set<K>` | Keys only |\n| `values()` | `Collection<V>` | Values only |\n| `entrySet()` | `Set<Map.Entry<K, V>>` | Key-value pairs |\n\nEach `Map.Entry` represents a single pair, read with `getKey()` and `getValue()`.\n\n```java\nMap<String, Integer> ages = new LinkedHashMap<>();\nages.put(\"Ada\", 36);\nages.put(\"Linus\", 54);\n\nfor (Map.Entry<String, Integer> e : ages.entrySet()) {\n    System.out.println(e.getKey() + \" -> \" + e.getValue());\n}\n```\n\n> [!note] These views are **live**: changing the `Map` changes the view, and changing the view (e.g. `keySet().remove(k)`) changes the `Map`."
+      }
+    },
+    {
+      "heading": { "tr": "Neden entrySet'i Tercih Etmelisin", "en": "Why You Should Prefer entrySet" },
+      "body": {
+        "tr": "Hem anahtara hem değere ihtiyacın varsa, `keySet()` üzerinde dönüp her döngüde `map.get(key)` çağırmak yaygın bir **anti-pattern**'dir. Bu, her iterasyonda fazladan bir arama (lookup) yapar:\n\n```java\n// Verimsiz: her tur için ekstra get(key) araması\nfor (String key : ages.keySet()) {\n    Integer value = ages.get(key);  // gereksiz tekrar arama\n    System.out.println(key + \"=\" + value);\n}\n```\n\n`entrySet()` ile çift zaten elinde olur, ikinci aramaya gerek kalmaz:\n\n```java\n// Verimli: anahtar ve değer tek seferde gelir\nfor (Map.Entry<String, Integer> e : ages.entrySet()) {\n    System.out.println(e.getKey() + \"=\" + e.getValue());\n}\n```\n\n> [!tip] Kural: **sadece anahtar** lazımsa `keySet()`, **sadece değer** lazımsa `values()`, **ikisi de** lazımsa `entrySet()` kullan.\n\n> [!warn] Bir `Map`'i dolaşırken `map.put(...)` veya `map.remove(...)` çağırmak `ConcurrentModificationException` fırlatır. Güvenli silme için iterator'ın `remove()` metodunu ya da `entrySet().removeIf(...)` kullan.",
+        "en": "When you need both the key and the value, looping over `keySet()` and calling `map.get(key)` inside the loop is a common **anti-pattern**. It performs an extra lookup on every iteration:\n\n```java\n// Inefficient: an extra get(key) lookup per iteration\nfor (String key : ages.keySet()) {\n    Integer value = ages.get(key);  // needless repeated lookup\n    System.out.println(key + \"=\" + value);\n}\n```\n\nWith `entrySet()` you already hold the pair, so no second lookup is needed:\n\n```java\n// Efficient: key and value arrive together\nfor (Map.Entry<String, Integer> e : ages.entrySet()) {\n    System.out.println(e.getKey() + \"=\" + e.getValue());\n}\n```\n\n> [!tip] Rule of thumb: use `keySet()` if you need **keys only**, `values()` if you need **values only**, and `entrySet()` if you need **both**.\n\n> [!warn] Calling `map.put(...)` or `map.remove(...)` while iterating a `Map` throws `ConcurrentModificationException`. For safe removal use the iterator's `remove()` method or `entrySet().removeIf(...)`."
+      }
+    },
+    {
+      "heading": { "tr": "Modern Dolaşma: forEach ve Map.entry", "en": "Modern Iteration: forEach and Map.entry" },
+      "body": {
+        "tr": "Java 8'den itibaren `Map.forEach`, bir `BiConsumer` alarak anahtar ve değeri doğrudan verir. Bu, `entrySet()` döngüsünün kısa ve okunabilir halidir:\n\n```java\nages.forEach((name, age) -> System.out.println(name + \" is \" + age));\n```\n\nDeğeri yerinde güncellemek istersen `Map.Entry.setValue(...)` görünüm üzerinden `Map`'i değiştirir:\n\n```java\nfor (Map.Entry<String, Integer> e : ages.entrySet()) {\n    e.setValue(e.getValue() + 1);  // herkesi bir yaş büyüt\n}\n```\n\nJava 9'dan itibaren değişmez bir çift oluşturmak için `Map.entry(k, v)` fabrika metodunu kullanabilirsin (bu çiftte `setValue` çağırmak `UnsupportedOperationException` verir):\n\n```java\nMap.Entry<String, Integer> pair = Map.entry(\"Grace\", 79);\n```\n\n> [!tip] `LinkedHashMap`, ekleme sırasını korur; bu yüzden çıktının deterministik olması gereken örneklerde `HashMap` yerine onu tercih et. `HashMap`'in dolaşma sırası garanti edilmez.",
+        "en": "Since Java 8, `Map.forEach` takes a `BiConsumer` and hands you the key and value directly. It is a shorter, more readable form of the `entrySet()` loop:\n\n```java\nages.forEach((name, age) -> System.out.println(name + \" is \" + age));\n```\n\nTo update a value in place, `Map.Entry.setValue(...)` writes back to the `Map` through the view:\n\n```java\nfor (Map.Entry<String, Integer> e : ages.entrySet()) {\n    e.setValue(e.getValue() + 1);  // age everyone by one year\n}\n```\n\nSince Java 9 you can build an immutable pair with the `Map.entry(k, v)` factory (calling `setValue` on such a pair throws `UnsupportedOperationException`):\n\n```java\nMap.Entry<String, Integer> pair = Map.entry(\"Grace\", 79);\n```\n\n> [!tip] `LinkedHashMap` preserves insertion order, so prefer it over `HashMap` in examples whose output must be deterministic. `HashMap`'s iteration order is not guaranteed."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l102-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Map'in hem anahtarlarına hem değerlerine aynı anda ihtiyacın varsa hangisini kullanmalısın?", "en": "If you need both the keys and values of a Map at once, which should you use?" },
+      "options": [
+        { "id": "a", "text": { "tr": "keySet() ve döngü içinde get(key)", "en": "keySet() with get(key) inside the loop" } },
+        { "id": "b", "text": { "tr": "values()", "en": "values()" } },
+        { "id": "c", "text": { "tr": "entrySet()", "en": "entrySet()" } },
+        { "id": "d", "text": { "tr": "Map doğrudan for-each ile", "en": "The Map directly in a for-each" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "entrySet() her Map.Entry içinde anahtarı ve değeri birlikte verir, böylece döngüde fazladan get(key) araması yapılmaz. keySet()+get(key) her turda ekstra arama maliyeti getirir.", "en": "entrySet() gives the key and value together in each Map.Entry, so no extra get(key) lookup is needed in the loop. keySet()+get(key) costs an extra lookup per iteration." }
+    },
+    {
+      "id": "l102-mcq-2",
+      "type": "mcq",
+      "xp": 15,
+      "prompt": { "tr": "entrySet() metodunun dönüş tipi nedir?", "en": "What is the return type of entrySet()?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<Map.Entry<K, V>>", "en": "List<Map.Entry<K, V>>" } },
+        { "id": "b", "text": { "tr": "Set<Map.Entry<K, V>>", "en": "Set<Map.Entry<K, V>>" } },
+        { "id": "c", "text": { "tr": "Collection<V>", "en": "Collection<V>" } },
+        { "id": "d", "text": { "tr": "Set<K>", "en": "Set<K>" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "entrySet() bir Set<Map.Entry<K, V>> döndürür. keySet() Set<K>, values() ise Collection<V> döndürür (değerler benzersiz olmayabilir, bu yüzden Set değil Collection).", "en": "entrySet() returns a Set<Map.Entry<K, V>>. keySet() returns Set<K>, and values() returns Collection<V> (values may not be unique, hence Collection, not Set)." }
+    },
+    {
+      "id": "l102-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Integer> stock = new LinkedHashMap<>();\n        stock.put(\"pen\", 3);\n        stock.put(\"book\", 5);\n        for (Map.Entry<String, Integer> e : stock.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n    }\n}\n",
+      "expected": "pen=3\nbook=5",
+      "explanation": { "tr": "LinkedHashMap ekleme sırasını koruduğu için önce pen, sonra book yazılır. entrySet() her çifti getKey()/getValue() ile verir.", "en": "Because LinkedHashMap preserves insertion order, pen is printed before book. entrySet() yields each pair via getKey()/getValue()." }
+    },
+    {
+      "id": "l102-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "setValue() ile değerleri yerinde güncelleyen bu program ne yazar?", "en": "What does this program, which updates values in place with setValue(), print?" },
+      "code": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Integer> price = new LinkedHashMap<>();\n        price.put(\"a\", 10);\n        price.put(\"b\", 20);\n        for (Map.Entry<String, Integer> e : price.entrySet()) {\n            e.setValue(e.getValue() + 1);\n        }\n        int total = 0;\n        for (int v : price.values()) {\n            total += v;\n        }\n        System.out.println(total);\n    }\n}\n",
+      "expected": "32",
+      "explanation": { "tr": "setValue() görünüm üzerinden Map'i değiştirir: 10->11 ve 20->21 olur. Sonra values() toplamı 11 + 21 = 32 verir.", "en": "setValue() writes back to the Map through the view: 10->11 and 20->21. The sum over values() is then 11 + 21 = 32." }
+    },
+    {
+      "id": "l102-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu döngü, dolaşırken Map'i değiştirdiği için ConcurrentModificationException fırlatıyor. Hangisi doğru düzeltmedir?", "en": "This loop throws a ConcurrentModificationException because it modifies the Map while iterating. Which is the correct fix?" },
+      "code": "Map<String, Integer> m = new HashMap<>(map);\nfor (Map.Entry<String, Integer> e : m.entrySet()) {\n    if (e.getValue() == 0) {\n        m.remove(e.getKey());\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "m.entrySet().removeIf(e -> e.getValue() == 0);", "en": "m.entrySet().removeIf(e -> e.getValue() == 0);" } },
+        { "id": "b", "text": { "tr": "for (String k : m.keySet()) { if (m.get(k) == 0) m.remove(k); }", "en": "for (String k : m.keySet()) { if (m.get(k) == 0) m.remove(k); }" } },
+        { "id": "c", "text": { "tr": "m.values().remove(0);", "en": "m.values().remove(0);" } },
+        { "id": "d", "text": { "tr": "for (Map.Entry<String, Integer> e : m.entrySet()) { if (e.getValue() == 0) e.setValue(null); }", "en": "for (Map.Entry<String, Integer> e : m.entrySet()) { if (e.getValue() == 0) e.setValue(null); }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "removeIf, dolaşmayı güvenli biçimde yapan iç iterator'ı kullanır ve eşleşen girdileri kaldırır; ConcurrentModificationException fırlatmaz. b hâlâ döngü içinde m.remove çağırarak istisnayı yeniden üretir; c sadece ilk eşleşen değeri kaldırır ve niyeti karşılamaz; d girdiyi silmez, sadece değeri null yapar.", "en": "removeIf uses the collection's own iterator to remove matching entries safely; it does not throw ConcurrentModificationException. b still calls m.remove inside the loop, reproducing the exception; c removes only the first matching value and does not express the intent; d does not delete the entry, it only sets the value to null." }
+    },
+    {
+      "id": "l102-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumValues metodunu, verilen Map'teki tüm Integer değerlerinin toplamını entrySet (veya values) üzerinden dolaşarak döndürecek şekilde tamamla.", "en": "Complete sumValues so it returns the sum of all Integer values in the given Map by iterating over entrySet (or values)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Map;\n\npublic class Solution {\n    public static int sumValues(Map<String, Integer> map) {\n        // TODO: Map'i dolaş ve tüm değerleri topla\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.Map;\n\npublic class Solution {\n    public static int sumValues(Map<String, Integer> map) {\n        int total = 0;\n        for (Map.Entry<String, Integer> e : map.entrySet()) {\n            total += e.getValue();\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.LinkedHashMap;\nimport java.util.Map;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsValues() {\n        Map<String, Integer> m = new LinkedHashMap<>();\n        m.put(\"a\", 10);\n        m.put(\"b\", 20);\n        m.put(\"c\", 5);\n        assertEquals(35, Solution.sumValues(m));\n    }\n\n    @Test\n    void emptyMapIsZero() {\n        assertEquals(0, Solution.sumValues(new LinkedHashMap<>()));\n    }\n}\n",
+      "hint": { "tr": "Bir toplam değişkeni tanımla, entrySet() üzerinde dön ve her e.getValue()'yu ekle.", "en": "Declare an accumulator, loop over entrySet() and add each e.getValue()." },
+      "explanation": { "tr": "entrySet() üzerinde dönerken her çiftin değerine e.getValue() ile erişilir ve toplama eklenir. Alternatif olarak map.values() üzerinde de dönebilirsin.", "en": "Iterating over entrySet(), each pair's value is read with e.getValue() and added to the accumulator. Alternatively you could iterate over map.values()." }
+    }
+  ]
+}

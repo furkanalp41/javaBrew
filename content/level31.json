@@ -1,0 +1,99 @@
+{
+  "id": 31,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Sınıf (şablon) ile nesne (örnek) arasındaki farkı açıklayabilmek", "en": "Explain the difference between a class (blueprint) and an object (instance)" },
+    { "tr": "new ile nesne oluşturup alanlarına ve metotlarına erişebilmek", "en": "Create objects with new and access their fields and methods" },
+    { "tr": "Referans değişkenlerinin nesneyi değil bir adresi tuttuğunu kavramak", "en": "Grasp that reference variables hold an address, not the object itself" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sınıf: Bir Şablon", "en": "A Class: The Blueprint" },
+      "body": {
+        "tr": "Bir **sınıf (class)**, nesnelerin nasıl görüneceğini ve nasıl davranacağını tanımlayan bir şablondur. Tıpkı bir ev planı gibi: plan tek başına bir ev değildir, ama ondan istediğin kadar ev inşa edebilirsin.\n\nBir sınıf iki tür üye içerir:\n\n- **Alanlar (fields)** — nesnenin **durumunu** (state) tutan değişkenler.\n- **Metotlar (methods)** — nesnenin **davranışını** (behavior) tanımlayan işlevler.\n\n```java\npublic class Dog {\n    // alanlar (durum)\n    String name;\n    int age;\n\n    // metot (davranış)\n    String bark() {\n        return name + \" says woof!\";\n    }\n}\n```\n\nBurada `Dog` henüz bir köpek **değildir** — sadece köpeklerin nasıl olduğunu anlatan bir tariftir. Gerçek köpekleri bu sınıftan üreteceğiz.\n\n> [!note] Java'da kaynak dosya adı, içindeki `public` sınıfın adıyla aynı olmalıdır: `Dog` sınıfı `Dog.java` içinde yaşar.",
+        "en": "A **class** is a blueprint that defines what objects will look like and how they will behave. Think of it like a house plan: the plan itself is not a house, but you can build as many houses from it as you like.\n\nA class holds two kinds of members:\n\n- **Fields** — variables that hold the object's **state**.\n- **Methods** — functions that define the object's **behavior**.\n\n```java\npublic class Dog {\n    // fields (state)\n    String name;\n    int age;\n\n    // method (behavior)\n    String bark() {\n        return name + \" says woof!\";\n    }\n}\n```\n\nHere `Dog` is **not** a dog yet — it is just a recipe describing what dogs are like. We will produce real dogs from this class.\n\n> [!note] In Java the source file name must match the name of the `public` class inside it: the `Dog` class lives in `Dog.java`."
+      }
+    },
+    {
+      "heading": { "tr": "Nesne: Bir Örnek", "en": "An Object: An Instance" },
+      "body": {
+        "tr": "Bir **nesne (object)**, sınıftan üretilmiş somut bir **örnektir (instance)**. Nesneyi `new` anahtar kelimesiyle oluştururuz; bu, bellekte (heap) yeni bir nesne ayırır ve onu başlatır.\n\n```java\nDog d = new Dog();   // yeni bir Dog örneği oluştur\nd.name = \"Karabaş\";  // alanlara nokta (.) ile eriş\nd.age = 3;\nString sound = d.bark();   // metodu çağır\nSystem.out.println(sound);  // Karabaş says woof!\n```\n\nAynı sınıftan istediğin kadar bağımsız nesne üretebilirsin; her birinin **kendi** alan değerleri vardır:\n\n```java\nDog a = new Dog();\na.name = \"Rex\";\nDog b = new Dog();\nb.name = \"Spot\";\n// a.name ile b.name birbirinden tamamen ayrıdır\n```\n\nBir nesne oluşturulduğunda alanları, belirtilmemişse **varsayılan değerlerini** alır: sayılar için `0`, `boolean` için `false`, nesne referansları için `null`.\n\n> [!tip] \"Sınıf\" yazıldığında bir defa tanımlanır; \"nesne\" ise program çalışırken `new` ile defalarca üretilir.",
+        "en": "An **object** is a concrete **instance** produced from a class. We create an object with the `new` keyword, which allocates a new object on the heap and initializes it.\n\n```java\nDog d = new Dog();   // create a new Dog instance\nd.name = \"Rex\";      // access fields with a dot (.)\nd.age = 3;\nString sound = d.bark();    // call a method\nSystem.out.println(sound);  // Rex says woof!\n```\n\nYou can produce as many independent objects from the same class as you like; each has its **own** field values:\n\n```java\nDog a = new Dog();\na.name = \"Rex\";\nDog b = new Dog();\nb.name = \"Spot\";\n// a.name and b.name are completely separate\n```\n\nWhen an object is created, any field you do not set takes its **default value**: `0` for numbers, `false` for `boolean`, and `null` for object references.\n\n> [!tip] A \"class\" is written once at definition time; an \"object\" is produced many times with `new` while the program runs."
+      }
+    },
+    {
+      "heading": { "tr": "Referanslar ve null", "en": "References and null" },
+      "body": {
+        "tr": "Java'da bir nesne değişkeni, nesnenin **kendisini** değil, nesnenin bellekteki adresini tutan bir **referanstır (reference)**. Bu yüzden iki değişken aynı nesneyi gösterebilir:\n\n```java\nDog x = new Dog();\nx.name = \"Boncuk\";\nDog y = x;          // y, x ile AYNI nesneyi gösterir\ny.name = \"Pamuk\";   // tek bir nesneyi değiştiriyoruz\nSystem.out.println(x.name);  // Pamuk\n```\n\nHenüz hiçbir nesne göstermeyen bir referans `null` değerindedir. Böyle bir referans üzerinden alan veya metoda erişmeye çalışırsan **`NullPointerException`** alırsın:\n\n```java\nDog z = null;\nz.bark();   // çalışma anında NullPointerException!\n```\n\nİlkel tipler (int, double, boolean...) değerlerini doğrudan tutar; nesneler ise her zaman bir referans aracılığıyla erişilir. Bu ayrım, atama ve karşılaştırma davranışını anlamak için kritiktir.\n\n> [!warn] `==` operatörü nesnelerde **içerik** değil **referans** eşitliğini kontrol eder; yani iki değişkenin aynı nesneyi gösterip göstermediğine bakar.",
+        "en": "In Java an object variable is not the object **itself** but a **reference** that holds the object's address in memory. That is why two variables can point at the same object:\n\n```java\nDog x = new Dog();\nx.name = \"Bead\";\nDog y = x;          // y points at the SAME object as x\ny.name = \"Cotton\";  // we mutate a single object\nSystem.out.println(x.name);  // Cotton\n```\n\nA reference that does not yet point at any object holds the value `null`. If you try to access a field or method through such a reference you get a **`NullPointerException`**:\n\n```java\nDog z = null;\nz.bark();   // NullPointerException at runtime!\n```\n\nPrimitive types (int, double, boolean...) hold their value directly; objects are always accessed through a reference. This distinction is crucial for understanding how assignment and comparison behave.\n\n> [!warn] On objects the `==` operator checks **reference** equality, not **content** equality: it asks whether the two variables point at the same object."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l31-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir sınıf ile bir nesne arasındaki ilişki en iyi nasıl tanımlanır?", "en": "How is the relationship between a class and an object best described?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıf bir örnektir, nesne ise şablondur", "en": "A class is an instance, an object is the blueprint" } },
+        { "id": "b", "text": { "tr": "Sınıf bir şablondur, nesne ise ondan üretilmiş bir örnektir", "en": "A class is a blueprint, an object is an instance produced from it" } },
+        { "id": "c", "text": { "tr": "İkisi de tamamen aynı şeydir", "en": "They are exactly the same thing" } },
+        { "id": "d", "text": { "tr": "Nesne derleme anında, sınıf çalışma anında vardır", "en": "Objects exist at compile time, classes at runtime" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Sınıf nesnelerin nasıl olacağını tanımlayan şablondur; nesne ise new ile bu şablondan üretilen somut bir örnektir.", "en": "A class is the blueprint that defines what objects look like; an object is a concrete instance produced from it with new." }
+    },
+    {
+      "id": "l31-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Dog {\n        String name;\n    }\n\n    public static void main(String[] args) {\n        Dog a = new Dog();\n        a.name = \"Rex\";\n        Dog b = a;\n        b.name = \"Spot\";\n        System.out.println(a.name);\n    }\n}\n",
+      "expected": "Spot",
+      "hint": { "tr": "b = a ataması yeni bir nesne oluşturmaz; aynı nesneyi gösterir.", "en": "The assignment b = a does not create a new object; it points at the same one." },
+      "explanation": { "tr": "b = a, a'nın referansını kopyalar; b ve a aynı nesneyi gösterir. b.name değiştiğinde a.name de değişmiş görünür çünkü ortada tek bir nesne vardır.", "en": "b = a copies a's reference; b and a point at the same object. Changing b.name also changes what a.name shows, because there is only one object." }
+    },
+    {
+      "id": "l31-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir Dog nesnesi oluşturup name alanını ayarlayan satırları tamamla.", "en": "Complete the lines that create a Dog object and set its name field." },
+      "code": "Dog d = {{0}} Dog();\nd{{1}}name = \"Karabaş\";",
+      "blanks": [
+        { "accepted": ["new"], "width": 6 },
+        { "accepted": ["."], "width": 3 }
+      ],
+      "hint": { "tr": "new anahtar kelimesi nesne ayırır; alanlara nokta operatörüyle erişilir.", "en": "The new keyword allocates an object; fields are accessed with the dot operator." },
+      "explanation": { "tr": "new Dog() yeni bir örnek oluşturur; d.name ifadesi o örneğin name alanına nokta (.) operatörüyle erişir.", "en": "new Dog() creates a new instance; d.name accesses that instance's name field with the dot (.) operator." }
+    },
+    {
+      "id": "l31-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod çalışma anında NullPointerException atıyor. Hangi düzeltme bunu giderir?", "en": "This code throws a NullPointerException at runtime. Which fix resolves it?" },
+      "code": "Dog d = null;\nd.name = \"Rex\";\nSystem.out.println(d.name);",
+      "options": [
+        { "id": "a", "text": { "tr": "Dog d = new Dog();", "en": "Dog d = new Dog();" } },
+        { "id": "b", "text": { "tr": "Dog d;", "en": "Dog d;" } },
+        { "id": "c", "text": { "tr": "Dog d = null Dog();", "en": "Dog d = null Dog();" } },
+        { "id": "d", "text": { "tr": "Dog d = Dog.new();", "en": "Dog d = Dog.new();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "null bir referans hiçbir nesneyi göstermez; üzerinden alana erişmek NullPointerException atar. new Dog() gerçek bir nesne oluşturur, böylece d.name güvenle atanabilir.", "en": "A null reference points at no object; accessing a field through it throws a NullPointerException. new Dog() creates a real object so d.name can be assigned safely." }
+    },
+    {
+      "id": "l31-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir Counter sınıfı yaz: int count alanı, count'u 1 artıran void increment() metodu ve count değerini döndüren int get() metodu olsun. Verilen Solution.run(times) metodu bir Counter oluşturmalı, increment'i times kez çağırmalı ve sonucu döndürmeli.", "en": "Write a Counter class: an int count field, a void increment() method that increases count by 1, and an int get() method that returns count. The given Solution.run(times) must create a Counter, call increment times times, and return the result." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static class Counter {\n        // TODO: count alanını, increment() ve get() metotlarını ekle\n    }\n\n    public static int run(int times) {\n        Counter c = new Counter();\n        // TODO: increment'i times kez çağır, sonra get() döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    static class Counter {\n        int count;\n\n        void increment() {\n            count = count + 1;\n        }\n\n        int get() {\n            return count;\n        }\n    }\n\n    public static int run(int times) {\n        Counter c = new Counter();\n        for (int i = 0; i < times; i++) {\n            c.increment();\n        }\n        return c.get();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void startsAtZero() {\n        assertEquals(0, Solution.run(0));\n    }\n\n    @Test\n    void countsUp() {\n        assertEquals(5, Solution.run(5));\n        assertEquals(100, Solution.run(100));\n    }\n}\n",
+      "hint": { "tr": "Alan varsayılan olarak 0'dır. increment() içinde count = count + 1; yaz, get() içinde return count; yaz.", "en": "The field defaults to 0. In increment() write count = count + 1; and in get() write return count;." },
+      "explanation": { "tr": "Counter nesnesinin count alanı 0'dan başlar. increment() her çağrıda alanı 1 artırır, get() güncel değeri döndürür. run, döngüde increment'i times kez çağırıp sonucu verir.", "en": "The Counter object's count field starts at 0. increment() raises the field by 1 on each call and get() returns the current value. run calls increment times times in a loop and returns the result." }
+    }
+  ]
+}

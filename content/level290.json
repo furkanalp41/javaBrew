@@ -1,0 +1,115 @@
+{
+  "id": 290,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Jackson'ın ObjectMapper sınıfıyla nesneleri JSON'a serialize etmek", "en": "Serialize objects to JSON with Jackson's ObjectMapper" },
+    { "tr": "JSON metnini Java nesnelerine deserialize etmek (record'lar dahil)", "en": "Deserialize JSON text into Java objects, including records" },
+    { "tr": "Sık kullanılan Jackson anotasyonlarını ve yaygın tuzakları tanımak", "en": "Recognize common Jackson annotations and frequent pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Jackson & ObjectMapper", "en": "Jackson & ObjectMapper" },
+      "body": {
+        "tr": "**Jackson**, Java dünyasının fiilen standart JSON kütüphanesidir; Spring Boot bile altında onu kullanır. Çekirdeği `com.fasterxml.jackson.databind.ObjectMapper` sınıfıdır: nesneleri JSON'a yazar (**serialize / `writeValueAsString`**) ve JSON'u nesnelere okur (**deserialize / `readValue`**).\n\n```xml\n<dependency>\n  <groupId>com.fasterxml.jackson.core</groupId>\n  <artifactId>jackson-databind</artifactId>\n  <version>2.18.2</version>\n</dependency>\n```\n\n```java\nObjectMapper mapper = new ObjectMapper();\n\n// serialize: nesne -> JSON metni\nString json = mapper.writeValueAsString(user);\n// {\"name\":\"Ada\",\"age\":36}\n\n// deserialize: JSON metni -> nesne\nUser u = mapper.readValue(json, User.class);\n```\n\n`ObjectMapper` thread-safe'tir ve oluşturulması pahalıdır; bu yüzden uygulamada **tek bir örnek** oluşturup tekrar kullanın (genelde `static final` veya bir Spring bean olarak).\n\n> [!tip] Okunabilir, girintili çıktı için: `mapper.writerWithDefaultPrettyPrinter().writeValueAsString(obj)`.\n\n> [!note] Jackson'ın `readValue`/`writeValueAsString` metotları `JsonProcessingException` (checked) fırlatabilir; çağrıyı try/catch ile sarmalamanız veya metodun bunu `throws` etmesi gerekir.",
+        "en": "**Jackson** is the de facto standard JSON library in the Java world; even Spring Boot uses it under the hood. Its core is the `com.fasterxml.jackson.databind.ObjectMapper` class: it writes objects to JSON (**serialize / `writeValueAsString`**) and reads JSON into objects (**deserialize / `readValue`**).\n\n```xml\n<dependency>\n  <groupId>com.fasterxml.jackson.core</groupId>\n  <artifactId>jackson-databind</artifactId>\n  <version>2.18.2</version>\n</dependency>\n```\n\n```java\nObjectMapper mapper = new ObjectMapper();\n\n// serialize: object -> JSON text\nString json = mapper.writeValueAsString(user);\n// {\"name\":\"Ada\",\"age\":36}\n\n// deserialize: JSON text -> object\nUser u = mapper.readValue(json, User.class);\n```\n\n`ObjectMapper` is thread-safe and expensive to construct, so create **one instance** and reuse it across your application (usually a `static final` field or a Spring bean).\n\n> [!tip] For readable, indented output: `mapper.writerWithDefaultPrettyPrinter().writeValueAsString(obj)`.\n\n> [!note] Jackson's `readValue`/`writeValueAsString` can throw `JsonProcessingException` (a checked exception); you must wrap the call in try/catch or declare it with `throws`."
+      }
+    },
+    {
+      "heading": { "tr": "POJO'lar, Record'lar ve Koleksiyonlar", "en": "POJOs, Records and Collections" },
+      "body": {
+        "tr": "Klasik bir POJO için Jackson, getter'ları okuyarak serialize eder ve no-arg yapıcı + setter (ya da public alanlar) kullanarak deserialize eder.\n\n```java\npublic class User {\n    private String name;\n    private int age;\n    public User() {}                 // deserialize için no-arg yapıcı\n    public String getName() { return name; }\n    public void setName(String n) { this.name = n; }\n    public int getAge() { return age; }\n    public void setAge(int a) { this.age = a; }\n}\n```\n\nJava 16+ ile **record'lar** çok daha temizdir: Jackson 2.12+ record'ları kutudan çıktığı gibi destekler. Bileşen adları JSON alan adları olur, ekstra anotasyona gerek yoktur.\n\n```java\npublic record User(String name, int age) {}\n\nUser u = mapper.readValue(\"{\\\"name\\\":\\\"Ada\\\",\\\"age\\\":36}\", User.class);\n```\n\n**Generic koleksiyonlar** tip silme (type erasure) yüzünden özel ilgi ister. `List<User>` deserialize ederken `TypeReference` kullanın, aksi halde Jackson `List<LinkedHashMap>` üretir:\n\n```java\nList<User> users = mapper.readValue(json,\n        new TypeReference<List<User>>() {});\n```\n\n> [!warn] `mapper.readValue(json, List.class)` yazarsanız ham `List` elde edersiniz ve elemanlar `User` değil `LinkedHashMap` olur. `TypeReference` ile generic tipi koruyun.",
+        "en": "For a classic POJO, Jackson serializes by reading getters and deserializes using a no-arg constructor plus setters (or public fields).\n\n```java\npublic class User {\n    private String name;\n    private int age;\n    public User() {}                 // no-arg constructor for deserialize\n    public String getName() { return name; }\n    public void setName(String n) { this.name = n; }\n    public int getAge() { return age; }\n    public void setAge(int a) { this.age = a; }\n}\n```\n\nWith Java 16+, **records** are far cleaner: Jackson 2.12+ supports records out of the box. Component names become JSON field names, with no extra annotations.\n\n```java\npublic record User(String name, int age) {}\n\nUser u = mapper.readValue(\"{\\\"name\\\":\\\"Ada\\\",\\\"age\\\":36}\", User.class);\n```\n\n**Generic collections** need special care because of type erasure. Use a `TypeReference` when deserializing a `List<User>`, otherwise Jackson produces a `List<LinkedHashMap>`:\n\n```java\nList<User> users = mapper.readValue(json,\n        new TypeReference<List<User>>() {});\n```\n\n> [!warn] Writing `mapper.readValue(json, List.class)` gives you a raw `List` whose elements are `LinkedHashMap`, not `User`. Preserve the generic type with `TypeReference`."
+      }
+    },
+    {
+      "heading": { "tr": "Anotasyonlar ve Tuzaklar", "en": "Annotations and Pitfalls" },
+      "body": {
+        "tr": "Jackson davranışını anotasyonlarla ince ayar yaparsınız:\n\n| Anotasyon | Görevi |\n|---|---|\n| `@JsonProperty(\"user_name\")` | Alanı farklı bir JSON adına eşler |\n| `@JsonIgnore` | Alanı serialize/deserialize dışında bırakır |\n| `@JsonInclude(NON_NULL)` | null alanları çıktıdan eler |\n| `@JsonCreator` / `@JsonAlias` | Yapıcı seçimi ve alternatif adlar |\n\n```java\npublic record User(\n    @JsonProperty(\"user_name\") String name,\n    int age\n) {}\n// serialize -> {\"user_name\":\"Ada\",\"age\":36}\n```\n\nEn sık karşılaşılan tuzak, JSON'da Java sınıfında **olmayan** bir alanın bulunmasıdır. Varsayılan olarak Jackson `UnrecognizedPropertyException` fırlatır. Esnek, ileri-uyumlu deserialize için bunu kapatın:\n\n```java\nmapper.configure(\n    DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);\n// ya da sınıf üzerinde: @JsonIgnoreProperties(ignoreUnknown = true)\n```\n\nJava 8 tarih/saat tipleri (`LocalDate`, `Instant`) için ayrıca `jackson-datatype-jsr310` modülünü kaydetmeniz gerekir; aksi halde hata alırsınız:\n\n```java\nmapper.registerModule(new JavaTimeModule());\n```\n\n> [!tip] Bilinmeyen alanları **görmezden gelmek**, bir API'nin yeni alanlar eklemesine karşı tüketicinizi dayanıklı kılar — mikroservislerde yaygın bir savunmadır.\n\n> [!warn] Bir POJO'da hiç getter/setter ve public alan yoksa, serialize sırasında \"No serializer found\" hatası alırsınız. Record kullanın veya erişimcileri ekleyin.",
+        "en": "You fine-tune Jackson's behavior with annotations:\n\n| Annotation | Role |\n|---|---|\n| `@JsonProperty(\"user_name\")` | Maps a field to a different JSON name |\n| `@JsonIgnore` | Excludes a field from serialize/deserialize |\n| `@JsonInclude(NON_NULL)` | Drops null fields from the output |\n| `@JsonCreator` / `@JsonAlias` | Constructor selection and alternative names |\n\n```java\npublic record User(\n    @JsonProperty(\"user_name\") String name,\n    int age\n) {}\n// serialize -> {\"user_name\":\"Ada\",\"age\":36}\n```\n\nThe most common pitfall is JSON containing a field that does **not** exist on the Java class. By default Jackson throws `UnrecognizedPropertyException`. For flexible, forward-compatible deserialization, turn it off:\n\n```java\nmapper.configure(\n    DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);\n// or on the class: @JsonIgnoreProperties(ignoreUnknown = true)\n```\n\nFor Java 8 date/time types (`LocalDate`, `Instant`) you must also register the `jackson-datatype-jsr310` module, otherwise you get an error:\n\n```java\nmapper.registerModule(new JavaTimeModule());\n```\n\n> [!tip] **Ignoring** unknown fields makes your consumer resilient when an API adds new fields — a common defense in microservices.\n\n> [!warn] If a POJO has no getters/setters and no public fields, serialization fails with \"No serializer found\". Use a record or add accessors."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l290-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Java nesnesini JSON metnine dönüştürmek (serialize) için hangi ObjectMapper metodu kullanılır?", "en": "Which ObjectMapper method turns a Java object into JSON text (serialize)?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "mapper.readValue(obj, String.class)", "en": "mapper.readValue(obj, String.class)" } },
+        { "id": "b", "text": { "tr": "mapper.writeValueAsString(obj)", "en": "mapper.writeValueAsString(obj)" } },
+        { "id": "c", "text": { "tr": "mapper.parse(obj)", "en": "mapper.parse(obj)" } },
+        { "id": "d", "text": { "tr": "mapper.toJson(obj)", "en": "mapper.toJson(obj)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "writeValueAsString nesneyi JSON String'e serialize eder. readValue ise tersini yapar (deserialize). toJson/parse Jackson API'sinde yoktur.", "en": "writeValueAsString serializes the object to a JSON String. readValue does the reverse (deserialize). toJson/parse are not part of the Jackson API." }
+    },
+    {
+      "id": "l290-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program elle küçük bir JSON nesnesi oluşturuyor. Çıktısı ne olur?", "en": "This program builds a small JSON object by hand. What does it print?" },
+      "code": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Object> user = new LinkedHashMap<>();\n        user.put(\"name\", \"Ada\");\n        user.put(\"age\", 36);\n        user.put(\"admin\", true);\n        StringBuilder sb = new StringBuilder(\"{\");\n        boolean first = true;\n        for (Map.Entry<String, Object> e : user.entrySet()) {\n            if (!first) sb.append(\",\");\n            first = false;\n            sb.append(\"\\\"\").append(e.getKey()).append(\"\\\":\");\n            Object v = e.getValue();\n            if (v instanceof String) sb.append(\"\\\"\").append(v).append(\"\\\"\");\n            else sb.append(v);\n        }\n        sb.append(\"}\");\n        System.out.println(sb);\n    }\n}\n",
+      "expected": "{\"name\":\"Ada\",\"age\":36,\"admin\":true}",
+      "hint": { "tr": "LinkedHashMap ekleme sırasını korur; String değerler tırnak içine alınır, sayı ve boolean alınmaz.", "en": "LinkedHashMap preserves insertion order; String values are quoted, numbers and booleans are not." },
+      "explanation": { "tr": "LinkedHashMap anahtarları ekleme sırasında tutar. String değer 'Ada' tırnaklanır; 36 ve true ham yazılır. Jackson da gerçek nesnelerde tam olarak bu şekilde tip-duyarlı JSON üretir.", "en": "LinkedHashMap keeps keys in insertion order. The String value 'Ada' is quoted; 36 and true are written raw. Jackson produces exactly this kind of type-aware JSON for real objects." }
+    },
+    {
+      "id": "l290-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod bir List<User> deserialize etmeye çalışıyor ama elemanlar User yerine LinkedHashMap çıkıyor. Doğru düzeltme hangisi?", "en": "This code tries to deserialize a List<User>, but the elements come out as LinkedHashMap instead of User. Which fix is correct?" },
+      "code": "List<User> users = mapper.readValue(json, List.class);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<User> users = mapper.readValue(json, new TypeReference<List<User>>() {});", "en": "List<User> users = mapper.readValue(json, new TypeReference<List<User>>() {});" } },
+        { "id": "b", "text": { "tr": "List<User> users = mapper.readValue(json, User.class);", "en": "List<User> users = mapper.readValue(json, User.class);" } },
+        { "id": "c", "text": { "tr": "List<User> users = (List<User>) mapper.readValue(json, List.class);", "en": "List<User> users = (List<User>) mapper.readValue(json, List.class);" } },
+        { "id": "d", "text": { "tr": "List<User> users = mapper.writeValueAsString(json);", "en": "List<User> users = mapper.writeValueAsString(json);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Tip silme yüzünden List.class generic eleman tipini taşımaz; Jackson elemanları LinkedHashMap yapar. TypeReference, List<User> tipini çalışma anına taşıyarak gerçek User nesneleri üretir. (c) yalnızca derleyiciyi kandırır, içerik yine LinkedHashMap kalır.", "en": "Due to type erasure, List.class carries no generic element type, so Jackson makes elements LinkedHashMap. A TypeReference carries List<User> into runtime and produces real User objects. (c) only fools the compiler; the contents stay LinkedHashMap." }
+    },
+    {
+      "id": "l290-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bilinmeyen JSON alanlarında hata fırlatmamak için yapılandırmayı tamamla.", "en": "Complete the configuration so unknown JSON fields do not throw an error." },
+      "code": "ObjectMapper mapper = new ObjectMapper();\nmapper.configure(\n    DeserializationFeature.{{0}},\n    {{1}});",
+      "blanks": [
+        { "accepted": ["FAIL_ON_UNKNOWN_PROPERTIES"], "width": 30 },
+        { "accepted": ["false"], "width": 8 }
+      ],
+      "hint": { "tr": "Özelliğin adı 'bilinmeyen özelliklerde başarısız ol' demektir; onu kapatmak istiyoruz.", "en": "The feature name means 'fail on unknown properties'; we want to turn it off." },
+      "explanation": { "tr": "DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES'i false yapmak, JSON'daki fazladan alanları sessizce yok sayar ve UnrecognizedPropertyException'ı önler.", "en": "Setting DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES to false silently ignores extra JSON fields and prevents UnrecognizedPropertyException." }
+    },
+    {
+      "id": "l290-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir record'u JSON'a serialize edip geri deserialize etme adımlarını sıraya koy.", "en": "Order the steps to serialize a record to JSON and deserialize it back." },
+      "lines": [
+        { "id": "s1", "text": "record User(String name, int age) {}" },
+        { "id": "s2", "text": "ObjectMapper mapper = new ObjectMapper();" },
+        { "id": "s3", "text": "String json = mapper.writeValueAsString(new User(\"Ada\", 36));" },
+        { "id": "s4", "text": "User back = mapper.readValue(json, User.class);" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce tipi tanımlarsın, sonra ObjectMapper'ı oluşturursun, nesneyi JSON'a yazarsın (serialize) ve son olarak JSON'u nesneye geri okursun (deserialize).", "en": "First define the type, then create the ObjectMapper, write the object to JSON (serialize), and finally read the JSON back into an object (deserialize)." }
+    },
+    {
+      "id": "l290-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "jsonEscape(String) metodunu tamamla: bir String değerini JSON metnine güvenle gömmek için \", \\\\, yeni satır (\\n) ve sekme (\\t) karakterlerini kaçır (escape) et. Bu, Jackson'ın string'leri serialize ederken yaptığı işin çekirdeğidir.", "en": "Complete jsonEscape(String): to safely embed a String value in JSON text, escape the characters \", \\\\, newline (\\n) and tab (\\t). This is the core of what Jackson does when serializing strings." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String jsonEscape(String input) {\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < input.length(); i++) {\n            char c = input.charAt(i);\n            // TODO: \", \\\\, \\n, \\t karakterlerini kaçır; diğerlerini olduğu gibi ekle\n            sb.append(c);\n        }\n        return sb.toString();\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String jsonEscape(String input) {\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < input.length(); i++) {\n            char c = input.charAt(i);\n            switch (c) {\n                case '\"'  -> sb.append(\"\\\\\\\"\");\n                case '\\\\' -> sb.append(\"\\\\\\\\\");\n                case '\\n' -> sb.append(\"\\\\n\");\n                case '\\t' -> sb.append(\"\\\\t\");\n                default   -> sb.append(c);\n            }\n        }\n        return sb.toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void escapesQuotes() {\n        assertEquals(\"She said \\\\\\\"hi\\\\\\\"\", Solution.jsonEscape(\"She said \\\"hi\\\"\"));\n    }\n    @Test\n    void escapesBackslash() {\n        assertEquals(\"C:\\\\\\\\temp\", Solution.jsonEscape(\"C:\\\\temp\"));\n    }\n    @Test\n    void escapesNewlineAndTab() {\n        assertEquals(\"a\\\\nb\\\\tc\", Solution.jsonEscape(\"a\\nb\\tc\"));\n    }\n    @Test\n    void leavesPlainTextUnchanged() {\n        assertEquals(\"plain text 123\", Solution.jsonEscape(\"plain text 123\"));\n    }\n}\n",
+      "hint": { "tr": "switch ile her özel karakteri iki karakterlik bir diziye çevir: \" -> \\\" , \\\\ -> \\\\\\\\ , yeni satır -> \\n harfleri, sekme -> \\t harfleri.", "en": "Use a switch to turn each special character into a two-character sequence: \" -> \\\" , backslash -> two backslashes, newline -> the letters \\n, tab -> the letters \\t." },
+      "explanation": { "tr": "JSON'da bazı karakterler ters eğik çizgiyle kaçırılmalıdır. Çift tırnak \\\" olur, ters eğik çizgi \\\\ olur, gerçek yeni satır karakteri ise iki karakterlik \\n dizisine dönüşür. Jackson serialize sırasında tam olarak bunu yapar, böylece üretilen metin geçerli JSON olur.", "en": "Some characters must be backslash-escaped in JSON. A double quote becomes \\\", a backslash becomes \\\\, and a real newline character becomes the two-character sequence \\n. Jackson does exactly this during serialization so the produced text is valid JSON." }
+    }
+  ]
+}

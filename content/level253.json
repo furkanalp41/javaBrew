@@ -1,0 +1,115 @@
+{
+  "id": 253,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Karakter akışları (Reader/Writer) ile bayt akışları arasındaki farkı açıklayabilmek", "en": "Explain the difference between character streams (Reader/Writer) and byte streams" },
+    { "tr": "Metin okurken ve yazarken karakter kodlamasını (charset) açıkça belirtmenin önemini kavramak", "en": "Understand why explicitly stating the character encoding (charset) matters when reading and writing text" },
+    { "tr": "InputStreamReader/OutputStreamWriter köprülerini ve BufferedReader.readLine() kullanımını tanımak", "en": "Recognize the InputStreamReader/OutputStreamWriter bridges and BufferedReader.readLine()" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bayt mı, Karakter mi?", "en": "Bytes or Characters?" },
+      "body": {
+        "tr": "`java.io` iki paralel akış ailesi sunar:\n\n- **Bayt akışları** — `InputStream` / `OutputStream`: ham 8-bitlik baytları işler. Resim, ses, zip gibi **ikili (binary)** veriler için kullanılır.\n- **Karakter akışları** — `Reader` / `Writer`: **metin** için kullanılır. Bayt dizilerini, seçtiğin bir **karakter kodlamasına (charset)** göre `char` değerlerine çözer.\n\nTemel metotlar simetriktir ama tip farklıdır:\n\n| Yön | Bayt | Karakter |\n|---|---|---|\n| Oku | `InputStream.read() → int (bayt)` | `Reader.read() → int (char)` |\n| Yaz | `OutputStream.write(int)` | `Writer.write(int)` |\n| Birim | `byte` | `char` (UTF-16 kod birimi) |\n\nBir Türkçe `ç` karakteri UTF-8'de **iki bayt** ama **tek bir `char` değeri** olarak temsil edilir. İşte bu çeviriyi karakter akışları yapar.\n\n> [!note] `Reader.read()` dosya sonunda `-1` döndürür; aksi halde okunan `char` değerini `int` olarak verir. Bu yüzden dönüşü `int` tutar, `char`'a sonra dönüştürürsün.",
+        "en": "`java.io` offers two parallel families of streams:\n\n- **Byte streams** — `InputStream` / `OutputStream`: handle raw 8-bit bytes. Used for **binary** data like images, audio, or zip files.\n- **Character streams** — `Reader` / `Writer`: used for **text**. They decode byte sequences into `char` values according to a **character encoding (charset)** you choose.\n\nThe core methods are symmetric but differ in type:\n\n| Direction | Byte | Character |\n|---|---|---|\n| Read | `InputStream.read() → int (byte)` | `Reader.read() → int (char)` |\n| Write | `OutputStream.write(int)` | `Writer.write(int)` |\n| Unit | `byte` | `char` (UTF-16 code unit) |\n\nA Turkish `ç` character is **two bytes** in UTF-8 but is represented as a **single `char`** value. Character streams are exactly what perform this translation.\n\n> [!note] `Reader.read()` returns `-1` at end of stream; otherwise it returns the read `char` as an `int`. That is why you hold the result in an `int` and cast to `char` afterwards."
+      }
+    },
+    {
+      "heading": { "tr": "Kodlamayı Asla Varsayma", "en": "Never Assume the Encoding" },
+      "body": {
+        "tr": "Bir karakter akışı bayt ile char arasında çeviri yaparken bir **charset** kullanır. Eğer charset belirtmezsen, eski API'ler (`FileReader()`'ın eski hali gibi) **platform varsayılan kodlamasını** kullanırdı; bu da Windows ile Linux arasında farklı sonuçlar üreterek meşhur \"benim makinemde çalışıyordu\" hatalarına yol açardı.\n\nÇözüm: kodlamayı **her zaman açıkça** belirt. Modern Java'da varsayılan tercih **UTF-8**'dir (Java 18'den itibaren `file.encoding` zaten UTF-8'e sabitlendi, ama yine de açık olmak en güvenlisidir).\n\n```java\nimport java.io.*;\nimport java.nio.charset.StandardCharsets;\n\n// Java 11+ : FileReader/FileWriter artık Charset alabiliyor\ntry (Reader in = new FileReader(\"notlar.txt\", StandardCharsets.UTF_8)) {\n    int c;\n    while ((c = in.read()) != -1) {\n        System.out.print((char) c);\n    }\n}\n```\n\n`StandardCharsets` sabitleri (`UTF_8`, `ISO_8859_1`, `US_ASCII`, ...) ad ile charset aramaktan daha güvenlidir: yazım hatasını derleme zamanında yakalarsın ve `UnsupportedEncodingException` fırlatılmaz.\n\n> [!warn] Kodlamayı belirtmeden metin okumak/yazmak gizli bir hatadır. Çıktı bozuk karakterler (mojibake) içerene kadar fark etmezsin. Charset'i her zaman yaz.\n\n> [!tip] Ham bayt akışını karakter akışına çevirmen gerekirse **köprü** sınıflarını kullan: `InputStreamReader` ve `OutputStreamWriter`. İkisi de bir charset parametresi alır.\n\n```java\ntry (BufferedReader br = new BufferedReader(\n        new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {\n    String line = br.readLine();\n}\n```",
+        "en": "A character stream uses a **charset** to translate between bytes and chars. If you don't specify one, legacy APIs (like the old `FileReader()`) used the **platform default encoding**, producing different results on Windows vs Linux and causing the infamous \"it worked on my machine\" bugs.\n\nThe fix: **always specify the encoding explicitly**. In modern Java the default choice is **UTF-8** (since Java 18 `file.encoding` is fixed to UTF-8, but being explicit is still the safest habit).\n\n```java\nimport java.io.*;\nimport java.nio.charset.StandardCharsets;\n\n// Java 11+ : FileReader/FileWriter can now take a Charset\ntry (Reader in = new FileReader(\"notes.txt\", StandardCharsets.UTF_8)) {\n    int c;\n    while ((c = in.read()) != -1) {\n        System.out.print((char) c);\n    }\n}\n```\n\nThe `StandardCharsets` constants (`UTF_8`, `ISO_8859_1`, `US_ASCII`, ...) are safer than looking a charset up by name: you catch typos at compile time and no `UnsupportedEncodingException` is thrown.\n\n> [!warn] Reading/writing text without specifying the encoding is a latent bug. You won't notice until the output contains garbled characters (mojibake). Always state the charset.\n\n> [!tip] When you need to turn a raw byte stream into a character stream, use the **bridge** classes: `InputStreamReader` and `OutputStreamWriter`. Both accept a charset argument.\n\n```java\ntry (BufferedReader br = new BufferedReader(\n        new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {\n    String line = br.readLine();\n}\n```"
+      }
+    },
+    {
+      "heading": { "tr": "Reader/Writer Ailesi & Bellek İçi Akışlar", "en": "The Reader/Writer Family & In-Memory Streams" },
+      "body": {
+        "tr": "`Reader` ve `Writer` soyut sınıflardır; somut alt sınıflar farklı kaynaklara bağlanır:\n\n| Sınıf | Ne yapar |\n|---|---|\n| `FileReader` / `FileWriter` | Dosyadan/dosyaya metin |\n| `InputStreamReader` / `OutputStreamWriter` | Bayt akışı ↔ karakter köprüsü |\n| `StringReader` / `StringWriter` | Bellekteki `String`'i kaynak/hedef yapar |\n| `CharArrayReader` / `CharArrayWriter` | `char[]` üzerinden çalışır |\n| `BufferedReader` / `BufferedWriter` | Tamponlama + `readLine()` / `newLine()` |\n| `PrintWriter` | `print`, `println`, `printf` kolaylıkları |\n\n`StringWriter` özellikle test ve metin birleştirmede çok kullanışlıdır: bir `Writer` bekleyen bir API'ye verirsin, sonuçları bellekte toplar ve `toString()` ile geri alırsın.\n\n```java\nStringWriter sw = new StringWriter();\ntry (PrintWriter pw = new PrintWriter(sw)) {\n    pw.printf(\"x = %d%n\", 42);\n}\nString result = sw.toString(); // \"x = 42\\n\"\n```\n\nMetni satır satır okumanın en yaygın yolu `BufferedReader.readLine()`'dır; satır sonu karakterlerini atarak satırı (veya dosya sonunda `null`) döndürür.\n\n> [!tip] Java 8+ ile `BufferedReader.lines()` bir `Stream<String>` döndürür: `br.lines().filter(...).forEach(...)` gibi bildirimsel işleme yapabilirsin.\n\nTüm bu sınıflar `Closeable` (dolayısıyla `AutoCloseable`) olduğundan her zaman **try-with-resources** içinde aç; akış kendiliğinden ve doğru sırada kapanır. Bir `Writer`'ı kapatmak içindeki tamponu da otomatik olarak boşaltır (flush).",
+        "en": "`Reader` and `Writer` are abstract classes; concrete subclasses connect to different sources:\n\n| Class | What it does |\n|---|---|\n| `FileReader` / `FileWriter` | Text from/to a file |\n| `InputStreamReader` / `OutputStreamWriter` | Byte stream ↔ character bridge |\n| `StringReader` / `StringWriter` | Makes an in-memory `String` the source/target |\n| `CharArrayReader` / `CharArrayWriter` | Works over a `char[]` |\n| `BufferedReader` / `BufferedWriter` | Buffering + `readLine()` / `newLine()` |\n| `PrintWriter` | `print`, `println`, `printf` conveniences |\n\n`StringWriter` is especially handy in tests and for building text: you hand it to an API that expects a `Writer`, it collects the output in memory, and you read it back with `toString()`.\n\n```java\nStringWriter sw = new StringWriter();\ntry (PrintWriter pw = new PrintWriter(sw)) {\n    pw.printf(\"x = %d%n\", 42);\n}\nString result = sw.toString(); // \"x = 42\\n\"\n```\n\nThe most common way to read text line by line is `BufferedReader.readLine()`; it returns the line (or `null` at end of stream) with the line terminators stripped.\n\n> [!tip] Since Java 8, `BufferedReader.lines()` returns a `Stream<String>`: you can process declaratively like `br.lines().filter(...).forEach(...)`.\n\nBecause all of these classes are `Closeable` (hence `AutoCloseable`), always open them inside **try-with-resources**; the stream closes itself in the correct order. Closing a `Writer` also flushes its internal buffer automatically."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l253-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir UTF-8 metin dosyasını okumak için hangi sınıf en uygundur?", "en": "Which class is most appropriate for reading a UTF-8 text file?" },
+      "options": [
+        { "id": "a", "text": { "tr": "FileInputStream", "en": "FileInputStream" } },
+        { "id": "b", "text": { "tr": "FileReader (bir Charset ile)", "en": "FileReader (with a Charset)" } },
+        { "id": "c", "text": { "tr": "DataInputStream", "en": "DataInputStream" } },
+        { "id": "d", "text": { "tr": "ObjectOutputStream", "en": "ObjectOutputStream" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Metin, karakter akışları (Reader) ile okunur. FileReader bir Reader'dır ve Java 11'den itibaren bir Charset parametresi alabildiği için kodlamayı açıkça UTF-8 olarak verebilirsin. FileInputStream/DataInputStream bayt akışlarıdır; kodlamayı kendileri çözmez.", "en": "Text is read with character streams (Reader). FileReader is a Reader, and since Java 11 it can take a Charset argument so you can state the encoding as UTF-8 explicitly. FileInputStream/DataInputStream are byte streams and don't decode the encoding for you." }
+    },
+    {
+      "id": "l253-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        StringWriter sw = new StringWriter();\n        try (PrintWriter pw = new PrintWriter(sw)) {\n            pw.print(\"Java\");\n            pw.print(\"Brew\");\n        }\n        String text = sw.toString();\n        System.out.println(text);\n        System.out.println(text.length());\n\n        int vowels = 0;\n        try (Reader r = new StringReader(text)) {\n            int c;\n            while ((c = r.read()) != -1) {\n                if (\"aeiouAEIOU\".indexOf((char) c) >= 0) {\n                    vowels++;\n                }\n            }\n        }\n        System.out.println(vowels);\n    }\n}\n",
+      "expected": "JavaBrew\n8\n3",
+      "hint": { "tr": "StringWriter yazılanları biriktirir. Sonra StringReader aynı metni karakter karakter okur; sesli harfleri say (J-a-v-a-B-r-e-w).", "en": "StringWriter accumulates what is written. Then StringReader reads the same text char by char; count the vowels (J-a-v-a-B-r-e-w)." },
+      "explanation": { "tr": "PrintWriter, \"Java\" ve \"Brew\"'i StringWriter'a yazar; sonuç \"JavaBrew\" (8 karakter). StringReader bu metni okur; sesli harfler iki 'a' ve bir 'e' olmak üzere 3 tanedir.", "en": "PrintWriter writes \"Java\" and \"Brew\" into the StringWriter, giving \"JavaBrew\" (8 chars). StringReader reads it back; the vowels are two 'a's and one 'e', so 3." }
+    },
+    {
+      "id": "l253-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu döngü dosya sonunda durmuyor (sonsuz döngü veya yanlış karakter). Hatayı düzelten seçeneği bul.", "en": "This loop doesn't stop at end of stream (infinite loop or wrong characters). Pick the fix." },
+      "code": "char c;\nwhile ((c = (char) reader.read()) != -1) {\n    sb.append(c);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "int c;\nwhile ((c = reader.read()) != -1) {\n    sb.append((char) c);\n}", "en": "int c;\nwhile ((c = reader.read()) != -1) {\n    sb.append((char) c);\n}" } },
+        { "id": "b", "text": { "tr": "char c;\nwhile ((c = (char) reader.read()) != 0) {\n    sb.append(c);\n}", "en": "char c;\nwhile ((c = (char) reader.read()) != 0) {\n    sb.append(c);\n}" } },
+        { "id": "c", "text": { "tr": "char c;\nwhile (reader.read() != -1) {\n    sb.append(c);\n}", "en": "char c;\nwhile (reader.read() != -1) {\n    sb.append(c);\n}" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Asıl hata, dönüşü char'a erkenden dönüştürmektir. char işaretsiz 16-bitlik bir tiptir; bir int olan -1, char'a dönüştürülünce 0xFFFF (65535) olur ve asla -1'e eşit olmaz, böylece döngü hiç durmaz. Doğrusu: dönüşü int'te tut, -1 ile karşılaştır, sonra char'a dönüştür.", "en": "The real bug is casting the result to char too early. char is an unsigned 16-bit type; the int -1, when cast to char, becomes 0xFFFF (65535) and never equals -1, so the loop never ends. The fix: hold the result in an int, compare with -1, then cast to char." }
+    },
+    {
+      "id": "l253-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir bayt akışını UTF-8 karakter akışına çeviren köprüyü ve charset sabitini doldur.", "en": "Fill in the bridge that turns a byte stream into a UTF-8 character stream, and the charset constant." },
+      "code": "BufferedReader br = new BufferedReader(\n    new {{0}}(in, StandardCharsets.{{1}}));",
+      "blanks": [
+        { "accepted": ["InputStreamReader"], "width": 20 },
+        { "accepted": ["UTF_8"], "width": 8 }
+      ],
+      "hint": { "tr": "Köprü sınıfı 'Reader' ile biter ve bir InputStream sarar. Charset sabiti büyük harfli ve alt çizgilidir.", "en": "The bridge class ends with 'Reader' and wraps an InputStream. The charset constant is upper-case with an underscore." },
+      "explanation": { "tr": "InputStreamReader bir InputStream'i belirtilen charset ile bir Reader'a köprüler. StandardCharsets.UTF_8 sabiti, ad ile arama yapmaktan daha güvenlidir (derleme zamanı kontrolü, exception yok).", "en": "InputStreamReader bridges an InputStream to a Reader using the given charset. The StandardCharsets.UTF_8 constant is safer than looking a charset up by name (compile-time checking, no exception)." }
+    },
+    {
+      "id": "l253-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "BufferedReader.readLine() dosya sonuna gelindiğinde ne döndürür?", "en": "What does BufferedReader.readLine() return when end of stream is reached?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Boş String (\"\")", "en": "An empty String (\"\")" } },
+        { "id": "b", "text": { "tr": "-1", "en": "-1" } },
+        { "id": "c", "text": { "tr": "null", "en": "null" } },
+        { "id": "d", "text": { "tr": "EOFException fırlatır", "en": "Throws EOFException" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "readLine() bir String döndürür; daha fazla satır yoksa null verir. Bu yüzden tipik döngü: while ((line = br.readLine()) != null) { ... }. Boş bir satır ise \"\" döner, bu null'dan farklıdır. (-1 ise Reader.read() metodunun dosya sonu işaretidir.)", "en": "readLine() returns a String, and gives null when there are no more lines. Hence the typical loop: while ((line = br.readLine()) != null) { ... }. An empty line returns \"\", which is different from null. (-1 is the end-of-stream marker for Reader.read() instead.)" }
+    },
+    {
+      "id": "l253-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir Reader'dan tüm metni okuyup String olarak döndüren readAll(Reader r) metodunu yaz. Sadece karakter akışı API'sini kullan (read() döngüsü veya transferTo) ve dosya sonunu doğru ele al.", "en": "Write readAll(Reader r) that reads all text from a Reader and returns it as a String. Use only the character-stream API (a read() loop or transferTo) and handle end of stream correctly." },
+      "entryClass": "Solution",
+      "starter": "import java.io.*;\n\npublic class Solution {\n    public static String readAll(Reader r) throws IOException {\n        // TODO: r'den tüm karakterleri oku ve String olarak döndür\n        return \"\";\n    }\n}\n",
+      "solution": "import java.io.*;\n\npublic class Solution {\n    public static String readAll(Reader r) throws IOException {\n        StringBuilder sb = new StringBuilder();\n        int c;\n        while ((c = r.read()) != -1) {\n            sb.append((char) c);\n        }\n        return sb.toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.io.*;\n\nclass SolutionTest {\n    @Test\n    void readsWholeString() throws Exception {\n        assertEquals(\"JavaBrew\", Solution.readAll(new StringReader(\"JavaBrew\")));\n    }\n\n    @Test\n    void readsEmpty() throws Exception {\n        assertEquals(\"\", Solution.readAll(new StringReader(\"\")));\n    }\n\n    @Test\n    void readsMultilineWithUnicode() throws Exception {\n        String text = \"line1\\nikinci sat\\u0131r\\n\\u00e7\\u00f6p\";\n        assertEquals(text, Solution.readAll(new StringReader(text)));\n    }\n}\n",
+      "hint": { "tr": "int c; while ((c = r.read()) != -1) { ... } döngüsünde okunan her karakteri bir StringBuilder'a (char) c olarak ekle.", "en": "In a int c; while ((c = r.read()) != -1) { ... } loop, append each read character to a StringBuilder as (char) c." },
+      "explanation": { "tr": "read() bir int döndürür: dosya sonunda -1, aksi halde okunan char. Dönüşü int'te tutup -1 ile karşılaştırmak işaretsiz char tuzağından kaçınır. Her karakteri StringBuilder'a ekleyip sonunda toString() ile birleştiririz; boş girdi için döngü hiç dönmez ve \"\" döner.", "en": "read() returns an int: -1 at end of stream, otherwise the char read. Holding the result in an int and comparing with -1 avoids the unsigned-char trap. We append each char to a StringBuilder and join with toString(); for empty input the loop never runs and \"\" is returned." }
+    }
+  ]
+}

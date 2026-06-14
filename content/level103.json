@@ -1,0 +1,108 @@
+{
+  "id": 103,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "computeIfAbsent ile bir anahtarın eksik değerini tek adımda oluşturmak", "en": "Use computeIfAbsent to lazily create a missing value for a key in one step" },
+    { "tr": "merge ile sayaçları ve birikimleri atomik bir mantıkla güncellemek", "en": "Use merge to update counters and accumulations with a single clean expression" },
+    { "tr": "getOrDefault, putIfAbsent ve compute gibi akrabalarını doğru durumda seçmek", "en": "Choose between getOrDefault, putIfAbsent, compute and friends in the right situation" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Eski Yol vs computeIfAbsent", "en": "The Old Way vs computeIfAbsent" },
+      "body": {
+        "tr": "Çok yaygın bir desen: bir `Map`'te anahtar yoksa bir koleksiyon oluştur, varsa mevcut koleksiyona ekle. Buna **çok değerli harita** (multimap) deseni denir.\n\nJava 8 öncesi bunu elle yazardık:\n\n```java\nMap<String, List<String>> byCity = new HashMap<>();\nList<String> people = byCity.get(\"Ankara\");\nif (people == null) {\n    people = new ArrayList<>();\n    byCity.put(\"Ankara\", people);\n}\npeople.add(\"Ada\");\n```\n\nÜç satır, bir `null` kontrolü ve kolayca unutulan bir `put`. `computeIfAbsent` aynı işi tek ifadede yapar:\n\n```java\nbyCity.computeIfAbsent(\"Ankara\", k -> new ArrayList<>()).add(\"Ada\");\n```\n\nİmza: `V computeIfAbsent(K key, Function<K,V> mappingFunction)`. Anahtar **yoksa** (veya değeri `null` ise), verilen fonksiyonu çağırır, sonucu haritaya koyar ve **bu değeri döndürür**. Anahtar varsa fonksiyon hiç çağrılmaz ve mevcut değer döner. Her iki durumda da geri dönen değer üzerinde `.add(...)` çağırabilirsin.\n\n> [!tip] mappingFunction yalnızca anahtar eksikken çalıştığı için, pahalı bir hesaplamayı (yeni nesne kurmak, bir dosya açmak) **tembel** biçimde yapmak için idealdir.\n\n> [!warn] mappingFunction `null` döndürürse hiçbir şey eklenmez ve metot `null` döndürür. Bu yüzden `.add(...)` zincirlemeden önce fonksiyonun gerçek bir değer ürettiğinden emin ol.",
+        "en": "A very common pattern: if a key is absent in a `Map`, create a collection for it; otherwise add to the existing one. This is the **multimap** pattern.\n\nBefore Java 8 we wrote it by hand:\n\n```java\nMap<String, List<String>> byCity = new HashMap<>();\nList<String> people = byCity.get(\"Ankara\");\nif (people == null) {\n    people = new ArrayList<>();\n    byCity.put(\"Ankara\", people);\n}\npeople.add(\"Ada\");\n```\n\nThree lines, a `null` check and an easy-to-forget `put`. `computeIfAbsent` does the same in a single expression:\n\n```java\nbyCity.computeIfAbsent(\"Ankara\", k -> new ArrayList<>()).add(\"Ada\");\n```\n\nSignature: `V computeIfAbsent(K key, Function<K,V> mappingFunction)`. If the key is **absent** (or its value is `null`), it calls the function, stores the result in the map and **returns that value**. If the key is present, the function is never called and the existing value is returned. In both cases you can call `.add(...)` on the returned value.\n\n> [!tip] Because the mappingFunction runs only when the key is missing, it is ideal for doing an expensive computation (building a new object, opening a file) **lazily**.\n\n> [!warn] If the mappingFunction returns `null`, nothing is stored and the method returns `null`. So make sure the function produces a real value before chaining `.add(...)`."
+      }
+    },
+    {
+      "heading": { "tr": "Sayaçlar için merge", "en": "merge for Counters" },
+      "body": {
+        "tr": "İkinci klasik senaryo: bir şeyleri saymak. Kelime frekansı, oy sayımı, sepet adetleri... Anahtar yoksa başlangıç değeriyle koy, varsa eskiyle yenisini birleştir.\n\nEski yol yine `null` kontrolü ister:\n\n```java\nMap<String, Integer> freq = new HashMap<>();\nInteger c = freq.get(word);\nfreq.put(word, c == null ? 1 : c + 1);\n```\n\n`merge` bunu netleştirir. İmza: `V merge(K key, V value, BiFunction<V,V,V> remappingFunction)`.\n\n```java\nfreq.merge(word, 1, Integer::sum);\n```\n\nKurallar şöyle işler:\n\n- Anahtar **yoksa** (veya `null`): `value` doğrudan konur, fonksiyon **çağrılmaz**.\n- Anahtar **varsa**: `remappingFunction.apply(eskiDeğer, value)` çağrılır, sonuç konur.\n- Fonksiyon `null` döndürürse anahtar **haritadan silinir**.\n\nYani `freq.merge(word, 1, Integer::sum)`: ilk görüşte `1`, sonrakilerde `eski + 1` yapar. `Integer::sum` burada `(a, b) -> a + b` demektir.\n\nString'leri birleştirmek de aynı kadar temizdir:\n\n```java\nMap<String, String> notes = new HashMap<>();\nnotes.merge(\"err\", \"disk\", (a, b) -> a + \", \" + b);\nnotes.merge(\"err\", \"net\", (a, b) -> a + \", \" + b);\n// notes.get(\"err\") -> \"disk, net\"\n```\n\n> [!note] `merge`'in `value` parametresi (yukarıda `1`) **asla** remappingFunction'a tek başına geçmez; o yalnızca anahtar eksikken kullanılan başlangıç değeridir. Fonksiyon sadece çakışma olduğunda devreye girer.\n\n> [!tip] Sayaç için `merge(key, 1, Integer::sum)` deyimi neredeyse her zaman tercih edilir; `computeIfAbsent`'ten daha kısa ve niyeti daha açıktır.",
+        "en": "The second classic scenario: counting things. Word frequencies, vote tallies, basket quantities... If the key is absent, put a starting value; if present, combine old with new.\n\nThe old way again needs a `null` check:\n\n```java\nMap<String, Integer> freq = new HashMap<>();\nInteger c = freq.get(word);\nfreq.put(word, c == null ? 1 : c + 1);\n```\n\n`merge` clarifies this. Signature: `V merge(K key, V value, BiFunction<V,V,V> remappingFunction)`.\n\n```java\nfreq.merge(word, 1, Integer::sum);\n```\n\nThe rules work as follows:\n\n- Key **absent** (or `null`): `value` is stored directly, the function is **not called**.\n- Key **present**: `remappingFunction.apply(oldValue, value)` is called and the result is stored.\n- If the function returns `null`, the key is **removed** from the map.\n\nSo `freq.merge(word, 1, Integer::sum)` stores `1` the first time and `old + 1` afterwards. Here `Integer::sum` means `(a, b) -> a + b`.\n\nJoining strings is just as clean:\n\n```java\nMap<String, String> notes = new HashMap<>();\nnotes.merge(\"err\", \"disk\", (a, b) -> a + \", \" + b);\nnotes.merge(\"err\", \"net\", (a, b) -> a + \", \" + b);\n// notes.get(\"err\") -> \"disk, net\"\n```\n\n> [!note] The `value` argument of `merge` (here `1`) is **never** passed alone to the remappingFunction; it is only the starting value used when the key is absent. The function fires only on a collision.\n\n> [!tip] For counters, the idiom `merge(key, 1, Integer::sum)` is almost always preferred; it is shorter than `computeIfAbsent` and its intent is clearer."
+      }
+    },
+    {
+      "heading": { "tr": "Aileyi Tanı: compute, getOrDefault, putIfAbsent", "en": "Meet the Family: compute, getOrDefault, putIfAbsent" },
+      "body": {
+        "tr": "`Map`, Java 8'den beri zengin bir varsayılan metot ailesine sahiptir. Hangisini ne zaman seçeceğini bilmek deneyimli görünmenin kısa yoludur.\n\n| Metot | Fonksiyon görür mü | Ne zaman çalışır | Tipik kullanım |\n|---|---|---|---|\n| `getOrDefault(k, def)` | hayır | her zaman okur | yok varsa yedek değer, haritayı **değiştirmeden** |\n| `putIfAbsent(k, v)` | hayır | anahtar yoksa | sabit bir başlangıç değeri koy |\n| `computeIfAbsent(k, f)` | `f(k)` | anahtar yoksa | eksikse **tembel** üret (koleksiyon, nesne) |\n| `computeIfPresent(k, f)` | `f(k, old)` | anahtar varsa | yalnızca varsa güncelle |\n| `compute(k, f)` | `f(k, old)` | her zaman | her durumda yeniden hesapla |\n| `merge(k, v, f)` | `f(old, v)` | anahtar varsa | sayaç/birikim, eksikse `v` koy |\n\nİnce ama önemli bir fark: `putIfAbsent` **değeri** alır (her çağrıda hesaplanır), `computeIfAbsent` ise bir **fonksiyon** alır (yalnızca gerektiğinde çalışır):\n\n```java\n// pahalı() her çağrıda çalışır, sonucu çoğu zaman atılır:\nmap.putIfAbsent(key, pahali());\n// pahali() yalnızca anahtar gerçekten eksikse çalışır:\nmap.computeIfAbsent(key, k -> pahali());\n```\n\n> [!warn] `computeIfAbsent`/`merge` çalışırken aynı haritayı verilen fonksiyonun içinden değiştirmeye çalışma (örneğin lambda içinde `map.put(...)`). Bu, `HashMap`'te `ConcurrentModificationException` veya bozuk durum üretebilir.\n\n> [!note] `compute` ve akrabaları `LinkedHashMap`, `TreeMap` gibi tüm standart `Map`'lerde çalışır; eşzamanlı kod için `ConcurrentHashMap` bu metotları **atomik** olarak sunar, bu yüzden çok iş parçacıklı sayaçlarda özellikle değerlidir.",
+        "en": "Since Java 8, `Map` has a rich family of default methods. Knowing which to pick when is a shortcut to looking experienced.\n\n| Method | Sees a function | When it runs | Typical use |\n|---|---|---|---|\n| `getOrDefault(k, def)` | no | always reads | fallback value if absent, **without** modifying the map |\n| `putIfAbsent(k, v)` | no | if key absent | put a constant starting value |\n| `computeIfAbsent(k, f)` | `f(k)` | if key absent | **lazily** build when missing (collection, object) |\n| `computeIfPresent(k, f)` | `f(k, old)` | if key present | update only when it exists |\n| `compute(k, f)` | `f(k, old)` | always | recompute in every case |\n| `merge(k, v, f)` | `f(old, v)` | if key present | counter/accumulation, store `v` when absent |\n\nA subtle but important difference: `putIfAbsent` takes a **value** (computed on every call), while `computeIfAbsent` takes a **function** (run only when needed):\n\n```java\n// expensive() runs on every call, the result is usually thrown away:\nmap.putIfAbsent(key, expensive());\n// expensive() runs only if the key is truly absent:\nmap.computeIfAbsent(key, k -> expensive());\n```\n\n> [!warn] While `computeIfAbsent`/`merge` is running, do not modify the same map from inside the supplied function (e.g. `map.put(...)` in the lambda). On a `HashMap` this can throw `ConcurrentModificationException` or corrupt state.\n\n> [!note] `compute` and friends work on all standard `Map`s such as `LinkedHashMap` and `TreeMap`; for concurrent code, `ConcurrentHashMap` makes these methods **atomic**, which is especially valuable for multi-threaded counters."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l103-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Anahtar eksikken bir koleksiyon oluşturup ona eleman eklemek için en uygun deyim hangisidir?", "en": "Which idiom best creates a collection when a key is missing and then adds an element to it?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "map.get(k).add(x);", "en": "map.get(k).add(x);" } },
+        { "id": "b", "text": { "tr": "map.computeIfAbsent(k, key -> new ArrayList<>()).add(x);", "en": "map.computeIfAbsent(k, key -> new ArrayList<>()).add(x);" } },
+        { "id": "c", "text": { "tr": "map.putIfAbsent(k, new ArrayList<>()).add(x);", "en": "map.putIfAbsent(k, new ArrayList<>()).add(x);" } },
+        { "id": "d", "text": { "tr": "map.merge(k, new ArrayList<>(), (a, b) -> a).add(x);", "en": "map.merge(k, new ArrayList<>(), (a, b) -> a).add(x);" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "computeIfAbsent eksikse listeyi kurar, her durumda haritadaki listeyi döndürür; bu yüzden üzerine add() güvenle zincirlenir. putIfAbsent ise anahtar yoksa null döndürür (NPE!) ve varsa yeni listeyi gereksiz yere oluşturur.", "en": "computeIfAbsent builds the list when absent and always returns the list in the map, so add() chains safely. putIfAbsent returns null when the key is absent (NPE!) and needlessly builds a new list when present." }
+    },
+    {
+      "id": "l103-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Integer> freq = new HashMap<>();\n        String[] words = {\"a\", \"b\", \"a\", \"a\", \"b\", \"c\"};\n        for (String w : words) {\n            freq.merge(w, 1, Integer::sum);\n        }\n        System.out.println(freq.get(\"a\") + \" \" + freq.get(\"b\") + \" \" + freq.get(\"c\"));\n    }\n}\n",
+      "expected": "3 2 1",
+      "explanation": { "tr": "merge ilk görüşte 1 koyar, sonraki her görüşte eski + 1 yapar. \"a\" üç kez, \"b\" iki kez, \"c\" bir kez geçtiği için sonuç 3 2 1 olur.", "en": "merge stores 1 the first time and old + 1 on every later occurrence. \"a\" appears three times, \"b\" twice, \"c\" once, so the result is 3 2 1." }
+    },
+    {
+      "id": "l103-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod bir sayaç güncellemeye çalışıyor ama anahtar ilk kez görüldüğünde NullPointerException atıyor. Doğru düzeltmeyi seç.", "en": "This code tries to update a counter but throws a NullPointerException the first time a key is seen. Pick the correct fix." },
+      "code": "Map<String, Integer> count = new HashMap<>();\nfor (String w : words) {\n    count.put(w, count.get(w) + 1); // NPE when w is new\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "count.merge(w, 1, Integer::sum);", "en": "count.merge(w, 1, Integer::sum);" } },
+        { "id": "b", "text": { "tr": "count.putIfAbsent(w, count.get(w) + 1);", "en": "count.putIfAbsent(w, count.get(w) + 1);" } },
+        { "id": "c", "text": { "tr": "count.computeIfAbsent(w, k -> count.get(w) + 1);", "en": "count.computeIfAbsent(w, k -> count.get(w) + 1);" } },
+        { "id": "d", "text": { "tr": "count.put(w, count.getOrDefault(w) + 1);", "en": "count.put(w, count.getOrDefault(w) + 1);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "merge(w, 1, Integer::sum) eksikse 1 koyar, varsa eski + 1 yapar; null sorunu yoktur. (c) hâlâ count.get(w)'i null'la toplamaya çalışır; (d) getOrDefault iki argüman ister; (b) sayacı hiç artırmaz.", "en": "merge(w, 1, Integer::sum) stores 1 when absent and old + 1 when present, with no null problem. (c) still tries to add null from count.get(w); (d) getOrDefault needs two arguments; (b) never increments the counter." }
+    },
+    {
+      "id": "l103-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Şehir başına isimleri gruplayan multimap kodunu tamamla.", "en": "Complete the multimap code that groups names per city." },
+      "code": "Map<String, List<String>> byCity = new HashMap<>();\nbyCity.{{0}}(\"Ankara\", k -> new {{1}}<>()).add(\"Ada\");",
+      "blanks": [
+        { "accepted": ["computeIfAbsent"], "width": 16 },
+        { "accepted": ["ArrayList"], "width": 12 }
+      ],
+      "hint": { "tr": "Biri eksikse değer üreten Map metodudur; diğeri en yaygın List uygulamasıdır.", "en": "One is the Map method that produces a value when absent; the other is the most common List implementation." },
+      "explanation": { "tr": "computeIfAbsent eksikse yeni bir ArrayList kurar ve onu döndürür, böylece add() zincirlenebilir. Anahtar zaten varsa mevcut liste kullanılır.", "en": "computeIfAbsent builds a new ArrayList when absent and returns it, so add() can be chained. If the key already exists, the existing list is used." }
+    },
+    {
+      "id": "l103-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "merge'in fonksiyonu null döndürdüğünde ne olur? Çıktıyı tahmin et.", "en": "What happens when merge's function returns null? Predict the output." },
+      "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Integer> stock = new HashMap<>();\n        stock.put(\"pen\", 3);\n        stock.merge(\"pen\", 3, (oldV, v) -> oldV - v); // 3 - 3 = 0 -> still stored\n        System.out.println(stock.containsKey(\"pen\") + \" \" + stock.get(\"pen\"));\n        stock.merge(\"pen\", 5, (oldV, v) -> null);    // function returns null -> remove\n        System.out.println(stock.containsKey(\"pen\") + \" \" + stock.get(\"pen\"));\n    }\n}\n",
+      "expected": "true 0\nfalse null",
+      "explanation": { "tr": "İlk merge 3 - 3 = 0 döndürür; 0 geçerli bir değerdir, anahtar kalır. İkinci merge fonksiyonu null döndürdüğü için anahtar haritadan silinir; bu yüzden containsKey false, get null olur.", "en": "The first merge returns 3 - 3 = 0; 0 is a valid value, so the key stays. The second merge's function returns null, so the key is removed; hence containsKey is false and get is null." }
+    },
+    {
+      "id": "l103-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "wordFrequency(List<String> words) metodunu yaz: her kelimenin kaç kez geçtiğini içeren bir Map<String,Integer> döndürsün. merge kullan.", "en": "Write wordFrequency(List<String> words): return a Map<String,Integer> with how many times each word occurs. Use merge." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Map;\nimport java.util.HashMap;\n\npublic class Solution {\n    public static Map<String, Integer> wordFrequency(List<String> words) {\n        Map<String, Integer> freq = new HashMap<>();\n        // TODO: her kelime icin sayaci merge ile artir\n        return freq;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Map;\nimport java.util.HashMap;\n\npublic class Solution {\n    public static Map<String, Integer> wordFrequency(List<String> words) {\n        Map<String, Integer> freq = new HashMap<>();\n        for (String w : words) {\n            freq.merge(w, 1, Integer::sum);\n        }\n        return freq;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.Map;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsOccurrences() {\n        Map<String, Integer> r = Solution.wordFrequency(List.of(\"a\", \"b\", \"a\", \"a\", \"b\", \"c\"));\n        assertEquals(3, r.get(\"a\"));\n        assertEquals(2, r.get(\"b\"));\n        assertEquals(1, r.get(\"c\"));\n        assertEquals(3, r.size());\n    }\n\n    @Test\n    void emptyInputGivesEmptyMap() {\n        assertTrue(Solution.wordFrequency(List.of()).isEmpty());\n    }\n}\n",
+      "hint": { "tr": "Her kelime için freq.merge(w, 1, Integer::sum) çağır.", "en": "For each word call freq.merge(w, 1, Integer::sum)." },
+      "explanation": { "tr": "merge(w, 1, Integer::sum) ilk görüşte 1 koyar, sonraki görüşlerde eski değere 1 ekler; böylece tek satırda tam bir frekans haritası elde edersin.", "en": "merge(w, 1, Integer::sum) stores 1 on first sight and adds 1 to the old value afterwards, giving you a full frequency map in a single line." }
+    }
+  ]
+}

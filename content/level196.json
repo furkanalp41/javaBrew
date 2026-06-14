@@ -1,0 +1,120 @@
+{
+  "id": 196,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "java.util.concurrent paketinin sunduğu üst seviye araçları (executor'lar, eşzamanlı koleksiyonlar, senkronizatörler) tanımak", "en": "Recognize the high-level tools java.util.concurrent offers (executors, concurrent collections, synchronizers)" },
+    { "tr": "wait/notify gibi düşük seviye ilkeller yerine neden hazır eşzamanlılık araçlarını tercih edeceğini açıklamak", "en": "Explain why to prefer ready-made concurrency utilities over low-level primitives like wait/notify" },
+    { "tr": "Doğru iş için doğru aracı (ExecutorService, ConcurrentHashMap, CountDownLatch) seçebilmek", "en": "Pick the right tool for the job (ExecutorService, ConcurrentHashMap, CountDownLatch)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Çarkı Yeniden İcat Etme", "en": "Don't Reinvent the Wheel" },
+      "body": {
+        "tr": "Java 5 ile gelen **`java.util.concurrent`** (kısaca *j.u.c.*), Doug Lea'nın tasarladığı, savaş test edilmiş eşzamanlılık araçlarından oluşan bir kütüphanedir. `synchronized`, `wait` ve `notify` gibi dil ilkelleri hâlâ var olsa da, doğru, hızlı ve okunabilir eşzamanlı kod yazmak için elle thread yönetmek nadiren iyi bir fikirdir.\n\nPaket kabaca üç büyük kategoriye ayrılır:\n\n| Kategori | Örnekler | Ne işe yarar |\n|---|---|---|\n| **Executor çatısı** | `ExecutorService`, `ThreadPoolExecutor`, `Future`, `ScheduledExecutorService` | Görevleri thread'lere bağlamadan çalıştırır |\n| **Eşzamanlı koleksiyonlar** | `ConcurrentHashMap`, `CopyOnWriteArrayList`, `BlockingQueue` | Kilit gerektirmeden güvenli paylaşım |\n| **Senkronizatörler** | `CountDownLatch`, `CyclicBarrier`, `Semaphore`, `Phaser` | Thread'lerin birbirini beklemesini koordine eder |\n\nAyrıca `java.util.concurrent.atomic` paketinde **`AtomicInteger`, `AtomicLong`, `LongAdder`** gibi kilitsiz sayaçlar ve `java.util.concurrent.locks` içinde `ReentrantLock` gibi açık kilitler bulunur.\n\n> [!tip] Bir eşzamanlılık problemiyle karşılaştığında ilk soru \"hangi `synchronized` bloğunu yazayım?\" değil, \"j.u.c. bunu zaten çözmüş mü?\" olmalıdır. Cevap genellikle evettir.",
+        "en": "Shipped in Java 5, **`java.util.concurrent`** (j.u.c. for short) is a library of battle-tested concurrency tools designed by Doug Lea. The language primitives like `synchronized`, `wait`, and `notify` still exist, but hand-rolling thread management is rarely a good idea when you want correct, fast, and readable concurrent code.\n\nThe package splits roughly into three big categories:\n\n| Category | Examples | What it does |\n|---|---|---|\n| **Executor framework** | `ExecutorService`, `ThreadPoolExecutor`, `Future`, `ScheduledExecutorService` | Runs tasks without binding them to threads |\n| **Concurrent collections** | `ConcurrentHashMap`, `CopyOnWriteArrayList`, `BlockingQueue` | Safe sharing without external locks |\n| **Synchronizers** | `CountDownLatch`, `CyclicBarrier`, `Semaphore`, `Phaser` | Coordinate threads waiting on each other |\n\nThere is also the `java.util.concurrent.atomic` package with lock-free counters like **`AtomicInteger`, `AtomicLong`, `LongAdder`**, and explicit locks like `ReentrantLock` in `java.util.concurrent.locks`.\n\n> [!tip] When you hit a concurrency problem, the first question should not be \"which `synchronized` block do I write?\" but \"has j.u.c. already solved this?\" The answer is usually yes."
+      }
+    },
+    {
+      "heading": { "tr": "Executor Çatısı: Görevler, Thread Değil", "en": "The Executor Framework: Tasks, Not Threads" },
+      "body": {
+        "tr": "Doğrudan `new Thread(r).start()` çağırmak yerine, işi bir **`ExecutorService`**'e *gönderirsin*. Bu, görev oluşturmayı (ne yapılacak) görev çalıştırmadan (nasıl/nerede çalıştırılacak) ayırır. Havuz thread'leri yeniden kullanır, böylece her görev için yeni thread yaratmanın maliyetinden kaçınırsın.\n\n```java\nExecutorService pool = Executors.newFixedThreadPool(4);\ntry {\n    Future<Integer> f = pool.submit(() -> 2 + 2); // Callable döner\n    System.out.println(f.get());                  // 4 (sonucu bekler)\n} finally {\n    pool.shutdown(); // havuzu mutlaka kapat\n}\n```\n\nBir `Runnable` sonuç döndürmez ve denetlenen istisna fırlatamaz; bir **`Callable<V>`** ise hem bir değer döndürür hem de istisna fırlatabilir. `submit` sana bir **`Future<V>`** verir; `future.get()` sonucu (veya bir `ExecutionException`) bekler.\n\nJava 21'de **sanal thread'ler** (`Executors.newVirtualThreadPerTaskExecutor()`) milyonlarca hafif görevi ucuza çalıştırmanı sağlar — ama API aynı `ExecutorService` API'sidir.\n\n> [!warn] `ExecutorService`'i kapatmayı unutursan, JVM çıkmayabilir: havuz thread'leri varsayılan olarak *nondaemon*'dur. `shutdown()` çağrısını `try`/`finally` veya try-with-resources (Java 19+ `ExecutorService` artık `AutoCloseable`) ile garanti et.\n\n> [!ej 81] *wait ve notify yerine eşzamanlılık araçlarını tercih et.* `wait`/`notify` doğru kullanılması zordur (uyandırma sinyalini kaçırma, sahte uyanmalar, beklemeyi `while` döngüsünde yapma zorunluluğu). `ExecutorService`, `CountDownLatch`, `BlockingQueue` gibi üst seviye araçlar bu tuzakları senin yerine çözer; yeni kodda `wait`/`notify` neredeyse hiç gerekmez.",
+        "en": "Instead of calling `new Thread(r).start()` directly, you *submit* work to an **`ExecutorService`**. This separates task creation (what to do) from task execution (how/where to run it). The pool reuses threads, so you avoid the cost of spinning up a fresh thread per task.\n\n```java\nExecutorService pool = Executors.newFixedThreadPool(4);\ntry {\n    Future<Integer> f = pool.submit(() -> 2 + 2); // returns a Callable\n    System.out.println(f.get());                  // 4 (blocks for result)\n} finally {\n    pool.shutdown(); // always shut the pool down\n}\n```\n\nA `Runnable` returns nothing and cannot throw a checked exception; a **`Callable<V>`** returns a value and may throw. `submit` hands you a **`Future<V>`**; `future.get()` blocks for the result (or an `ExecutionException`).\n\nIn Java 21, **virtual threads** (`Executors.newVirtualThreadPerTaskExecutor()`) let you run millions of cheap lightweight tasks — but the API is the same `ExecutorService` API.\n\n> [!warn] If you forget to shut an `ExecutorService` down, the JVM may not exit: pool threads are *nondaemon* by default. Guarantee `shutdown()` with `try`/`finally` or try-with-resources (since Java 19, `ExecutorService` is `AutoCloseable`).\n\n> [!ej 81] *Prefer concurrency utilities to wait and notify.* `wait`/`notify` are hard to use correctly (missed signals, spurious wakeups, the requirement to wait inside a `while` loop). High-level tools like `ExecutorService`, `CountDownLatch`, and `BlockingQueue` handle these traps for you; in new code you almost never need `wait`/`notify`."
+      }
+    },
+    {
+      "heading": { "tr": "Eşzamanlı Koleksiyonlar & Atomikler", "en": "Concurrent Collections & Atomics" },
+      "body": {
+        "tr": "Paylaşılan bir `HashMap`'i `synchronized` ile sarmak çalışır ama yavaştır ve bileşik işlemlerde (önce `get`, sonra `put`) yine de yarış koşulu (*race condition*) yaratır. Çözüm, dahili olarak ince taneli kilitleme yapan **eşzamanlı koleksiyonlardır**.\n\n```java\nConcurrentMap<String, Integer> counts = new ConcurrentHashMap<>();\n// Atomik \"varsa artır, yoksa 1 yap\" — tek, kilitsiz çağrı:\ncounts.merge(\"apple\", 1, Integer::sum);\n```\n\n- **`ConcurrentHashMap`** — yüksek eşzamanlılıklı map; `Collections.synchronizedMap`'in yerini alır. `compute`, `merge`, `putIfAbsent` gibi atomik bileşik metotlara sahiptir.\n- **`CopyOnWriteArrayList`** — okumanın çok, yazmanın nadir olduğu durumlar için.\n- **`BlockingQueue`** (örn. `ArrayBlockingQueue`) — üretici/tüketici deseninin temeli; `wait`/`notify`'a hiç dokunmadan thread'ler arası güvenli devir.\n\nBasit sayaçlar için kilit yerine **atomik** sınıfları kullan. Bunlar donanım düzeyindeki *compare-and-swap* (CAS) komutlarına dayanır:\n\n```java\nAtomicInteger hits = new AtomicInteger();\nhits.incrementAndGet(); // kilitsiz, thread-safe ++\n```\n\nÇok yoğun yazma altında **`LongAdder`**, çekişmeyi parçalara böldüğü için `AtomicLong`'dan daha hızlıdır.\n\n> [!note] Bir koleksiyonun \"thread-safe\" olması, üzerinde yaptığın *bileşik* işlemlerin atomik olduğu anlamına gelmez. `if (!map.containsKey(k)) map.put(k, v);` hâlâ yarışlıdır — bunun yerine `putIfAbsent` veya `computeIfAbsent` kullan.",
+        "en": "Wrapping a shared `HashMap` with `synchronized` works but is slow, and compound actions (`get` then `put`) still create a race condition. The fix is **concurrent collections** that do fine-grained locking internally.\n\n```java\nConcurrentMap<String, Integer> counts = new ConcurrentHashMap<>();\n// Atomic \"increment if present, else set to 1\" — one lock-free call:\ncounts.merge(\"apple\", 1, Integer::sum);\n```\n\n- **`ConcurrentHashMap`** — a high-concurrency map; replaces `Collections.synchronizedMap`. It has atomic compound methods like `compute`, `merge`, and `putIfAbsent`.\n- **`CopyOnWriteArrayList`** — for read-mostly, write-rarely scenarios.\n- **`BlockingQueue`** (e.g. `ArrayBlockingQueue`) — the backbone of the producer/consumer pattern; safe hand-off between threads without ever touching `wait`/`notify`.\n\nFor simple counters, use **atomic** classes instead of locks. They rest on hardware *compare-and-swap* (CAS) instructions:\n\n```java\nAtomicInteger hits = new AtomicInteger();\nhits.incrementAndGet(); // lock-free, thread-safe ++\n```\n\nUnder very heavy writes, **`LongAdder`** beats `AtomicLong` because it splits contention across cells.\n\n> [!note] A collection being \"thread-safe\" does not mean *compound* operations on it are atomic. `if (!map.containsKey(k)) map.put(k, v);` is still racy — use `putIfAbsent` or `computeIfAbsent` instead."
+      }
+    },
+    {
+      "heading": { "tr": "Senkronizatörler: Thread'leri Koordine Etmek", "en": "Synchronizers: Coordinating Threads" },
+      "body": {
+        "tr": "Bazen amaç paylaşılan veriyi korumak değil, thread'lerin **birbirini beklemesini** sağlamaktır. j.u.c.'nin senkronizatörleri tam bunun için vardır:\n\n| Sınıf | Kullanım |\n|---|---|\n| `CountDownLatch` | Bir veya daha fazla thread, bir sayaç sıfırlanana kadar bekler (tek kullanımlık) |\n| `CyclicBarrier` | Bir grup thread bir buluşma noktasında birbirini bekler (yeniden kullanılabilir) |\n| `Semaphore` | Aynı anda kaynağa erişen thread sayısını izinle sınırlar |\n| `Phaser` | Çok aşamalı, esnek bir buluşma noktası |\n\n```java\nCountDownLatch ready = new CountDownLatch(3);\nfor (int i = 0; i < 3; i++) {\n    pool.submit(() -> {\n        doWork();\n        ready.countDown(); // \"ben bittim\"\n    });\n}\nready.await(); // üç görev de bitene kadar bekle\nSystem.out.println(\"All workers done\");\n```\n\nBu mantığı `wait`/`notify` ile elle yazmak onlarca satır kırılgan kod ve gözden kaçması kolay hatalar demektir. `CountDownLatch` ile tek satırlık, doğru bir koordinasyon elde edersin.\n\n> [!tip] Doğru aracı seç: tek seferlik \"herkes hazır olunca başla\" için `CountDownLatch`; döngüsel \"her turda buluşalım\" için `CyclicBarrier`; \"aynı anda en fazla N thread\" için `Semaphore`.",
+        "en": "Sometimes the goal is not to protect shared data but to make threads **wait for each other**. The j.u.c. synchronizers exist exactly for this:\n\n| Class | Use |\n|---|---|\n| `CountDownLatch` | One or more threads wait until a count reaches zero (single-use) |\n| `CyclicBarrier` | A group of threads wait for each other at a rendezvous point (reusable) |\n| `Semaphore` | Limits how many threads access a resource at once via permits |\n| `Phaser` | A flexible, multi-phase rendezvous |\n\n```java\nCountDownLatch ready = new CountDownLatch(3);\nfor (int i = 0; i < 3; i++) {\n    pool.submit(() -> {\n        doWork();\n        ready.countDown(); // \"I'm done\"\n    });\n}\nready.await(); // wait until all three tasks finish\nSystem.out.println(\"All workers done\");\n```\n\nWriting this logic by hand with `wait`/`notify` means dozens of lines of fragile code and bugs that are easy to miss. With `CountDownLatch` you get a one-line, correct coordination.\n\n> [!tip] Pick the right tool: `CountDownLatch` for a one-shot \"start once everyone is ready\"; `CyclicBarrier` for a cyclic \"meet up each round\"; `Semaphore` for \"at most N threads at once\"."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l196-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java (Madde 81) yeni kodda ne yapmanı önerir?", "en": "What does Effective Java (Item 81) advise for new code?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her görev için elle yeni Thread oluşturmayı", "en": "Manually create a new Thread for every task" } },
+        { "id": "b", "text": { "tr": "Düşük seviye wait/notify yerine eşzamanlılık araçlarını tercih etmeyi", "en": "Prefer concurrency utilities over low-level wait/notify" } },
+        { "id": "c", "text": { "tr": "Tüm paylaşılan durumu volatile yapmayı", "en": "Make all shared state volatile" } },
+        { "id": "d", "text": { "tr": "Mümkün olan her yerde synchronized kullanmayı", "en": "Use synchronized everywhere possible" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Madde 81, wait/notify'ın doğru kullanılmasının zor olduğunu (kaçan sinyaller, sahte uyanmalar) söyler; ExecutorService, CountDownLatch, ConcurrentHashMap gibi üst seviye araçlar bu sorunları senin yerine çözer.", "en": "Item 81 says wait/notify are hard to use correctly (missed signals, spurious wakeups); higher-level tools like ExecutorService, CountDownLatch, and ConcurrentHashMap solve those problems for you." }
+    },
+    {
+      "id": "l196-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Çok sayıda thread'in aynı haritada güvenli ve verimli sayım yapmasını istiyorsun. En iyi seçim hangisi?", "en": "You want many threads to count safely and efficiently in the same map. Which is the best choice?" },
+      "options": [
+        { "id": "a", "text": { "tr": "new HashMap<>()", "en": "new HashMap<>()" } },
+        { "id": "b", "text": { "tr": "Collections.synchronizedMap(new HashMap<>())", "en": "Collections.synchronizedMap(new HashMap<>())" } },
+        { "id": "c", "text": { "tr": "new ConcurrentHashMap<>()", "en": "new ConcurrentHashMap<>()" } },
+        { "id": "d", "text": { "tr": "new TreeMap<>()", "en": "new TreeMap<>()" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "ConcurrentHashMap ince taneli kilitleme ve merge/compute gibi atomik bileşik metotlar sunar; bu yüzden tek bir global kilit kullanan synchronizedMap'ten çok daha iyi ölçeklenir. HashMap ve TreeMap ise thread-safe değildir.", "en": "ConcurrentHashMap offers fine-grained locking and atomic compound methods like merge/compute, so it scales far better than synchronizedMap, which uses one global lock. HashMap and TreeMap are not thread-safe." }
+    },
+    {
+      "id": "l196-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        ExecutorService pool = Executors.newFixedThreadPool(2);\n        try {\n            Future<Integer> a = pool.submit(() -> 3 * 4);\n            Future<Integer> b = pool.submit(() -> 10 + 5);\n            System.out.println(a.get() + b.get());\n        } finally {\n            pool.shutdown();\n        }\n    }\n}\n",
+      "expected": "27",
+      "explanation": { "tr": "İki Callable gönderilir: biri 12, diğeri 15 döner. future.get() her sonucu bekler; 12 + 15 = 27 yazılır. Görevler farklı thread'lerde koşsa da get() deterministik sonuç verir.", "en": "Two Callables are submitted: one returns 12, the other 15. future.get() blocks for each result; 12 + 15 = 27 is printed. Even though tasks run on different threads, get() yields a deterministic result." }
+    },
+    {
+      "id": "l196-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sayaç çok thread'li ortamda kayıp güncellemeler yaşıyor (race condition). Kilit eklemeden, atomik bir tek satırla nasıl düzeltilir?", "en": "This counter loses updates under multiple threads (a race condition). Without adding a lock, how do you fix it with one atomic line?" },
+      "code": "ConcurrentMap<String, Integer> m = new ConcurrentHashMap<>();\n// Birçok thread aynı anda çağırıyor:\nInteger cur = m.get(\"x\");\nm.put(\"x\", (cur == null ? 0 : cur) + 1);",
+      "options": [
+        { "id": "a", "text": { "tr": "m.merge(\"x\", 1, Integer::sum);", "en": "m.merge(\"x\", 1, Integer::sum);" } },
+        { "id": "b", "text": { "tr": "synchronized (m) { m.put(\"x\", m.get(\"x\") + 1); }", "en": "synchronized (m) { m.put(\"x\", m.get(\"x\") + 1); }" } },
+        { "id": "c", "text": { "tr": "if (!m.containsKey(\"x\")) m.put(\"x\", 1); else m.put(\"x\", m.get(\"x\") + 1);", "en": "if (!m.containsKey(\"x\")) m.put(\"x\", 1); else m.put(\"x\", m.get(\"x\") + 1);" } },
+        { "id": "d", "text": { "tr": "m.put(\"x\", m.getOrDefault(\"x\", 0) + 1);", "en": "m.put(\"x\", m.getOrDefault(\"x\", 0) + 1);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "get-sonra-put iki ayrı işlemdir ve araya başka bir thread girebilir. merge tek atomik çağrıda \"yoksa 1 koy, varsa topla\" yapar. Diğer seçenekler ya hâlâ get+put yarışı içerir ya da gereksiz global kilit kullanır.", "en": "get-then-put is two separate operations and another thread can interleave between them. merge does \"put 1 if absent, otherwise sum\" in a single atomic call. The other options still have a get+put race or add an unnecessary global lock." }
+    },
+    {
+      "id": "l196-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Üç işçi görevin bitmesini beklemek için bir senkronizatör kur. Boşlukları doldur.", "en": "Set up a synchronizer to wait for three worker tasks to finish. Fill in the blanks." },
+      "code": "CountDownLatch latch = new CountDownLatch(3);\n// her işçi bitince:\nlatch.{{0}}();\n// ana thread:\nlatch.{{1}}();",
+      "blanks": [
+        { "accepted": ["countDown"], "width": 12 },
+        { "accepted": ["await"], "width": 10 }
+      ],
+      "hint": { "tr": "Biri sayacı bir azaltır, diğeri sayaç sıfırlanana kadar bloklar.", "en": "One decrements the count by one, the other blocks until the count reaches zero." },
+      "explanation": { "tr": "countDown() sayacı azaltır; await() sayaç sıfıra ulaşana kadar çağıran thread'i bekletir. Bu, wait/notify ile elle yazılacak kırılgan kodun temiz, hazır karşılığıdır.", "en": "countDown() decrements the count; await() blocks the calling thread until the count hits zero. This is the clean, ready-made equivalent of fragile hand-written wait/notify code." }
+    },
+    {
+      "id": "l196-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumOfSquares(int n) metodunu bir ExecutorService kullanarak yaz: 1'den n'e kadar her i için i*i'yi ayrı görevlerde hesaplat ve toplamlarını döndür. Havuzu mutlaka kapat.", "en": "Write sumOfSquares(int n) using an ExecutorService: for each i from 1 to n, compute i*i in separate tasks and return their sum. Be sure to shut the pool down." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Solution {\n    public static long sumOfSquares(int n) throws Exception {\n        // TODO: ExecutorService ile her i*i'yi bir görev olarak gönder,\n        //       Future sonuçlarını topla ve döndür. Havuzu kapat.\n        return 0L;\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Solution {\n    public static long sumOfSquares(int n) throws Exception {\n        ExecutorService pool = Executors.newFixedThreadPool(4);\n        try {\n            List<Future<Long>> futures = new ArrayList<>();\n            for (int i = 1; i <= n; i++) {\n                final long v = i;\n                futures.add(pool.submit(() -> v * v));\n            }\n            long total = 0L;\n            for (Future<Long> f : futures) {\n                total += f.get();\n            }\n            return total;\n        } finally {\n            pool.shutdown();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void smallCases() throws Exception {\n        assertEquals(0L, Solution.sumOfSquares(0));\n        assertEquals(1L, Solution.sumOfSquares(1));\n        assertEquals(5L, Solution.sumOfSquares(2));\n        assertEquals(14L, Solution.sumOfSquares(3));\n    }\n\n    @Test\n    void largerCase() throws Exception {\n        // 1^2 + ... + 10^2 = 385\n        assertEquals(385L, Solution.sumOfSquares(10));\n    }\n}\n",
+      "hint": { "tr": "Lambda içinde döngü değişkenini doğrudan kullanamazsın; effectively final bir kopya (final long v = i;) al. submit her görev için bir Future<Long> döndürür.", "en": "You cannot use the loop variable directly inside the lambda; capture an effectively final copy (final long v = i;). submit returns a Future<Long> per task." },
+      "explanation": { "tr": "Her i*i'yi bir Callable olarak gönderir, Future listesini biriktirir, sonra get() ile sonuçları toplarsın. finally bloğundaki shutdown() havuzun thread'lerinin JVM'i ayakta tutmasını engeller.", "en": "You submit each i*i as a Callable, collect the Futures, then sum the results via get(). The shutdown() in the finally block keeps the pool's threads from holding the JVM alive." }
+    }
+  ]
+}

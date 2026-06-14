@@ -1,0 +1,115 @@
+{
+  "id": 56,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Arayüzlere gövdeli default metotlar eklemeyi öğrenmek", "en": "Learn to add default methods with a body to interfaces" },
+    { "tr": "Arayüz static metotlarını yazıp doğru biçimde çağırabilmek", "en": "Write interface static methods and call them correctly" },
+    { "tr": "default metotların eski arayüzlere getirdiği riskleri kavramak", "en": "Understand the risks default methods bring to existing interfaces" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "default Metotlar: Arayüzde Gövde", "en": "default Methods: A Body in the Interface" },
+      "body": {
+        "tr": "Java 8'e kadar bir arayüzdeki her metot **soyut** (gövdesiz) olmak zorundaydı. Bir arayüze yeni bir metot eklediğinde, onu uygulayan tüm sınıflar derlemekten çıkardı. Java 8 ile gelen **`default` metotlar** bu sorunu çözer: arayüzün içinde gövdeli, hazır bir uygulama sunarsın ve uygulayan sınıflar bunu istemezlerse override etmek zorunda kalmaz.\n\n```java\npublic interface Greeter {\n    String name();\n\n    // default metot: gövdesi var, override etmek zorunlu değil\n    default String greet() {\n        return \"Merhaba, \" + name() + \"!\";\n    }\n}\n\npublic class TurkishGreeter implements Greeter {\n    public String name() { return \"Ada\"; }\n    // greet() override edilmedi: arayüzdeki default kullanılır\n}\n```\n\nBurada `TurkishGreeter` sadece soyut `name()` metodunu uygular; `greet()` arayüzden hazır gelir. Bir sınıf isterse `greet()` metodunu override ederek davranışı değiştirebilir.\n\n> [!tip] default metotlar, soyut metotları çağırabilir. Yukarıda `greet()`, henüz tanımlanmamış `name()` üzerine inşa edilir; çalışma anında alt sınıfın `name()` uygulaması devreye girer.\n\n> [!note] default metotlar `public`'tir (örtük olarak) ve `final` olamaz; her zaman override edilebilirler.",
+        "en": "Until Java 8 every method in an interface had to be **abstract** (no body). Adding a new method to an interface broke every class that implemented it. Java 8's **`default` methods** fix this: you provide a ready-made implementation inside the interface, and implementing classes are not forced to override it.\n\n```java\npublic interface Greeter {\n    String name();\n\n    // default method: has a body, not required to override\n    default String greet() {\n        return \"Hello, \" + name() + \"!\";\n    }\n}\n\npublic class EnglishGreeter implements Greeter {\n    public String name() { return \"Ada\"; }\n    // greet() not overridden: the interface default is used\n}\n```\n\nHere `EnglishGreeter` implements only the abstract `name()`; `greet()` comes ready from the interface. A class may override `greet()` to change the behavior if it wants.\n\n> [!tip] A default method can call abstract methods. Above, `greet()` builds on `name()`, which is not yet defined; at runtime the subclass's `name()` implementation kicks in.\n\n> [!note] default methods are (implicitly) `public` and cannot be `final`; they can always be overridden."
+      }
+    },
+    {
+      "heading": { "tr": "static Metotlar: Arayüze Bağlı Yardımcılar", "en": "static Methods: Helpers Tied to the Interface" },
+      "body": {
+        "tr": "Arayüzler ayrıca **`static` metotlar** da içerebilir. Bunlar bir örneğe değil, arayüzün kendisine aittir; tıpkı sınıf static metotları gibi. Bu sayede arayüzle ilgili yardımcı (factory/utility) metotları ayrı bir `XxxUtils` sınıfına dağıtmak yerine arayüzün içinde tutabilirsin.\n\n```java\npublic interface Shape {\n    double area();\n\n    // static fabrika metodu: Shape.unitCircle() ile çağrılır\n    static Shape unitCircle() {\n        return () -> Math.PI; // area() == PI\n    }\n}\n\nShape s = Shape.unitCircle();\nSystem.out.println(s.area()); // 3.141592653589793\n```\n\nÖnemli kural: arayüz static metotları **arayüz adıyla** çağrılır (`Shape.unitCircle()`), uygulayan sınıf veya örnek üzerinden değil. static metotlar miras alınmaz.\n\n| Metot türü | Gövde? | Çağrı | Override edilebilir mi? |\n|---|---|---|---|\n| abstract | Hayır | örnek üzerinden | Zorunlu |\n| `default` | Evet | örnek üzerinden | İsteğe bağlı |\n| `static` | Evet | arayüz adıyla | Hayır (miras alınmaz) |\n\n> [!warn] `s.unitCircle()` veya `TurkishGreeter.greet()` gibi çağrılar derlenmez/yanlıştır: static metot örnekten, default metot arayüz adından çağrılamaz.",
+        "en": "Interfaces can also contain **`static` methods**. These belong to the interface itself, not to an instance, just like class static methods. This lets you keep interface-related helper (factory/utility) methods inside the interface instead of scattering them into a separate `XxxUtils` class.\n\n```java\npublic interface Shape {\n    double area();\n\n    // static factory method: called via Shape.unitCircle()\n    static Shape unitCircle() {\n        return () -> Math.PI; // area() == PI\n    }\n}\n\nShape s = Shape.unitCircle();\nSystem.out.println(s.area()); // 3.141592653589793\n```\n\nKey rule: interface static methods are called **by the interface name** (`Shape.unitCircle()`), not through an implementing class or instance. static methods are not inherited.\n\n| Method kind | Body? | Called via | Overridable? |\n|---|---|---|---|\n| abstract | No | instance | Required |\n| `default` | Yes | instance | Optional |\n| `static` | Yes | interface name | No (not inherited) |\n\n> [!warn] Calls like `s.unitCircle()` or `EnglishGreeter.greet()` are wrong/won't compile: a static method cannot be called via an instance, and a default method cannot be called via the interface name."
+      }
+    },
+    {
+      "heading": { "tr": "Çoklu Miras Çatışması & Geleceğe Yönelik Tasarım", "en": "Diamond Conflicts & Designing for Posterity" },
+      "body": {
+        "tr": "Bir sınıf, **aynı imzalı default metoda sahip iki arayüzü** birden uygularsa derleyici çatışmayı çözemez ve hata verir. Bu durumda sınıf metodu override etmek **zorundadır**; istersen `Arayüz.super.metot()` sözdizimiyle belirli bir arayüzün default'unu çağırabilirsin.\n\n```java\ninterface A { default String hi() { return \"A\"; } }\ninterface B { default String hi() { return \"B\"; } }\n\nclass C implements A, B {\n    @Override public String hi() {\n        return A.super.hi() + B.super.hi(); // \"AB\"\n    }\n}\n```\n\ndefault metotlar arayüzleri geriye dönük uyumlu biçimde geliştirmek için harikadır (ör. `Collection.removeIf`), ama tehlikelidir: var olan bir arayüze default metot eklemek, o arayüzü zaten uygulayan ve aynı imzaya sahip metodu olan sınıfların davranışını sessizce bozabilir. Yeni davranış, mevcut sınıfın değişmezleriyle (invariants) çelişebilir.\n\n> [!ej 21] Arayüzleri geleceği düşünerek tasarla. default metotlar var olan arayüzlere metot *eklemeyi* mümkün kılar, ama bunu *tüm* uygulamalar için doğru davranacağının garantisi yoktur. Bu yüzden default metotları öncelikle **yeni** arayüzler tasarlarken kullan; var olan bir arayüze default metot eklemeyi, gerçekten zorunlu olmadıkça yapma ve eklersen dikkatle test et.\n\n> [!tip] Mümkünse arayüzü piyasaya sürmeden önce en az üç farklı uygulama ile dene; gizli kalmış tasarım hatalarını bu ortaya çıkarır.",
+        "en": "If a class implements **two interfaces that have a default method with the same signature**, the compiler cannot resolve the conflict and reports an error. The class then **must** override the method; you can call a specific interface's default with the `Interface.super.method()` syntax.\n\n```java\ninterface A { default String hi() { return \"A\"; } }\ninterface B { default String hi() { return \"B\"; } }\n\nclass C implements A, B {\n    @Override public String hi() {\n        return A.super.hi() + B.super.hi(); // \"AB\"\n    }\n}\n```\n\ndefault methods are great for evolving interfaces in a backward-compatible way (e.g. `Collection.removeIf`), but they are dangerous: adding a default method to an existing interface can silently break classes that already implement it and have a method with the same signature. The new behavior may conflict with the existing class's invariants.\n\n> [!ej 21] Design interfaces for posterity. default methods make it possible to *add* methods to existing interfaces, but there is no guarantee they will behave correctly for *every* implementation. So use default methods mainly when designing **new** interfaces; avoid adding a default method to an existing interface unless truly necessary, and test carefully if you do.\n\n> [!tip] If possible, exercise an interface with at least three different implementations before releasing it; this surfaces hidden design flaws."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l56-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Arayüz static metodu nasıl çağrılır?", "en": "How is an interface static method called?" },
+      "code": "interface Shape {\n    static Shape unitCircle() { return () -> Math.PI; }\n    double area();\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Shape.unitCircle()", "en": "Shape.unitCircle()" } },
+        { "id": "b", "text": { "tr": "new Shape().unitCircle()", "en": "new Shape().unitCircle()" } },
+        { "id": "c", "text": { "tr": "someShape.unitCircle()", "en": "someShape.unitCircle()" } },
+        { "id": "d", "text": { "tr": "Shape::unitCircle()", "en": "Shape::unitCircle()" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Arayüz static metotları arayüzün adıyla çağrılır (Shape.unitCircle()); örnek üzerinden çağrılamaz ve miras alınmaz. Ayrıca arayüzler örneklenemez, bu yüzden new Shape() de geçersizdir.", "en": "Interface static methods are called by the interface name (Shape.unitCircle()); they cannot be called via an instance and are not inherited. Also interfaces cannot be instantiated, so new Shape() is invalid too." }
+    },
+    {
+      "id": "l56-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    interface Greeter {\n        String name();\n        default String greet() { return \"Hello, \" + name() + \"!\"; }\n    }\n    static class Eng implements Greeter {\n        public String name() { return \"Ada\"; }\n    }\n    static class Loud implements Greeter {\n        public String name() { return \"Bob\"; }\n        public String greet() { return name().toUpperCase() + \"!!!\"; }\n    }\n    public static void main(String[] args) {\n        Greeter a = new Eng();\n        Greeter b = new Loud();\n        System.out.println(a.greet());\n        System.out.println(b.greet());\n    }\n}",
+      "expected": "Hello, Ada!\nBOB!!!",
+      "explanation": { "tr": "Eng, greet() metodunu override etmez, bu yüzden arayüzdeki default kullanılır ve \"Hello, Ada!\" üretir. Loud ise greet() metodunu override ettiği için kendi uygulaması çalışır: \"BOB!!!\".", "en": "Eng does not override greet(), so the interface default runs and produces \"Hello, Ada!\". Loud overrides greet(), so its own implementation runs: \"BOB!!!\"." }
+    },
+    {
+      "id": "l56-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "C sınıfı, aynı imzalı default metoda sahip iki arayüzü uyguluyor ve derlenmiyor. Çatışmayı çözmek için doğru düzeltme hangisi?", "en": "Class C implements two interfaces with the same-signature default method and won't compile. Which fix resolves the conflict?" },
+      "code": "interface A { default String hi() { return \"A\"; } }\ninterface B { default String hi() { return \"B\"; } }\n\nclass C implements A, B {\n    // derleme hatası: A ve B'nin hi() metotları çatışıyor\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "@Override public String hi() { return A.super.hi() + B.super.hi(); }", "en": "@Override public String hi() { return A.super.hi() + B.super.hi(); }" } },
+        { "id": "b", "text": { "tr": "@Override public String hi() { return super.hi(); }", "en": "@Override public String hi() { return super.hi(); }" } },
+        { "id": "c", "text": { "tr": "@Override public String hi() { return A.hi() + B.hi(); }", "en": "@Override public String hi() { return A.hi() + B.hi(); }" } },
+        { "id": "d", "text": { "tr": "class C implements A { } // B'yi kaldır, ama B davranışı kaybolur", "en": "class C implements A { } // drop B, but B's behavior is lost" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Çatışmayı çözmenin yolu hi() metodunu override etmektir. Belirli bir arayüzün default'unu çağırmak için Arayüz.super.metot() sözdizimi kullanılır: A.super.hi(). Düz super.hi() burada belirsizdir; A.hi() ise default metodu static gibi çağırmaya çalışır ve geçersizdir.", "en": "The way to resolve the conflict is to override hi(). To call a specific interface's default, use the Interface.super.method() syntax: A.super.hi(). A plain super.hi() is ambiguous here; A.hi() tries to call a default method as if static, which is invalid." }
+    },
+    {
+      "id": "l56-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Arayüzde gövdeli bir metot ve bir fabrika metodu tanımla: biri override edilebilen, diğeri arayüz adıyla çağrılan.", "en": "Define a body-bearing method and a factory method in the interface: one overridable, one called by the interface name." },
+      "code": "interface Counter {\n    int value();\n    {{0}} int doubled() { return value() * 2; }\n    {{1}} Counter zero() { return () -> 0; }\n}",
+      "blanks": [
+        { "accepted": ["default"], "width": 8 },
+        { "accepted": ["static"], "width": 8 }
+      ],
+      "hint": { "tr": "Biri örnek metodudur ve value() çağırır (override edilebilir); diğeri örnek gerektirmez ve Counter.zero() ile çağrılır.", "en": "One is an instance method that calls value() (overridable); the other needs no instance and is called via Counter.zero()." },
+      "explanation": { "tr": "doubled(), value() örnek metodunu çağırdığı için bir default metot olmalıdır (örnek üzerinden çalışır). zero() ise bir örnek gerektirmeyen, arayüz adıyla çağrılan fabrika metodudur, bu yüzden static olmalıdır.", "en": "doubled() calls the instance method value(), so it must be a default method (runs on an instance). zero() is a factory that needs no instance and is called by the interface name, so it must be static." }
+    },
+    {
+      "id": "l56-mcq-2",
+      "type": "mcq",
+      "xp": 18,
+      "prompt": { "tr": "Effective Java Madde 21 ışığında, var olan ve yaygın kullanılan bir arayüze yeni bir default metot eklemekle ilgili hangisi DOĞRUDUR?", "en": "In light of Effective Java Item 21, which statement about adding a new default method to an existing, widely-used interface is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Tamamen risksizdir; tüm uygulamalar için her zaman doğru davranır.", "en": "It is completely risk-free; it always behaves correctly for all implementations." } },
+        { "id": "b", "text": { "tr": "Eski uygulamaların değişmezlerini sessizce bozabilir, bu yüzden dikkatli olunmalı ve iyi test edilmelidir.", "en": "It can silently break existing implementations' invariants, so be careful and test well." } },
+        { "id": "c", "text": { "tr": "Mümkün değildir; arayüzlere asla metot eklenemez.", "en": "It is impossible; you can never add a method to an interface." } },
+        { "id": "d", "text": { "tr": "Uygulayan tüm sınıfların yeniden derlenmesini her zaman zorunlu kılar.", "en": "It always forces every implementing class to be recompiled." } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "default metotlar arayüzleri geriye dönük uyumlu biçimde geliştirmeyi mümkün kılar (yeniden derleme zorunlu değil), ancak eklenen default davranışın her uygulama için doğru olacağının garantisi yoktur. Bu, mevcut sınıfların değişmezlerini sessizce bozabilir; bu yüzden öncelikle yeni arayüzlerde kullan ve eklersen dikkatlice test et.", "en": "default methods enable backward-compatible interface evolution (no forced recompilation), but there is no guarantee the added default behaves correctly for every implementation. It can silently break existing classes' invariants; so use them mainly in new interfaces and test carefully if you add one." }
+    },
+    {
+      "id": "l56-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Solution sınıfını Range arayüzünü uygulayacak şekilde tamamla. Range arayüzünde length() default metodu vardır (high() - low()) ve midpoint() static metodu iki int'in ortalamasını (tam bölme) döndürür. Solution.low() 4, Solution.high() 10 döndürmeli; length() ve midpoint(4, 10) testte kullanılır.", "en": "Complete Solution so it implements Range. Range has a default method length() returning high() - low(), and a static method midpoint() returning the average of two ints (integer division). Solution.low() must return 4 and high() must return 10; length() and midpoint(4, 10) are used in the test." },
+      "entryClass": "Solution",
+      "starter": "interface Range {\n    int low();\n    int high();\n    default int length() { return high() - low(); }\n    static int midpoint(int a, int b) { return (a + b) / 2; }\n}\n\npublic class Solution implements Range {\n    // TODO: low() ve high() metotlarını uygula (4 ve 10 döndür)\n    public int low() { return 0; }\n    public int high() { return 0; }\n}\n",
+      "solution": "interface Range {\n    int low();\n    int high();\n    default int length() { return high() - low(); }\n    static int midpoint(int a, int b) { return (a + b) / 2; }\n}\n\npublic class Solution implements Range {\n    public int low() { return 4; }\n    public int high() { return 10; }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void usesDefaultLength() {\n        Solution s = new Solution();\n        assertEquals(4, s.low());\n        assertEquals(10, s.high());\n        assertEquals(6, s.length());\n    }\n\n    @Test\n    void usesStaticMidpoint() {\n        assertEquals(7, Range.midpoint(4, 10));\n    }\n}\n",
+      "hint": { "tr": "Sadece soyut metotları (low ve high) doldurman yeterli; length() default'tan, midpoint() ise Range.midpoint(...) static çağrısından gelir.", "en": "You only need to fill the abstract methods (low and high); length() comes from the default, and midpoint() from the static call Range.midpoint(...)." },
+      "explanation": { "tr": "low() 4, high() 10 döndürdüğünde default length() metodu otomatik olarak 6 üretir; static midpoint(4, 10) ise (4 + 10) / 2 = 7 döndürür. default metodu override etmen gerekmez, static metodu da arayüz adıyla çağırırsın.", "en": "With low() returning 4 and high() returning 10, the default length() automatically yields 6; the static midpoint(4, 10) returns (4 + 10) / 2 = 7. You need not override the default, and you call the static method by the interface name." }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": 41,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Yardımcı (utility) sınıfların ne olduğunu ve neden örneklenmemesi gerektiğini anlamak", "en": "Understand what utility classes are and why they should not be instantiated" },
+    { "tr": "private bir yapıcı ile bir sınıfı örneklenemez yapmak", "en": "Make a class noninstantiable with a private constructor" },
+    { "tr": "Abstract yapmanın neden örneklemeyi engellemediğini açıklamak", "en": "Explain why making a class abstract does not prevent instantiation" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Yardımcı Sınıflar ve Varsayılan Yapıcı", "en": "Utility Classes and the Default Constructor" },
+      "body": {
+        "tr": "Bazı sınıflar yalnızca **statik metotlar ve statik alanlar** içeren bir araç kutusudur; nesneleri yoktur. `java.lang.Math`, `java.util.Arrays` ve `java.util.Collections` bunun klasik örnekleridir. Bu tür sınıflara **yardımcı (utility) sınıf** denir.\n\nBöyle bir sınıfı örneklemek anlamsızdır: `new Math()` yapmak hiçbir işe yaramaz. Ama dikkat et — eğer bir sınıfa **hiç yapıcı yazmazsan**, derleyici sana sessizce **public bir varsayılan yapıcı** ekler. Yani aşağıdaki sınıf, istemeden de olsa örneklenebilir:\n\n```java\npublic class MathUtils {\n    public static int square(int x) { return x * x; }\n    // hiç yapıcı yok → derleyici public MathUtils() ekler!\n}\n\nMathUtils u = new MathUtils(); // istemeden derlenir\n```\n\nKullanıcılar bu varsayılan yapıcının kasıtlı mı yoksa kazara mı orada olduğunu ayırt edemez. Amacımız bu kapıyı **derleme zamanında** kapatmaktır.\n\n> [!note] Yardımcı sınıflar herkesin sevdiği bir tasarım değildir; çoğu zaman bir nesneye davranış vermek daha iyidir. Ama loglama, matematik veya dizi işlemleri gibi durum tutmayan yardımcılar için yaygın ve meşru bir desendir.",
+        "en": "Some classes are just a toolbox of **static methods and static fields**; they have no instances. `java.lang.Math`, `java.util.Arrays`, and `java.util.Collections` are the classic examples. We call such classes **utility classes**.\n\nInstantiating such a class makes no sense: writing `new Math()` accomplishes nothing. But beware — if you write **no constructor at all**, the compiler silently gives you a **public default constructor**. So the class below is, unintentionally, instantiable:\n\n```java\npublic class MathUtils {\n    public static int square(int x) { return x * x; }\n    // no constructor → the compiler adds public MathUtils()!\n}\n\nMathUtils u = new MathUtils(); // unintentionally compiles\n```\n\nUsers cannot tell whether that default constructor is there on purpose or by accident. Our goal is to close that door at **compile time**.\n\n> [!note] Utility classes are not everyone's favorite design; often it is better to attach behavior to an object. But for stateless helpers like logging, math, or array operations, the pattern is common and legitimate."
+      }
+    },
+    {
+      "heading": { "tr": "Doğru Çözüm: private Yapıcı", "en": "The Right Fix: a private Constructor" },
+      "body": {
+        "tr": "Bir sınıfı örneklenemez yapmanın temiz ve garantili yolu **tek bir `private` yapıcı** eklemektir. Böylece derleyici varsayılan public yapıcıyı eklemez ve sınıfın dışından `new` çağrılamaz.\n\nİçeriden (örneğin sınıfın kendi statik metotlarından) yapıcıyı yanlışlıkla çağırmayı da engellemek için yapıcının gövdesine bir `AssertionError` fırlatmak iyi bir alışkanlıktır. Ayrıca yapıcının neden private olduğunu bir yorumla açıklamak okuyucuya yardımcı olur:\n\n```java\npublic final class MathUtils {\n    // Bu sınıf örneklenemez.\n    private MathUtils() {\n        throw new AssertionError(\"No instances for you!\");\n    }\n\n    public static int square(int x) { return x * x; }\n}\n```\n\n`final` anahtar sözcüğü zorunlu değildir ama niyeti açıkça belli eder: bu sınıf ne örneklenir ne de genişletilir. Zaten private yapıcı, dışarıdan alt sınıf yapmayı da imkânsız kılar (alt sınıf yapıcısının `super()`'a erişimi olmaz).\n\n> [!ej 4] Bir sınıfın yalnızca statik metotlar ve statik alanlar içermesini istiyorsan, onu **örneklenemez** yap. Bunu bir `private` yapıcıyla yap; sınıfı `abstract` yapmak bu işi GÖREMEZ.\n\n> [!tip] Yapıcının içine `throw new AssertionError(...)` koymak, sınıfın kendi içinden yanlışlıkla `new` çağrılırsa bile koruma sağlar.",
+        "en": "The clean, guaranteed way to make a class noninstantiable is to add a **single `private` constructor**. This stops the compiler from generating the default public constructor, and `new` cannot be called from outside the class.\n\nTo also guard against accidentally calling the constructor from inside the class (say from one of its own static methods), it is good practice to throw an `AssertionError` in the constructor body. A comment explaining why the constructor is private helps the reader:\n\n```java\npublic final class MathUtils {\n    // This class is not instantiable.\n    private MathUtils() {\n        throw new AssertionError(\"No instances for you!\");\n    }\n\n    public static int square(int x) { return x * x; }\n}\n```\n\nThe `final` keyword is not required, but it makes the intent explicit: this class is neither instantiated nor extended. The private constructor already makes external subclassing impossible (a subclass constructor would have no accessible `super()` to call).\n\n> [!ej 4] If you want a class to contain only static methods and static fields, make it **noninstantiable**. Do this with a `private` constructor; making the class `abstract` will NOT do the job.\n\n> [!tip] Putting `throw new AssertionError(...)` inside the constructor protects you even if `new` is accidentally called from within the class itself."
+      }
+    },
+    {
+      "heading": { "tr": "Neden abstract Yetmez?", "en": "Why abstract Is Not Enough" },
+      "body": {
+        "tr": "Yaygın ve hatalı bir refleks, sınıfı örneklenemez yapmak için onu `abstract` yapmaktır. Bu **işe yaramaz** ve iki nedenle yanıltıcıdır:\n\n1. **Alt sınıf yapılıp örneklenebilir.** `abstract` bir sınıfı `new` ile doğrudan oluşturamazsın, ama birisi onu genişletip alt sınıfı örnekleyebilir:\n\n```java\nabstract class MathUtils { /* ... */ }\n\nclass Sneaky extends MathUtils { }\n\nMathUtils u = new Sneaky(); // ÖRNEKLENDİ! abstract engel olmadı\n```\n\n2. **Yanlış mesaj verir.** `abstract` bir sınıf, okuyucuya \"bu sınıf kalıtım için tasarlandı, lütfen genişlet\" der. Oysa yardımcı sınıfta tam tersini isteriz: ne örneklensin ne de genişletilsin.\n\nBu yüzden tek doğru araç `private` yapıcıdır.\n\n> [!warn] Sınıfı `abstract` yapmak örneklemeyi ENGELLEMEZ; sadece doğrudan `new`'i engeller. Alt sınıf üzerinden örnekleme hâlâ mümkündür.",
+        "en": "A common and mistaken reflex is to make a class `abstract` in order to make it noninstantiable. This **does not work** and is misleading for two reasons:\n\n1. **It can be subclassed and the subclass instantiated.** You cannot create an `abstract` class directly with `new`, but someone can extend it and instantiate the subclass:\n\n```java\nabstract class MathUtils { /* ... */ }\n\nclass Sneaky extends MathUtils { }\n\nMathUtils u = new Sneaky(); // INSTANTIATED! abstract did not stop it\n```\n\n2. **It sends the wrong message.** An `abstract` class tells the reader \"this class is designed for inheritance, please extend it.\" But for a utility class we want exactly the opposite: neither instantiated nor extended.\n\nSo the one correct tool is the `private` constructor.\n\n> [!warn] Making a class `abstract` does NOT prevent instantiation; it only blocks direct `new`. Instantiation via a subclass is still possible."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l41-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir yardımcı sınıfı örneklenemez yapmanın doğru yolu hangisidir?", "en": "Which is the correct way to make a utility class noninstantiable?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıfı abstract yapmak", "en": "Make the class abstract" } },
+        { "id": "b", "text": { "tr": "Tek bir private yapıcı eklemek", "en": "Add a single private constructor" } },
+        { "id": "c", "text": { "tr": "Hiç yapıcı yazmamak", "en": "Write no constructor at all" } },
+        { "id": "d", "text": { "tr": "Sınıfı final yapmak", "en": "Make the class final" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "private yapıcı, derleyicinin varsayılan public yapıcı eklemesini durdurur ve dışarıdan new'i engeller. abstract alt sınıf üzerinden örneklemeyi engellemez; hiç yapıcı yazmamak ise tam tersine public bir varsayılan yapıcı doğurur; final yalnızca kalıtımı engeller, örneklemeyi değil.", "en": "A private constructor stops the compiler from adding a default public constructor and blocks external new. abstract does not stop instantiation via a subclass; writing no constructor actually produces a public default constructor; final only prevents inheritance, not instantiation." }
+    },
+    {
+      "id": "l41-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki sınıf için doğru ifade hangisidir?", "en": "Which statement is true for the class below?" },
+      "code": "public class StringUtils {\n    public static boolean isBlank(String s) {\n        return s == null || s.isBlank();\n    }\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Hiç yapıcı olmadığı için örneklenemez", "en": "It is noninstantiable because it has no constructor" } },
+        { "id": "b", "text": { "tr": "Derleyici public bir varsayılan yapıcı eklediği için new StringUtils() derlenir", "en": "new StringUtils() compiles because the compiler adds a public default constructor" } },
+        { "id": "c", "text": { "tr": "Statik metot içerdiği için otomatik olarak örneklenemez olur", "en": "It is automatically noninstantiable because it contains a static method" } },
+        { "id": "d", "text": { "tr": "Derlenmez, çünkü her sınıfın bir yapıcısı olmalıdır", "en": "It does not compile because every class must have a constructor" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Bir sınıfa hiç yapıcı yazmazsan derleyici sessizce public bir varsayılan yapıcı ekler. Bu yüzden bu yardımcı sınıf istemeden örneklenebilir; new StringUtils() sorunsuz derlenir.", "en": "When you write no constructor, the compiler silently adds a public default constructor. So this utility class is unintentionally instantiable; new StringUtils() compiles fine." }
+    },
+    {
+      "id": "l41-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static final class Utils {\n        private Utils() {\n            throw new AssertionError(\"No instances!\");\n        }\n        static int twice(int x) { return x * 2; }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(Utils.twice(21));\n    }\n}",
+      "expected": "42",
+      "hint": { "tr": "private yapıcı hiç çağrılmıyor; sadece statik metot kullanılıyor.", "en": "The private constructor is never called; only the static method is used." },
+      "explanation": { "tr": "Utils sınıfı hiç örneklenmiyor, dolayısıyla AssertionError fırlatan private yapıcı çalışmıyor. Sadece statik metot Utils.twice(21) çağrılıyor ve 21 * 2 = 42 yazdırılıyor.", "en": "The Utils class is never instantiated, so the private constructor that throws AssertionError never runs. Only the static method Utils.twice(21) is called, printing 21 * 2 = 42." }
+    },
+    {
+      "id": "l41-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Geliştirici bu yardımcı sınıfı örneklenemez yapmak istedi ama yaklaşımı hatalı. Doğru düzeltmeyi seç.", "en": "The developer wanted this utility class to be noninstantiable, but the approach is wrong. Pick the correct fix." },
+      "code": "public abstract class TimeUtils {\n    public static long toMillis(long seconds) {\n        return seconds * 1000L;\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public final class TimeUtils {\n    private TimeUtils() { throw new AssertionError(); }\n    public static long toMillis(long seconds) { return seconds * 1000L; }\n}", "en": "public final class TimeUtils {\n    private TimeUtils() { throw new AssertionError(); }\n    public static long toMillis(long seconds) { return seconds * 1000L; }\n}" } },
+        { "id": "b", "text": { "tr": "public abstract class TimeUtils {\n    public TimeUtils() {}\n    public static long toMillis(long seconds) { return seconds * 1000L; }\n}", "en": "public abstract class TimeUtils {\n    public TimeUtils() {}\n    public static long toMillis(long seconds) { return seconds * 1000L; }\n}" } },
+        { "id": "c", "text": { "tr": "public abstract final class TimeUtils {\n    public static long toMillis(long seconds) { return seconds * 1000L; }\n}", "en": "public abstract final class TimeUtils {\n    public static long toMillis(long seconds) { return seconds * 1000L; }\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "abstract örneklemeyi engellemez (alt sınıf üzerinden hâlâ mümkün) ve yanlış mesaj verir. Doğru çözüm sınıfı final yapıp tek bir private yapıcı eklemektir. Seçenek c geçersizdir: abstract ve final birlikte kullanılamaz.", "en": "abstract does not prevent instantiation (still possible via a subclass) and sends the wrong message. The correct fix is to make the class final and add a single private constructor. Option c is invalid: abstract and final cannot be combined." }
+    },
+    {
+      "id": "l41-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldurarak bu sınıfı örneklenemez yap.", "en": "Fill the blanks to make this class noninstantiable." },
+      "code": "public final class Constants {\n    {{0}} Constants() {\n        throw new {{1}}(\"No instances!\");\n    }\n    public static final double PI = 3.14159;\n}",
+      "blanks": [
+        { "accepted": ["private"], "width": 8 },
+        { "accepted": ["AssertionError"], "width": 16 }
+      ],
+      "hint": { "tr": "Yapıcının erişim belirteci en kısıtlayıcı olmalı; gövdede fırlatılan hata, sınıfın asla örneklenmemesi gerektiğini ifade eder.", "en": "The constructor's access modifier should be the most restrictive; the error thrown in the body signals the class should never be instantiated." },
+      "explanation": { "tr": "private bir yapıcı dışarıdan new ve alt sınıf yapmayı engeller; AssertionError fırlatmak ise sınıfın kendi içinden bile yanlışlıkla örneklenmesini yakalar.", "en": "A private constructor blocks external new and subclassing; throwing AssertionError catches even an accidental instantiation from within the class itself." }
+    },
+    {
+      "id": "l41-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "MathUtils sınıfını örneklenemez bir yardımcı sınıf olarak tamamla: private bir yapıcı ekle (içinde AssertionError fırlat) ve int değerinin karesini döndüren statik square metodunu yaz.", "en": "Complete MathUtils as a noninstantiable utility class: add a private constructor (throwing AssertionError) and write a static square method returning the square of an int." },
+      "entryClass": "MathUtils",
+      "starter": "public final class MathUtils {\n    // TODO: private yapıcı ekle, içinde AssertionError fırlat\n\n    public static int square(int x) {\n        // TODO: x'in karesini döndür\n        return 0;\n    }\n}\n",
+      "solution": "public final class MathUtils {\n    private MathUtils() {\n        throw new AssertionError(\"No instances!\");\n    }\n\n    public static int square(int x) {\n        return x * x;\n    }\n}\n",
+      "testClass": "MathUtilsTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.lang.reflect.Constructor;\nimport java.lang.reflect.Modifier;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass MathUtilsTest {\n    @Test\n    void squaresValues() {\n        assertEquals(49, MathUtils.square(7));\n        assertEquals(0, MathUtils.square(0));\n        assertEquals(9, MathUtils.square(-3));\n    }\n\n    @Test\n    void hasExactlyOnePrivateConstructor() throws Exception {\n        Constructor<?>[] ctors = MathUtils.class.getDeclaredConstructors();\n        assertEquals(1, ctors.length, \"expected exactly one constructor\");\n        assertTrue(Modifier.isPrivate(ctors[0].getModifiers()), \"constructor must be private\");\n    }\n}\n",
+      "hint": { "tr": "private MathUtils() { throw new AssertionError(...); } ve return x * x;", "en": "private MathUtils() { throw new AssertionError(...); } and return x * x;" },
+      "explanation": { "tr": "Tek bir private yapıcı sınıfı örneklenemez yapar; AssertionError ek bir güvenlik sağlar. square metodu basitçe x * x döndürür. Test, hem hesaplamayı hem de yapıcının private olduğunu doğrular.", "en": "A single private constructor makes the class noninstantiable; AssertionError adds extra safety. The square method simply returns x * x. The test verifies both the computation and that the constructor is private." }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": 140,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir akışı parallelStream() veya parallel() ile paralele çevirmek ve altta yatan fork-join havuzunu anlamak", "en": "Turn a stream parallel with parallelStream() or parallel() and understand the underlying fork-join pool" },
+    { "tr": "Bir akışı paralelleştirmenin ne zaman hızlandırdığını, ne zaman zarar verdiğini değerlendirmek", "en": "Judge when parallelizing a stream speeds things up and when it hurts" },
+    { "tr": "Paralel akışların doğruluğu için ilişkilendirilebilir, durumsuz ve yan etkisiz işlemler yazmak", "en": "Write associative, stateless, side-effect-free operations for correct parallel streams" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bir Akışı Paralelleştirmek", "en": "Making a Stream Parallel" },
+      "body": {
+        "tr": "Sıradan (sequential) bir akış tek bir iş parçacığında, eleman eleman çalışır. Java, aynı pipeline'ı çok çekirdekte bölerek çalıştırman için iki anahtar sunar:\n\n- Koleksiyondan başlarken `collection.parallelStream()`\n- Var olan bir akışta `stream.parallel()` (ve geri dönmek için `stream.sequential()`)\n\n```java\nlong count = list.parallelStream()\n                 .filter(s -> s.length() > 3)\n                 .count();\n```\n\nParalel akış, veriyi **parçalara böler** (splitting), her parçayı ayrı bir iş parçacığında işler ve sonuçları **birleştirir** (combining). Bu bölme/birleştirme işini varsayılan olarak ortak **`ForkJoinPool.commonPool()`** yürütür; havuzun boyutu genelde `çekirdek sayısı - 1`'dir (artı çağıran iş parçacığı).\n\n> [!note] `parallel()` ve `sequential()` çağrıları pipeline'ın **tamamını** etkiler; akış içinde bir kısmı paralel, bir kısmı seri yapamazsın. Son çağrı kazanır.\n\n> [!warn] commonPool tüm uygulama tarafından paylaşılır. Bir yerde uzun süren paralel akış, başka yerdeki paralel akışları aç bırakabilir; özellikle bloklayan G/Ç içeren işleri commonPool'da çalıştırmaktan kaçın.",
+        "en": "An ordinary (sequential) stream runs on a single thread, element by element. Java gives you two switches to run the same pipeline across multiple cores:\n\n- `collection.parallelStream()` when starting from a collection\n- `stream.parallel()` on an existing stream (and `stream.sequential()` to go back)\n\n```java\nlong count = list.parallelStream()\n                 .filter(s -> s.length() > 3)\n                 .count();\n```\n\nA parallel stream **splits** the data into chunks, processes each chunk on a separate thread, and **combines** the partial results. By default this splitting/combining work runs on the shared **`ForkJoinPool.commonPool()`**, whose size is usually `number of cores - 1` (plus the calling thread).\n\n> [!note] `parallel()` and `sequential()` affect the **entire** pipeline; you cannot make one part parallel and another part sequential. The last call wins.\n\n> [!warn] The commonPool is shared by the whole application. A long-running parallel stream in one place can starve parallel streams elsewhere; in particular, avoid running blocking I/O work on the commonPool."
+      }
+    },
+    {
+      "heading": { "tr": "Doğruluk: İlişkilendirilebilirlik ve Durumsuzluk", "en": "Correctness: Associativity & Statelessness" },
+      "body": {
+        "tr": "Paralel akış pipeline'ları, elemanların **hangi sırayla** ve **hangi iş parçacığında** işleneceğine dair garanti vermez. Bu yüzden lambda'ların belirli özellikleri taşıması gerekir:\n\n1. **Yan etkisiz olmalı.** Paylaşılan bir değişkene yazma yarış koşulu (race condition) doğurur. `forEach` ile dış bir listeye eleman eklemek tipik bir hatadır.\n2. **`reduce` için birim (identity) ve birleştirici (accumulator/combiner) ilişkilendirilebilir (associative) olmalı.** Yani `(a op b) op c == a op (b op c)`. Toplama ve çarpma ilişkilendirilebilirdir; çıkarma değildir.\n3. **Sıraya bağlı işlemler maliyetlidir.** `forEachOrdered`, `limit`, `findFirst` gibi karşılaşma sırasına (encounter order) saygı duyan işlemler paralelde ek senkronizasyon gerektirir.\n\n```java\n// YANLIŞ: paylaşılan duruma yazmak (yarış koşulu, hatalı sonuç)\nList<Integer> out = new ArrayList<>();\nlist.parallelStream().forEach(out::add); // ArrayList thread-safe değil!\n\n// DOĞRU: collector iş parçacığı güvenli birleştirmeyi kendi yapar\nList<Integer> out2 = list.parallelStream().collect(Collectors.toList());\n```\n\n> [!ej 48] Akışları paralel hale getirirken dikkatli ol. Bir akışı `parallel()` ile paralelleştirmek doğruluğu ve hızı **garanti etmez** — performans kazancını her zaman ölçerek doğrula ve pipeline'ın güvenli (yan etkisiz, ilişkilendirilebilir) olduğundan emin ol. Şüphedeysen seri kal.\n\n> [!tip] `reduce(identity, accumulator, combiner)` üç argümanlı biçimi paralel için tasarlanmıştır: `combiner` kısmi sonuçları birleştirir ve ilişkilendirilebilir olmalıdır.",
+        "en": "Parallel stream pipelines make no guarantee about **which order** elements are processed in or **on which thread**. So your lambdas must have certain properties:\n\n1. **Be side-effect-free.** Writing to a shared variable creates a race condition. Adding elements to an external list inside `forEach` is a classic mistake.\n2. **For `reduce`, the identity and accumulator/combiner must be associative.** That is, `(a op b) op c == a op (b op c)`. Addition and multiplication are associative; subtraction is not.\n3. **Order-dependent operations are costly.** Operations that respect encounter order such as `forEachOrdered`, `limit`, and `findFirst` require extra synchronization in parallel.\n\n```java\n// WRONG: writing to shared state (race condition, wrong result)\nList<Integer> out = new ArrayList<>();\nlist.parallelStream().forEach(out::add); // ArrayList is not thread-safe!\n\n// RIGHT: the collector performs thread-safe merging for you\nList<Integer> out2 = list.parallelStream().collect(Collectors.toList());\n```\n\n> [!ej 48] Use caution when making streams parallel. Calling `parallel()` does **not** guarantee correctness or speed — always verify the performance gain by measuring, and make sure the pipeline is safe (side-effect-free, associative). When in doubt, stay sequential.\n\n> [!tip] The three-argument form `reduce(identity, accumulator, combiner)` is designed for parallelism: the `combiner` merges partial results and must be associative."
+      }
+    },
+    {
+      "heading": { "tr": "Ne Zaman İşe Yarar?", "en": "When Does It Pay Off?" },
+      "body": {
+        "tr": "Paralelleştirme bedava değildir: bölme, iş parçacığı koordinasyonu ve birleştirme maliyeti vardır. Net bir kazanç için işin bu maliyetleri aşması gerekir.\n\n**İyi adaylar:**\n\n- Çok sayıda eleman (yüz binlerce+) ve eleman başına ucuz olmayan işlem\n- Ucuza ve dengeli bölünebilen kaynaklar: `ArrayList`, dizi, `IntStream.range`, `HashMap`\n- Birleştirilmesi ucuz indirgemeler: `sum`, `count`, `min`, `max`, `anyMatch`\n\n**Kötü adaylar:**\n\n- `LinkedList`, `Stream.iterate`, sınırsız (`limit`'li) akışlar — bunlar dengeli bölünemez (poor splitting)\n- Küçük veri kümeleri (overhead kazancı yutar)\n- Sıraya duyarlı veya birleştirmesi pahalı işlemler\n\n| İşlem | Paralele uygunluk |\n|---|---|\n| `IntStream.range(...).sum()` | Çok iyi |\n| `arrayList.parallelStream().filter(...).count()` | İyi |\n| `Stream.iterate(...).limit(n)` | Kötü (sıralı üretim) |\n| `linkedList.parallelStream()...` | Kötü (bölünemez) |\n\n> [!warn] Kıyaslama (benchmark) yapmadan paralele geçme. Küçük veya kötü bölünen kaynaklarda paralel akış çoğu zaman seri akıştan **daha yavaştır**.",
+        "en": "Parallelism is not free: there is a cost to splitting, thread coordination, and combining. For a net win, the work must outweigh those costs.\n\n**Good candidates:**\n\n- Large element counts (hundreds of thousands+) with non-trivial per-element work\n- Sources that split cheaply and evenly: `ArrayList`, arrays, `IntStream.range`, `HashMap`\n- Reductions that combine cheaply: `sum`, `count`, `min`, `max`, `anyMatch`\n\n**Poor candidates:**\n\n- `LinkedList`, `Stream.iterate`, bounded (`limit`'ed) streams — these split poorly\n- Small data sets (overhead swallows the gain)\n- Order-sensitive or expensive-to-combine operations\n\n| Operation | Fitness for parallel |\n|---|---|\n| `IntStream.range(...).sum()` | Excellent |\n| `arrayList.parallelStream().filter(...).count()` | Good |\n| `Stream.iterate(...).limit(n)` | Poor (sequential generation) |\n| `linkedList.parallelStream()...` | Poor (splits badly) |\n\n> [!warn] Do not go parallel without benchmarking. On small or poorly-splitting sources, a parallel stream is often **slower** than a sequential one."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l140-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Varsayılan olarak paralel akışların bölme/birleştirme işini hangi yürütücü çalıştırır?", "en": "By default, which executor runs the splitting/combining work of parallel streams?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her akış için yeni oluşturulan bir Thread", "en": "A brand-new Thread created per stream" } },
+        { "id": "b", "text": { "tr": "ForkJoinPool.commonPool()", "en": "ForkJoinPool.commonPool()" } },
+        { "id": "c", "text": { "tr": "Executors.newSingleThreadExecutor()", "en": "Executors.newSingleThreadExecutor()" } },
+        { "id": "d", "text": { "tr": "Sadece main iş parçacığı", "en": "Only the main thread" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Paralel akışlar varsayılan olarak uygulama genelinde paylaşılan ForkJoinPool.commonPool() üzerinde çalışır; boyutu genelde çekirdek sayısı - 1'dir (artı çağıran iş parçacığı).", "en": "Parallel streams run on the application-wide shared ForkJoinPool.commonPool() by default; its size is usually number of cores - 1 (plus the calling thread)." }
+    },
+    {
+      "id": "l140-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki kaynaklardan hangisi paralel akış için EN KÖTÜ adaydır?", "en": "Which of the following sources is the WORST candidate for a parallel stream?" },
+      "options": [
+        { "id": "a", "text": { "tr": "IntStream.range(0, 1_000_000)", "en": "IntStream.range(0, 1_000_000)" } },
+        { "id": "b", "text": { "tr": "Büyük bir ArrayList<Integer>", "en": "A large ArrayList<Integer>" } },
+        { "id": "c", "text": { "tr": "Stream.iterate(1, n -> n + 1).limit(1_000_000)", "en": "Stream.iterate(1, n -> n + 1).limit(1_000_000)" } },
+        { "id": "d", "text": { "tr": "Büyük bir int[] dizisi", "en": "A large int[] array" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "Stream.iterate sıralıdır: her eleman bir öncekine bağlı olarak üretilir, dengeli bölünemez. limit eklemek de karşılaşma sırasını korumaya zorlar. Range, ArrayList ve diziler ise ucuz ve dengeli bölünür.", "en": "Stream.iterate is sequential: each element is produced from the previous one, so it cannot split evenly, and adding limit forces encounter order. Ranges, ArrayLists and arrays split cheaply and evenly." }
+    },
+    {
+      "id": "l140-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (sum ilişkilendirilebilir olduğu için paralel sonuç deterministiktir)", "en": "What does this program print? (sum is associative, so the parallel result is deterministic)" },
+      "code": "import java.util.stream.IntStream;\n\npublic class Main {\n    public static void main(String[] args) {\n        long total = IntStream.rangeClosed(1, 100)\n                              .parallel()\n                              .sum();\n        System.out.println(total);\n    }\n}\n",
+      "expected": "5050",
+      "explanation": { "tr": "1'den 100'e kadar olan sayıların toplamı 100 * 101 / 2 = 5050'dir. Toplama ilişkilendirilebilir olduğundan, akış parçalara bölünüp birleştirilse bile sonuç her zaman aynıdır.", "en": "The sum of integers from 1 to 100 is 100 * 101 / 2 = 5050. Because addition is associative, the result is always the same even though the stream is split into chunks and combined." }
+    },
+    {
+      "id": "l140-fixbug-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu paralel akış, paylaşılan bir ArrayList'e yazdığı için yarış koşulu içeriyor ve sonucu bozuk olabiliyor. Hangi düzeltme doğru ve iş parçacığı güvenlidir?", "en": "This parallel stream has a race condition because it writes to a shared ArrayList, so its result can be corrupted. Which fix is correct and thread-safe?" },
+      "code": "List<Integer> out = new ArrayList<>();\nnumbers.parallelStream()\n       .filter(n -> n % 2 == 0)\n       .forEach(out::add);",
+      "options": [
+        { "id": "a", "text": { "tr": "List<Integer> out = numbers.parallelStream().filter(n -> n % 2 == 0).collect(Collectors.toList());", "en": "List<Integer> out = numbers.parallelStream().filter(n -> n % 2 == 0).collect(Collectors.toList());" } },
+        { "id": "b", "text": { "tr": "numbers.parallelStream().filter(n -> n % 2 == 0).forEachOrdered(out::add);", "en": "numbers.parallelStream().filter(n -> n % 2 == 0).forEachOrdered(out::add);" } },
+        { "id": "c", "text": { "tr": "numbers.parallelStream().filter(n -> n % 2 == 0).peek(out::add).count();", "en": "numbers.parallelStream().filter(n -> n % 2 == 0).peek(out::add).count();" } },
+        { "id": "d", "text": { "tr": "synchronized (out) { numbers.parallelStream().filter(n -> n % 2 == 0).forEach(out::add); }", "en": "synchronized (out) { numbers.parallelStream().filter(n -> n % 2 == 0).forEach(out::add); }" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru çözüm yan etkili forEach'i tamamen bırakıp collect kullanmaktır: collector kısmi sonuçları iş parçacığı güvenli biçimde birleştirir. forEachOrdered yine thread-safe olmayan ArrayList'e yazar; peek yan etki için tasarlanmamıştır; tek bir synchronized blok ise tüm paralelliği etkisiz kılar (yine de iç forEach'teki ekleme sırası belirsizdir ama asıl mesele forEach'in yanlış araç olması).", "en": "The correct solution drops the side-effecting forEach entirely and uses collect: the collector merges partial results in a thread-safe way. forEachOrdered still writes to the non-thread-safe ArrayList; peek is not meant for side effects; and a single synchronized block defeats all parallelism (and is the wrong tool — forEach should be replaced, not guarded)." }
+    },
+    {
+      "id": "l140-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: bir koleksiyondan doğrudan paralel akış başlat ve var olan bir akışı paralele çevir.", "en": "Fill in the blanks: start a parallel stream directly from a collection, and turn an existing stream parallel." },
+      "code": "long a = list.{{0}}().count();\nlong b = list.stream().{{1}}().count();",
+      "blanks": [
+        { "accepted": ["parallelStream"], "width": 16 },
+        { "accepted": ["parallel"], "width": 12 }
+      ],
+      "hint": { "tr": "Biri Collection üzerindeki kısayol metot, diğeri Stream üzerindeki ara işlem.", "en": "One is the shortcut method on Collection, the other is the intermediate operation on Stream." },
+      "explanation": { "tr": "collection.parallelStream() doğrudan paralel bir akış verir; stream.parallel() ise var olan bir akışı paralele çevirir. İkisi de aynı sonucu üretir.", "en": "collection.parallelStream() gives a parallel stream directly; stream.parallel() turns an existing stream parallel. Both produce the same result." }
+    },
+    {
+      "id": "l140-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "parallelStream ve iş parçacığı güvenli bir indirgeme kullanarak verilen bir IntStream aralığındaki tek sayıların karelerinin toplamını döndüren sumOfOddSquares(int n) metodunu yaz. n için, 1..n (dahil) arasındaki tek sayıların karelerini topla.", "en": "Using a parallel stream and a thread-safe reduction, write sumOfOddSquares(int n) that returns the sum of the squares of the odd numbers in the range 1..n (inclusive)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.stream.IntStream;\n\npublic class Solution {\n    public static long sumOfOddSquares(int n) {\n        // TODO: 1..n arasındaki tek sayıların karelerini paralel olarak topla\n        return 0L;\n    }\n}\n",
+      "solution": "import java.util.stream.IntStream;\n\npublic class Solution {\n    public static long sumOfOddSquares(int n) {\n        return IntStream.rangeClosed(1, n)\n                        .parallel()\n                        .filter(i -> i % 2 != 0)\n                        .mapToLong(i -> (long) i * i)\n                        .sum();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void smallRange() {\n        // 1^2 + 3^2 + 5^2 = 1 + 9 + 25 = 35\n        assertEquals(35L, Solution.sumOfOddSquares(5));\n    }\n\n    @Test\n    void singleElement() {\n        assertEquals(1L, Solution.sumOfOddSquares(1));\n    }\n\n    @Test\n    void evenUpperBound() {\n        // 1^2 + 3^2 + 5^2 + 7^2 = 1 + 9 + 25 + 49 = 84\n        assertEquals(84L, Solution.sumOfOddSquares(8));\n    }\n\n    @Test\n    void largeRangeOverflowsIntButNotLong() {\n        // sum of squares of odd numbers 1..99999 fits in long\n        long result = Solution.sumOfOddSquares(99_999);\n        assertTrue(result > 0L);\n    }\n}\n",
+      "hint": { "tr": "IntStream.rangeClosed(1, n).parallel() ile başla, tek sayıları filtrele, taşmayı önlemek için mapToLong ile kareye çevir ve sum() ile topla.", "en": "Start with IntStream.rangeClosed(1, n).parallel(), filter odd numbers, square with mapToLong to avoid overflow, and add up with sum()." },
+      "explanation": { "tr": "sum() ilişkilendirilebilir bir indirgemedir, bu yüzden paralelde de doğru sonuç verir. Kareleri long olarak hesaplamak için (long) i * i kullanırız; aksi halde i * i int olarak taşabilir.", "en": "sum() is an associative reduction, so it gives the correct result in parallel too. We compute squares as long with (long) i * i; otherwise i * i could overflow as an int." }
+    }
+  ]
+}

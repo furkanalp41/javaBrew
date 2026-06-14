@@ -1,0 +1,114 @@
+{
+  "id": 161,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Checked istisnaların gerçek bedelini ve API'yi nasıl kirlettiğini anlamak", "en": "Understand the real cost of checked exceptions and how they pollute an API" },
+    { "tr": "Tek bir checked istisnayı Optional veya boolean ile durum-sorgulama metoduna dönüştürmek", "en": "Refactor a lone checked exception into an Optional or a boolean state-testing method" },
+    { "tr": "Bir kurtarmanın mümkün olduğu ve unchecked'a geçmenin daha iyi olduğu durumları ayırt etmek", "en": "Decide when recovery is realistic versus when an unchecked exception is the better fit" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Checked İstisnaların Bedeli", "en": "The Cost of Checked Exceptions" },
+      "body": {
+        "tr": "Checked istisnalar, kullanıldıkları yerde derleyiciyi zorlayarak çağıranı ya `try`/`catch` ile hatayı ele almaya ya da `throws` ile yukarı taşımaya **zorlar**. Doğru kullanıldıklarında bu, API'yi daha güvenilir kılar. Ama abartıldıklarında her çağrı noktasını bloat eder ve metotları zincirlemeyi (özellikle stream'lerde) acı verici hale getirir.\n\nBir metot tek bir checked istisna fırlatıyorsa, çağıran kod genellikle bunun bedelini çok pahalı öder: o tek istisna yüzünden `try` bloğu açmak, belki başka bir istisnaya sarmak gerekir.\n\n```java\n// Tek checked istisna -> her çağıran try/catch yazmak zorunda\ntry {\n    obj.action();\n} catch (TheCheckedException e) {\n    throw new AssertionError(\"Bu asla olmaz\"); // kötü koku\n}\n```\n\nBuradaki temel soru şudur: **Çağıran, bu istisnayla karşılaşınca anlamlı bir şey yapabilir mi?** Cevap \"hayır\" ise, checked istisna sadece yük olur.\n\n> [!ej 71] Item 71: Gereksiz checked istisna kullanımından kaçının. Checked istisna, (a) API doğru kullanılmasına rağmen istisnai durum gerçekten önlenemiyorsa **ve** (b) çağıran bununla karşılaşınca yararlı bir eylemde bulunabiliyorsa kullanılmalıdır. Bu iki şart sağlanmıyorsa unchecked istisna daha uygundur.\n\n> [!warn] Tek bir checked istisna, bir metodu stream pipeline'larında doğrudan kullanılamaz hale getirir; çünkü standart fonksiyonel arayüzler checked istisna bildiremez.",
+        "en": "Checked exceptions **force** the caller to handle the failure with a `try`/`catch` or propagate it with `throws`. Used correctly, that makes an API more reliable. But overused, they bloat every call site and make methods painful to chain — especially inside streams.\n\nIf a method throws a single checked exception, the caller often pays a steep price: opening a `try` block, perhaps wrapping it in another exception, all for that one exception.\n\n```java\n// One checked exception -> every caller is forced to write try/catch\ntry {\n    obj.action();\n} catch (TheCheckedException e) {\n    throw new AssertionError(\"Can't happen\"); // a bad smell\n}\n```\n\nThe key question is: **can the caller do anything meaningful when it encounters this exception?** If the answer is \"no\", the checked exception is pure burden.\n\n> [!ej 71] Item 71: Avoid unnecessary use of checked exceptions. A checked exception is warranted only if (a) the exceptional condition genuinely cannot be prevented by proper use of the API **and** (b) the caller can take a useful action upon encountering it. If both conditions don't hold, an unchecked exception is more appropriate.\n\n> [!warn] A single checked exception makes a method unusable directly in stream pipelines, because the standard functional interfaces cannot declare checked exceptions."
+      }
+    },
+    {
+      "heading": { "tr": "Optional ile Checked'ı Ortadan Kaldırmak", "en": "Eliminating Checked with Optional" },
+      "body": {
+        "tr": "Tek bir checked istisnayı yok etmenin en temiz yolu, metodu istenen sonucu içeren bir **`Optional<T>`** döndürecek şekilde yeniden tasarlamaktır. İstisnai durum, basitçe boş bir `Optional` ile temsil edilir.\n\nKlasik dönüşüm: önce istisna fırlatan metot,\n\n```java\n// ÖNCE: checked istisna ile\npublic Result action() throws CheckedException {\n    if (cannotPerform()) {\n        throw new CheckedException();\n    }\n    return doTheThing();\n}\n\n// çağıran taraf\ntry {\n    Result r = obj.action();\n    use(r);\n} catch (CheckedException e) {\n    handle();\n}\n```\n\nşimdi `Optional` döndüren versiyonu:\n\n```java\n// SONRA: Optional ile\npublic Optional<Result> action() {\n    if (cannotPerform()) {\n        return Optional.empty();\n    }\n    return Optional.of(doTheThing());\n}\n\n// çağıran taraf — try/catch yok\nResult r = obj.action().orElseGet(this::recover);\n```\n\nBu yaklaşımın bedeli: `Optional`, başarısızlığın **neden** olduğuna dair ekstra bilgi taşıyamaz. Eğer çağıranın bu sebep bilgisine ihtiyacı varsa, istisna hâlâ daha iyi bir seçim olabilir.\n\n> [!tip] `Optional` döndüren bir metot stream'lerle de güzel çalışır: `stream.map(x -> obj.action()).filter(Optional::isPresent)` gibi zincirleme mümkündür.\n\n> [!note] Asla bir `Optional` referansını `null` döndürme — bu, `Optional` kullanmanın tüm amacını boşa çıkarır. Boşsa `Optional.empty()` döndür.",
+        "en": "The cleanest way to eliminate a single checked exception is to redesign the method to return an **`Optional<T>`** holding the desired result. The exceptional condition is simply represented by an empty `Optional`.\n\nThe classic transformation — first, the exception-throwing method,\n\n```java\n// BEFORE: with a checked exception\npublic Result action() throws CheckedException {\n    if (cannotPerform()) {\n        throw new CheckedException();\n    }\n    return doTheThing();\n}\n\n// the caller\ntry {\n    Result r = obj.action();\n    use(r);\n} catch (CheckedException e) {\n    handle();\n}\n```\n\nnow the `Optional`-returning version:\n\n```java\n// AFTER: with Optional\npublic Optional<Result> action() {\n    if (cannotPerform()) {\n        return Optional.empty();\n    }\n    return Optional.of(doTheThing());\n}\n\n// the caller — no try/catch\nResult r = obj.action().orElseGet(this::recover);\n```\n\nThe price of this approach: an `Optional` cannot carry extra information about **why** the failure occurred. If the caller needs that context, an exception may still be the better choice.\n\n> [!tip] An `Optional`-returning method also composes nicely with streams: chaining like `stream.map(x -> obj.action()).filter(Optional::isPresent)` becomes possible.\n\n> [!note] Never return `null` from a method whose return type is `Optional` — that defeats the entire purpose. Return `Optional.empty()` when there is no value."
+      }
+    },
+    {
+      "heading": { "tr": "Durum-Sorgulama Metoduyla Bölme (Refactoring)", "en": "Splitting with a State-Testing Method" },
+      "body": {
+        "tr": "İkinci teknik, tek checked istisnalı bir metodu **iki metoda** bölmektir. İlki, eylemin gerçekleştirilip gerçekleştirilemeyeceğini söyleyen bir `boolean` durum-sorgulama metodu; ikincisi gerçek eylemi yapan ve artık checked istisna fırlatmayan metot.\n\n```java\n// ÖNCE\ntry {\n    obj.action(args);\n} catch (CheckedException e) {\n    handleExceptionalCondition();\n}\n\n// SONRA — istisna unchecked'a indirgenir\nif (obj.actionPermitted(args)) {\n    obj.action(args);\n} else {\n    handleExceptionalCondition();\n}\n```\n\nBu refactoring API'yi daha esnek hale getirir ama her zaman uygun değildir:\n\n- **Eşzamanlılık** altında, `actionPermitted` ile `action` arasında nesnenin durumu başka bir iş parçacığı tarafından değiştirilebilir (TOCTOU yarışı). Bu durumda bu kalıptan kaçının.\n- `actionPermitted` ile `action` aynı işin bir kısmını tekrarlıyorsa performans kaybı olabilir.\n\n> [!tip] Çağıranın çoğunlukla eylemi koşulsuz çağıracağını ve başarısızlıkta hatayı umursamadığını düşünüyorsan, durum-sorgulama metodu (state-testing) idealdir. Çağıranın eşzamanlı erişimi varsa `Optional` (veya unchecked istisna) daha güvenlidir.\n\n> [!warn] Bir metodu yalnızca **tek bir** checked istisnayı atmaktan kurtarmak çoğu zaman bütün metodu `throws` cümlesinden kurtarır — esas kazanç budur.",
+        "en": "The second technique splits a method that throws a single checked exception into **two methods**. The first is a `boolean` state-testing method telling you whether the action can be performed; the second performs the actual action and no longer throws a checked exception.\n\n```java\n// BEFORE\ntry {\n    obj.action(args);\n} catch (CheckedException e) {\n    handleExceptionalCondition();\n}\n\n// AFTER — the exception is downgraded to unchecked\nif (obj.actionPermitted(args)) {\n    obj.action(args);\n} else {\n    handleExceptionalCondition();\n}\n```\n\nThis refactoring makes the API more flexible, but it isn't always appropriate:\n\n- Under **concurrency**, the object's state can change between `actionPermitted` and `action` from another thread (a TOCTOU race). Avoid this pattern there.\n- If `actionPermitted` duplicates part of the work done by `action`, you may pay a performance penalty.\n\n> [!tip] If you expect the caller will usually invoke the action unconditionally and ignore the failure, the state-testing method is ideal. If the caller has concurrent access, `Optional` (or an unchecked exception) is safer.\n\n> [!warn] Removing just **one** checked exception from a method often clears the entire `throws` clause — that is the real win."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l161-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Item 71'e göre, bir checked istisna ne zaman gerekçelidir?", "en": "According to Effective Java Item 71, when is a checked exception warranted?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yalnızca metot herhangi bir nedenle başarısız olabildiğinde", "en": "Whenever the method can fail for any reason" } },
+        { "id": "b", "text": { "tr": "Durum gerçekten önlenemediğinde VE çağıran yararlı bir eylemde bulunabildiğinde", "en": "When the condition truly cannot be prevented AND the caller can take a useful action" } },
+        { "id": "c", "text": { "tr": "Çağıran istisnayı yok saymak istediğinde", "en": "When the caller wants to ignore the exception" } },
+        { "id": "d", "text": { "tr": "Sadece metot bir stream içinde kullanıldığında", "en": "Only when the method is used inside a stream" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Checked istisna iki şart birlikte sağlanırsa gerekçelidir: durum doğru kullanımla önlenemez ve çağıran kurtarma için anlamlı bir eylem yapabilir. Aksi halde unchecked istisna ya da Optional tercih edilir.", "en": "A checked exception is warranted only when both hold: the condition cannot be prevented by proper use, and the caller can take a meaningful recovery action. Otherwise prefer an unchecked exception or Optional." }
+    },
+    {
+      "id": "l161-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Tek bir checked istisnayı Optional'a dönüştürmenin başlıca dezavantajı nedir?", "en": "What is the main drawback of converting a single checked exception into an Optional?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Optional, başarısızlığın nedenine dair ek bilgi taşıyamaz", "en": "Optional cannot carry extra information about why the failure happened" } },
+        { "id": "b", "text": { "tr": "Optional yalnızca Java 21'de mevcuttur", "en": "Optional is only available in Java 21" } },
+        { "id": "c", "text": { "tr": "Optional çağıranı try/catch yazmaya zorlar", "en": "Optional forces the caller to write try/catch" } },
+        { "id": "d", "text": { "tr": "Optional stream'lerle birlikte kullanılamaz", "en": "Optional cannot be used together with streams" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Boş bir Optional yalnızca 'sonuç yok' der; istisna nesnesinin taşıdığı sebep/durum bilgisini taşımaz. Çağıranın bu bağlama ihtiyacı varsa istisna hâlâ daha iyi olabilir.", "en": "An empty Optional only says 'no result'; it cannot carry the cause/context that an exception object would. If the caller needs that context, an exception may still be better." }
+    },
+    {
+      "id": "l161-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? parseInt artık Optional döndürerek checked istisnadan kurtuluyor.", "en": "What does this program print? parseInt now returns an Optional, eliminating the checked exception." },
+      "code": "import java.util.Optional;\n\npublic class Main {\n    static Optional<Integer> parse(String s) {\n        try {\n            return Optional.of(Integer.parseInt(s));\n        } catch (NumberFormatException e) {\n            return Optional.empty();\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(parse(\"42\").orElse(-1));\n        System.out.println(parse(\"oops\").orElse(-1));\n        System.out.println(parse(\"7\").map(n -> n * 2).orElse(0));\n    }\n}\n",
+      "expected": "42\n-1\n14",
+      "hint": { "tr": "orElse boş Optional için yedek değeri verir; map yalnızca değer varsa uygulanır.", "en": "orElse supplies the fallback for an empty Optional; map applies only when a value is present." },
+      "explanation": { "tr": "\"42\" ayrıştırılır -> 42. \"oops\" ayrıştırılamaz -> empty -> orElse(-1) verir. \"7\" -> 7, map ile 14 olur.", "en": "\"42\" parses -> 42. \"oops\" fails -> empty -> orElse(-1). \"7\" -> 7, doubled by map to 14." }
+    },
+    {
+      "id": "l161-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bu metodu checked istisna yerine boş bir Optional döndürecek şekilde tamamla.", "en": "Complete this method so it returns an empty Optional instead of throwing a checked exception." },
+      "code": "Optional<User> find(long id) {\n    User u = lookup(id);\n    if (u == null) {\n        return Optional.{{0}}();\n    }\n    return Optional.{{1}}(u);\n}",
+      "blanks": [
+        { "accepted": ["empty"], "width": 8 },
+        { "accepted": ["of"], "width": 6 }
+      ],
+      "hint": { "tr": "Değer yoksa Optional.empty(); değer kesin null değilse Optional.of(...).", "en": "No value -> Optional.empty(); a non-null value -> Optional.of(...)." },
+      "explanation": { "tr": "Optional.empty() 'sonuç yok' durumunu temsil eder; Optional.of(u) ise null olmayan bir değeri sarar (null ise NPE atar, burada u kesin null değil).", "en": "Optional.empty() represents 'no result'; Optional.of(u) wraps a non-null value (it throws NPE on null, and here u is guaranteed non-null)." }
+    },
+    {
+      "id": "l161-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu API tek bir gereksiz checked istisna yüzünden her çağıranı try/catch yazmaya zorluyor. Item 71'e göre en uygun düzeltme hangisi?", "en": "This API forces every caller into try/catch over one unnecessary checked exception. Per Item 71, which fix is most appropriate?" },
+      "code": "public Config load(String path) throws ConfigMissingException {\n    if (!exists(path)) {\n        throw new ConfigMissingException(path);\n    }\n    return read(path);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public Optional<Config> load(String path) {\n    if (!exists(path)) {\n        return Optional.empty();\n    }\n    return Optional.of(read(path));\n}", "en": "public Optional<Config> load(String path) {\n    if (!exists(path)) {\n        return Optional.empty();\n    }\n    return Optional.of(read(path));\n}" } },
+        { "id": "b", "text": { "tr": "public Config load(String path) throws ConfigMissingException, Exception {\n    return read(path);\n}", "en": "public Config load(String path) throws ConfigMissingException, Exception {\n    return read(path);\n}" } },
+        { "id": "c", "text": { "tr": "public Config load(String path) {\n    return read(path); // hatayı yut\n}", "en": "public Config load(String path) {\n    return read(path); // swallow the error\n}" } },
+        { "id": "d", "text": { "tr": "public Config load(String path) throws ConfigMissingException {\n    return read(path); // sadece throws bırak\n}", "en": "public Config load(String path) throws ConfigMissingException {\n    return read(path); // just keep throws\n}" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "Optional<Config> döndürmek checked istisnayı kaldırır; eksik config artık empty ile temsil edilir ve çağıran try/catch'siz orElse/orElseGet kullanabilir. (b) daha fazla checked istisna ekler, (c) hatayı tamamen kaybeder ve var olmayan dosyayı yine de okur, (d) sorunu çözmez.", "en": "Returning Optional<Config> removes the checked exception; a missing config is now an empty Optional, and the caller can use orElse/orElseGet without try/catch. (b) adds more checked exceptions, (c) loses the failure entirely and still reads a missing file, (d) doesn't fix anything." }
+    },
+    {
+      "id": "l161-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "safeDivide(a, b) metodunu yaz: b sıfır değilse a/b sonucunu içeren bir Optional<Integer>, sıfırsa boş bir Optional döndürsün. Checked istisna FIRLATMA.", "en": "Write safeDivide(a, b): return an Optional<Integer> holding a/b when b is non-zero, and an empty Optional when b is zero. Do NOT throw a checked exception." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Optional;\n\npublic class Solution {\n    public static Optional<Integer> safeDivide(int a, int b) {\n        // TODO: b == 0 ise Optional.empty(), aksi halde Optional.of(a / b)\n        return Optional.empty();\n    }\n}\n",
+      "solution": "import java.util.Optional;\n\npublic class Solution {\n    public static Optional<Integer> safeDivide(int a, int b) {\n        if (b == 0) {\n            return Optional.empty();\n        }\n        return Optional.of(a / b);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.Optional;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void dividesNormally() {\n        assertEquals(Optional.of(5), Solution.safeDivide(10, 2));\n    }\n\n    @Test\n    void truncatesTowardZero() {\n        assertEquals(Optional.of(3), Solution.safeDivide(7, 2));\n    }\n\n    @Test\n    void emptyOnZeroDivisor() {\n        assertTrue(Solution.safeDivide(1, 0).isEmpty());\n    }\n\n    @Test\n    void callerCanFallBack() {\n        assertEquals(-1, Solution.safeDivide(4, 0).orElse(-1));\n    }\n}\n",
+      "hint": { "tr": "Önce b == 0 durumunu kontrol et ve Optional.empty() döndür; aksi halde Optional.of(a / b).", "en": "Check b == 0 first and return Optional.empty(); otherwise Optional.of(a / b)." },
+      "explanation": { "tr": "Sıfıra bölme istisnai durumunu bir checked istisna yerine boş Optional ile modellersin. Çağıran try/catch yazmadan orElse(-1) gibi temiz bir yedekleme kullanabilir.", "en": "You model the divide-by-zero exceptional condition with an empty Optional instead of a checked exception. The caller can use a clean fallback like orElse(-1) without any try/catch." }
+    }
+  ]
+}

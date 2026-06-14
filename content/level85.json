@@ -1,0 +1,117 @@
+{
+  "id": 85,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Set arayüzünün benzersizlik sözleşmesini ve List'ten farkını açıklayabilmek", "en": "Explain the Set interface's uniqueness contract and how it differs from List" },
+    { "tr": "HashSet'in equals/hashCode'a dayalı çalışma şeklini ve sırasızlığını anlamak", "en": "Understand how HashSet relies on equals/hashCode and why it is unordered" },
+    { "tr": "Set'i üyelik kontrolü ve tekilleştirme için doğru senaryolarda kullanmak", "en": "Use a Set in the right scenarios for membership tests and de-duplication" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Set Nedir? Benzersizlik Sözleşmesi", "en": "What Is a Set? The Uniqueness Contract" },
+      "body": {
+        "tr": "Bir **`Set`**, **aynı elemandan en fazla bir tane** içeren bir koleksiyondur. Matematikteki küme kavramının Java karşılığıdır: bir eleman ya kümededir ya da değildir, ama asla iki kez bulunmaz.\n\nBir `List` aksine sırayı korur ve tekrar (duplicate) eleman barındırabilir. `Set` ise farklıdır:\n\n| Özellik | `List` | `Set` |\n|---|---|---|\n| Tekrar eden eleman | İzin verir | İzin **vermez** |\n| İndeksle erişim (`get(i)`) | Var | **Yok** |\n| Tipik kullanım | Sıralı dizi | Üyelik / benzersizlik |\n\n`Set` arayüzünün en sık kullanılan metotları şunlardır:\n\n```java\nimport java.util.HashSet;\nimport java.util.Set;\n\nSet<String> langs = new HashSet<>();\nlangs.add(\"Java\");      // true  — yeni eklendi\nlangs.add(\"Java\");      // false — zaten vardı, eklenmedi\nlangs.contains(\"Java\"); // true\nlangs.remove(\"Java\");   // true  — silindi\nlangs.size();           // 0\n```\n\nDikkat: `add` bir **`boolean`** döndürür. Eleman gerçekten eklendiyse `true`, zaten varsa `false`. Bu, tekilleştirmeyi tek satırda yapmanı sağlar.\n\n> [!tip] Bir koleksiyonda tekrar olup olmadığını anlamanın hızlı yolu: elemanları bir `Set`'e koy ve `set.size()` ile orijinal boyutu karşılaştır.",
+        "en": "A **`Set`** is a collection that contains **at most one of each element**. It is Java's take on the mathematical notion of a set: an element is either in the set or not, but it can never appear twice.\n\nUnlike a `List`, which preserves order and allows duplicate elements, a `Set` is different:\n\n| Feature | `List` | `Set` |\n|---|---|---|\n| Duplicate elements | Allowed | **Not** allowed |\n| Index access (`get(i)`) | Yes | **No** |\n| Typical use | Ordered sequence | Membership / uniqueness |\n\nThe most commonly used methods of the `Set` interface are:\n\n```java\nimport java.util.HashSet;\nimport java.util.Set;\n\nSet<String> langs = new HashSet<>();\nlangs.add(\"Java\");      // true  — newly added\nlangs.add(\"Java\");      // false — already present, not added\nlangs.contains(\"Java\"); // true\nlangs.remove(\"Java\");   // true  — removed\nlangs.size();           // 0\n```\n\nNote that `add` returns a **`boolean`**: `true` if the element was actually added, `false` if it was already there. This lets you de-duplicate in a single line.\n\n> [!tip] A quick way to tell whether a collection has duplicates: drop the elements into a `Set` and compare `set.size()` with the original size."
+      }
+    },
+    {
+      "heading": { "tr": "HashSet: Nasıl Çalışır?", "en": "HashSet: How It Works" },
+      "body": {
+        "tr": "**`HashSet`**, `Set` arayüzünün en yaygın gerçeklemesidir. İçte bir **hash tablosu** (aslında bir `HashMap`) kullanır. Bu sayede `add`, `contains` ve `remove` işlemleri **ortalama O(1)** zamanda çalışır — eleman sayısı ne olursa olsun neredeyse sabit hız.\n\nBir elemanı saklamak için `HashSet` önce o elemanın `hashCode()` değerini hesaplar, doğru \"kovaya\" (bucket) yerleştirir; eşitlik kontrolünü ise `equals()` ile yapar. Yani benzersizlik tamamen bu iki metoda bağlıdır:\n\n```java\nrecord Point(int x, int y) {}   // record equals/hashCode'u otomatik üretir\n\nSet<Point> seen = new HashSet<>();\nseen.add(new Point(1, 2));\nseen.add(new Point(1, 2));       // aynı x,y → eklenmez\nSystem.out.println(seen.size()); // 1\n```\n\nEğer kendi sınıfın `equals`/`hashCode` metotlarını **doğru biçimde override etmezse**, mantıksal olarak eşit iki nesne `HashSet`'te ayrı ayrı durur ve tekilleştirme bozulur. Bu yüzden `record`'lar veya elle yazılmış `equals`/`hashCode` çiftleri `HashSet` anahtarları için idealdir.\n\n> [!warn] `HashSet` **sırayı garanti etmez**. Elemanları gezerken (`for`, `iterator`, `toString`) çıkış sırası gelişigüzeldir ve JVM sürümleri arasında değişebilir. Sıra önemliyse `LinkedHashSet` (ekleme sırası) veya `TreeSet` (sıralı) kullan.\n\n> [!note] `null` ekleme: `HashSet` **tek bir** `null` elemana izin verir; ikinci `null` eklemek koleksiyonu değiştirmez.",
+        "en": "**`HashSet`** is the most common implementation of the `Set` interface. Internally it uses a **hash table** (in fact a `HashMap`). As a result, `add`, `contains`, and `remove` run in **average O(1)** time — nearly constant speed regardless of the number of elements.\n\nTo store an element, `HashSet` first computes the element's `hashCode()` to place it in the right \"bucket\", then uses `equals()` to test equality. So uniqueness depends entirely on those two methods:\n\n```java\nrecord Point(int x, int y) {}   // record auto-generates equals/hashCode\n\nSet<Point> seen = new HashSet<>();\nseen.add(new Point(1, 2));\nseen.add(new Point(1, 2));       // same x,y → not added\nSystem.out.println(seen.size()); // 1\n```\n\nIf your own class does **not override `equals`/`hashCode` correctly**, two logically equal objects will sit separately in a `HashSet` and de-duplication breaks. That is why `record`s, or hand-written `equals`/`hashCode` pairs, make ideal `HashSet` elements.\n\n> [!warn] `HashSet` does **not** guarantee any order. When iterating (`for`, `iterator`, `toString`) the output order is arbitrary and may differ between JVM versions. If order matters, use `LinkedHashSet` (insertion order) or `TreeSet` (sorted order).\n\n> [!note] Nulls: a `HashSet` permits a **single** `null` element; adding a second `null` leaves the collection unchanged."
+      }
+    },
+    {
+      "heading": { "tr": "Set İşlemleri ve Pratik Kullanım", "en": "Set Operations and Practical Use" },
+      "body": {
+        "tr": "`Set`'in en güçlü tarafı **küme cebirini** kolayca ifade edebilmesidir. Bunu mevcut bulk (toplu) metotlarla yaparsın:\n\n- **Birleşim (union):** `a.addAll(b)`\n- **Kesişim (intersection):** `a.retainAll(b)`\n- **Fark (difference):** `a.removeAll(b)`\n\n```java\nSet<Integer> a = new HashSet<>(List.of(1, 2, 3));\nSet<Integer> b = new HashSet<>(List.of(2, 3, 4));\n\nSet<Integer> union = new HashSet<>(a);\nunion.addAll(b);        // {1, 2, 3, 4}\n\nSet<Integer> inter = new HashSet<>(a);\ninter.retainAll(b);     // {2, 3}\n```\n\nBu metotlar kaynak küme üzerinde **yerinde** (in-place) çalışır; orijinali korumak istiyorsan önce bir kopya oluştur (`new HashSet<>(a)`).\n\nTipik tekilleştirme deyimi de çok kısadır:\n\n```java\nList<String> withDups = List.of(\"a\", \"b\", \"a\", \"c\", \"b\");\nList<String> unique = new ArrayList<>(new HashSet<>(withDups));\n// unique: a, b, c (sıra garanti değil!)\n```\n\nSadece üyelik kontrolü için `Set` kullanmak `List.contains` (O(n)) yerine O(1) sağlar — büyük veri kümelerinde devasa fark eder.\n\n> [!tip] Sabit bir benzersiz eleman kümesini değiştirmeyeceksen `Set.of(...)` ile değişmez (immutable) bir küme oluştur; daha güvenli ve okunaklıdır. Ancak `Set.of` `null` kabul etmez ve tekrar eden argüman verirsen çalışma anında hata fırlatır.",
+        "en": "The real power of `Set` is how easily it expresses **set algebra**. You do this with the existing bulk methods:\n\n- **Union:** `a.addAll(b)`\n- **Intersection:** `a.retainAll(b)`\n- **Difference:** `a.removeAll(b)`\n\n```java\nSet<Integer> a = new HashSet<>(List.of(1, 2, 3));\nSet<Integer> b = new HashSet<>(List.of(2, 3, 4));\n\nSet<Integer> union = new HashSet<>(a);\nunion.addAll(b);        // {1, 2, 3, 4}\n\nSet<Integer> inter = new HashSet<>(a);\ninter.retainAll(b);     // {2, 3}\n```\n\nThese methods operate **in place** on the receiver set; if you want to keep the original, make a copy first (`new HashSet<>(a)`).\n\nThe classic de-duplication idiom is also tiny:\n\n```java\nList<String> withDups = List.of(\"a\", \"b\", \"a\", \"c\", \"b\");\nList<String> unique = new ArrayList<>(new HashSet<>(withDups));\n// unique: a, b, c (order not guaranteed!)\n```\n\nUsing a `Set` purely for membership checks gives you O(1) instead of `List.contains` (O(n)) — a huge difference on large data sets.\n\n> [!tip] If you have a fixed set of unique elements you will not change, build an immutable set with `Set.of(...)`; it is safer and clearer. Note that `Set.of` rejects `null` and throws at runtime if you pass duplicate arguments."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l85-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir HashSet'e zaten var olan bir elemanı tekrar eklemek için add çağrıldığında ne olur?", "en": "What happens when add is called on a HashSet with an element that is already present?" },
+      "code": "Set<String> s = new HashSet<>();\ns.add(\"x\");\nboolean r = s.add(\"x\");",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Eleman ikinci kez eklenir ve size 2 olur", "en": "The element is added a second time and size becomes 2" } },
+        { "id": "b", "text": { "tr": "add false döndürür ve koleksiyon değişmez", "en": "add returns false and the collection is unchanged" } },
+        { "id": "c", "text": { "tr": "Bir IllegalStateException fırlatılır", "en": "An IllegalStateException is thrown" } },
+        { "id": "d", "text": { "tr": "add true döndürür ama size aynı kalır", "en": "add returns true but size stays the same" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Set benzersizliği garanti eder. Eleman zaten varsa add hiçbir şey eklemez ve false döndürür; r false olur, size 1 kalır.", "en": "A Set guarantees uniqueness. If the element is already present, add adds nothing and returns false; r is false and size stays 1." }
+    },
+    {
+      "id": "l85-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.HashSet;\nimport java.util.List;\nimport java.util.Set;\n\npublic class Main {\n    public static void main(String[] args) {\n        Set<String> s = new HashSet<>(List.of(\"a\", \"b\", \"a\", \"c\", \"b\", \"c\"));\n        System.out.println(s.size());\n        System.out.println(s.contains(\"a\"));\n        System.out.println(s.contains(\"z\"));\n    }\n}\n",
+      "expected": "3\ntrue\nfalse",
+      "hint": { "tr": "Set tekrarları atar; kaç farklı eleman kaldığını say.", "en": "A Set drops duplicates; count how many distinct elements remain." },
+      "explanation": { "tr": "6 elemanın yalnızca 3'ü benzersizdir (a, b, c), bu yüzden size 3. contains üyelik kontrolüdür: a vardır (true), z yoktur (false). Sayı ve boolean'lar sırasızlıktan etkilenmez.", "en": "Of the 6 elements only 3 are distinct (a, b, c), so size is 3. contains is a membership test: a is present (true), z is not (false). The count and booleans are unaffected by ordering." }
+    },
+    {
+      "id": "l85-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Kendi sınıfını HashSet elemanı olarak kullanırken benzersizliğin doğru çalışması için ne gerekir?", "en": "What is required for uniqueness to work correctly when you use your own class as a HashSet element?" },
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Sınıfın Comparable arayüzünü gerçeklemesi", "en": "The class must implement Comparable" } },
+        { "id": "b", "text": { "tr": "Sınıfın toString metodunu override etmesi", "en": "The class must override toString" } },
+        { "id": "c", "text": { "tr": "Sınıfın equals ve hashCode metotlarını tutarlı biçimde override etmesi", "en": "The class must override equals and hashCode consistently" } },
+        { "id": "d", "text": { "tr": "Sınıfın Serializable olması", "en": "The class must be Serializable" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "HashSet bir elemanı hashCode ile doğru kovaya yerleştirir, eşitliği equals ile kontrol eder. Bu ikisi doğru ve tutarlı override edilmezse mantıksal eşit nesneler tekilleştirilmez. record bunu otomatik yapar.", "en": "HashSet uses hashCode to place an element in the right bucket and equals to check equality. If those two are not overridden correctly and consistently, logically equal objects are not de-duplicated. A record does this automatically." }
+    },
+    {
+      "id": "l85-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod a ve b kümelerinin KESİŞİMİNİ (ortak elemanları) hesaplamak istiyor ama yanlış sonuç veriyor. Hangi düzeltme doğrudur?", "en": "This code wants to compute the INTERSECTION (common elements) of sets a and b but gives the wrong result. Which fix is correct?" },
+      "code": "Set<Integer> a = new HashSet<>(List.of(1, 2, 3));\nSet<Integer> b = new HashSet<>(List.of(2, 3, 4));\nSet<Integer> result = new HashSet<>(a);\nresult.addAll(b); // istenen: kesişim {2, 3}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "result.retainAll(b);", "en": "result.retainAll(b);" } },
+        { "id": "b", "text": { "tr": "result.removeAll(b);", "en": "result.removeAll(b);" } },
+        { "id": "c", "text": { "tr": "result.containsAll(b);", "en": "result.containsAll(b);" } },
+        { "id": "d", "text": { "tr": "result.clear();", "en": "result.clear();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "addAll birleşim verir. Kesişim için retainAll kullanılır: result yalnızca b'de de bulunan elemanları tutar, yani {2, 3}. removeAll farkı verir, containsAll yalnızca boolean döndürür.", "en": "addAll produces the union. For intersection use retainAll: result keeps only elements also in b, namely {2, 3}. removeAll gives the difference, and containsAll only returns a boolean." }
+    },
+    {
+      "id": "l85-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir List'teki tekrarları tek satırda kaldıran ifadeyi tamamla.", "en": "Complete the expression that removes duplicates from a List in one line." },
+      "code": "List<String> names = List.of(\"al\", \"vi\", \"al\");\nint distinct = new {{0}}<>(names).{{1}}();",
+      "blanks": [
+        { "accepted": ["HashSet"], "width": 10 },
+        { "accepted": ["size"], "width": 8 }
+      ],
+      "hint": { "tr": "Elemanları benzersiz tutan koleksiyona koy, sonra eleman sayısını sor.", "en": "Put the elements into a collection that keeps them unique, then ask for its element count." },
+      "explanation": { "tr": "new HashSet<>(names) tekrarları atar; size() kaç benzersiz isim kaldığını verir. Burada \"al\" tekrar ettiğinden distinct 2 olur.", "en": "new HashSet<>(names) drops duplicates; size() returns how many unique names remain. Since \"al\" repeats, distinct becomes 2." }
+    },
+    {
+      "id": "l85-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "countUnique(List<String> items) metodunu, listedeki farklı (benzersiz) eleman sayısını döndürecek şekilde tamamla. Bir HashSet kullan.", "en": "Complete countUnique(List<String> items) so it returns the number of distinct (unique) elements in the list. Use a HashSet." },
+      "entryClass": "Solution",
+      "starter": "import java.util.HashSet;\nimport java.util.List;\nimport java.util.Set;\n\npublic class Solution {\n    public static int countUnique(List<String> items) {\n        // TODO: items'taki benzersiz eleman sayısını döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.HashSet;\nimport java.util.List;\nimport java.util.Set;\n\npublic class Solution {\n    public static int countUnique(List<String> items) {\n        Set<String> set = new HashSet<>(items);\n        return set.size();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsDistinct() {\n        assertEquals(3, Solution.countUnique(List.of(\"a\", \"b\", \"a\", \"c\", \"b\")));\n    }\n\n    @Test\n    void noDuplicates() {\n        assertEquals(4, Solution.countUnique(List.of(\"w\", \"x\", \"y\", \"z\")));\n    }\n\n    @Test\n    void emptyList() {\n        assertEquals(0, Solution.countUnique(List.of()));\n    }\n}\n",
+      "hint": { "tr": "List'i doğrudan new HashSet<>(...) yapıcısına geçir, sonra size() döndür.", "en": "Pass the List straight to the new HashSet<>(...) constructor, then return size()." },
+      "explanation": { "tr": "Bir List'i HashSet yapıcısına vermek tüm tekrarları otomatik olarak atar; geriye kalan size() değeri benzersiz eleman sayısıdır.", "en": "Feeding a List into the HashSet constructor automatically drops every duplicate; the remaining size() is the count of unique elements." }
+    }
+  ]
+}

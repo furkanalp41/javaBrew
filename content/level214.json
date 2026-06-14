@@ -1,0 +1,129 @@
+{
+  "id": 214,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Yapısal eşzamanlılığın çözdüğü problemi (sızıntı yapan, sahipsiz görevler) açıklamak", "en": "Explain the problem structured concurrency solves (leaked, orphaned tasks)" },
+    { "tr": "StructuredTaskScope ile alt görevleri fork edip join etmek ve hataları/iptali yaymak", "en": "Fork and join subtasks with StructuredTaskScope, propagating errors and cancellation" },
+    { "tr": "ShutdownOnFailure ve ShutdownOnSuccess kapatma politikalarını ayırt etmek", "en": "Distinguish the ShutdownOnFailure and ShutdownOnSuccess shutdown policies" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sorun: Sahipsiz Görevler", "en": "The Problem: Orphaned Tasks" },
+      "body": {
+        "tr": "Bir isteği işlerken iki bağımsız çağrıyı (örneğin bir kullanıcı ve onun siparişleri) **aynı anda** çalıştırmak istersin. Klasik yol bir `ExecutorService`'e iki `Future` göndermektir:\n\n```java\nFuture<User>  user  = es.submit(() -> findUser(id));\nFuture<Order> order = es.submit(() -> findOrder(id));\nUser  u = user.get();    // birinde hata olursa...\nOrder o = order.get();   // ...diğeri arka planda çalışmaya DEVAM eder\n```\n\nBuradaki tehlike: `findUser` patlarsa, `order` görevi hâlâ arka planda koşar — kimse onu iptal etmez, kimse sonucunu beklemez. Buna **iş parçacığı sızıntısı** (thread leak) denir. İptal (cancellation) tek yönlü yayılmaz, hata bildirimi dağınıktır ve yığın izleri (stack trace) görevin gerçek sahibini göstermez.\n\nTemel sorun şudur: çağrı yığını (call stack) bir **ağaç** gibi dallanır ama klasik `Future`'larda görevlerin ömrü bu ağaca bağlı değildir; düz, ilişkisiz bir listedir.\n\n> [!note] Yapısal eşzamanlılık (structured concurrency) Java 21'de **önizleme** (preview) özelliğidir: derlemek için `javac --release 21 --enable-preview`, çalıştırmak için `java --enable-preview` gerekir. JEP 453 (Java 21) ile geldi, sonraki sürümlerde geliştirildi.",
+        "en": "While handling one request you want to run two independent calls (say a user and their orders) **at the same time**. The classic way is to submit two `Future`s to an `ExecutorService`:\n\n```java\nFuture<User>  user  = es.submit(() -> findUser(id));\nFuture<Order> order = es.submit(() -> findOrder(id));\nUser  u = user.get();    // if one of them fails...\nOrder o = order.get();   // ...the other one KEEPS running in the background\n```\n\nThe danger here: if `findUser` blows up, the `order` task is still running in the background — nobody cancels it, nobody awaits its result. This is a **thread leak**. Cancellation does not propagate in one direction, error reporting is scattered, and stack traces do not show the task's real parent.\n\nThe core problem: the call stack branches like a **tree**, but with classic `Future`s the lifetime of the tasks is not tied to that tree; it is a flat, unrelated list.\n\n> [!note] Structured concurrency is a **preview** feature in Java 21: compile with `javac --release 21 --enable-preview` and run with `java --enable-preview`. It arrived in JEP 453 (Java 21) and was refined in later releases."
+      }
+    },
+    {
+      "heading": { "tr": "StructuredTaskScope ile Fork & Join", "en": "Fork & Join with StructuredTaskScope" },
+      "body": {
+        "tr": "`StructuredTaskScope`, eşzamanlı alt görevleri tek bir **görev kapsamına** (task scope) bağlar. Kapsamı bir `try`-with-resources bloğunda açarsın; blok kapandığında tüm alt görevlerin bitmiş olması **garanti edilir**. Kural basittir: bir kapsamda başlatılan iş, o kapsamda biter.\n\n```java\ntry (var scope = new StructuredTaskScope.ShutdownOnFailure()) {\n    Subtask<User>  user  = scope.fork(() -> findUser(id));\n    Subtask<Order> order = scope.fork(() -> findOrder(id));\n\n    scope.join()                 // her iki alt görevin bitmesini bekle\n         .throwIfFailed();       // biri başarısızsa istisnayı fırlat\n\n    return new Response(user.get(), order.get()); // güvenle oku\n}\n```\n\nİş akışı her zaman üç adımdır:\n\n1. **fork** — alt görevleri başlat; her biri kendi sanal iş parçacığında (virtual thread) çalışır.\n2. **join** — *tüm* alt görevler bitene (veya politika kapsamı kapatana) kadar **engellenerek** bekle.\n3. **sonuçları işle** — `join`'den sonra `Subtask.get()` güvenlidir; öncesinde çağırmak `IllegalStateException` fırlatır.\n\nKritik kazanç: blok nasıl çıkarsa çıksın (normal, istisna veya iptal), kapsam kapanırken **bekleyen tüm alt görevleri iptal eder**. Sahipsiz görev kalmaz.\n\n> [!tip] `fork` çağrısının döndürdüğü `Subtask` nesnesi tembeldir: durumunu `Subtask.State` ile sorgulayabilir, sonucunu yalnızca `join`'den **sonra** `get()` ile okuyabilirsin.\n\n> [!warn] `Subtask.get()`'i `join()`'den önce çağırma. Henüz sonuç hazır değildir ve API bunu `IllegalStateException` ile cezalandırır.",
+        "en": "`StructuredTaskScope` binds concurrent subtasks to a single **task scope**. You open the scope in a `try`-with-resources block; when the block closes, all subtasks are **guaranteed** to have finished. The rule is simple: work started in a scope ends in that scope.\n\n```java\ntry (var scope = new StructuredTaskScope.ShutdownOnFailure()) {\n    Subtask<User>  user  = scope.fork(() -> findUser(id));\n    Subtask<Order> order = scope.fork(() -> findOrder(id));\n\n    scope.join()                 // wait for both subtasks to finish\n         .throwIfFailed();       // throw if either one failed\n\n    return new Response(user.get(), order.get()); // read safely\n}\n```\n\nThe workflow is always three steps:\n\n1. **fork** — start subtasks; each runs on its own virtual thread.\n2. **join** — **block** until *all* subtasks finish (or the policy shuts the scope down).\n3. **process results** — after `join`, `Subtask.get()` is safe; calling it before throws `IllegalStateException`.\n\nThe critical win: however the block exits (normally, by exception, or by cancellation), closing the scope **cancels every outstanding subtask**. No orphaned tasks remain.\n\n> [!tip] The `Subtask` object returned by `fork` is lazy: you can query its state via `Subtask.State`, and read its result with `get()` only **after** `join`.\n\n> [!warn] Do not call `Subtask.get()` before `join()`. The result is not ready yet, and the API punishes this with `IllegalStateException`."
+      }
+    },
+    {
+      "heading": { "tr": "Kapatma Politikaları & İptal", "en": "Shutdown Policies & Cancellation" },
+      "body": {
+        "tr": "İki yerleşik politika, alt görevlerin nasıl tamamlanması gerektiğini belirler:\n\n| Politika | Anlamı | `join` sonrası |\n|---|---|---|\n| `ShutdownOnFailure` | **Hepsini başarmak gerekir** (invoke-all). İlk hatada diğerlerini iptal eder. | `throwIfFailed()` ile hatayı yay |\n| `ShutdownOnSuccess` | **İlk başarı yeter** (invoke-any). İlk başarıda diğerlerini iptal eder. | `result()` ile kazanan sonucu al |\n\n`ShutdownOnFailure`, iki çağrının da gerekli olduğu \"hepsini topla\" senaryoları içindir. `ShutdownOnSuccess`, aynı veriyi birden çok aynalı sunucudan isteyip **en hızlı yanıtı** kullanmak gibi senaryolar içindir:\n\n```java\ntry (var scope = new StructuredTaskScope.ShutdownOnSuccess<String>()) {\n    scope.fork(() -> queryMirrorA());\n    scope.fork(() -> queryMirrorB());\n    String fastest = scope.join().result();   // ilk başarılı yanıt\n}\n```\n\nİptal (cancellation) **iş parçacığı kesintisi** (interruption) ile çalışır: kapsam kapandığında bekleyen sanal iş parçacıkları `interrupt()` edilir. Bu yüzden alt görevlerin kesintiye yanıt veren kodlar (bloklayan I/O, `sleep` vb.) içermesi gerekir; sonsuz, kesintiye duyarsız döngüler iptal edilemez.\n\nÖzel politikalar için `StructuredTaskScope`'u doğrudan genişletip `handleComplete` metodunu geçersiz kılabilirsin.\n\n> [!tip] `join` çağrısını bir zaman aşımıyla sınırlamak için `joinUntil(Instant)` kullan — kapsam, son tarihe kadar bitmezse `TimeoutException` fırlatır ve tüm alt görevleri iptal eder.",
+        "en": "Two built-in policies define how subtasks should complete:\n\n| Policy | Meaning | After `join` |\n|---|---|---|\n| `ShutdownOnFailure` | **All must succeed** (invoke-all). Cancels the rest on the first error. | propagate with `throwIfFailed()` |\n| `ShutdownOnSuccess` | **First success wins** (invoke-any). Cancels the rest on the first success. | get the winner with `result()` |\n\n`ShutdownOnFailure` is for \"gather them all\" scenarios where both calls are required. `ShutdownOnSuccess` is for scenarios like asking several mirrored servers for the same data and using the **fastest reply**:\n\n```java\ntry (var scope = new StructuredTaskScope.ShutdownOnSuccess<String>()) {\n    scope.fork(() -> queryMirrorA());\n    scope.fork(() -> queryMirrorB());\n    String fastest = scope.join().result();   // first successful reply\n}\n```\n\nCancellation works via **thread interruption**: when the scope closes, the outstanding virtual threads are `interrupt()`ed. So subtasks must contain code that responds to interruption (blocking I/O, `sleep`, etc.); infinite, interrupt-deaf loops cannot be cancelled.\n\nFor custom policies you can extend `StructuredTaskScope` directly and override `handleComplete`.\n\n> [!tip] To bound `join` with a timeout use `joinUntil(Instant)` — if the scope is not done by the deadline it throws `TimeoutException` and cancels all subtasks."
+      }
+    },
+    {
+      "heading": { "tr": "Bugün Çalışan Köprü: Sanal İş Parçacıkları", "en": "A Bridge That Works Today: Virtual Threads" },
+      "body": {
+        "tr": "Önizleme bayrakları olmadan, **sanal iş parçacığı (virtual thread) executor'ı** ile aynı disiplinin çoğunu zaten elde edebilirsin. `Executors.newVirtualThreadPerTaskExecutor()` her görev için ucuz bir sanal iş parçacığı oluşturur ve `ExecutorService`, Java 19'dan beri `AutoCloseable`'dır — yani `try`-with-resources içinde kullanılır ve blok bitince tüm gönderilen görevlerin bitmesini bekler:\n\n```java\ntry (ExecutorService es = Executors.newVirtualThreadPerTaskExecutor()) {\n    Future<Integer> a = es.submit(() -> compute(1));\n    Future<Integer> b = es.submit(() -> compute(2));\n    return a.get() + b.get();\n}   // close() — kalan görevlerin bitmesini bekler\n```\n\nBu kalıp `StructuredTaskScope`'a çok benzer ama iki farkı vardır: (1) hata olduğunda kardeş görevleri **otomatik iptal etmez** — bunu elle yapman gerekir; (2) `fork`/`join`/sonuç ağaç yapısını ve gözlemlenebilirliği dilin desteklediği biçimde sunmaz. Yine de bugün, önizleme açmadan, eşzamanlı G/Ç görevlerini toplamak için en temiz araçtır.\n\nBir `Future.get()` çağrısı, görev bir istisna fırlattıysa onu **`ExecutionException`** içine sarar; gerçek nedene `getCause()` ile ulaşırsın:\n\n```java\ntry {\n    a.get();\n} catch (ExecutionException e) {\n    Throwable real = e.getCause();   // görevin fırlattığı gerçek istisna\n}\n```\n\n> [!tip] Sanal iş parçacıkları **bol ve ucuz**dur. \"İş parçacığı havuzunu yeniden kullan\" alışkanlığını bırak: görev başına bir sanal iş parçacığı oluşturmak normaldir, hatta önerilir.",
+        "en": "Without preview flags, you can already get most of the same discipline with a **virtual-thread executor**. `Executors.newVirtualThreadPerTaskExecutor()` creates a cheap virtual thread per task, and `ExecutorService` has been `AutoCloseable` since Java 19 — so it works in `try`-with-resources and, when the block ends, waits for all submitted tasks to finish:\n\n```java\ntry (ExecutorService es = Executors.newVirtualThreadPerTaskExecutor()) {\n    Future<Integer> a = es.submit(() -> compute(1));\n    Future<Integer> b = es.submit(() -> compute(2));\n    return a.get() + b.get();\n}   // close() — waits for the remaining tasks to finish\n```\n\nThis pattern resembles `StructuredTaskScope` closely, but with two differences: (1) on failure it does **not automatically cancel** sibling tasks — you must do that yourself; (2) it does not expose the fork/join/result tree shape and observability as first-class language support. Still, today, without enabling preview, it is the cleanest tool for gathering concurrent I/O tasks.\n\nA `Future.get()` call wraps any exception the task threw inside an **`ExecutionException`**; you reach the real cause with `getCause()`:\n\n```java\ntry {\n    a.get();\n} catch (ExecutionException e) {\n    Throwable real = e.getCause();   // the actual exception the task threw\n}\n```\n\n> [!tip] Virtual threads are **plentiful and cheap**. Drop the \"reuse a thread pool\" habit: creating one virtual thread per task is normal, even recommended."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l214-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Yapısal eşzamanlılığın klasik bağımsız Future'lara göre çözdüğü temel sorun nedir?", "en": "What core problem does structured concurrency solve compared to classic independent Futures?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Görevleri tek bir iş parçacığında çalıştırarak CPU kullanımını azaltır", "en": "It reduces CPU usage by running tasks on a single thread" } },
+        { "id": "b", "text": { "tr": "Bir alt görev hata verince kardeş görevleri otomatik iptal eder ve sahipsiz görevleri engeller", "en": "When a subtask fails it auto-cancels sibling tasks and prevents orphaned tasks" } },
+        { "id": "c", "text": { "tr": "Sonuçları diske önbelleğe alarak ağ çağrılarını ortadan kaldırır", "en": "It eliminates network calls by caching results to disk" } },
+        { "id": "d", "text": { "tr": "İş parçacıklarını gereksiz kılarak kodu senkron hale getirir", "en": "It makes code synchronous by removing threads entirely" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Kapsam, alt görevlerin ömrünü çağrı ağacına bağlar: blok nasıl çıkarsa çıksın bekleyen alt görevler iptal edilir, böylece iş parçacığı sızıntısı olmaz.", "en": "The scope ties subtask lifetimes to the call tree: however the block exits, outstanding subtasks are cancelled, so there is no thread leak." }
+    },
+    {
+      "id": "l214-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir StructuredTaskScope kullanımının adımlarını doğru sıraya koy.", "en": "Put the steps of using a StructuredTaskScope in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {" },
+        { "id": "s2", "text": "    Subtask<User> u = scope.fork(() -> findUser(id));" },
+        { "id": "s3", "text": "    scope.join().throwIfFailed();" },
+        { "id": "s4", "text": "    return process(u.get());" },
+        { "id": "s5", "text": "}  // close() bekleyen alt görevleri iptal eder" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Önce kapsamı aç, fork ile alt görevleri başlat, join ile bekle (ve hatayı yay), sonra get() ile güvenle oku; blok kapanınca kapsam temizlenir.", "en": "Open the scope, fork the subtasks, join to wait (and propagate failure), then read safely with get(); closing the block cleans up the scope." }
+    },
+    {
+      "id": "l214-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Aynı veriyi birden çok aynalı sunucudan isteyip ilk başarılı (en hızlı) yanıtı kullanmak istiyorsun. Hangi politikayı seçersin?", "en": "You want to ask several mirrored servers for the same data and use the first successful (fastest) reply. Which policy do you pick?" },
+      "options": [
+        { "id": "a", "text": { "tr": "new StructuredTaskScope.ShutdownOnSuccess<String>()", "en": "new StructuredTaskScope.ShutdownOnSuccess<String>()" } },
+        { "id": "b", "text": { "tr": "new StructuredTaskScope.ShutdownOnFailure()", "en": "new StructuredTaskScope.ShutdownOnFailure()" } },
+        { "id": "c", "text": { "tr": "Executors.newFixedThreadPool(2)", "en": "Executors.newFixedThreadPool(2)" } },
+        { "id": "d", "text": { "tr": "new StructuredTaskScope.ShutdownOnTimeout()", "en": "new StructuredTaskScope.ShutdownOnTimeout()" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "ShutdownOnSuccess (invoke-any): ilk başarılı alt görevde diğerlerini iptal eder ve kazananın sonucunu join().result() ile verir. ShutdownOnTimeout diye bir politika yoktur.", "en": "ShutdownOnSuccess (invoke-any): on the first successful subtask it cancels the rest and yields the winner via join().result(). There is no ShutdownOnTimeout policy." }
+    },
+    {
+      "id": "l214-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "ShutdownOnFailure kapsamında join'den sonra hatayı yaymak için doğru çağrıları yaz.", "en": "Write the correct calls to wait then propagate failure in a ShutdownOnFailure scope." },
+      "code": "try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {\n    Subtask<User> u = scope.fork(() -> findUser(id));\n    scope.{{0}}().{{1}}();\n    return process(u.get());\n}",
+      "blanks": [
+        { "accepted": ["join"], "width": 7 },
+        { "accepted": ["throwIfFailed"], "width": 16 }
+      ],
+      "hint": { "tr": "Önce tüm alt görevlerin bitmesini beklersin, sonra herhangi biri başarısızsa istisnayı fırlatırsın.", "en": "First you wait for all subtasks to finish, then you throw if any of them failed." },
+      "explanation": { "tr": "scope.join() tüm alt görevler bitene kadar engeller; throwIfFailed() ilk hatayı çağırana fırlatır. Bu ikilisi olmadan u.get() henüz güvenli değildir.", "en": "scope.join() blocks until all subtasks finish; throwIfFailed() rethrows the first failure to the caller. Without this pair, u.get() is not yet safe." }
+    },
+    {
+      "id": "l214-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Sanal iş parçacığı executor'ı, önizleme olmadan çalışan köprü.)", "en": "What does this program print? (Virtual-thread executor, the bridge that runs without preview.)" },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        int total;\n        try (ExecutorService es = Executors.newVirtualThreadPerTaskExecutor()) {\n            Future<Integer> a = es.submit(() -> 20);\n            Future<Integer> b = es.submit(() -> 22);\n            total = a.get() + b.get();\n        }\n        System.out.println(total);\n        System.out.println(\"scope closed\");\n    }\n}\n",
+      "expected": "42\nscope closed",
+      "explanation": { "tr": "İki alt görev eşzamanlı çalışır, get() sonuçlarını toplar (20 + 22 = 42). try-with-resources executor'ı kapatır ve kalan görevleri bekler, sonra ikinci satır yazılır.", "en": "The two subtasks run concurrently, get() collects their results (20 + 22 = 42). try-with-resources closes the executor and waits for remaining tasks, then the second line prints." }
+    },
+    {
+      "id": "l214-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bir alt görev istisna fırlatınca Future.get() ne yapar? Çıktıyı tahmin et.", "en": "What does Future.get() do when a subtask throws? Predict the output." },
+      "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        try (ExecutorService es = Executors.newVirtualThreadPerTaskExecutor()) {\n            Future<String> f = es.submit(() -> {\n                throw new IllegalStateException(\"boom\");\n            });\n            try {\n                f.get();\n            } catch (ExecutionException e) {\n                System.out.println(e.getClass().getSimpleName());\n                System.out.println(e.getCause().getMessage());\n            }\n        }\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "ExecutionException\nboom\ndone",
+      "explanation": { "tr": "Bir görevin fırlattığı istisna get() tarafından ExecutionException içine sarılır; gerçek istisnaya getCause() ile ulaşılır (mesaj: boom). Bu, yapısal eşzamanlılığın throwIfFailed() ile düzelttiği dağınık hata işleme örneğidir.", "en": "An exception thrown by a task is wrapped by get() in an ExecutionException; the real exception is reached via getCause() (message: boom). This is the scattered error handling that structured concurrency's throwIfFailed() cleans up." }
+    },
+    {
+      "id": "l214-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "fetchAll'ı tamamla: verilen her Callable'ı sanal iş parçacığı executor'ında eşzamanlı çalıştır, tüm sonuçları gönderim sırasında bir List olarak döndür. (Köprü kalıbı; gerçekte StructuredTaskScope da aynı işi yapar.)", "en": "Complete fetchAll: run each given Callable concurrently on a virtual-thread executor, and return all results as a List in submission order. (The bridge pattern; StructuredTaskScope does the same job for real.)" },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Solution {\n    public static <T> List<T> fetchAll(List<Callable<T>> tasks)\n            throws InterruptedException, ExecutionException {\n        // TODO: her görevi eşzamanlı çalıştır, sonuçları sırayla topla ve döndür\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Solution {\n    public static <T> List<T> fetchAll(List<Callable<T>> tasks)\n            throws InterruptedException, ExecutionException {\n        try (ExecutorService es = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<T> results = new ArrayList<>();\n            for (Future<T> f : es.invokeAll(tasks)) {\n                results.add(f.get());\n            }\n            return results;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.*;\nimport java.util.concurrent.*;\n\nclass SolutionTest {\n    @Test\n    void runsAllAndKeepsOrder() throws Exception {\n        List<Callable<Integer>> tasks = List.of(\n            () -> 10,\n            () -> 20,\n            () -> 30\n        );\n        assertEquals(List.of(10, 20, 30), Solution.fetchAll(tasks));\n    }\n\n    @Test\n    void emptyReturnsEmpty() throws Exception {\n        assertEquals(List.of(), Solution.fetchAll(List.<Callable<Integer>>of()));\n    }\n\n    @Test\n    void worksWithStrings() throws Exception {\n        List<Callable<String>> tasks = List.of(\n            () -> \"a\",\n            () -> \"b\"\n        );\n        assertEquals(List.of(\"a\", \"b\"), Solution.fetchAll(tasks));\n    }\n}\n",
+      "hint": { "tr": "ExecutorService.invokeAll(tasks) tüm görevleri çalıştırıp gönderim sırasında Future listesi döndürür; her Future'ı get() ile aç.", "en": "ExecutorService.invokeAll(tasks) runs all tasks and returns a list of Futures in submission order; unwrap each Future with get()." },
+      "explanation": { "tr": "newVirtualThreadPerTaskExecutor() görev başına bir sanal iş parçacığı verir; invokeAll hepsini eşzamanlı çalıştırıp sırayı korur; try-with-resources executor'ı güvenle kapatır. Bu, ShutdownOnFailure kapsamının önizlemesiz karşılığıdır.", "en": "newVirtualThreadPerTaskExecutor() gives one virtual thread per task; invokeAll runs them all concurrently while preserving order; try-with-resources closes the executor safely. This is the preview-free counterpart of a ShutdownOnFailure scope." }
+    }
+  ]
+}

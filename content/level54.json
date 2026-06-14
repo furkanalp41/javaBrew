@@ -1,0 +1,115 @@
+{
+  "id": 54,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "abstract sınıf ve abstract metot tanımlamayı ve neden örneklenemediklerini öğrenmek", "en": "Learn to declare abstract classes and abstract methods and why they cannot be instantiated" },
+    { "tr": "Soyut sınıfların somut alt sınıflar tarafından nasıl tamamlandığını anlamak", "en": "Understand how concrete subclasses complete an abstract class" },
+    { "tr": "Soyut sınıfların somut sınıf, arayüz ve şablon metot deseniyle ilişkisini kavramak", "en": "Relate abstract classes to concrete classes, interfaces and the Template Method pattern" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Soyut Sınıf Nedir?", "en": "What Is an Abstract Class?" },
+      "body": {
+        "tr": "Bir **soyut sınıf** (`abstract class`), doğrudan örneklenemeyen, yalnızca **alt sınıflar için ortak bir temel** olarak var olan sınıftır. İçinde hem tamamlanmış (somut) metotlar hem de gövdesi olmayan **soyut metotlar** barındırabilir.\n\nSoyut bir metot yalnızca bir imzadan ibarettir; gövdesi noktalı virgülle biter:\n\n```java\npublic abstract class Shape {\n    private final String name;\n\n    protected Shape(String name) {   // alt sınıflar super(...) ile çağırır\n        this.name = name;\n    }\n\n    public abstract double area();   // gövdesi YOK — alt sınıf doldurur\n\n    public String describe() {       // somut metot: tüm alt sınıflar paylaşır\n        return name + \" alanı = \" + area();\n    }\n}\n```\n\nBuradaki fikir şudur: her şeklin bir alanı vardır ama *nasıl* hesaplandığı şekle özeldir. `Shape` \"ne\" olduğunu (`area()` vardır) bilir, \"nasıl\" olduğunu alt sınıfa bırakır.\n\n> [!note] Bir sınıfta tek bir soyut metot bile olsa, sınıfın kendisi `abstract` olarak işaretlenmek zorundadır.",
+        "en": "An **abstract class** (`abstract class`) is a class that cannot be instantiated directly; it exists only as a **common base for subclasses**. It can hold both completed (concrete) methods and bodyless **abstract methods**.\n\nAn abstract method is just a signature; instead of a body it ends with a semicolon:\n\n```java\npublic abstract class Shape {\n    private final String name;\n\n    protected Shape(String name) {   // subclasses call this via super(...)\n        this.name = name;\n    }\n\n    public abstract double area();   // NO body — the subclass fills it in\n\n    public String describe() {       // concrete method: all subclasses share it\n        return name + \" area = \" + area();\n    }\n}\n```\n\nThe idea: every shape has an area, but *how* it is computed is specific to each shape. `Shape` knows the \"what\" (there is an `area()`) and leaves the \"how\" to its subclasses.\n\n> [!note] If a class has even a single abstract method, the class itself must be marked `abstract`."
+      }
+    },
+    {
+      "heading": { "tr": "Örneklenemez ve Somut Alt Sınıflar", "en": "Noninstantiable & Concrete Subclasses" },
+      "body": {
+        "tr": "Soyut bir sınıfı `new` ile oluşturamazsın — derleyici buna izin vermez:\n\n```java\nShape s = new Shape(\"x\"); // DERLEME HATASI: Shape is abstract\n```\n\nBunun yerine, soyut metotları dolduran bir **somut alt sınıf** yazarsın. Tüm soyut metotları override eden alt sınıf artık `new` ile oluşturulabilir:\n\n```java\npublic class Circle extends Shape {\n    private final double r;\n\n    public Circle(double r) {\n        super(\"Circle\");   // soyut sınıfın yapıcısını çağır\n        this.r = r;\n    }\n\n    @Override\n    public double area() {  // soyut metodu tamamla\n        return Math.PI * r * r;\n    }\n}\n\nShape s = new Circle(2.0);   // OK — Circle somuttur\nSystem.out.println(s.describe());\n```\n\nBir alt sınıf, kalıttığı **tüm** soyut metotları override etmezse, o alt sınıf da kendiliğinden soyut kalır ve `abstract` işaretlenmelidir.\n\n> [!tip] Soyut sınıfların `protected` yapıcıları olabilir; bunları yalnızca alt sınıflar `super(...)` ile çağırır. Bu, sınıfın dışarıdan örneklenmesini engellerken alanların başlatılmasına olanak tanır.\n\n> [!warn] Soyut sınıflar yapıcıya, alanlara ve durum tutmaya sahip olabildiği için arayüzlerden farklıdır. Bir sınıf **yalnızca tek bir** sınıftan (soyut ya da değil) `extends` edebilir.",
+        "en": "You cannot create an abstract class with `new` — the compiler forbids it:\n\n```java\nShape s = new Shape(\"x\"); // COMPILE ERROR: Shape is abstract\n```\n\nInstead, you write a **concrete subclass** that fills in the abstract methods. A subclass that overrides every abstract method can now be created with `new`:\n\n```java\npublic class Circle extends Shape {\n    private final double r;\n\n    public Circle(double r) {\n        super(\"Circle\");   // call the abstract class's constructor\n        this.r = r;\n    }\n\n    @Override\n    public double area() {  // complete the abstract method\n        return Math.PI * r * r;\n    }\n}\n\nShape s = new Circle(2.0);   // OK — Circle is concrete\nSystem.out.println(s.describe());\n```\n\nIf a subclass does not override **all** inherited abstract methods, that subclass remains abstract too and must be marked `abstract`.\n\n> [!tip] Abstract classes can have `protected` constructors that only subclasses call via `super(...)`. This prevents outside instantiation while still letting fields be initialized.\n\n> [!warn] Abstract classes differ from interfaces because they can have constructors, fields and hold state. A class can `extends` only **one** class (abstract or not)."
+      }
+    },
+    {
+      "heading": { "tr": "Şablon Metot Deseni", "en": "The Template Method Pattern" },
+      "body": {
+        "tr": "Soyut sınıfların en güçlü kullanımlarından biri **Şablon Metot (Template Method)** desenidir: somut bir metot algoritmanın **iskeletini** belirler, değişken adımları soyut metotlara bırakır. Alt sınıflar sadece o adımları doldurur, genel akışı değiştiremez.\n\n```java\npublic abstract class Beverage {\n    // şablon metot: akışı kilitler, final yapılabilir\n    public final void prepare() {\n        boilWater();\n        brew();          // alt sınıfa özel\n        pourInCup();\n        addCondiments(); // alt sınıfa özel\n    }\n\n    private void boilWater()  { System.out.println(\"Su kaynatılıyor\"); }\n    private void pourInCup()  { System.out.println(\"Bardağa dökülüyor\"); }\n\n    protected abstract void brew();\n    protected abstract void addCondiments();\n}\n\npublic class Tea extends Beverage {\n    @Override protected void brew()          { System.out.println(\"Çay demleniyor\"); }\n    @Override protected void addCondiments() { System.out.println(\"Limon ekleniyor\"); }\n}\n```\n\nÖzetle, soyut sınıf şunu söyler: *\"Genel davranışı ve ortak durumu ben veririm; sen yalnızca farklı olan kısmı tamamla.\"*\n\n> [!tip] Sadece davranış sözleşmesi paylaşılacaksa **arayüz** kullan. Ortak alanlar/durum, kısmen tamamlanmış mantık veya yapıcı paylaşımı gerekiyorsa **soyut sınıf** tercih et.",
+        "en": "One of the most powerful uses of abstract classes is the **Template Method** pattern: a concrete method defines the **skeleton** of an algorithm and leaves the variable steps to abstract methods. Subclasses only fill in those steps; they cannot change the overall flow.\n\n```java\npublic abstract class Beverage {\n    // template method: locks the flow, can be made final\n    public final void prepare() {\n        boilWater();\n        brew();          // subclass-specific\n        pourInCup();\n        addCondiments(); // subclass-specific\n    }\n\n    private void boilWater()  { System.out.println(\"Boiling water\"); }\n    private void pourInCup()  { System.out.println(\"Pouring into cup\"); }\n\n    protected abstract void brew();\n    protected abstract void addCondiments();\n}\n\npublic class Tea extends Beverage {\n    @Override protected void brew()          { System.out.println(\"Steeping the tea\"); }\n    @Override protected void addCondiments() { System.out.println(\"Adding lemon\"); }\n}\n```\n\nIn short, the abstract class says: *\"I provide the general behavior and shared state; you just complete the part that differs.\"*\n\n> [!tip] Use an **interface** when you only need to share a behavior contract. Prefer an **abstract class** when you need shared fields/state, partially implemented logic, or a shared constructor."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l54-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Soyut bir sınıf hakkında hangisi doğrudur?", "en": "Which statement about an abstract class is true?" },
+      "options": [
+        { "id": "a", "text": { "tr": "new ile doğrudan örneklenebilir", "en": "It can be instantiated directly with new" } },
+        { "id": "b", "text": { "tr": "Hem somut hem soyut metotlar içerebilir ve doğrudan örneklenemez", "en": "It may contain both concrete and abstract methods and cannot be instantiated directly" } },
+        { "id": "c", "text": { "tr": "Hiç metot içeremez, sadece sabitler içerir", "en": "It cannot contain any methods, only constants" } },
+        { "id": "d", "text": { "tr": "Yapıcısı olamaz", "en": "It cannot have a constructor" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Soyut sınıflar gövdeli (somut) ve gövdesiz (soyut) metotları bir arada tutabilir; yapıcıları ve alanları olabilir, ama doğrudan new ile oluşturulamazlar.", "en": "Abstract classes can mix concrete (with body) and abstract (bodyless) methods; they may have constructors and fields, but they cannot be created directly with new." }
+    },
+    {
+      "id": "l54-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sınıf derlenmiyor. Hatayı düzelten seçeneği bul.", "en": "This class does not compile. Pick the fix." },
+      "code": "public class Animal {\n    public abstract String sound();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public abstract class Animal { public abstract String sound(); }", "en": "public abstract class Animal { public abstract String sound(); }" } },
+        { "id": "b", "text": { "tr": "public class Animal { public abstract String sound() {} }", "en": "public class Animal { public abstract String sound() {} }" } },
+        { "id": "c", "text": { "tr": "public class Animal { abstract String sound() = null; }", "en": "public class Animal { abstract String sound() = null; }" } },
+        { "id": "d", "text": { "tr": "public class Animal { public String abstract sound(); }", "en": "public class Animal { public String abstract sound(); }" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bir sınıfta soyut bir metot varsa, sınıfın kendisi de abstract olmak zorundadır. Soyut metodun gövdesi yoktur (b yanlış), atama yapılmaz (c) ve abstract yanlış konumda olamaz (d).", "en": "If a class has an abstract method, the class itself must be abstract. An abstract method has no body (b is wrong), no assignment (c), and abstract cannot be misplaced (d)." }
+    },
+    {
+      "id": "l54-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    abstract static class Shape {\n        abstract int sides();\n        String describe() { return \"sides=\" + sides(); }\n    }\n    static class Triangle extends Shape {\n        int sides() { return 3; }\n    }\n    static class Square extends Shape {\n        int sides() { return 4; }\n    }\n    public static void main(String[] args) {\n        Shape[] shapes = { new Triangle(), new Square() };\n        for (Shape s : shapes) {\n            System.out.println(s.describe());\n        }\n    }\n}",
+      "expected": "sides=3\nsides=4",
+      "explanation": { "tr": "describe() somut metodu, soyut sides() metodunu çağırır. Çalışma anında gerçek nesnenin (Triangle/Square) override edilmiş sides() metodu çalışır (dinamik gönderim). Yani sırayla 3 ve 4 yazılır.", "en": "The concrete describe() calls the abstract sides(). At runtime the overridden sides() of the actual object (Triangle/Square) runs (dynamic dispatch), so it prints 3 then 4." }
+    },
+    {
+      "id": "l54-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Soyut sınıfı ve soyut metodu doğru anahtar kelimelerle tamamla.", "en": "Complete the abstract class and method with the correct keywords." },
+      "code": "public {{0}} class Payment {\n    public {{1}} double fee();\n}",
+      "blanks": [
+        { "accepted": ["abstract"], "width": 9 },
+        { "accepted": ["abstract"], "width": 9 }
+      ],
+      "hint": { "tr": "Aynı anahtar kelime hem sınıf için hem de gövdesiz metot için kullanılır.", "en": "The same keyword is used both for the class and for the bodyless method." },
+      "explanation": { "tr": "abstract anahtar kelimesi sınıfı örneklenemez yapar; gövdesiz metodu da abstract yaparsın. Bir soyut metot içeren sınıf abstract olmak zorundadır.", "en": "The abstract keyword makes the class noninstantiable; you also mark the bodyless method abstract. A class containing an abstract method must be abstract." }
+    },
+    {
+      "id": "l54-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Geçerli, derlenen bir soyut sınıf hiyerarşisi oluşturacak şekilde satırları sırala.", "en": "Order the lines to form a valid, compiling abstract class hierarchy." },
+      "lines": [
+        { "id": "a", "text": "abstract class Vehicle {" },
+        { "id": "b", "text": "    abstract int wheels();" },
+        { "id": "c", "text": "}" },
+        { "id": "d", "text": "class Car extends Vehicle {" },
+        { "id": "e", "text": "    int wheels() { return 4; }" },
+        { "id": "f", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e", "f"],
+      "explanation": { "tr": "Önce soyut sınıf gövdesiz wheels() ile açılıp kapatılır, sonra somut Car onu extends edip wheels() metodunu override eder. Car tüm soyut metotları doldurduğu için somuttur.", "en": "First the abstract class opens with the bodyless wheels() and closes, then the concrete Car extends it and overrides wheels(). Car is concrete because it fills in every abstract method." }
+    },
+    {
+      "id": "l54-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Account soyut sınıfını genişleten, abstract olan interestRate() metodunu yıllık %5 (0.05) döndürecek şekilde uygulayan somut SavingsAccount sınıfını yaz. balanceAfterYear(), bakiyeyi (1 + interestRate()) ile çarpıp döndürmelidir (kalıtılan somut metot).", "en": "Write a concrete SavingsAccount that extends the abstract Account, implementing the abstract interestRate() to return 0.05 (5% per year). balanceAfterYear() must return the balance multiplied by (1 + interestRate()) (an inherited concrete method)." },
+      "entryClass": "SavingsAccount",
+      "starter": "abstract class Account {\n    protected final double balance;\n    protected Account(double balance) { this.balance = balance; }\n    public abstract double interestRate();\n    public double balanceAfterYear() {\n        return balance * (1 + interestRate());\n    }\n}\n\npublic class SavingsAccount extends Account {\n    public SavingsAccount(double balance) {\n        super(balance);\n    }\n    // TODO: interestRate() metodunu override et ve 0.05 döndür\n}\n",
+      "solution": "abstract class Account {\n    protected final double balance;\n    protected Account(double balance) { this.balance = balance; }\n    public abstract double interestRate();\n    public double balanceAfterYear() {\n        return balance * (1 + interestRate());\n    }\n}\n\npublic class SavingsAccount extends Account {\n    public SavingsAccount(double balance) {\n        super(balance);\n    }\n    @Override\n    public double interestRate() {\n        return 0.05;\n    }\n}\n",
+      "testClass": "SavingsAccountTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SavingsAccountTest {\n    @Test\n    void rateIsFivePercent() {\n        SavingsAccount a = new SavingsAccount(100.0);\n        assertEquals(0.05, a.interestRate(), 1e-9);\n    }\n\n    @Test\n    void balanceGrowsByRate() {\n        SavingsAccount a = new SavingsAccount(200.0);\n        assertEquals(210.0, a.balanceAfterYear(), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "@Override kullan, public double interestRate() imzasını koru ve return 0.05; yaz. balanceAfterYear() zaten üst sınıfta tanımlı, ona dokunma.", "en": "Use @Override, keep the public double interestRate() signature, and write return 0.05;. balanceAfterYear() is already defined in the superclass — don't touch it." },
+      "explanation": { "tr": "SavingsAccount, Account'un tek soyut metodu interestRate()'i override ederek somut hale gelir. balanceAfterYear() üst sınıftan kalıtılır ve dinamik gönderim sayesinde alt sınıfın interestRate() değerini kullanır: 200 * 1.05 = 210.", "en": "SavingsAccount becomes concrete by overriding Account's only abstract method interestRate(). balanceAfterYear() is inherited and, thanks to dynamic dispatch, uses the subclass's interestRate(): 200 * 1.05 = 210." }
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "id": 184,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Bellek görünürlüğü sorununu ve thread'lerin neden eski değerleri görebildiğini açıklamak", "en": "Explain the memory-visibility problem and why threads can see stale values" },
+    { "tr": "volatile anahtar kelimesinin neyi garanti ettiğini ve neyi etmediğini ayırt etmek", "en": "Distinguish what the volatile keyword guarantees and what it does not" },
+    { "tr": "volatile'in atomik olmayan bileşik işlemler için yeterli olmadığını fark etmek", "en": "Recognize that volatile is insufficient for non-atomic compound actions" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Görünürlük Sorunu", "en": "The Visibility Problem" },
+      "body": {
+        "tr": "Bir thread paylaşılan bir alanı değiştirdiğinde, başka bir thread'in bu değişikliği **hemen** göreceğine dair hiçbir garanti yoktur. Buna **görünürlük (visibility)** sorunu denir.\n\nNeden? Modern JVM'ler ve CPU'lar performans için agresif optimizasyonlar yapar: değerler register'larda veya CPU çekirdek önbelleklerinde tutulabilir, ana belleğe geç yazılabilir ve derleyici döngü değişmeyen okumaları kaldırabilir. Senkronizasyon olmadan, bir thread'in yazdığı değer diğer thread için **asla** görünür olmayabilir.\n\nKlasik tuzak: bir bayrak ile thread durdurmak.\n\n```java\nclass Worker {\n    private boolean running = true; // tehlikeli: senkronize değil\n\n    void run() {\n        while (running) {\n            // ... iş yap\n        }\n    }\n\n    void stop() { running = false; }\n}\n```\n\nBaşka bir thread `stop()` çağırsa bile, çalışan thread `running` değerini kendi önbelleğinden okumaya devam edebilir ve döngü **sonsuza kadar dönebilir**. JIT derleyicisi okumayı döngü dışına bile çıkarabilir (`while (true)` gibi).\n\n> [!warn] `running = false` yazılsa bile, görünürlük garantisi olmadan diğer thread bunu hiç görmeyebilir. Bu, derleyici yasal olarak yaptığı bir optimizasyondur, bir \"bug\" değil.",
+        "en": "When one thread changes a shared field, there is **no guarantee** that another thread will see that change **immediately** — or ever. This is the **visibility** problem.\n\nWhy? Modern JVMs and CPUs perform aggressive optimizations for performance: values may be held in registers or per-core CPU caches, flushed to main memory late, and the compiler may hoist loop-invariant reads. Without synchronization, a value written by one thread may **never** become visible to another.\n\nThe classic trap: stopping a thread with a flag.\n\n```java\nclass Worker {\n    private boolean running = true; // dangerous: not synchronized\n\n    void run() {\n        while (running) {\n            // ... do work\n        }\n    }\n\n    void stop() { running = false; }\n}\n```\n\nEven if another thread calls `stop()`, the running thread may keep reading `running` from its own cache and the loop may **spin forever**. The JIT compiler can even hoist the read out of the loop (turning it into `while (true)`).\n\n> [!warn] Even after `running = false` is written, without a visibility guarantee the other thread may never see it. This is a legal compiler optimization, not a bug."
+      }
+    },
+    {
+      "heading": { "tr": "volatile Ne Garanti Eder?", "en": "What volatile Guarantees" },
+      "body": {
+        "tr": "Bir alanı `volatile` olarak işaretlemek JVM'e şunu söyler: **bu alanı önbelleğe alma; her okumayı ana bellekten yap, her yazmayı ana belleğe hemen yaz.**\n\n```java\nprivate volatile boolean running = true;\n```\n\nBu küçük değişiklikle yukarıdaki `Worker` doğru çalışır: `stop()` çağrıldığında çalışan thread değişikliği **garantili** olarak görür.\n\n`volatile` iki şey sağlar:\n\n1. **Görünürlük (visibility):** Bir volatile yazma, sonraki her volatile okumaya görünür olur.\n2. **Sıralama (happens-before):** Bir thread volatile alana yazmadan **önce** yaptığı tüm yazmalar, başka bir thread o volatile alanı okuduktan **sonra** görünür olur.\n\n> [!tip] Tek bir thread yazıp diğerleri sadece okuyorsa (örneğin bir durdurma bayrağı), `volatile` tam olarak ihtiyacın olan şeydir — `synchronized`'dan daha hafiftir, çünkü kilitlenme (locking) yoktur.\n\n> [!note] `long` ve `double` 64 bitlik alanların yazılması atomik olmayabilir (iki 32 bitlik yarıda \"yırtılma\" görebilirsin). Bu alanları `volatile` yapmak yazmalarını da atomik hale getirir.\n\n> [!ej 78] Effective Java Item 78: *Paylaşılan değiştirilebilir veriye erişimi senkronize edin.* Senkronizasyon yalnızca karşılıklı dışlama (mutual exclusion) için değil, **güvenilir iletişim** (görünürlük) için de gereklidir. Yalnızca görünürlük gerekiyorsa `volatile` yeterli olabilir; ancak okuma-değiştir-yazma gibi bileşik işlemler için yetmez.",
+        "en": "Marking a field `volatile` tells the JVM: **do not cache this field; read every access from main memory and write every update to main memory immediately.**\n\n```java\nprivate volatile boolean running = true;\n```\n\nWith that one change the `Worker` above works correctly: when `stop()` is called, the running thread is **guaranteed** to see the change.\n\n`volatile` provides two things:\n\n1. **Visibility:** a volatile write becomes visible to every subsequent volatile read.\n2. **Ordering (happens-before):** all writes a thread made **before** writing the volatile field become visible to another thread **after** it reads that volatile field.\n\n> [!tip] When one thread writes and the others only read (e.g. a stop flag), `volatile` is exactly what you need — it is lighter than `synchronized` because there is no locking.\n\n> [!note] Writes to 64-bit `long` and `double` fields may be non-atomic (you can observe a \"torn\" value across the two 32-bit halves). Making such a field `volatile` also makes its writes atomic.\n\n> [!ej 78] Effective Java Item 78: *Synchronize access to shared mutable data.* Synchronization is required not only for mutual exclusion but also for **reliable communication** (visibility). When only visibility is needed, `volatile` can suffice; but it is not enough for compound actions like read-modify-write."
+      }
+    },
+    {
+      "heading": { "tr": "volatile'in Yapamadığı: Atomiklik", "en": "What volatile Cannot Do: Atomicity" },
+      "body": {
+        "tr": "`volatile` **görünürlük** sağlar ama **atomiklik** sağlamaz. Birden çok adımdan oluşan **bileşik işlemler (compound actions)** hâlâ yarış durumuna (race condition) açıktır.\n\nEn yaygın hata: `count++` ile bir volatile sayaç artırmak.\n\n```java\nprivate volatile int count = 0;\n\nvoid increment() {\n    count++; // OKU + ARTIR + YAZ — üç ayrı adım!\n}\n```\n\n`count++` aslında üç işlemdir: oku, bire ekle, geri yaz. İki thread aynı anda 5 değerini okursa, ikisi de 6 yazar ve bir artış **kaybolur**. `volatile` her bir okumanın/yazmanın taze olmasını sağlar ama bu üç adımın **bölünmeden** çalışmasını sağlamaz.\n\nDoğru çözümler:\n\n| İhtiyaç | Araç |\n|---|---|\n| Sadece görünürlük (tek yazan, çok okuyan) | `volatile` |\n| Atomik artırma/güncelleme | `AtomicInteger`, `AtomicLong` |\n| Bileşik işlem + karşılıklı dışlama | `synchronized` veya `Lock` |\n\n```java\nprivate final AtomicInteger count = new AtomicInteger();\n\nvoid increment() {\n    count.incrementAndGet(); // atomik: oku-artır-yaz tek adımda\n}\n```\n\n> [!warn] `volatile` bir alanda `count++`, `flag |= x`, ya da `if (x == null) x = ...` gibi okuma-değiştir-yazma desenleri **güvenli değildir**. Bunlar atomiklik gerektirir.\n\n> [!tip] Sadece bir thread yazıyorsa ve yeni değer eski değere bağlı değilse (örneğin bir bayrağı `false` yapmak), `volatile` mükemmeldir. Yeni değer eskisine bağlıysa (`count++`), `volatile`'den fazlasına ihtiyacın var.",
+        "en": "`volatile` provides **visibility** but not **atomicity**. **Compound actions** made of several steps are still open to race conditions.\n\nThe most common mistake: incrementing a volatile counter with `count++`.\n\n```java\nprivate volatile int count = 0;\n\nvoid increment() {\n    count++; // READ + ADD + WRITE — three separate steps!\n}\n```\n\n`count++` is really three operations: read, add one, write back. If two threads read the value 5 at the same time, both write 6 and one increment is **lost**. `volatile` makes each individual read/write fresh, but it does not make these three steps run **indivisibly**.\n\nCorrect solutions:\n\n| Need | Tool |\n|---|---|\n| Visibility only (single writer, many readers) | `volatile` |\n| Atomic increment/update | `AtomicInteger`, `AtomicLong` |\n| Compound action + mutual exclusion | `synchronized` or `Lock` |\n\n```java\nprivate final AtomicInteger count = new AtomicInteger();\n\nvoid increment() {\n    count.incrementAndGet(); // atomic: read-add-write in one step\n}\n```\n\n> [!warn] Read-modify-write patterns on a `volatile` field — `count++`, `flag |= x`, or `if (x == null) x = ...` — are **not safe**. They require atomicity.\n\n> [!tip] If only one thread writes and the new value does not depend on the old one (e.g. setting a flag to `false`), `volatile` is perfect. If the new value depends on the old (`count++`), you need more than `volatile`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l184-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "volatile bir alan tam olarak neyi garanti eder?", "en": "What exactly does a volatile field guarantee?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yazma ve okumaların görünürlüğü, ama bileşik işlemlerin atomikliği değil", "en": "Visibility of writes and reads, but not atomicity of compound actions" } },
+        { "id": "b", "text": { "tr": "count++ gibi okuma-değiştir-yazma işlemlerinin atomik olmasını", "en": "That read-modify-write operations like count++ are atomic" } },
+        { "id": "c", "text": { "tr": "Alana aynı anda yalnızca bir thread'in erişebilmesini (karşılıklı dışlama)", "en": "That only one thread can access the field at a time (mutual exclusion)" } },
+        { "id": "d", "text": { "tr": "Alanın hiç değişmeyeceğini, yani final gibi davranacağını", "en": "That the field will never change, behaving like final" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "volatile görünürlük ve happens-before sıralaması sağlar; ancak count++ gibi çok adımlı işlemleri bölünmez yapmaz ve kilitleme sunmaz.", "en": "volatile provides visibility and happens-before ordering; it does not make multi-step operations like count++ indivisible, and it offers no locking." }
+    },
+    {
+      "id": "l184-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Bir thread bayrağı değiştirir, çalışan thread döngüde bunu okur. Görünürlük için en hafif doğru düzeltme hangisidir?", "en": "One thread flips a flag; a running thread reads it in a loop. What is the lightest correct fix for visibility?" },
+      "code": "private boolean running = true;\nwhile (running) { /* work */ }",
+      "options": [
+        { "id": "a", "text": { "tr": "private volatile boolean running = true;", "en": "private volatile boolean running = true;" } },
+        { "id": "b", "text": { "tr": "private static boolean running = true;", "en": "private static boolean running = true;" } },
+        { "id": "c", "text": { "tr": "private final boolean running = true;", "en": "private final boolean running = true;" } },
+        { "id": "d", "text": { "tr": "private transient boolean running = true;", "en": "private transient boolean running = true;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Tek yazan, çok okuyan bir bayrak için volatile yeterli ve en hafif çözümdür. static görünürlüğü çözmez; final değeri değiştirmeyi engeller; transient yalnızca serileştirmeyle ilgilidir.", "en": "For a single-writer, multi-reader flag, volatile is sufficient and the lightest fix. static does not solve visibility; final forbids changing the value; transient is only about serialization." }
+    },
+    {
+      "id": "l184-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu sayaç çok thread'li ortamda artışları kaybediyor. volatile soruna çözüm değil. Hangi düzeltme onu doğru kılar?", "en": "This counter loses increments under multiple threads. volatile is not the fix. Which change makes it correct?" },
+      "code": "class Counter {\n    private volatile int count = 0;\n    void increment() { count++; }\n    int get() { return count; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "private final AtomicInteger count = new AtomicInteger(); void increment() { count.incrementAndGet(); } int get() { return count.get(); }", "en": "private final AtomicInteger count = new AtomicInteger(); void increment() { count.incrementAndGet(); } int get() { return count.get(); }" } },
+        { "id": "b", "text": { "tr": "private volatile int count = 0; void increment() { count = count + 1; }", "en": "private volatile int count = 0; void increment() { count = count + 1; }" } },
+        { "id": "c", "text": { "tr": "private static volatile int count = 0; void increment() { count++; }", "en": "private static volatile int count = 0; void increment() { count++; }" } },
+        { "id": "d", "text": { "tr": "private int count = 0; void increment() { count++; }", "en": "private int count = 0; void increment() { count++; }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "count++ bileşik bir okuma-değiştir-yazma işlemidir; volatile onu atomik yapmaz. AtomicInteger.incrementAndGet() bu üç adımı tek atomik adımda gerçekleştirir. count = count + 1 yine üç adımdır; static eklemek atomiklik getirmez.", "en": "count++ is a compound read-modify-write; volatile does not make it atomic. AtomicInteger.incrementAndGet() performs the three steps in one atomic step. count = count + 1 is still three steps; adding static brings no atomicity." }
+    },
+    {
+      "id": "l184-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Tek yazan, çok okuyan bir durdurma bayrağını görünür kılacak şekilde alanı işaretle.", "en": "Mark the field so a single-writer, multi-reader stop flag becomes visible." },
+      "code": "private {{0}} boolean stopped = false;\n\npublic void run() {\n    while (!stopped) { /* work */ }\n}\n\npublic void shutdown() {\n    stopped = true;\n}",
+      "blanks": [
+        { "accepted": ["volatile"], "width": 10 }
+      ],
+      "hint": { "tr": "Anahtar kelime, alanı önbelleğe almayıp her erişimi ana bellekten yaptırır.", "en": "The keyword stops the field from being cached, forcing every access through main memory." },
+      "explanation": { "tr": "volatile, shutdown() içindeki yazmanın run() döngüsündeki okumaya görünür olmasını garanti eder; böylece döngü sonsuza kadar dönmez.", "en": "volatile guarantees the write in shutdown() is visible to the read in the run() loop, so the loop does not spin forever." }
+    },
+    {
+      "id": "l184-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Tek thread; volatile/AtomicInteger değerleri normal okunuyor.)", "en": "What does this program print? (Single thread; volatile/AtomicInteger values are read normally.)" },
+      "code": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    static volatile int flag = 0;\n    static final AtomicInteger counter = new AtomicInteger(10);\n\n    public static void main(String[] args) {\n        flag = 1;\n        flag++;            // read-modify-write, fine single-threaded\n        int a = counter.incrementAndGet();\n        int b = counter.getAndIncrement();\n        System.out.println(flag);\n        System.out.println(a);\n        System.out.println(b);\n        System.out.println(counter.get());\n    }\n}",
+      "expected": "2\n11\n11\n12",
+      "explanation": { "tr": "flag 1 olur, sonra ++ ile 2 olur. counter 10'dan başlar: incrementAndGet önce 11 yapıp 11 döndürür (a=11). getAndIncrement eski değeri (11) döndürüp 12 yapar (b=11). Son get() 12'dir. Tek thread olduğundan bileşik işlemler güvenlidir.", "en": "flag becomes 1, then ++ makes it 2. counter starts at 10: incrementAndGet first makes it 11 and returns 11 (a=11). getAndIncrement returns the old value (11) and makes it 12 (b=11). The final get() is 12. With a single thread the compound actions are safe." }
+    },
+    {
+      "id": "l184-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "FlagBox sınıfını tamamla: tek yazan / çok okuyan bir bayrak için doğru görünürlük sağlayan alanı kullan. setDone() bayrağı true yapmalı, isDone() onu döndürmeli.", "en": "Complete FlagBox: use a field that gives correct visibility for a single-writer / multi-reader flag. setDone() must set it true, isDone() must return it." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // TODO: declare a flag that is visible across threads (single writer)\n    private boolean done = false;\n\n    public void setDone() {\n        // TODO: set the flag to true\n    }\n\n    public boolean isDone() {\n        // TODO: return the flag\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    private volatile boolean done = false;\n\n    public void setDone() {\n        done = true;\n    }\n\n    public boolean isDone() {\n        return done;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void startsFalse() {\n        assertFalse(new Solution().isDone());\n    }\n\n    @Test\n    void becomesTrueAfterSet() {\n        Solution s = new Solution();\n        s.setDone();\n        assertTrue(s.isDone());\n    }\n\n    @Test\n    void visibleAcrossThreads() throws InterruptedException {\n        Solution s = new Solution();\n        Thread t = new Thread(s::setDone);\n        t.start();\n        t.join();\n        assertTrue(s.isDone());\n    }\n}\n",
+      "hint": { "tr": "Bayrağın yazmasını okuyan thread'e görünür kılan anahtar kelime: volatile.", "en": "The keyword that makes the flag's write visible to the reading thread is: volatile." },
+      "explanation": { "tr": "done alanı volatile yapılır; setDone() onu true'ya çevirir ve volatile sayesinde bu yazma isDone() okumasına görünür olur. Tek yazan olduğu için atomiklik gerekmez, volatile yeterlidir.", "en": "The done field is made volatile; setDone() flips it to true and, thanks to volatile, that write is visible to the isDone() read. With a single writer no atomicity is needed, so volatile suffices." }
+    }
+  ]
+}

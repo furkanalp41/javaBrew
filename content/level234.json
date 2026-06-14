@@ -1,0 +1,115 @@
+{
+  "id": 234,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Nesil hipotezini (weak generational hypothesis) ve heap'in neden Young ile Old olarak ayrıldığını açıklamak", "en": "Explain the weak generational hypothesis and why the heap is split into Young and Old" },
+    { "tr": "Eden, Survivor (S0/S1) ve Old bölgeleri ile tenuring (yaşlandırma) eşiğini tanımlamak", "en": "Describe the Eden, Survivor (S0/S1) and Old regions and the tenuring threshold" },
+    { "tr": "Minor (young) ve major/full GC'yi, maliyetlerini ve promotion'ı ayırt etmek", "en": "Distinguish minor (young) from major/full GC, their costs, and promotion" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Nesiller? Zayıf Nesil Hipotezi", "en": "Why Generations? The Weak Generational Hypothesis" },
+      "body": {
+        "tr": "Üretimdeki Java uygulamaları milyonlarca kısa ömürlü nesne üretir: bir HTTP isteğindeki geçici `String`'ler, bir döngüdeki ara `List`'ler, lambda yakalama (capture) nesneleri... Bunların ezici çoğunluğu doğduktan hemen sonra çöp olur.\n\nGenerational GC tam da bu gözleme dayanır — **zayıf nesil hipotezi (weak generational hypothesis)**:\n\n- **Çoğu nesne genç ölür.** (Most objects die young.)\n- **Yaşlı nesnelerden genç nesnelere referans nadirdir.** (Old objects rarely reference young ones.)\n\nEğer çoğu nesne genç ölüyorsa, tüm heap'i her seferinde taramak israftır. Bunun yerine heap'i nesillere böleriz ve **sık sık sadece genç bölgeyi**, **seyrek olarak da tüm heap'i** toplarız.\n\nHotSpot heap'i iki ana nesle ayırır:\n\n| Nesil | İçerir | Ne sıklıkta toplanır |\n|---|---|---|\n| **Young generation** | Yeni doğan nesneler | Sık (minor GC) — ucuz |\n| **Old generation (Tenured)** | Hayatta kalmış, uzun ömürlü nesneler | Seyrek (major GC) — pahalı |\n\n> [!note] \"PermGen\" Java 8'de kaldırıldı; sınıf metadata'sı artık heap dışındaki **Metaspace**'tedir ve nesillerin parçası değildir.\n\n> [!tip] Generational tasarımın gücü, taranan canlı (live) nesne sayısını azaltmaktır. Modern bir kopyalama (copying) toplayıcısının maliyeti **ölü** nesnelerle değil, **canlı** nesnelerle orantılıdır; genç bölgede canlı oranı çok düşük olduğu için minor GC çok ucuzdur.",
+        "en": "Production Java applications create millions of short-lived objects: temporary `String`s inside one HTTP request, intermediate `List`s in a loop, lambda capture objects... The vast majority become garbage almost immediately after birth.\n\nGenerational GC is built on exactly this observation — the **weak generational hypothesis**:\n\n- **Most objects die young.**\n- **References from old objects to young ones are rare.**\n\nIf most objects die young, scanning the entire heap every time is wasteful. Instead we split the heap into generations and collect **the young region often** and **the whole heap rarely**.\n\nHotSpot divides the heap into two main generations:\n\n| Generation | Holds | How often collected |\n|---|---|---|\n| **Young generation** | Newly born objects | Often (minor GC) — cheap |\n| **Old generation (Tenured)** | Survivors, long-lived objects | Rarely (major GC) — expensive |\n\n> [!note] \"PermGen\" was removed in Java 8; class metadata now lives in **Metaspace** outside the heap and is not part of the generations.\n\n> [!tip] The power of the generational design is reducing the number of *live* objects you scan. A modern copying collector's cost is proportional to *live* objects, not *dead* ones; because the young region has a very low live ratio, minor GC is very cheap."
+      }
+    },
+    {
+      "heading": { "tr": "Young Generation: Eden, Survivor ve Tenuring", "en": "The Young Generation: Eden, Survivor and Tenuring" },
+      "body": {
+        "tr": "Young generation tek bir blok değildir; üç bölgeye ayrılır:\n\n- **Eden** — Neredeyse tüm yeni nesneler burada doğar (`new`).\n- **Survivor 0 (S0)** ve **Survivor 1 (S1)** — Bir minor GC'den sağ çıkan nesnelerin geçici barınağı. Her an **biri boştur**.\n\nBir **minor GC** şöyle çalışır (kopyalamalı / copying collector):\n\n1. Eden dolduğunda minor GC tetiklenir ve uygulama duraklar (stop-the-world).\n2. GC, Eden'deki **canlı** nesneleri ve dolu Survivor'daki (örn. S0) canlıları, boş olan Survivor'a (S1) **kopyalar**.\n3. Eden ve eski Survivor (S0) tamamen boşaltılır — ölüler hiç dokunulmadan silinir.\n4. Hayatta kalan her nesnenin **yaşı (age)** 1 artar.\n5. S0 ve S1 rolleri yer değiştirir.\n\nBir nesne yeterince çok minor GC'den sağ çıkarsa, yani **yaşı tenuring eşiğini** aşarsa (`-XX:MaxTenuringThreshold`, varsayılan 15'e kadar), **Old generation'a terfi ettirilir (promotion / tenuring)**.\n\n```java\n// Eden'i hızla dolduran kısa ömürlü nesneler:\nfor (int i = 0; i < 1_000_000; i++) {\n    byte[] tmp = new byte[1024]; // doğar, hemen ölür -> Eden'de toplanır\n}\n// Bu referans yaşamaya devam eder -> sonunda Old'a terfi eder:\nstatic List<byte[]> cache = new ArrayList<>();\n```\n\n> [!warn] Yaş tabanlı eşik tek terfi yolu değildir. Bir Survivor bölgesi çok dolarsa (`-XX:TargetSurvivorRatio`), JVM **dinamik yaş hesaplaması** yapar ve eşikten önce nesneleri terfi ettirebilir. Ayrıca Eden'e sığmayan çok büyük nesneler doğrudan Old'a yerleştirilebilir.\n\n> [!note] Yaş, başlık (object header) içindeki **mark word**'ün birkaç bitinde tutulur; bu yüzden eşik küçük (tipik en çok 15) bir değerdir.",
+        "en": "The young generation is not a single block; it is split into three regions:\n\n- **Eden** — Almost all new objects are born here (`new`).\n- **Survivor 0 (S0)** and **Survivor 1 (S1)** — Temporary shelter for objects that survive a minor GC. At any moment **one of them is empty**.\n\nA **minor GC** works like this (copying collector):\n\n1. When Eden fills up, a minor GC is triggered and the application pauses (stop-the-world).\n2. The GC **copies** the **live** objects from Eden and from the occupied Survivor (say S0) into the empty Survivor (S1).\n3. Eden and the old Survivor (S0) are wiped entirely — the dead are reclaimed without being touched.\n4. Each surviving object's **age** is incremented by 1.\n5. The S0 and S1 roles swap.\n\nIf an object survives enough minor GCs — that is, its **age** exceeds the **tenuring threshold** (`-XX:MaxTenuringThreshold`, up to a default of 15) — it is **promoted (promotion / tenuring)** to the Old generation.\n\n```java\n// Short-lived objects that quickly fill Eden:\nfor (int i = 0; i < 1_000_000; i++) {\n    byte[] tmp = new byte[1024]; // born, dies immediately -> collected in Eden\n}\n// This reference stays alive -> eventually promoted to Old:\nstatic List<byte[]> cache = new ArrayList<>();\n```\n\n> [!warn] The age-based threshold is not the only path to promotion. If a Survivor region gets too full (`-XX:TargetSurvivorRatio`), the JVM uses **dynamic age computation** and may promote objects before the threshold. Also, objects too large to fit in Eden can be allocated directly in Old.\n\n> [!note] The age is stored in a few bits of the **mark word** inside the object header; that is why the threshold is a small value (typically at most 15)."
+      }
+    },
+    {
+      "heading": { "tr": "Minor vs Major/Full GC ve Kart Tablosu", "en": "Minor vs Major/Full GC and the Card Table" },
+      "body": {
+        "tr": "İki tür toplamayı net ayırmak gerekir:\n\n| | Minor (young) GC | Major / Full GC |\n|---|---|---|\n| **Topladığı** | Sadece Young (Eden + Survivor) | Old (çoğu zaman + Young) |\n| **Sıklık** | Çok sık | Seyrek |\n| **Süre** | Kısa (ms) | Uzun, daha pahalı |\n| **Tetikleyici** | Eden dolar | Old dolar / promotion başarısız / `System.gc()` |\n\nMinor GC için bir sorun var: GC, Young'daki bir nesnenin canlı olup olmadığını anlamak için ona **Old'dan gelen referansları** da bilmek zorundadır. Ama tüm Old'u taramak, minor GC'yi ucuz yapma amacını yok ederdi.\n\nÇözüm **kart tablosu (card table)** ve **write barrier**'dır: Old, küçük \"kart\"lara bölünür. Bir Old nesnesinin bir alanına Young'a işaret eden bir referans yazıldığında, JVM o kartı \"kirli (dirty)\" olarak işaretler (write barrier). Minor GC ise Old'un tamamını değil, yalnızca **kirli kartları** kök (root) olarak tarar.\n\n```java\nclass Holder { Object ref; }      // Old'da yaşayan uzun ömürlü bir nesne\nHolder h = ...;                    // (zaten terfi etmiş)\nh.ref = new Object();              // Old -> Young referansı! Kart kirli işaretlenir\n```\n\nBöylece zayıf nesil hipotezinin ikinci kısmı (\"old→young referans nadirdir\") pratikte performansa dönüşür: kirli kart az olduğu için minor GC'nin kök kümesi küçük kalır.\n\n> [!warn] `System.gc()` çağırmak bir **full GC** önerisidir ve genelde uzun bir duraklama (pause) yaratır. Üretim kodunda neredeyse hiçbir zaman çağırmayın; toplayıcıya güvenin (`-XX:+DisableExplicitGC` ile tamamen yok sayılabilir).\n\n> [!tip] Sürekli **full GC** ve artan Old kullanımı görüyorsanız, bu çoğu zaman bir **bellek sızıntısı (memory leak)** işaretidir: nesneler terfi ediyor ama serbest bırakılamıyor. `-Xlog:gc*` ile GC günlüklerini açıp promotion ve full GC sıklığını izleyin.\n\nModern toplayıcılarda (G1, ZGC, Shenandoah) bölge (region) tabanlı düzen ve eşzamanlı (concurrent) toplama kullanılsa da, **genç/yaşlı ayrımı ve \"genç ölür\" mantığı** hâlâ tasarımın merkezindedir.",
+        "en": "We must clearly separate the two kinds of collection:\n\n| | Minor (young) GC | Major / Full GC |\n|---|---|---|\n| **Collects** | Young only (Eden + Survivor) | Old (usually + Young) |\n| **Frequency** | Very frequent | Rare |\n| **Duration** | Short (ms) | Long, more expensive |\n| **Trigger** | Eden fills | Old fills / promotion fails / `System.gc()` |\n\nMinor GC faces a problem: to decide whether a Young object is live, the GC must also know about **references coming from Old**. But scanning all of Old would defeat the goal of keeping minor GC cheap.\n\nThe solution is the **card table** and the **write barrier**: Old is divided into small \"cards\". Whenever a reference pointing into Young is written into a field of an Old object, the JVM marks that card as \"dirty\" (write barrier). Minor GC then scans only the **dirty cards** as roots, not the whole Old generation.\n\n```java\nclass Holder { Object ref; }      // a long-lived object living in Old\nHolder h = ...;                    // (already promoted)\nh.ref = new Object();              // an Old -> Young reference! The card is marked dirty\n```\n\nThis is how the second part of the weak generational hypothesis (\"old→young references are rare\") turns into performance in practice: because dirty cards are few, the root set of a minor GC stays small.\n\n> [!warn] Calling `System.gc()` is a *suggestion* to run a **full GC** and usually causes a long pause. Almost never call it in production code; trust the collector (it can be ignored entirely with `-XX:+DisableExplicitGC`).\n\n> [!tip] If you see continuous **full GC** and ever-growing Old usage, it is often a sign of a **memory leak**: objects get promoted but can never be freed. Enable GC logs with `-Xlog:gc*` to watch promotion and full-GC frequency.\n\nEven though modern collectors (G1, ZGC, Shenandoah) use a region-based layout and concurrent collection, the **young/old distinction and the \"dies young\" logic** are still at the center of the design."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l234-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "\"Zayıf nesil hipotezi\" (weak generational hypothesis) öncelikle neyi öne sürer?", "en": "What does the \"weak generational hypothesis\" primarily claim?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Eski nesneler genç nesnelerden daha hızlı toplanır", "en": "Old objects are collected faster than young ones" } },
+        { "id": "b", "text": { "tr": "Nesnelerin çoğu genç ölür ve yaşlıdan gence referans nadirdir", "en": "Most objects die young, and old-to-young references are rare" } },
+        { "id": "c", "text": { "tr": "Genç nesiller her zaman eski nesillerden büyüktür", "en": "Young generations are always larger than old ones" } },
+        { "id": "d", "text": { "tr": "Garbage collection asla uygulamayı duraklatmaz", "en": "Garbage collection never pauses the application" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Hipotezin iki gözlemi vardır: (1) çoğu nesne kısa ömürlüdür (genç ölür), (2) yaşlı nesnelerden genç nesnelere referanslar nadirdir. Bu ikisi heap'i nesillere bölmeyi ve genç bölgeyi sık, ucuz biçimde toplamayı haklı çıkarır.", "en": "The hypothesis makes two observations: (1) most objects are short-lived (die young), and (2) references from old objects to young ones are rare. Together these justify splitting the heap into generations and collecting the young region often and cheaply." }
+    },
+    {
+      "id": "l234-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir minor GC'den sonra Young generation bölgeleri hakkında hangisi her zaman doğrudur?", "en": "After a minor GC, which statement about the Young generation regions is always true?" },
+      "code": "// Young = Eden + S0 + S1",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Eden ve iki Survivor da doludur", "en": "Eden and both Survivors are full" } },
+        { "id": "b", "text": { "tr": "Eden boştur ve iki Survivor'dan biri boştur", "en": "Eden is empty and one of the two Survivors is empty" } },
+        { "id": "c", "text": { "tr": "Old generation boştur", "en": "The Old generation is empty" } },
+        { "id": "d", "text": { "tr": "Survivor bölgeleri kalıcı olarak kaldırılır", "en": "The Survivor regions are permanently removed" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Kopyalamalı minor GC, Eden'deki ve dolu Survivor'daki canlıları diğer (boş) Survivor'a kopyalar; sonra Eden ile eski Survivor boşaltılır. Sonuçta Eden boş ve her an Survivor'lardan biri boştur.", "en": "The copying minor GC copies the live objects from Eden and the occupied Survivor into the other (empty) Survivor; then Eden and the old Survivor are wiped. The result is that Eden is empty and, at all times, one Survivor is empty." }
+    },
+    {
+      "id": "l234-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program, basitleştirilmiş bir tenuring (yaşlandırma) modelini simüle eder. Ne yazdırır?", "en": "This program simulates a simplified tenuring model. What does it print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int maxTenuringThreshold = 15;\n        int age = 0;\n        int minorGCs = 0;\n        // Each loop iteration represents the object surviving one minor GC.\n        while (age <= maxTenuringThreshold) {\n            minorGCs++;\n            age++; // survived another minor GC -> age increments\n        }\n        boolean promoted = age > maxTenuringThreshold;\n        System.out.println(\"age=\" + age);\n        System.out.println(\"minorGCs=\" + minorGCs);\n        System.out.println(\"promoted=\" + promoted);\n    }\n}",
+      "expected": "age=16\nminorGCs=16\npromoted=true",
+      "explanation": { "tr": "Döngü `age <= 15` olduğu sürece çalışır: age 0..15 değerlerinde döner, her turda age ve minorGCs 1 artar. age 16 olunca koşul yanlış olur ve döngü biter. Böylece 16 minor GC sayılır, age 16 olur ve 16 > 15 olduğu için promoted = true.", "en": "The loop runs while `age <= 15`: it iterates for age 0..15, incrementing both age and minorGCs each time. When age reaches 16 the condition becomes false and the loop ends. So 16 minor GCs are counted, age is 16, and since 16 > 15, promoted = true." }
+    },
+    {
+      "id": "l234-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Kopyalamalı bir minor GC'nin adımlarını doğru sıraya koy.", "en": "Put the steps of a copying minor GC in the correct order." },
+      "lines": [
+        { "id": "fill", "text": "Eden fills up -> a minor GC is triggered (stop-the-world)" },
+        { "id": "copy", "text": "Live objects from Eden and the occupied Survivor are copied to the empty Survivor" },
+        { "id": "wipe", "text": "Eden and the old Survivor are wiped (dead objects reclaimed)" },
+        { "id": "age", "text": "Each surviving object's age is incremented" },
+        { "id": "promote", "text": "Objects past the tenuring threshold are promoted to Old" }
+      ],
+      "correctOrder": ["fill", "copy", "wipe", "age", "promote"],
+      "explanation": { "tr": "Eden dolunca GC tetiklenir; canlılar boş Survivor'a kopyalanır; Eden ve eski Survivor boşaltılır; sağ kalanların yaşı artar; eşiği geçenler Old'a terfi eder.", "en": "When Eden fills, GC is triggered; live objects are copied to the empty Survivor; Eden and the old Survivor are wiped; survivors' ages are incremented; those past the threshold are promoted to Old." }
+    },
+    {
+      "id": "l234-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: Young generation'ın bölgeleri ve terfi (promotion) kavramı.", "en": "Fill in the blanks: the Young generation's regions and the promotion concept." },
+      "code": "new objects are born in {{0}}\nsurvivors are copied to a {{1}} space\nobjects past the threshold are {{2}} to Old",
+      "blanks": [
+        { "accepted": ["Eden", "eden"], "width": 8 },
+        { "accepted": ["Survivor", "survivor"], "width": 10 },
+        { "accepted": ["promoted", "tenured"], "width": 10 }
+      ],
+      "hint": { "tr": "İlki cennetten gelir; ikincisi S0/S1; üçüncüsü \"terfi\" / \"tenuring\".", "en": "The first is biblical; the second is S0/S1; the third is \"promotion\" / \"tenuring\"." },
+      "explanation": { "tr": "Nesneler Eden'de doğar, minor GC'de Survivor bölgesine kopyalanır ve tenuring eşiğini geçince Old generation'a terfi eder (promoted/tenured).", "en": "Objects are born in Eden, copied to a Survivor space during minor GC, and once past the tenuring threshold they are promoted (tenured) to the Old generation." }
+    },
+    {
+      "id": "l234-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "willPromote(age, gcSurvived, maxThreshold) metodunu yaz: bir nesne fazladan gcSurvived kez minor GC'den sağ çıkarsa yeni yaşı maxThreshold'u AŞARSA Old'a terfi eder (true döndür). Yeni yaş tam olarak maxThreshold'a eşitse terfi etmez.", "en": "Write willPromote(age, gcSurvived, maxThreshold): an object is promoted to Old (return true) if, after surviving gcSurvived more minor GCs, its new age EXCEEDS maxThreshold. If the new age equals maxThreshold exactly, it is not promoted." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // Return true if (age + gcSurvived) > maxThreshold, else false.\n    public static boolean willPromote(int age, int gcSurvived, int maxThreshold) {\n        // TODO: implement the tenuring-threshold check\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static boolean willPromote(int age, int gcSurvived, int maxThreshold) {\n        int newAge = age + gcSurvived;\n        return newAge > maxThreshold;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void promotedWhenExceeding() {\n        // 14 + 2 = 16 > 15 -> promoted\n        assertTrue(Solution.willPromote(14, 2, 15));\n    }\n\n    @Test\n    void notPromotedWhenEqual() {\n        // 13 + 2 = 15, not > 15 -> stays young\n        assertFalse(Solution.willPromote(13, 2, 15));\n    }\n\n    @Test\n    void notPromotedWhenBelow() {\n        // 1 + 3 = 4 <= 15 -> stays young\n        assertFalse(Solution.willPromote(1, 3, 15));\n    }\n\n    @Test\n    void promotedWithCustomThreshold() {\n        // 3 + 2 = 5 > 4 -> promoted\n        assertTrue(Solution.willPromote(3, 2, 4));\n    }\n}\n",
+      "hint": { "tr": "Önce yeni yaşı hesapla (age + gcSurvived), sonra > maxThreshold karşılaştırmasını döndür. Eşitlik terfi DEĞİLDİR.", "en": "First compute the new age (age + gcSurvived), then return the > maxThreshold comparison. Equality is NOT promotion." },
+      "explanation": { "tr": "Bir nesne yaşı tenuring eşiğini KESİN aştığında terfi eder, eşit olduğunda değil. Bu yüzden `(age + gcSurvived) > maxThreshold` ifadesini döndürürüz; `>=` kullanmak eşitlik durumunu yanlış biçimde terfi olarak sayardı.", "en": "An object is promoted when its age strictly exceeds the tenuring threshold, not when it merely equals it. That is why we return `(age + gcSurvived) > maxThreshold`; using `>=` would wrongly count the equal case as promotion." }
+    }
+  ]
+}

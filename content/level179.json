@@ -1,0 +1,117 @@
+{
+  "id": 179,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir thread'in altı yaşam döngüsü durumunu (Thread.State) adlandırabilmek", "en": "Name the six lifecycle states of a thread (Thread.State)" },
+    { "tr": "Durumlar arasındaki geçişleri ve onları tetikleyen olayları açıklayabilmek", "en": "Explain the transitions between states and the events that trigger them" },
+    { "tr": "getState() ile bir thread'in durumunu sorgulayabilmek ve yorumlayabilmek", "en": "Query and interpret a thread's state with getState()" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Altı Durum: Thread.State", "en": "The Six States: Thread.State" },
+      "body": {
+        "tr": "Her Java thread'i, ömrü boyunca **tam olarak altı durumdan** birinde bulunur. Bu durumlar `Thread.State` adlı bir `enum` ile tanımlanır ve `thread.getState()` ile her an sorgulanabilir.\n\n| Durum | Anlamı |\n|---|---|\n| `NEW` | Oluşturuldu ama `start()` henüz çağrılmadı |\n| `RUNNABLE` | Çalışıyor ya da CPU bekliyor (JVM açısından koşmaya hazır) |\n| `BLOCKED` | Bir `synchronized` monitör kilidini bekliyor |\n| `WAITING` | Süresiz bekliyor (`wait()`, `join()`, `park()`) |\n| `TIMED_WAITING` | Süreli bekliyor (`sleep(ms)`, `wait(ms)`, `join(ms)`) |\n| `TERMINATED` | `run()` bitti; thread öldü |\n\nDikkat edilmesi gereken bir incelik: işletim sistemi düzeyinde \"koşuyor\" ile \"koşmayı bekliyor\" ayrı kavramlardır, ama JVM bunların ikisini de tek bir `RUNNABLE` durumu altında toplar. Yani `RUNNABLE` her zaman \"şu anda CPU'da\" demek değildir.\n\n```java\nThread t = new Thread(() -> System.out.println(\"merhaba\"));\nSystem.out.println(t.getState()); // NEW\nt.start();\nt.join();\nSystem.out.println(t.getState()); // TERMINATED\n```\n\n> [!note] `Thread.State` bir enum olduğu için değerlerine `Thread.State.NEW`, `Thread.State.RUNNABLE` gibi erişebilir ve `switch` içinde kullanabilirsin.",
+        "en": "Throughout its lifetime, every Java thread is in **exactly one of six states**. These states are defined by an `enum` called `Thread.State` and can be queried at any moment with `thread.getState()`.\n\n| State | Meaning |\n|---|---|\n| `NEW` | Created but `start()` has not been called yet |\n| `RUNNABLE` | Running or waiting for the CPU (ready to run from the JVM's view) |\n| `BLOCKED` | Waiting to acquire a `synchronized` monitor lock |\n| `WAITING` | Waiting indefinitely (`wait()`, `join()`, `park()`) |\n| `TIMED_WAITING` | Waiting for a bounded time (`sleep(ms)`, `wait(ms)`, `join(ms)`) |\n| `TERMINATED` | `run()` finished; the thread is dead |\n\nA subtlety to note: at the operating-system level \"running\" and \"waiting to run\" are distinct, but the JVM lumps both under a single `RUNNABLE` state. So `RUNNABLE` does not always mean \"on the CPU right now\".\n\n```java\nThread t = new Thread(() -> System.out.println(\"hello\"));\nSystem.out.println(t.getState()); // NEW\nt.start();\nt.join();\nSystem.out.println(t.getState()); // TERMINATED\n```\n\n> [!note] Because `Thread.State` is an enum, you can reference its values like `Thread.State.NEW`, `Thread.State.RUNNABLE`, and use them in a `switch`."
+      }
+    },
+    {
+      "heading": { "tr": "Geçişler: Bir Durumdan Diğerine", "en": "Transitions: From One State to Another" },
+      "body": {
+        "tr": "Durumlar arasındaki geçişler keyfi değildir; belirli olaylar tarafından tetiklenir. Tipik yolculuk şudur:\n\n1. `new Thread(...)` → **NEW**\n2. `start()` çağrılır → **RUNNABLE**\n3. Bir kilit beklenirse → **BLOCKED**, kilit alınınca tekrar **RUNNABLE**\n4. `wait()` / `join()` / `park()` → **WAITING**; uyandırılınca tekrar **RUNNABLE**\n5. `sleep(ms)` / `wait(ms)` → **TIMED_WAITING**; süre dolunca tekrar **RUNNABLE**\n6. `run()` döner → **TERMINATED**\n\nKritik kurallar:\n\n- `start()` **yalnızca bir kez** çağrılabilir. TERMINATED bir thread'i yeniden başlatmaya çalışmak `IllegalThreadStateException` fırlatır; thread NEW durumuna **geri dönemez**.\n- `run()` metodunu doğrudan çağırmak (`t.run()`) yeni bir thread başlatmaz; kodu **çağıran thread içinde** çalıştırır, dolayısıyla durum NEW kalır.\n- WAITING ↔ RUNNABLE ve TIMED_WAITING ↔ RUNNABLE geçişleri program boyunca defalarca olabilir.\n\n```java\nThread t = new Thread(() -> {});\nt.start();\nt.start(); // IllegalThreadStateException!\n```\n\n> [!warn] Aynı `Thread` nesnesini ikinci kez `start()` ile başlatamazsın. Tekrar gerekiyorsa **yeni bir Thread** oluştur.\n\n> [!tip] BLOCKED ile WAITING'i karıştırma: BLOCKED bir **monitör kilidini** bekler (synchronized), WAITING ise başka bir thread'in onu **uyandırmasını** bekler (notify/notifyAll ya da join hedefinin bitmesi).",
+        "en": "Transitions between states are not arbitrary; they are triggered by specific events. The typical journey is:\n\n1. `new Thread(...)` → **NEW**\n2. `start()` is called → **RUNNABLE**\n3. If it waits for a lock → **BLOCKED**, then **RUNNABLE** again once it acquires the lock\n4. `wait()` / `join()` / `park()` → **WAITING**; **RUNNABLE** again when woken up\n5. `sleep(ms)` / `wait(ms)` → **TIMED_WAITING**; **RUNNABLE** again when the time elapses\n6. `run()` returns → **TERMINATED**\n\nCritical rules:\n\n- `start()` may be called **only once**. Trying to restart a TERMINATED thread throws `IllegalThreadStateException`; a thread can **never** return to the NEW state.\n- Calling the `run()` method directly (`t.run()`) does **not** start a new thread; it runs the code **on the calling thread**, so the state stays NEW.\n- The WAITING ↔ RUNNABLE and TIMED_WAITING ↔ RUNNABLE transitions can happen many times during a program's life.\n\n```java\nThread t = new Thread(() -> {});\nt.start();\nt.start(); // IllegalThreadStateException!\n```\n\n> [!warn] You cannot `start()` the same `Thread` object a second time. If you need to run again, create a **new Thread**.\n\n> [!tip] Don't confuse BLOCKED with WAITING: BLOCKED waits for a **monitor lock** (synchronized), whereas WAITING waits for another thread to **wake it up** (notify/notifyAll, or the join target finishing)."
+      }
+    },
+    {
+      "heading": { "tr": "Durumu Gözlemlemek", "en": "Observing the State" },
+      "body": {
+        "tr": "`getState()` bir **anlık görüntü** döndürür: çağrıldığı andaki durumu verir, ama o değer bir sonraki satıra geçmeden değişmiş olabilir. Bu yüzden `getState()` çoğunlukla **izleme, loglama ve hata ayıklama** için kullanılır; eşzamanlılık mantığını ona göre kurmak (\"durum X ise şunu yap\") yarış koşullarına yol açar.\n\nBazı durumlar deterministik biçimde gözlemlenebilir:\n\n- Bir thread'i oluşturduktan ama `start()` çağırmadan önce: her zaman **NEW**.\n- `join()` ile bekleyip thread bittikten sonra: her zaman **TERMINATED**.\n\nDeğeri okurken `name()` ya da `toString()` aynı metni verir:\n\n```java\nThread t = new Thread(() -> {});\nThread.State s = t.getState();\nSystem.out.println(s);          // NEW\nSystem.out.println(s.name());   // NEW\nSystem.out.println(s == Thread.State.NEW); // true\n```\n\nGözlem amacıyla, çalışan bir thread'in durumunu başka bir thread'den okuyabilirsin; ama gördüğün an \"şimdi\" değil, \"az önce\" olabilir.\n\n> [!tip] Üretimde bir thread'in \"takıldığını\" anlamak için `jstack` ya da bir profiler kullan; bunlar tüm thread'lerin o anki `Thread.State` değerlerini döker.",
+        "en": "`getState()` returns a **snapshot**: it gives the state at the instant it is called, but that value may have changed before the next line runs. That is why `getState()` is mostly used for **monitoring, logging, and debugging**; building concurrency logic on it (\"if state is X then do Y\") leads to race conditions.\n\nSome states can be observed deterministically:\n\n- Right after creating a thread but before calling `start()`: always **NEW**.\n- After `join()`-ing it and the thread has finished: always **TERMINATED**.\n\nWhen you print the value, `name()` and `toString()` give the same text:\n\n```java\nThread t = new Thread(() -> {});\nThread.State s = t.getState();\nSystem.out.println(s);          // NEW\nSystem.out.println(s.name());   // NEW\nSystem.out.println(s == Thread.State.NEW); // true\n```\n\nYou can read a running thread's state from another thread for observation, but what you see is \"a moment ago\", not necessarily \"now\".\n\n> [!tip] In production, use `jstack` or a profiler to find a \"stuck\" thread; they dump the current `Thread.State` of every thread."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l179-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir thread oluşturulduğunda ama henüz start() çağrılmadığında durumu nedir?", "en": "What is a thread's state once it is created but start() has not been called yet?" },
+      "options": [
+        { "id": "a", "text": { "tr": "RUNNABLE", "en": "RUNNABLE" } },
+        { "id": "b", "text": { "tr": "NEW", "en": "NEW" } },
+        { "id": "c", "text": { "tr": "WAITING", "en": "WAITING" } },
+        { "id": "d", "text": { "tr": "TERMINATED", "en": "TERMINATED" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yeni oluşturulmuş ama start() ile başlatılmamış bir thread NEW durumundadır. start() çağrıldığı an RUNNABLE'a geçer.", "en": "A freshly created thread that has not been start()-ed is in the NEW state. The moment start() is called it moves to RUNNABLE." }
+    },
+    {
+      "id": "l179-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Thread.sleep(1000) çağıran bir thread hangi duruma geçer?", "en": "Which state does a thread enter when it calls Thread.sleep(1000)?" },
+      "code": "Thread.sleep(1000);",
+      "options": [
+        { "id": "a", "text": { "tr": "BLOCKED", "en": "BLOCKED" } },
+        { "id": "b", "text": { "tr": "WAITING", "en": "WAITING" } },
+        { "id": "c", "text": { "tr": "TIMED_WAITING", "en": "TIMED_WAITING" } },
+        { "id": "d", "text": { "tr": "TERMINATED", "en": "TERMINATED" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "sleep(ms) bir süre belirttiği için thread TIMED_WAITING durumuna geçer. Süresiz bekleten wait() ve join() ise WAITING'e götürür; bir monitör kilidi beklemek ise BLOCKED'dur.", "en": "Because sleep(ms) specifies a duration, the thread enters TIMED_WAITING. The unbounded wait() and join() lead to WAITING instead, while waiting for a monitor lock is BLOCKED." }
+    },
+    {
+      "id": "l179-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Thread durumlarını dikkatlice izle.", "en": "What does this program print? Track the thread states carefully." },
+      "code": "public class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Thread t = new Thread(() -> {\n            int x = 0;\n            for (int i = 0; i < 5; i++) x += i;\n        });\n        System.out.println(t.getState());\n        t.start();\n        t.join();\n        System.out.println(t.getState());\n    }\n}",
+      "expected": "NEW\nTERMINATED",
+      "hint": { "tr": "start()'tan önceki durum ile join()'den sonraki durumu düşün; ikisi de deterministiktir.", "en": "Think about the state before start() and the state after join(); both are deterministic." },
+      "explanation": { "tr": "start() çağrılmadan önce thread NEW'dir. join() çağıran thread, hedef thread bitene kadar bekler; geri döndüğünde run() tamamlanmıştır, dolayısıyla durum TERMINATED'dır.", "en": "Before start() the thread is NEW. join() blocks until the target thread finishes; when it returns, run() has completed, so the state is TERMINATED." }
+    },
+    {
+      "id": "l179-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod aynı thread'i iki kez başlatmaya çalışıyor ve IllegalThreadStateException fırlatıyor. Doğru düzeltmeyi seç.", "en": "This code tries to start the same thread twice and throws IllegalThreadStateException. Pick the correct fix." },
+      "code": "Runnable task = () -> System.out.println(\"run\");\nThread t = new Thread(task);\nt.start();\nt.start(); // IllegalThreadStateException",
+      "options": [
+        { "id": "a", "text": { "tr": "Runnable task = () -> System.out.println(\"run\");\nThread t1 = new Thread(task);\nThread t2 = new Thread(task);\nt1.start();\nt2.start();", "en": "Runnable task = () -> System.out.println(\"run\");\nThread t1 = new Thread(task);\nThread t2 = new Thread(task);\nt1.start();\nt2.start();" } },
+        { "id": "b", "text": { "tr": "Runnable task = () -> System.out.println(\"run\");\nThread t = new Thread(task);\nt.start();\nt.run();", "en": "Runnable task = () -> System.out.println(\"run\");\nThread t = new Thread(task);\nt.start();\nt.run();" } },
+        { "id": "c", "text": { "tr": "Runnable task = () -> System.out.println(\"run\");\nThread t = new Thread(task);\nt.start();\nt.start();", "en": "Runnable task = () -> System.out.println(\"run\");\nThread t = new Thread(task);\nt.start();\nt.start();" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Bir Thread nesnesi yalnızca bir kez start() edilebilir; iki kez çalıştırmak için iki nesne gerekir.", "en": "A Thread object can be start()-ed only once; running twice needs two objects." },
+      "explanation": { "tr": "TERMINATED (ya da bir kez başlatılmış) bir thread NEW'e dönemez, bu yüzden tekrar start() edilemez. İki kez çalıştırmak istiyorsan aynı Runnable'ı saran iki ayrı Thread oluştur. t.run() ise yeni thread başlatmaz; kodu çağıran thread'de çalıştırır.", "en": "A TERMINATED (or already-started) thread cannot return to NEW, so it cannot be start()-ed again. To run twice, create two separate Thread objects wrapping the same Runnable. t.run() does not start a new thread; it runs the code on the calling thread." }
+    },
+    {
+      "id": "l179-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Tipik bir thread'in yaşam döngüsü durumlarını oluşma sırasına koy.", "en": "Put a typical thread's lifecycle states in the order they occur." },
+      "lines": [
+        { "id": "n", "text": "NEW (new Thread(...))" },
+        { "id": "r", "text": "RUNNABLE (start() çağrıldı)" },
+        { "id": "tw", "text": "TIMED_WAITING (sleep(ms) çağrıldı)" },
+        { "id": "te", "text": "TERMINATED (run() bitti)" }
+      ],
+      "correctOrder": ["n", "r", "tw", "te"],
+      "explanation": { "tr": "Önce NEW, start() ile RUNNABLE, sleep(ms) çağrılınca TIMED_WAITING (sonra tekrar RUNNABLE) ve run() bitince TERMINATED. TERMINATED son durumdur; geri dönüş yoktur.", "en": "First NEW, then RUNNABLE via start(), TIMED_WAITING when sleep(ms) is called (then RUNNABLE again), and TERMINATED once run() finishes. TERMINATED is the final state; there is no going back." }
+    },
+    {
+      "id": "l179-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "describeBeforeStart(Thread t) metodunu, henüz başlatılmamış bir thread için durum adını (örn. \"NEW\") döndürecek şekilde tamamla. getState() ve enum'un name()'ini kullan.", "en": "Complete describeBeforeStart(Thread t) so it returns the state name (e.g. \"NEW\") of a not-yet-started thread. Use getState() and the enum's name()." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String describeBeforeStart(Thread t) {\n        // TODO: t'nin durum adını döndür (start() çağırma)\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String describeBeforeStart(Thread t) {\n        return t.getState().name();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void newThreadIsNew() {\n        Thread t = new Thread(() -> {});\n        assertEquals(\"NEW\", Solution.describeBeforeStart(t));\n    }\n\n    @Test\n    void doesNotStartThread() {\n        Thread t = new Thread(() -> {});\n        Solution.describeBeforeStart(t);\n        assertEquals(Thread.State.NEW, t.getState());\n    }\n}\n",
+      "hint": { "tr": "t.getState() bir Thread.State enum'u döndürür; üzerinde name() çağırarak \"NEW\" gibi bir String alırsın.", "en": "t.getState() returns a Thread.State enum; call name() on it to get a String like \"NEW\"." },
+      "explanation": { "tr": "Başlatılmamış bir thread NEW durumundadır. getState() bu enum değerini verir, name() ise onun metin karşılığını (\"NEW\") döndürür. Metot içinde start() çağrılmadığı için durum NEW kalır.", "en": "A not-yet-started thread is in the NEW state. getState() returns that enum value, and name() yields its textual form (\"NEW\"). Since start() is never called in the method, the state stays NEW." }
+    }
+  ]
+}

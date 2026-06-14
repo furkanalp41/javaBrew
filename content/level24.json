@@ -1,0 +1,109 @@
+{
+  "id": 24,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir özyinelemeli metodun temel durum (base case) ve özyinelemeli durumdan oluştuğunu açıklayabilmek", "en": "Explain that a recursive method is built from a base case and a recursive case" },
+    { "tr": "Çağrı yığınının (call stack) özyinelemeyi nasıl yürüttüğünü ve StackOverflowError'ın neden oluştuğunu anlamak", "en": "Understand how the call stack drives recursion and why a StackOverflowError happens" },
+    { "tr": "Basit problemleri özyineleme ile çözmek ve gerektiğinde döngüye çevirmek", "en": "Solve simple problems with recursion and convert to a loop when appropriate" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Özyineleme Nedir?", "en": "What Is Recursion?" },
+      "body": {
+        "tr": "**Özyineleme (recursion)**, bir metodun doğrudan ya da dolaylı olarak kendini çağırmasıdır. Bir problemi, aynı problemin daha küçük bir parçasına indirgeyerek çözeriz.\n\nHer doğru özyinelemeli metot iki parçadan oluşur:\n\n- **Temel durum (base case):** Özyinelemenin durduğu, kendini çağırmadan doğrudan cevap döndüren durum.\n- **Özyinelemeli durum (recursive case):** Problemi küçülterek metodun kendini tekrar çağırdığı durum.\n\nKlasik örnek faktöriyel (`n! = n × (n-1) × ... × 1`):\n\n```java\nstatic long factorial(int n) {\n    if (n <= 1) {        // temel durum\n        return 1;\n    }\n    return n * factorial(n - 1);  // özyinelemeli durum\n}\n```\n\n`factorial(4)` çağrısı şöyle açılır: `4 * factorial(3)` → `4 * (3 * factorial(2))` → `4 * (3 * (2 * factorial(1)))` → `4 * 3 * 2 * 1 = 24`.\n\n> [!warn] Temel durumu unutursan ya da problem her adımda küçülmüyorsa, metot sonsuza dek kendini çağırır ve `StackOverflowError` alırsın.",
+        "en": "**Recursion** is when a method calls itself, directly or indirectly. We solve a problem by reducing it to a smaller instance of the same problem.\n\nEvery correct recursive method has two parts:\n\n- **Base case:** the situation where recursion stops and returns an answer directly, without calling itself.\n- **Recursive case:** where the method calls itself on a smaller version of the problem.\n\nThe classic example is factorial (`n! = n × (n-1) × ... × 1`):\n\n```java\nstatic long factorial(int n) {\n    if (n <= 1) {        // base case\n        return 1;\n    }\n    return n * factorial(n - 1);  // recursive case\n}\n```\n\nThe call `factorial(4)` unfolds like this: `4 * factorial(3)` → `4 * (3 * factorial(2))` → `4 * (3 * (2 * factorial(1)))` → `4 * 3 * 2 * 1 = 24`.\n\n> [!warn] If you forget the base case, or the problem does not shrink at each step, the method calls itself forever and you get a `StackOverflowError`."
+      }
+    },
+    {
+      "heading": { "tr": "Çağrı Yığını ve StackOverflowError", "en": "The Call Stack and StackOverflowError" },
+      "body": {
+        "tr": "Her metot çağrısı, parametreleri ve yerel değişkenleri tutan bir **yığın çerçevesi (stack frame)** oluşturur. Özyinelemede her çağrı, bir öncekinin üzerine yeni bir çerçeve yığar. Temel duruma ulaşılınca çerçeveler ters sırada **geri sarılır** (unwind) ve sonuçlar yukarı doğru taşınır.\n\nYığının boyutu sınırlıdır. Çok derin (veya sonsuz) özyineleme yığını taşırır ve `StackOverflowError` fırlatılır:\n\n```java\nstatic int boom(int n) {\n    return boom(n + 1);   // temel durum yok → StackOverflowError\n}\n```\n\nİki özyineleme biçimini ayırt etmek faydalıdır:\n\n| Biçim | Açıklama |\n|---|---|\n| **Baş özyineleme (head)** | Özyinelemeli çağrıdan sonra hâlâ iş vardır (`return n * factorial(n-1)` gibi). |\n| **Kuyruk özyineleme (tail)** | Özyinelemeli çağrı metottaki **son** işlemdir; sonucu olduğu gibi döndürülür. |\n\n> [!note] Bazı diller kuyruk özyinelemeyi döngüye dönüştürerek (tail-call optimization) yığını korur. JVM bunu **garanti etmez**; bu yüzden Java'da çok derin özyineleme yerine genellikle döngü tercih edilir.\n\n> [!tip] Genel kural: tekrar sayısı küçük ve sınırlıysa (ağaç gezme, böl-ve-yönet) özyineleme okunabilirdir; girdiyle orantılı binlerce derinlik gerekiyorsa döngü daha güvenlidir.",
+        "en": "Every method call creates a **stack frame** that holds its parameters and local variables. In recursion each call stacks a new frame on top of the previous one. When the base case is reached, the frames **unwind** in reverse order and the results flow back up.\n\nThe stack has a limited size. Very deep (or infinite) recursion overflows it and throws a `StackOverflowError`:\n\n```java\nstatic int boom(int n) {\n    return boom(n + 1);   // no base case → StackOverflowError\n}\n```\n\nIt helps to distinguish two shapes of recursion:\n\n| Shape | Description |\n|---|---|\n| **Head recursion** | There is still work to do after the recursive call (e.g. `return n * factorial(n-1)`). |\n| **Tail recursion** | The recursive call is the **last** thing the method does; its result is returned as-is. |\n\n> [!note] Some languages turn tail recursion into a loop (tail-call optimization) to preserve the stack. The JVM does **not** guarantee this, so in Java a loop is usually preferred over very deep recursion.\n\n> [!tip] Rule of thumb: when the depth is small and bounded (tree walking, divide-and-conquer) recursion reads cleanly; when you need thousands of frames proportional to the input, a loop is safer."
+      }
+    },
+    {
+      "heading": { "tr": "Özyinelemeyi Döngüye Çevirmek", "en": "Turning Recursion Into a Loop" },
+      "body": {
+        "tr": "Birçok özyinelemeli çözümün eşdeğer bir döngülü (iteratif) hali vardır. İteratif sürüm yeni yığın çerçevesi açmadığı için `StackOverflowError` riskini ortadan kaldırır ve genellikle daha hızlıdır.\n\nAynı faktöriyel, döngüyle:\n\n```java\nstatic long factorial(int n) {\n    long result = 1;\n    for (int i = 2; i <= n; i++) {\n        result *= i;\n    }\n    return result;\n}\n```\n\nFibonacci dizisi özyinelemenin tuzaklarını güzel gösterir. Naif özyineleme aynı değerleri tekrar tekrar hesaplar ve **üstel** zaman alır:\n\n```java\nstatic int fib(int n) {\n    if (n < 2) return n;          // temel durum: fib(0)=0, fib(1)=1\n    return fib(n - 1) + fib(n - 2);\n}\n```\n\nİteratif sürüm her değeri yalnızca bir kez hesaplar ve **doğrusal** zaman alır:\n\n```java\nstatic int fib(int n) {\n    int a = 0, b = 1;\n    for (int i = 0; i < n; i++) {\n        int next = a + b;\n        a = b;\n        b = next;\n    }\n    return a;\n}\n```\n\n> [!tip] Özyineleme ile başla (düşünmesi kolaydır), sonra darboğaz olursa veya derinlik tehlikeliyse döngüye veya **memoization**'a (sonuçları önbelleğe alma) geç.",
+        "en": "Many recursive solutions have an equivalent iterative (loop-based) version. The iterative version opens no new stack frames, so it removes the `StackOverflowError` risk and is usually faster.\n\nThe same factorial, with a loop:\n\n```java\nstatic long factorial(int n) {\n    long result = 1;\n    for (int i = 2; i <= n; i++) {\n        result *= i;\n    }\n    return result;\n}\n```\n\nThe Fibonacci sequence nicely shows the traps of recursion. Naive recursion recomputes the same values again and again and takes **exponential** time:\n\n```java\nstatic int fib(int n) {\n    if (n < 2) return n;          // base case: fib(0)=0, fib(1)=1\n    return fib(n - 1) + fib(n - 2);\n}\n```\n\nThe iterative version computes each value exactly once and runs in **linear** time:\n\n```java\nstatic int fib(int n) {\n    int a = 0, b = 1;\n    for (int i = 0; i < n; i++) {\n        int next = a + b;\n        a = b;\n        b = next;\n    }\n    return a;\n}\n```\n\n> [!tip] Start with recursion (it is easy to reason about), then switch to a loop or **memoization** (caching results) if it becomes a bottleneck or the depth gets dangerous."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l24-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Her doğru özyinelemeli metotta mutlaka bulunması gereken nedir?", "en": "What must every correct recursive method have?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Bir döngü", "en": "A loop" } },
+        { "id": "b", "text": { "tr": "static anahtar kelimesi", "en": "The static keyword" } },
+        { "id": "c", "text": { "tr": "Özyinelemenin durduğu bir temel durum (base case)", "en": "A base case where the recursion stops" } },
+        { "id": "d", "text": { "tr": "En az iki parametre", "en": "At least two parameters" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Temel durum olmazsa metot kendini sonsuza dek çağırır ve StackOverflowError oluşur. Döngü, static veya çoklu parametre zorunlu değildir.", "en": "Without a base case the method calls itself forever and throws StackOverflowError. A loop, static, or multiple parameters are not required." }
+    },
+    {
+      "id": "l24-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static int sum(int n) {\n        if (n == 0) {\n            return 0;\n        }\n        return n + sum(n - 1);\n    }\n\n    public static void main(String[] args) {\n        System.out.println(sum(5));\n    }\n}\n",
+      "expected": "15",
+      "hint": { "tr": "sum(n) = n + (n-1) + ... + 1 + 0. Temel durum n == 0 olduğunda 0 döndürür.", "en": "sum(n) = n + (n-1) + ... + 1 + 0. The base case returns 0 when n == 0." },
+      "explanation": { "tr": "sum(5) = 5 + 4 + 3 + 2 + 1 + 0 = 15. Çağrılar n == 0 temel durumuna kadar açılır, sonra toplanarak geri sarılır.", "en": "sum(5) = 5 + 4 + 3 + 2 + 1 + 0 = 15. The calls unfold down to the n == 0 base case, then sum up as they unwind." }
+    },
+    {
+      "id": "l24-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Çağrılar geri sarılırken bu program ne yazar?", "en": "As the calls unwind, what does this program print?" },
+      "code": "public class Main {\n    static void countdown(int n) {\n        if (n == 0) {\n            System.out.println(\"liftoff\");\n            return;\n        }\n        System.out.println(n);\n        countdown(n - 1);\n    }\n\n    public static void main(String[] args) {\n        countdown(3);\n    }\n}\n",
+      "expected": "3\n2\n1\nliftoff",
+      "hint": { "tr": "Yazdırma işlemi özyinelemeli çağrıdan ÖNCE yapılıyor, bu yüzden değerler azalan sırada görünür.", "en": "The print happens BEFORE the recursive call, so the values appear in decreasing order." },
+      "explanation": { "tr": "Her çağrı önce n'i yazar, sonra countdown(n-1)'i çağırır. n == 0 olunca \"liftoff\" yazılır. Çıktı: 3, 2, 1, liftoff.", "en": "Each call first prints n, then calls countdown(n-1). When n == 0 it prints \"liftoff\". Output: 3, 2, 1, liftoff." }
+    },
+    {
+      "id": "l24-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu power metodu sonsuz özyinelemeye girip StackOverflowError fırlatıyor. Hangi düzeltme bunu giderir?", "en": "This power method recurses forever and throws StackOverflowError. Which fix resolves it?" },
+      "code": "static int power(int base, int exp) {\n    return base * power(base, exp);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "if (exp == 0) return 1;\nreturn base * power(base, exp - 1);", "en": "if (exp == 0) return 1;\nreturn base * power(base, exp - 1);" } },
+        { "id": "b", "text": { "tr": "return base * power(base, exp + 1);", "en": "return base * power(base, exp + 1);" } },
+        { "id": "c", "text": { "tr": "return base * base;", "en": "return base * base;" } },
+        { "id": "d", "text": { "tr": "while (exp > 0) return base * power(base, exp);", "en": "while (exp > 0) return base * power(base, exp);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru özyinelemeye iki şey lazım: bir temel durum (exp == 0 → 1) ve her adımda problemi küçülten bir çağrı (exp - 1). Orijinal kodda ikisi de yoktu.", "en": "Correct recursion needs two things: a base case (exp == 0 → 1) and a call that shrinks the problem each step (exp - 1). The original had neither." }
+    },
+    {
+      "id": "l24-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir dizginin ters çevrilmiş halini döndüren özyinelemeli metodu tamamla.", "en": "Complete the recursive method that returns the reverse of a string." },
+      "code": "static String reverse(String s) {\n    if (s.{{0}}() <= 1) {\n        return s;\n    }\n    return reverse(s.substring(1)) + s.{{1}}(0);\n}",
+      "blanks": [
+        { "accepted": ["length"], "width": 8 },
+        { "accepted": ["charAt"], "width": 8 }
+      ],
+      "hint": { "tr": "Temel durum: 0 veya 1 karakterli dizgi. Özyinelemeli durum: kalan kısmı ters çevir, sonuna ilk karakteri ekle.", "en": "Base case: a string of length 0 or 1. Recursive case: reverse the rest, then append the first character." },
+      "explanation": { "tr": "s.length() ile temel durumu kontrol ederiz; s.charAt(0) ile ilk karakteri alıp, kalan kısmın tersinin sonuna ekleriz.", "en": "We check the base case with s.length(); we take the first character with s.charAt(0) and append it after the reversed rest." }
+    },
+    {
+      "id": "l24-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki negatif olmayan tamsayının en büyük ortak bölenini (GCD) özyinelemeli Öklid algoritmasıyla hesaplayan gcd metodunu yaz: gcd(a, 0) = a, aksi halde gcd(a, b) = gcd(b, a % b).", "en": "Write the gcd method that computes the greatest common divisor of two non-negative integers using the recursive Euclidean algorithm: gcd(a, 0) = a, otherwise gcd(a, b) = gcd(b, a % b)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int gcd(int a, int b) {\n        // TODO: Öklid algoritmasını özyinelemeli olarak uygula\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int gcd(int a, int b) {\n        if (b == 0) {\n            return a;\n        }\n        return gcd(b, a % b);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void baseCase() {\n        assertEquals(7, Solution.gcd(7, 0));\n    }\n\n    @Test\n    void coprime() {\n        assertEquals(1, Solution.gcd(13, 8));\n    }\n\n    @Test\n    void sharedFactor() {\n        assertEquals(6, Solution.gcd(48, 18));\n    }\n\n    @Test\n    void orderIndependent() {\n        assertEquals(4, Solution.gcd(8, 12));\n    }\n}\n",
+      "hint": { "tr": "Temel durum b == 0 olduğunda a'yı döndürür. Aksi halde gcd(b, a % b) çağrısını döndür.", "en": "The base case returns a when b == 0. Otherwise return the call gcd(b, a % b)." },
+      "explanation": { "tr": "Öklid algoritması: b sıfır olana kadar (a, b) çiftini (b, a % b) ile değiştiririz. b sıfır olduğunda a, en büyük ortak bölendir. Bu kuyruk özyineleme örneğidir.", "en": "The Euclidean algorithm: replace the pair (a, b) with (b, a % b) until b is zero. When b is zero, a is the greatest common divisor. This is an example of tail recursion." }
+    }
+  ]
+}

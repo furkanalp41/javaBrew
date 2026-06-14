@@ -1,0 +1,116 @@
+{
+  "id": 84,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "LinkedList'in çift bağlı liste yapısını ve düğüm tabanlı modelini anlamak", "en": "Understand LinkedList's doubly-linked node-based structure" },
+    { "tr": "ArrayList ile LinkedList'in performans karakteristiklerini Big-O ile karşılaştırmak", "en": "Compare the performance of ArrayList and LinkedList using Big-O" },
+    { "tr": "LinkedList'in Deque/Queue arayüzlerini ne zaman kullanmanın doğru olduğunu bilmek", "en": "Know when it is right to use LinkedList's Deque/Queue interfaces" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "LinkedList Nedir?", "en": "What Is a LinkedList?" },
+      "body": {
+        "tr": "`ArrayList` verileri ardışık bir dizide (array) tutar. `LinkedList` ise tamamen farklı bir veri yapısıdır: elemanları **düğümlerde (node)** saklar ve her düğüm bir sonraki ve bir önceki düğüme **referans** tutar. Java'nın `LinkedList`'i bir **çift bağlı listedir** (doubly-linked list).\n\n```text\nnull <- [ A ] <-> [ B ] <-> [ C ] -> null\n         head              tail\n```\n\nHer düğüm üç şey içerir: değer, `prev` referansı ve `next` referansı. Bu yüzden:\n\n- Elemanlar bellekte **ardışık değildir**; dağınık durabilir.\n- Bir eleman eklemek/silmek sadece birkaç referansı güncellemek demektir; diğer elemanları **kaydırmak gerekmez**.\n- Ama `index`'e göre erişim için listeyi baştan (veya sondan) **gezmek** gerekir.\n\nKullanımı `List` arayüzü üzerinden tıpatıp `ArrayList`'e benzer:\n\n```java\nList<String> list = new LinkedList<>();\nlist.add(\"A\");\nlist.add(\"B\");\nlist.add(0, \"start\"); // başa ekle\nString first = list.get(0);\n```\n\n> [!note] `LinkedList` hem `List` hem de `Deque` arayüzlerini uygular. Yani aynı zamanda bir kuyruk (queue) ve yığın (stack) gibi de davranabilir."
+        ,
+        "en": "An `ArrayList` keeps its data in a contiguous backing array. A `LinkedList` is a completely different data structure: it stores elements in **nodes**, and each node holds a **reference** to the next and previous node. Java's `LinkedList` is a **doubly-linked list**.\n\n```text\nnull <- [ A ] <-> [ B ] <-> [ C ] -> null\n         head              tail\n```\n\nEach node contains three things: the value, a `prev` reference and a `next` reference. Because of this:\n\n- Elements are **not contiguous** in memory; they may be scattered around the heap.\n- Adding/removing an element just means updating a few references; there is **no need to shift** the other elements.\n- But accessing an element by `index` requires **walking** the list from the head (or tail).\n\nFrom the `List` interface it is used exactly like an `ArrayList`:\n\n```java\nList<String> list = new LinkedList<>();\nlist.add(\"A\");\nlist.add(\"B\");\nlist.add(0, \"start\"); // add at the front\nString first = list.get(0);\n```\n\n> [!note] `LinkedList` implements both the `List` and `Deque` interfaces. So it can also behave like a queue and a stack."
+      }
+    },
+    {
+      "heading": { "tr": "Performans: ArrayList vs LinkedList", "en": "Performance: ArrayList vs LinkedList" },
+      "body": {
+        "tr": "İki sınıf da `List` sözleşmesini uygular ama performans profilleri çok farklıdır. İşte tipik işlemlerin Big-O karmaşıklığı:\n\n| İşlem | ArrayList | LinkedList |\n|---|---|---|\n| `get(i)` / `set(i, x)` | **O(1)** | O(n) |\n| Sona ekle `add(x)` | O(1) amortize | O(1) |\n| Başa ekle/sil | O(n) | **O(1)** |\n| Ortaya ekle/sil (indeks bilinir) | O(n) | O(n)* |\n| `Iterator` ile gezerken sil | O(n) | **O(1)** |\n| Bellek kullanımı | Düşük | Yüksek (düğüm başına 2 referans) |\n\n*\\* LinkedList'te ortadaki düğümü bulmak da O(n) gezme gerektirir; referans güncellemesi O(1)'dir ama önce düğüme ulaşmak pahalıdır.*\n\n```java\nLinkedList<Integer> dq = new LinkedList<>();\ndq.addFirst(1);   // O(1) - baş referansını günceller\ndq.addLast(2);    // O(1) - kuyruk referansını günceller\nint x = dq.get(5000); // O(n) - 5000 düğüm gezilir!\n```\n\n> [!warn] `LinkedList` üzerinde indeksli `for` döngüsü felakettir: her `get(i)` baştan gezdiği için döngü O(n²) olur. Bunun yerine her zaman `for-each` veya `Iterator` kullan.\n\n> [!tip] Pratikte `LinkedList`, modern CPU'larda **önbellek dostu olmadığı** için (düğümler bellekte dağınık) çoğu durumda `ArrayList`'ten yavaştır. Sabit O(1) baş/son işlemleri bile, `ArrayDeque` çoğunlukla daha hızlı yapar."
+        ,
+        "en": "Both classes implement the `List` contract, but their performance profiles differ greatly. Here is the Big-O complexity of typical operations:\n\n| Operation | ArrayList | LinkedList |\n|---|---|---|\n| `get(i)` / `set(i, x)` | **O(1)** | O(n) |\n| Append `add(x)` | O(1) amortized | O(1) |\n| Insert/remove at front | O(n) | **O(1)** |\n| Insert/remove in middle (index known) | O(n) | O(n)* |\n| Remove while iterating with `Iterator` | O(n) | **O(1)** |\n| Memory usage | Low | High (2 references per node) |\n\n*\\* In a LinkedList, finding the middle node also requires an O(n) walk; the reference update is O(1) but reaching the node first is costly.*\n\n```java\nLinkedList<Integer> dq = new LinkedList<>();\ndq.addFirst(1);   // O(1) - updates the head reference\ndq.addLast(2);    // O(1) - updates the tail reference\nint x = dq.get(5000); // O(n) - walks 5000 nodes!\n```\n\n> [!warn] An indexed `for` loop over a `LinkedList` is a disaster: because every `get(i)` walks from the head, the loop becomes O(n²). Always use a `for-each` loop or an `Iterator` instead.\n\n> [!tip] In practice `LinkedList` is often slower than `ArrayList` on modern CPUs because it is **not cache-friendly** (nodes are scattered in memory). Even its constant O(1) head/tail operations are usually done faster by `ArrayDeque`."
+      }
+    },
+    {
+      "heading": { "tr": "Ne Zaman Kullanmalı (ve Kullanmamalı)?", "en": "When to Use It (and When Not To)" },
+      "body": {
+        "tr": "Doğru cevap çoğu zaman **\"kullanma\"**dır. Gerçek dünyada `LinkedList` nadiren en iyi seçimdir; ama `Deque` arayüzü gerektiğinde mantıklı olabilir.\n\n**`LinkedList`'i düşünebilirsin:**\n- Sürekli **baştan ve sondan** ekleme/silme yapıyorsan (kuyruk/yığın/deque).\n- `ListIterator` ile gezerken sık sık ekleme/silme yapıyorsan.\n\n**`ArrayList`'i tercih et:**\n- İndeksle rastgele erişim gerekiyorsa (`get(i)`).\n- Genel amaçlı liste lazımsa — varsayılan tercihin bu olmalı.\n\n**Deque için `ArrayDeque`'i tercih et:**\n- Kuyruk/yığın gerektiğinde `ArrayDeque` neredeyse her zaman `LinkedList`'ten hızlıdır ve daha az bellek kullanır.\n\n```java\n// Kuyruk olarak kullanım (her ikisi de Deque uygular)\nDeque<String> queue = new LinkedList<>();\nqueue.offer(\"ilk\");     // sona ekle\nqueue.offer(\"ikinci\");\nString head = queue.poll(); // baştan al -> \"ilk\"\n```\n\nÖzetle: ölç, varsayma. Şüphedeyken `ArrayList` ile başla; deque'e ihtiyacın olursa `ArrayDeque`'e geç. `LinkedList`, çoğu kod tabanında bir kod kokusudur.\n\n> [!tip] Mülakatlarda klasik soru: \"ArrayList mi LinkedList mi?\" — Doğru cevap erişim deseni odaklıdır: rastgele erişim → ArrayList; uçlarda yoğun mutasyon → bir deque (tercihen ArrayDeque)."
+        ,
+        "en": "The right answer is, more often than not, **\"don't\"**. In the real world `LinkedList` is rarely the best choice; but it can make sense when you need the `Deque` interface.\n\n**You might consider `LinkedList` when:**\n- You constantly add/remove at **both the front and the back** (queue/stack/deque).\n- You frequently insert/remove while traversing with a `ListIterator`.\n\n**Prefer `ArrayList` when:**\n- You need random access by index (`get(i)`).\n- You need a general-purpose list — this should be your default choice.\n\n**Prefer `ArrayDeque` for a deque:**\n- When you need a queue/stack, `ArrayDeque` is almost always faster than `LinkedList` and uses less memory.\n\n```java\n// Using it as a queue (both implement Deque)\nDeque<String> queue = new LinkedList<>();\nqueue.offer(\"first\");   // add at the tail\nqueue.offer(\"second\");\nString head = queue.poll(); // take from the front -> \"first\"\n```\n\nIn short: measure, don't assume. When in doubt start with `ArrayList`; if you need a deque switch to `ArrayDeque`. In most codebases `LinkedList` is a code smell.\n\n> [!tip] A classic interview question: \"ArrayList or LinkedList?\" — The right answer focuses on the access pattern: random access → ArrayList; heavy mutation at the ends → a deque (preferably ArrayDeque)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l84-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "LinkedList'te bir elemana indeksiyle erişmek (get(i)) ortalama hangi karmaşıklığa sahiptir?", "en": "What is the average complexity of accessing an element by index (get(i)) in a LinkedList?" },
+      "options": [
+        { "id": "a", "text": { "tr": "O(1) — diziye doğrudan erişim gibi", "en": "O(1) — like direct array access" } },
+        { "id": "b", "text": { "tr": "O(log n) — ikili arama yapar", "en": "O(log n) — it does a binary search" } },
+        { "id": "c", "text": { "tr": "O(n) — düğümleri baştan/sondan gezmek gerekir", "en": "O(n) — it must walk the nodes from an end" } },
+        { "id": "d", "text": { "tr": "O(n²) — her erişim listeyi iki kez gezer", "en": "O(n²) — each access walks the list twice" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "LinkedList'in düğümleri bellekte ardışık olmadığından, indeksli erişimde JVM ilgili düğüme ulaşana kadar baştan (veya sondan) referansları takip eder: bu O(n)'dir. ArrayList'te ise get(i) O(1)'dir.", "en": "Because a LinkedList's nodes are not contiguous in memory, indexed access follows references from an end until it reaches the target node: that is O(n). In an ArrayList, get(i) is O(1)." }
+    },
+    {
+      "id": "l84-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sık sık baştan ve sondan ekleme/çıkarma yapan bir kuyruk gerekiyor. En iyi pratik seçim nedir?", "en": "You need a queue with frequent add/remove at both ends. What is the best practical choice?" },
+      "options": [
+        { "id": "a", "text": { "tr": "ArrayDeque — genelde LinkedList'ten hızlı, önbellek dostu", "en": "ArrayDeque — usually faster than LinkedList, cache-friendly" } },
+        { "id": "b", "text": { "tr": "ArrayList — başa eklemede O(n) kaydırma yapar", "en": "ArrayList — it shifts O(n) when adding at the front" } },
+        { "id": "c", "text": { "tr": "TreeSet — elemanları sıralı tutar", "en": "TreeSet — it keeps elements sorted" } },
+        { "id": "d", "text": { "tr": "HashMap — anahtar-değer çiftleri için", "en": "HashMap — for key-value pairs" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "LinkedList uçlarda O(1) sunsa da, ArrayDeque hem deque işlemlerini O(1) yapar hem de bellekte ardışık olduğu için önbellek dostudur ve düğüm başına ek referans tutmaz. Bu yüzden kuyruk/yığın için ArrayDeque tercih edilir.", "en": "Although LinkedList offers O(1) at the ends, ArrayDeque also does deque operations in O(1) and, being contiguous in memory, is cache-friendly and keeps no extra per-node references. That is why ArrayDeque is preferred for a queue/stack." }
+    },
+    {
+      "id": "l84-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? LinkedList'i bir Deque olarak kullanıyoruz.", "en": "What does this program print? We use the LinkedList as a Deque." },
+      "code": "import java.util.LinkedList;\n\npublic class Main {\n    public static void main(String[] args) {\n        LinkedList<String> dq = new LinkedList<>();\n        dq.addLast(\"B\");\n        dq.addFirst(\"A\");\n        dq.addLast(\"C\");\n        System.out.println(dq.getFirst());\n        System.out.println(dq.getLast());\n        System.out.println(dq);\n    }\n}\n",
+      "expected": "A\nC\n[A, B, C]",
+      "hint": { "tr": "addFirst başa, addLast sona ekler. Sırayı düğüm düğüm takip et.", "en": "addFirst inserts at the head, addLast at the tail. Trace it node by node." },
+      "explanation": { "tr": "addLast(\"B\") -> [B]; addFirst(\"A\") -> [A, B]; addLast(\"C\") -> [A, B, C]. Dolayısıyla getFirst() \"A\", getLast() \"C\" verir ve listenin toString'i [A, B, C] olur.", "en": "addLast(\"B\") -> [B]; addFirst(\"A\") -> [A, B]; addLast(\"C\") -> [A, B, C]. So getFirst() yields \"A\", getLast() yields \"C\", and the list's toString is [A, B, C]." }
+    },
+    {
+      "id": "l84-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu döngü büyük bir LinkedList için O(n²) çünkü her get(i) baştan gezer. Onu verimli kılan düzeltmeyi seç.", "en": "This loop is O(n²) for a large LinkedList because each get(i) walks from the head. Pick the fix that makes it efficient." },
+      "code": "List<String> list = new LinkedList<>(data);\nlong total = 0;\nfor (int i = 0; i < list.size(); i++) {\n    total += list.get(i).length();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "for (String s : list) {\n    total += s.length();\n}", "en": "for (String s : list) {\n    total += s.length();\n}" } },
+        { "id": "b", "text": { "tr": "for (int i = list.size() - 1; i >= 0; i--) {\n    total += list.get(i).length();\n}", "en": "for (int i = list.size() - 1; i >= 0; i--) {\n    total += list.get(i).length();\n}" } },
+        { "id": "c", "text": { "tr": "for (int i = 0; i <= list.size(); i++) {\n    total += list.get(i).length();\n}", "en": "for (int i = 0; i <= list.size(); i++) {\n    total += list.get(i).length();\n}" } },
+        { "id": "d", "text": { "tr": "while (list.size() > 0) {\n    total += list.get(0).length();\n}", "en": "while (list.size() > 0) {\n    total += list.get(0).length();\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "for-each, arka planda bir Iterator kullanır ve düğümden düğüme geçer; toplam gezme O(n)'dir. İndeksli get(i) ise LinkedList'te her seferinde baştan gezdiği için döngüyü O(n²) yapar. Seçenek d ise sonsuz döngüdür.", "en": "A for-each uses an Iterator under the hood and steps from node to node; the total traversal is O(n). An indexed get(i) on a LinkedList walks from the head every time, making the loop O(n²). Option d is an infinite loop." }
+    },
+    {
+      "id": "l84-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "LinkedList'i bir Deque olarak kullanmak için boşlukları doldur: bir elemanı en başa ekle ve en baştaki elemanı oku.", "en": "Fill the blanks to use a LinkedList as a Deque: add an element at the very front, and read the first element." },
+      "code": "LinkedList<Integer> dq = new LinkedList<>();\ndq.{{0}}(10);\nint first = dq.{{1}}();",
+      "blanks": [
+        { "accepted": ["addFirst", "offerFirst", "push"], "width": 12 },
+        { "accepted": ["getFirst", "peekFirst", "peek", "element"], "width": 12 }
+      ],
+      "hint": { "tr": "Deque'in 'First' ekli metotları başla ilgilenir: addFirst ekler, getFirst okur (silmez).", "en": "The Deque methods ending in 'First' deal with the head: addFirst inserts, getFirst reads (without removing)." },
+      "explanation": { "tr": "addFirst(10) elemanı listenin başına koyar; getFirst() baştaki elemanı silmeden döndürür. Bunlar Deque arayüzünün O(1) baş işlemleridir.", "en": "addFirst(10) places the element at the head; getFirst() returns the head element without removing it. These are the O(1) head operations of the Deque interface." }
+    },
+    {
+      "id": "l84-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "rotateLeft metodunu tamamla: verilen listenin ilk elemanını çıkarıp sonuna ekleyerek listeyi bir sola döndür ve aynı listeyi döndür. Liste boşsa değiştirme. LinkedList'in O(1) uç işlemlerini kullan.", "en": "Complete rotateLeft: rotate the given list one step to the left by removing the first element and appending it to the end, then return the same list. If the list is empty, leave it unchanged. Use LinkedList's O(1) end operations." },
+      "entryClass": "Solution",
+      "starter": "import java.util.LinkedList;\n\npublic class Solution {\n    public static LinkedList<Integer> rotateLeft(LinkedList<Integer> list) {\n        // TODO: ilk elemanı çıkar ve sona ekle (liste boş değilse)\n        return list;\n    }\n}\n",
+      "solution": "import java.util.LinkedList;\n\npublic class Solution {\n    public static LinkedList<Integer> rotateLeft(LinkedList<Integer> list) {\n        if (!list.isEmpty()) {\n            int first = list.removeFirst();\n            list.addLast(first);\n        }\n        return list;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.LinkedList;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void rotatesNormalList() {\n        LinkedList<Integer> in = new LinkedList<>(List.of(1, 2, 3, 4));\n        LinkedList<Integer> out = Solution.rotateLeft(in);\n        assertEquals(List.of(2, 3, 4, 1), out);\n    }\n\n    @Test\n    void singleElementUnchanged() {\n        LinkedList<Integer> in = new LinkedList<>(List.of(7));\n        assertEquals(List.of(7), Solution.rotateLeft(in));\n    }\n\n    @Test\n    void emptyListUnchanged() {\n        LinkedList<Integer> in = new LinkedList<>();\n        assertTrue(Solution.rotateLeft(in).isEmpty());\n    }\n\n    @Test\n    void returnsSameInstance() {\n        LinkedList<Integer> in = new LinkedList<>(List.of(5, 6));\n        assertSame(in, Solution.rotateLeft(in));\n    }\n}\n",
+      "hint": { "tr": "removeFirst() ilk elemanı çıkarıp döndürür (O(1)); addLast(x) onu sona ekler (O(1)). Önce isEmpty() ile kontrol et.", "en": "removeFirst() removes and returns the first element (O(1)); addLast(x) appends it (O(1)). Guard with isEmpty() first." },
+      "explanation": { "tr": "LinkedList'in removeFirst ve addLast metotları her ikisi de O(1)'dir çünkü sadece baş/kuyruk referanslarını günceller. Boş liste kontrolü, boş listede removeFirst'in NoSuchElementException fırlatmasını önler.", "en": "LinkedList's removeFirst and addLast are both O(1) because they only update the head/tail references. The empty-list guard prevents removeFirst from throwing NoSuchElementException on an empty list." }
+    }
+  ]
+}

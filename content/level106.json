@@ -1,0 +1,115 @@
+{
+  "id": 106,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Temel koleksiyonların temel işlemleri için Big-O karmaşıklığını söyleyebilmek", "en": "State the Big-O complexity of core operations for the main collections" },
+    { "tr": "ArrayList ile LinkedList ve HashMap ile TreeMap arasındaki maliyet farklarını gerekçelendirmek", "en": "Justify the cost differences between ArrayList vs LinkedList and HashMap vs TreeMap" },
+    { "tr": "İş yüküne göre en hızlı koleksiyonu seçmek ve gizli maliyetlerden kaçınmak", "en": "Pick the fastest collection for a workload and avoid hidden costs" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Big-O ile Düşünmek", "en": "Thinking in Big-O" },
+      "body": {
+        "tr": "Bir koleksiyon seçerken sadece \"işe yarıyor mu?\" değil, **kaç eleman olursa ne kadar yavaşlar?** sorusunu da sormalısın. **Big-O notasyonu** bir işlemin maliyetinin eleman sayısı `n` büyüdükçe nasıl arttığını tanımlar.\n\n| Notasyon | Adı | Örnek |\n|---|---|---|\n| `O(1)` | sabit | `ArrayList.get(i)` |\n| `O(log n)` | logaritmik | `TreeMap.get(key)` |\n| `O(n)` | doğrusal | `ArrayList.contains(x)` |\n| `O(n log n)` | doğrusal-logaritmik | `Collections.sort(list)` |\n\n`O(1)` ile `O(n)` arasındaki fark küçük listelerde fark edilmez ama bir milyon eleman ile uçurum olur.\n\n> [!note] Big-O **asimptotik** davranışı (büyük `n`) anlatır; sabit çarpanları gizler. `O(n)` bir döngü, kötü yazılmış bir `O(log n)` döngüsünden küçük girdilerde daha hızlı olabilir. Yine de doğru koleksiyonu seçmek genelde en büyük kazancı verir.\n\n> [!tip] **Amortize edilmiş** maliyet de önemlidir: `ArrayList.add` çoğu zaman `O(1)`'dir, ama dahili dizi dolduğunda büyütme `O(n)` kopyalama gerektirir. Çok sayıda ekleme üzerinde ortalama maliyet yine `O(1)` kalır — buna *amortize O(1)* denir.",
+        "en": "When choosing a collection you must ask not just \"does it work?\" but **how much slower does it get as the data grows?** **Big-O notation** describes how an operation's cost grows as the element count `n` increases.\n\n| Notation | Name | Example |\n|---|---|---|\n| `O(1)` | constant | `ArrayList.get(i)` |\n| `O(log n)` | logarithmic | `TreeMap.get(key)` |\n| `O(n)` | linear | `ArrayList.contains(x)` |\n| `O(n log n)` | linearithmic | `Collections.sort(list)` |\n\nThe gap between `O(1)` and `O(n)` is invisible on small lists but becomes a chasm at a million elements.\n\n> [!note] Big-O describes **asymptotic** behavior (large `n`) and hides constant factors. An `O(n)` loop can beat a poorly written `O(log n)` one on tiny inputs. Still, picking the right collection usually gives the biggest win.\n\n> [!tip] **Amortized** cost matters too: `ArrayList.add` is usually `O(1)`, but when the backing array fills up, growing it requires an `O(n)` copy. Averaged over many additions the cost stays `O(1)` — this is called *amortized O(1)*."
+      }
+    },
+    {
+      "heading": { "tr": "List & Set & Map Karmaşıklıkları", "en": "List, Set & Map Complexities" },
+      "body": {
+        "tr": "Aşağıdaki tablo en sık kullanılan koleksiyonların **tipik** karmaşıklıklarını özetler:\n\n| İşlem | ArrayList | LinkedList | HashMap/HashSet | TreeMap/TreeSet |\n|---|---|---|---|---|\n| `get` / random erişim | `O(1)` | `O(n)` | `O(1)`* | `O(log n)` |\n| sona `add` | `O(1)`† | `O(1)` | `O(1)`* | `O(log n)` |\n| başa/ortaya `add` | `O(n)` | `O(1)`‡ | — | — |\n| `contains` / arama | `O(n)` | `O(n)` | `O(1)`* | `O(log n)` |\n| `remove` (eleman) | `O(n)` | `O(n)` | `O(1)`* | `O(log n)` |\n\n*\\* ortalama; kötü hash dağılımında `O(n)`'e (Java 8+ ağaçlaştırma ile `O(log n)`'e) bozulabilir.*\n*† amortize. ‡ konum elinizdeyse; indeksle erişip eklerseniz önce `O(n)` dolaşma vardır.*\n\n```java\nList<Integer> arr = new ArrayList<>();\narr.add(99);            // sona ekleme: amortize O(1)\nint x = arr.get(0);     // indeksle erişim: O(1)\nboolean has = arr.contains(99); // doğrusal tarama: O(n)\n```\n\n> [!warn] `LinkedList.get(i)` cazip görünse de **O(n)**'dir: JVM baştan (veya sondan) düğümleri tek tek dolaşır. `LinkedList` üzerinde indeksli `for` döngüsü kazara `O(n²)` olur.",
+        "en": "The table below summarizes the **typical** complexities of the most-used collections:\n\n| Operation | ArrayList | LinkedList | HashMap/HashSet | TreeMap/TreeSet |\n|---|---|---|---|---|\n| `get` / random access | `O(1)` | `O(n)` | `O(1)`* | `O(log n)` |\n| `add` at end | `O(1)`† | `O(1)` | `O(1)`* | `O(log n)` |\n| `add` at head/middle | `O(n)` | `O(1)`‡ | — | — |\n| `contains` / lookup | `O(n)` | `O(n)` | `O(1)`* | `O(log n)` |\n| `remove` (element) | `O(n)` | `O(n)` | `O(1)`* | `O(log n)` |\n\n*\\* average; with a bad hash distribution it can degrade toward `O(n)` (or `O(log n)` with Java 8+ treeification).*\n*† amortized. ‡ if you already hold the position; if you index then insert there is an `O(n)` traversal first.*\n\n```java\nList<Integer> arr = new ArrayList<>();\narr.add(99);            // append: amortized O(1)\nint x = arr.get(0);     // indexed access: O(1)\nboolean has = arr.contains(99); // linear scan: O(n)\n```\n\n> [!warn] `LinkedList.get(i)` looks tempting but is **O(n)**: the JVM walks the nodes one by one from the head (or tail). An indexed `for` loop over a `LinkedList` accidentally becomes `O(n²)`."
+      }
+    },
+    {
+      "heading": { "tr": "Pratikte Doğru Seçim", "en": "The Right Choice in Practice" },
+      "body": {
+        "tr": "Karmaşıklığı bilmek, doğru veri yapısını seçmeyi kolaylaştırır:\n\n- **Sık `contains` / üyelik kontrolü** mü yapacaksın? `ArrayList` (`O(n)`) yerine `HashSet` (`O(1)`) kullan.\n- **Anahtarla arama** mı? `List` taraması yerine `HashMap` kullan.\n- **Sıralı anahtarlar / aralık sorguları** mı (en küçük, `ceiling`, `headMap`)? `TreeMap` (`O(log n)`) tam yerinde.\n- **Çoğunlukla sona ekleme + indeksli erişim** mi? `ArrayList` neredeyse her zaman en iyisidir.\n- **Sürekli baştan ekleme/çıkarma (kuyruk/deque)** mı? `ArrayDeque` tercih et; `LinkedList` nadiren kazanır.\n\nKlasik bir tuzak: bir `List` içinde tekrar tekrar `contains` aramak.\n\n```java\n// YAVAŞ: her contains O(n) → toplam O(n*m)\nList<String> seen = new ArrayList<>();\nfor (String s : input) {\n    if (!seen.contains(s)) seen.add(s);\n}\n\n// HIZLI: her contains/add O(1) → toplam O(m)\nSet<String> seen2 = new HashSet<>();\nfor (String s : input) {\n    seen2.add(s); // zaten varsa hiçbir şey yapmaz\n}\n```\n\n> [!tip] Boyutu kabaca biliyorsan başlangıç kapasitesini ver: `new ArrayList<>(10_000)` veya `new HashMap<>(16_384)`. Bu, büyüme sırasındaki tekrar tekrar yeniden boyutlandırma/yeniden hash'lemeyi önler ve sabit çarpanı düşürür.\n\n> [!note] `HashSet`/`HashMap` elemanları için `equals` ve `hashCode` doğru tanımlanmış olmalı; aksi halde `O(1)` araması ya yanlış sonuç verir ya da `O(n)`'e düşer.",
+        "en": "Knowing complexity makes choosing the right data structure easy:\n\n- Doing frequent **`contains` / membership checks**? Use `HashSet` (`O(1)`) instead of `ArrayList` (`O(n)`).\n- **Lookup by key**? Use a `HashMap` instead of scanning a `List`.\n- Need **ordered keys / range queries** (smallest, `ceiling`, `headMap`)? `TreeMap` (`O(log n)`) is exactly right.\n- **Mostly append + indexed access**? `ArrayList` is almost always best.\n- **Constant add/remove at the front (queue/deque)**? Prefer `ArrayDeque`; `LinkedList` rarely wins.\n\nA classic trap is repeatedly calling `contains` on a `List`.\n\n```java\n// SLOW: each contains is O(n) → total O(n*m)\nList<String> seen = new ArrayList<>();\nfor (String s : input) {\n    if (!seen.contains(s)) seen.add(s);\n}\n\n// FAST: each contains/add is O(1) → total O(m)\nSet<String> seen2 = new HashSet<>();\nfor (String s : input) {\n    seen2.add(s); // does nothing if already present\n}\n```\n\n> [!tip] If you roughly know the size, pass an initial capacity: `new ArrayList<>(10_000)` or `new HashMap<>(16_384)`. This avoids repeated resizing/rehashing during growth and lowers the constant factor.\n\n> [!note] Elements of `HashSet`/`HashMap` must define `equals` and `hashCode` correctly; otherwise the `O(1)` lookup either returns wrong results or degrades to `O(n)`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l106-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir ArrayList üzerinde get(i) ile indeksli erişimin tipik karmaşıklığı nedir?", "en": "What is the typical complexity of indexed access via get(i) on an ArrayList?" },
+      "options": [
+        { "id": "a", "text": { "tr": "O(1)", "en": "O(1)" } },
+        { "id": "b", "text": { "tr": "O(log n)", "en": "O(log n)" } },
+        { "id": "c", "text": { "tr": "O(n)", "en": "O(n)" } },
+        { "id": "d", "text": { "tr": "O(n log n)", "en": "O(n log n)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "ArrayList dahili bir dizi tutar; indeksle erişim doğrudan adres hesabıyla yapılır, bu yüzden O(1)'dir. LinkedList'te ise aynı işlem O(n)'dir çünkü düğümler tek tek dolaşılır.", "en": "An ArrayList holds a backing array; indexed access is a direct address computation, hence O(1). On a LinkedList the same operation is O(n) because nodes are walked one by one." }
+    },
+    {
+      "id": "l106-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Çok sayıda eleman için sık sık üyelik (contains) kontrolü yapacaksan hangisi en hızlıdır?", "en": "If you frequently check membership (contains) for many elements, which is fastest?" },
+      "options": [
+        { "id": "a", "text": { "tr": "ArrayList (O(n) arama)", "en": "ArrayList (O(n) lookup)" } },
+        { "id": "b", "text": { "tr": "LinkedList (O(n) arama)", "en": "LinkedList (O(n) lookup)" } },
+        { "id": "c", "text": { "tr": "HashSet (ortalama O(1) arama)", "en": "HashSet (average O(1) lookup)" } },
+        { "id": "d", "text": { "tr": "Hepsi aynı hızdadır", "en": "They are all equally fast" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "HashSet.contains ortalama O(1)'dir; List tabanlı koleksiyonlarda contains doğrusal taramayla O(n)'dir. Çok sayıda kontrol için HashSet açık ara kazanır.", "en": "HashSet.contains is average O(1); on List-based collections contains is a linear O(n) scan. For many checks, HashSet wins decisively." }
+    },
+    {
+      "id": "l106-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> list = new ArrayList<>();\n        list.add(\"a\");\n        list.add(\"b\");\n        list.add(\"c\");\n        list.add(1, \"x\");\n        System.out.println(list);\n        System.out.println(list.indexOf(\"c\"));\n    }\n}\n",
+      "expected": "[a, x, b, c]\n3",
+      "hint": { "tr": "add(index, element) elemanı o konuma yerleştirir ve sonrakileri sağa kaydırır. indexOf doğrusal arama yapar.", "en": "add(index, element) inserts at that position and shifts the rest right. indexOf does a linear search." },
+      "explanation": { "tr": "add(1, \"x\") 'x'i 1. indekse koyar; 'b' ve 'c' bir kayar, liste [a, x, b, c] olur. Bu kaydırma ArrayList'in ortaya eklemeyi O(n) yapan kısmıdır. indexOf(\"c\") ise yeni listede 3 döndürür.", "en": "add(1, \"x\") places 'x' at index 1; 'b' and 'c' shift right, making the list [a, x, b, c]. That shift is what makes a middle insert O(n) on an ArrayList. indexOf(\"c\") then returns 3 in the new list." }
+    },
+    {
+      "id": "l106-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod doğru çalışıyor ama büyük girdilerde O(n²) olduğu için çok yavaş. En iyi performans düzeltmesi hangisi?", "en": "This code is correct but very slow at O(n²) for large inputs. Which is the best performance fix?" },
+      "code": "List<Integer> unique = new ArrayList<>();\nfor (int v : values) {\n    if (!unique.contains(v)) { // O(n) her çağrı / each call\n        unique.add(v);\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Set<Integer> unique = new HashSet<>(); for (int v : values) unique.add(v);", "en": "Set<Integer> unique = new HashSet<>(); for (int v : values) unique.add(v);" } },
+        { "id": "b", "text": { "tr": "unique yerine LinkedList<Integer> kullan (contains yine O(n))", "en": "Use a LinkedList<Integer> for unique (contains is still O(n))" } },
+        { "id": "c", "text": { "tr": "Her yinelemede unique.contains(v) çağrısını iki kez yap", "en": "Call unique.contains(v) twice per iteration" } },
+        { "id": "d", "text": { "tr": "for döngüsünü while döngüsüne çevir", "en": "Convert the for loop into a while loop" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Darboğaz List.contains'in O(n) olması; bu yüzden toplam O(n²). HashSet'e geçince hem ekleme hem üyelik kontrolü ortalama O(1) olur ve aynı zamanda küme zaten tekrarları otomatik eler, toplam O(n)'e düşer. LinkedList contains'i hızlandırmaz; diğerleri performansı düzeltmez.", "en": "The bottleneck is that List.contains is O(n), making the total O(n²). Switching to a HashSet makes both add and membership average O(1), and the set already drops duplicates automatically, bringing the total to O(n). A LinkedList does not speed up contains; the others do not fix performance." }
+    },
+    {
+      "id": "l106-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Karmaşıklıkları doğru notasyonla doldur (boşluklara O(...) yaz).", "en": "Fill in the complexities with the correct notation (write O(...) in the blanks)." },
+      "code": "ArrayList.get(i)      -> {{0}}\nTreeMap.get(key)      -> {{1}}\nArrayList.contains(x) -> {{2}}",
+      "blanks": [
+        { "accepted": ["O(1)"], "width": 8 },
+        { "accepted": ["O(log n)", "O(logn)"], "width": 10 },
+        { "accepted": ["O(n)"], "width": 8 }
+      ],
+      "hint": { "tr": "Dizi indeksleme sabit; dengeli ikili ağaç logaritmik; doğrusal tarama n ile orantılı.", "en": "Array indexing is constant; a balanced binary tree is logarithmic; a linear scan is proportional to n." },
+      "explanation": { "tr": "ArrayList.get(i) doğrudan dizi erişimiyle O(1); TreeMap kırmızı-siyah ağaç olduğundan get O(log n); ArrayList.contains doğrusal tarama olduğundan O(n)'dir.", "en": "ArrayList.get(i) is O(1) via direct array access; TreeMap is a red-black tree so get is O(log n); ArrayList.contains is a linear scan so it is O(n)." }
+    },
+    {
+      "id": "l106-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki kez geçen ilk elemanı bul. Verimli olması için HashSet ile O(n) bir çözüm yaz: ilk tekrar eden elemanı döndür, yoksa null döndür.", "en": "Find the first element that appears twice. For efficiency, write an O(n) solution using a HashSet: return the first repeated element, or null if there is none." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    // İlk tekrar eden değeri döndür; yoksa null.\n    // Return the first repeated value; null if none.\n    public static Integer firstDuplicate(int[] nums) {\n        // TODO: HashSet kullanarak O(n) çöz\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static Integer firstDuplicate(int[] nums) {\n        Set<Integer> seen = new HashSet<>();\n        for (int n : nums) {\n            if (!seen.add(n)) {\n                return n;\n            }\n        }\n        return null;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void findsFirstDuplicate() {\n        assertEquals(Integer.valueOf(3), Solution.firstDuplicate(new int[]{1, 2, 3, 4, 3, 2}));\n    }\n\n    @Test\n    void returnsNullWhenAllUnique() {\n        assertNull(Solution.firstDuplicate(new int[]{1, 2, 3, 4, 5}));\n    }\n\n    @Test\n    void handlesEarlyDuplicate() {\n        assertEquals(Integer.valueOf(7), Solution.firstDuplicate(new int[]{7, 7, 1, 2}));\n    }\n\n    @Test\n    void handlesEmpty() {\n        assertNull(Solution.firstDuplicate(new int[]{}));\n    }\n}\n",
+      "hint": { "tr": "HashSet.add gördüğü eleman zaten kümedeyse false döndürür. Bunu ekleme ve kontrolü tek adımda yapmak için kullan.", "en": "HashSet.add returns false if the element is already in the set. Use that to combine the insert and the check in one step." },
+      "explanation": { "tr": "Diziyi tek kez dolaşıp her elemanı HashSet'e eklersin; add false döndürdüğü an o eleman daha önce görülmüş demektir ve onu döndürürsün. Her add ortalama O(1) olduğundan toplam O(n)'dir. Aynı işi her seferinde List.contains ile yapsaydın O(n²) olurdu.", "en": "You walk the array once, adding each element to a HashSet; the moment add returns false the element was seen before, so you return it. Each add is average O(1), so the total is O(n). Doing the same with List.contains each time would be O(n²)." }
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "id": 229,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "JVM'in çalışma zamanı veri alanlarını (heap, stack, metaspace, PC register, native method stack) ayırt edebilmek", "en": "Distinguish the JVM's runtime data areas (heap, stack, metaspace, PC register, native method stack)" },
+    { "tr": "Hangi verinin thread'ler arası paylaşıldığını, hangisinin her thread'e özel olduğunu açıklamak", "en": "Explain which data is shared across threads versus per-thread" },
+    { "tr": "StackOverflowError ile OutOfMemoryError'ın hangi alandan kaynaklandığını teşhis etmek", "en": "Diagnose whether a StackOverflowError or OutOfMemoryError comes from which area" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Bellek Haritası: Beş Alan", "en": "The Memory Map: Five Areas" },
+      "body": {
+        "tr": "JVM Spesifikasyonu, bir JVM örneğinin çalışırken yönettiği belleği **çalışma zamanı veri alanları** (runtime data areas) olarak adlandırılan bölgelere ayırır. Bunları iki gruba ayırmak hem mülakatta hem de hata ayıklarken hayat kurtarır:\n\n**Tüm thread'ler arasında paylaşılan alanlar** (JVM başlarken oluşur, kapanırken yok olur):\n\n- **Heap** — Tüm nesnelerin ve dizilerin (`new` ile oluşturulan her şey) yaşadığı yer. Çöp toplayıcı (GC) yalnızca burayı yönetir.\n- **Method Area (Metaspace)** — Sınıf metaverisi: yüklenmiş sınıfların yapısı, metot bytecode'u, alan/metot bilgileri ve **runtime constant pool**. Java 8'den beri PermGen yerine yerel bellekteki (native memory) **Metaspace**'tedir.\n\n**Her thread'e özel alanlar** (thread oluşunca doğar, bitince ölür):\n\n- **JVM Stack** — Her metot çağrısı için bir **stack frame** (yığın çerçevesi): yerel değişkenler, operand yığını ve dönüş bilgisi. Özyineleme çok derinleşirse bu alan taşar.\n- **PC Register** — O thread'in o anda yürüttüğü bytecode komutunun adresini tutan program sayacı.\n- **Native Method Stack** — `native` (JNI) metotları için ayrı bir yığın.\n\n| Alan | Paylaşım | Ne saklar | Dolunca |\n|---|---|---|---|\n| Heap | Paylaşılan | Nesneler, diziler | `OutOfMemoryError: Java heap space` |\n| Method Area / Metaspace | Paylaşılan | Sınıf metaverisi, constant pool | `OutOfMemoryError: Metaspace` |\n| JVM Stack | Thread'e özel | Stack frame'ler, yerel değişkenler | `StackOverflowError` (veya OOM) |\n| PC Register | Thread'e özel | Geçerli komut adresi | — |\n| Native Method Stack | Thread'e özel | Native çağrı durumu | `StackOverflowError` |\n\n> [!note] Stack ve PC register thread başına olduğu için iki thread aynı yerel değişkeni asla paylaşmaz; ancak ikisi de heap'teki **aynı nesneye** referans tutabilir. Eşzamanlılık sorunlarının kökü tam olarak budur."
+      ,
+        "en": "The JVM Specification divides the memory a running JVM instance manages into regions called **runtime data areas**. Splitting them into two groups saves your life both in interviews and while debugging:\n\n**Areas shared across all threads** (created when the JVM starts, destroyed when it exits):\n\n- **Heap** — Where every object and array (everything created with `new`) lives. The garbage collector (GC) manages only this region.\n- **Method Area (Metaspace)** — Class metadata: the structure of loaded classes, method bytecode, field/method info, and the **runtime constant pool**. Since Java 8 this lives in **Metaspace**, in native memory, replacing PermGen.\n\n**Areas private to each thread** (born when the thread starts, die when it ends):\n\n- **JVM Stack** — One **stack frame** per method invocation: local variables, the operand stack, and return information. If recursion goes too deep, this area overflows.\n- **PC Register** — The program counter holding the address of the bytecode instruction the thread is currently executing.\n- **Native Method Stack** — A separate stack for `native` (JNI) methods.\n\n| Area | Sharing | What it holds | When it fills up |\n|---|---|---|---|\n| Heap | Shared | Objects, arrays | `OutOfMemoryError: Java heap space` |\n| Method Area / Metaspace | Shared | Class metadata, constant pool | `OutOfMemoryError: Metaspace` |\n| JVM Stack | Per-thread | Stack frames, local variables | `StackOverflowError` (or OOM) |\n| PC Register | Per-thread | Current instruction address | — |\n| Native Method Stack | Per-thread | Native call state | `StackOverflowError` |\n\n> [!note] Because the stack and PC register are per-thread, two threads never share the same local variable; yet both can hold references to the **same object** on the heap. That is precisely the root of concurrency problems."
+      }
+    },
+    {
+      "heading": { "tr": "Stack mı Heap mi? Referans vs Nesne", "en": "Stack or Heap? Reference vs Object" },
+      "body": {
+        "tr": "En sık karıştırılan nokta: bir yerel değişken nerede yaşar? Cevap, tipine bağlıdır.\n\n- **İlkel (primitive) yerel değişken** (`int`, `long`, `boolean` ...) doğrudan **stack frame**'in içinde, değer olarak durur.\n- **Referans tipi yerel değişken** ise stack'te bir **referans** (adres) tutar; bu referansın işaret ettiği **nesne** ise **heap**'tedir.\n\n```java\nvoid example() {\n    int count = 3;              // 'count' (değer) stack'te\n    String name = \"Ada\";        // 'name' (referans) stack'te,\n                                 // String nesnesi heap'te (literal pool)\n    int[] data = new int[count]; // 'data' referansı stack'te,\n                                 // dizi nesnesi heap'te\n}\n```\n\nBir nesnenin **alanları (instance fields)** her zaman heap'tedir — nesne heap'te yaşadığı için. Yani `data[0]` heap'tedir ama `data` referansı stack'tedir.\n\nMetot bitince stack frame anında atılır; içindeki ilkel değerler ve referanslar kaybolur. Heap'teki nesne ise hemen silinmez — ona ulaşan başka bir referans kalmadığında GC bir noktada toplar.\n\n> [!tip] \"Java her şeyi referansla mı yoksa değerle mi geçer?\" sorusunun doğru cevabı: **her zaman değerle**. İlkellerde değerin kendisi, nesnelerde ise referansın bir kopyası kopyalanır. Metot içinde referansı yeniden atamak çağıranı etkilemez; ama o referansla nesnenin durumunu değiştirmek (heap'te) etkiler.\n\n> [!warn] \"Stack'teki nesneler\" diye bir şey yoktur (escape analysis ile yapılan skaler değiştirme/stack ayırması bir JIT optimizasyonudur, dil semantiği değil). Soyut model olarak `new` ile oluşan her nesne heap'tedir."
+      ,
+        "en": "The most commonly confused point: where does a local variable live? The answer depends on its type.\n\n- A **primitive local variable** (`int`, `long`, `boolean` ...) sits directly inside the **stack frame**, as a value.\n- A **reference-type local variable** holds a **reference** (an address) on the stack; the **object** that reference points to lives on the **heap**.\n\n```java\nvoid example() {\n    int count = 3;              // 'count' (the value) is on the stack\n    String name = \"Ada\";        // 'name' (a reference) is on the stack,\n                                 // the String object is on the heap (literal pool)\n    int[] data = new int[count]; // the 'data' reference is on the stack,\n                                 // the array object is on the heap\n}\n```\n\nAn object's **instance fields** are always on the heap — because the object itself lives on the heap. So `data[0]` is on the heap, but the `data` reference is on the stack.\n\nWhen a method returns, its stack frame is discarded instantly; the primitive values and references inside it vanish. The heap object is not deleted immediately — once no reachable reference remains, the GC collects it at some later point.\n\n> [!tip] The correct answer to \"Does Java pass by reference or by value?\" is: **always by value**. For primitives the value itself is copied; for objects a copy of the reference is copied. Reassigning the reference inside a method does not affect the caller, but mutating the object's state through that reference (on the heap) does.\n\n> [!warn] There is no such thing as \"objects on the stack\" (scalar replacement / stack allocation via escape analysis is a JIT optimization, not language semantics). In the abstract model, every object created with `new` lives on the heap."
+      }
+    },
+    {
+      "heading": { "tr": "Alanlar Dolunca: Tanılama", "en": "When Areas Fill Up: Diagnosis" },
+      "body": {
+        "tr": "Hangi alanın taştığını mesajdan okuyabilmek, üretimde altın değerindedir.\n\n**1) Heap dolarsa** → `java.lang.OutOfMemoryError: Java heap space`. Çok fazla canlı nesne (bellek sızıntısı veya gerçekten büyük veri) demektir. `-Xmx` ile heap üst sınırını ayarlarsın.\n\n```bash\njava -Xms256m -Xmx512m App   # başlangıç 256MB, en fazla 512MB heap\n```\n\n**2) Stack derinleşirse** → `java.lang.StackOverflowError`. Genellikle **sonsuz/çok derin özyineleme**. `-Xss` ile thread başına yığın boyutunu ayarlarsın.\n\n```java\nstatic int depth(int n) {\n    return depth(n + 1); // taban durum yok → StackOverflowError\n}\n```\n\n**3) Metaspace dolarsa** → `java.lang.OutOfMemoryError: Metaspace`. Çok fazla sınıf yüklenir (ör. sürekli dinamik proxy/sınıf üretimi). `-XX:MaxMetaspaceSize` ile sınırlandırılır.\n\nÖnemli bir ayrım: **`StackOverflowError`**, yığın çerçeveleri için ayrılmış alanın bitmesidir (genelde derin çağrı zinciri). **`OutOfMemoryError`** ise heap veya metaspace gibi paylaşılan alanların yetmemesidir. İkisi de `Error`'dır (yani `Throwable` ama `Exception` değil) ve normalde yakalanmaya çalışılmaz.\n\n> [!note] `String` literalleri Java 7'den beri **heap**'teki string pool'da tutulur (eskiden PermGen'deydi). `intern()` ile pool'a ekleme yaparken bunu hatırla.\n\n> [!tip] Bir `OutOfMemoryError` aldığında ilk refleksin `-Xmx`'i artırmak olmasın; çoğu zaman gerçek sorun bir sızıntıdır. Önce heap dump (`-XX:+HeapDumpOnOutOfMemoryError`) alıp neyin tutulduğuna bak."
+      ,
+        "en": "Being able to read which area overflowed straight from the message is worth gold in production.\n\n**1) If the heap fills up** → `java.lang.OutOfMemoryError: Java heap space`. It means too many live objects (a memory leak, or genuinely large data). You tune the heap ceiling with `-Xmx`.\n\n```bash\njava -Xms256m -Xmx512m App   # start at 256MB, at most 512MB heap\n```\n\n**2) If the stack grows too deep** → `java.lang.StackOverflowError`. Usually **infinite / very deep recursion**. You tune the per-thread stack size with `-Xss`.\n\n```java\nstatic int depth(int n) {\n    return depth(n + 1); // no base case -> StackOverflowError\n}\n```\n\n**3) If Metaspace fills up** → `java.lang.OutOfMemoryError: Metaspace`. Too many classes are loaded (e.g. continuously generating dynamic proxies/classes). You cap it with `-XX:MaxMetaspaceSize`.\n\nOne important distinction: **`StackOverflowError`** is exhaustion of the space reserved for stack frames (typically a deep call chain). **`OutOfMemoryError`** is the shared areas like heap or metaspace running out. Both are subclasses of `Error` (so `Throwable` but not `Exception`) and you normally should not try to catch them.\n\n> [!note] Since Java 7, `String` literals live in the string pool on the **heap** (it used to be in PermGen). Keep this in mind when adding to the pool with `intern()`.\n\n> [!tip] When you get an `OutOfMemoryError`, your first reflex should not be to bump `-Xmx`; most of the time the real problem is a leak. First take a heap dump (`-XX:+HeapDumpOnOutOfMemoryError`) and look at what is being retained."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l229-mcq-shared",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki çalışma zamanı veri alanlarından hangisi tüm thread'ler arasında PAYLAŞILIR?", "en": "Which of the following runtime data areas is SHARED across all threads?" },
+      "options": [
+        { "id": "a", "text": { "tr": "JVM Stack", "en": "JVM Stack" } },
+        { "id": "b", "text": { "tr": "PC Register", "en": "PC Register" } },
+        { "id": "c", "text": { "tr": "Heap", "en": "Heap" } },
+        { "id": "d", "text": { "tr": "Native Method Stack", "en": "Native Method Stack" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Heap ve Method Area (Metaspace) tüm thread'ler arasında paylaşılır. Stack, PC register ve native method stack ise her thread'e özeldir.", "en": "The heap and the method area (Metaspace) are shared across all threads. The stack, PC register and native method stack are each per-thread." }
+    },
+    {
+      "id": "l229-mcq-where",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki metotta, çalışma sırasında nesne (dizi) ve referans değişkeni hangi alanlardadır?", "en": "In the method below, where do the object (the array) and the reference variable live at run time?" },
+      "code": "void m() {\n    int[] arr = new int[3];\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Hem 'arr' hem de dizi nesnesi stack'te", "en": "Both 'arr' and the array object are on the stack" } },
+        { "id": "b", "text": { "tr": "'arr' referansı stack'te, dizi nesnesi heap'te", "en": "The 'arr' reference is on the stack, the array object is on the heap" } },
+        { "id": "c", "text": { "tr": "'arr' heap'te, dizi nesnesi metaspace'te", "en": "'arr' is on the heap, the array object is in metaspace" } },
+        { "id": "d", "text": { "tr": "Hem 'arr' hem de dizi nesnesi metaspace'te", "en": "Both 'arr' and the array object are in metaspace" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yerel değişken 'arr' bir referanstır ve metodun stack frame'inde durur; `new int[3]` ile oluşan dizi nesnesi ise heap'tedir. Sınıf metaverisi metaspace'tedir ama nesnelerin kendisi değil.", "en": "The local variable 'arr' is a reference and sits in the method's stack frame; the array object created by `new int[3]` lives on the heap. Class metadata lives in metaspace, but not the objects themselves." }
+    },
+    {
+      "id": "l229-predict-passbyvalue",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Referansın değerle geçişine ve heap'teki nesnenin değişimine dikkat et.", "en": "What does this program print? Watch how the reference is passed by value and how the heap object is mutated." },
+      "code": "public class Main {\n    static void reassign(int[] a) {\n        a = new int[]{99}; // local reference re-pointed; caller unaffected\n    }\n    static void mutate(int[] a) {\n        a[0] = 99; // mutates the shared heap object\n    }\n    public static void main(String[] args) {\n        int[] x = {1};\n        reassign(x);\n        System.out.println(x[0]);\n        mutate(x);\n        System.out.println(x[0]);\n    }\n}",
+      "expected": "1\n99",
+      "hint": { "tr": "reassign yalnızca yerel referansı yeniden işaretler; mutate ise paylaşılan heap nesnesini değiştirir.", "en": "reassign only re-points the local reference; mutate changes the shared heap object." },
+      "explanation": { "tr": "reassign içinde 'a' yeni bir diziye işaret eder ama bu yalnızca metodun stack frame'indeki yerel kopyadır — çağırandaki x etkilenmez, hâlâ 1. mutate ise aynı heap nesnesini değiştirdiği için x[0] artık 99'dur. Java parametreleri her zaman değerle geçer; nesnelerde geçen, referansın bir kopyasıdır.", "en": "Inside reassign, 'a' points to a new array, but that is only the local copy in the method's stack frame — the caller's x is unaffected and is still 1. mutate changes the same heap object, so x[0] becomes 99. Java always passes parameters by value; for objects, what is passed is a copy of the reference." }
+    },
+    {
+      "id": "l229-fill-errors",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Her senaryoya karşılık gelen hatayı yaz (tam sınıf adı, paketsiz).", "en": "Write the error that matches each scenario (simple class name, no package)." },
+      "code": "// Sonsuz özyineleme yığını tüketir:\nthrows {{0}}\n// Heap canlı nesnelerle dolar:\nthrows {{1}}",
+      "blanks": [
+        { "accepted": ["StackOverflowError"], "width": 22 },
+        { "accepted": ["OutOfMemoryError"], "width": 22 }
+      ],
+      "hint": { "tr": "Biri yığın (stack) çerçeveleri bitince, diğeri paylaşılan bellek (heap) yetmeyince fırlatılır. İkisi de Error'dır.", "en": "One is thrown when stack frames run out, the other when shared memory (heap) is exhausted. Both are subclasses of Error." },
+      "explanation": { "tr": "Derin/sonsuz özyineleme thread'in JVM stack'ini taşırarak StackOverflowError fırlatır. Heap dolduğunda ise OutOfMemoryError (Java heap space) fırlatılır. Her ikisi de java.lang.Error alt sınıfıdır.", "en": "Deep/infinite recursion overflows the thread's JVM stack, throwing StackOverflowError. When the heap is full, OutOfMemoryError (Java heap space) is thrown. Both are subclasses of java.lang.Error." }
+    },
+    {
+      "id": "l229-order-lifecycle",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir nesnenin ömrünü, ayrıldığı/yaşadığı alanlar açısından doğru sıraya koy.", "en": "Order an object's lifetime in terms of the areas it is allocated in / lives in." },
+      "lines": [
+        { "id": "a", "text": "Class is loaded; its metadata is stored in Metaspace" },
+        { "id": "b", "text": "new allocates the object in the heap; a reference is placed in a stack frame" },
+        { "id": "c", "text": "Code mutates the object's fields (on the heap) via the reference" },
+        { "id": "d", "text": "The method returns; its stack frame (with the reference) is discarded" },
+        { "id": "e", "text": "The object becomes unreachable; the GC reclaims it from the heap later" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e"],
+      "explanation": { "tr": "Önce sınıf yüklenip metaverisi metaspace'e gider. Sonra `new` nesneyi heap'te oluşturur ve referansı stack frame'e koyar. Alanlar heap'te değiştirilir. Metot dönünce stack frame (ve referans) atılır. Nesne erişilemez olunca GC onu heap'ten toplar.", "en": "First the class is loaded and its metadata goes to metaspace. Then `new` creates the object on the heap and places the reference in a stack frame. Fields are mutated on the heap. When the method returns, the stack frame (and the reference) is discarded. Once unreachable, the GC reclaims the object from the heap." }
+    },
+    {
+      "id": "l229-code-allocate",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumNew(n) metodunu yaz: heap'te uzunluğu n olan bir int dizisi oluştursun, indekslerini (0..n-1) doldursun ve toplamlarını döndürsün. n negatifse 0 döndür.", "en": "Write sumNew(n): allocate an int array of length n on the heap, fill it with its indices (0..n-1), and return their sum. If n is negative, return 0." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int sumNew(int n) {\n        // TODO: heap'te 'new int[n]' ile dizi oluştur, indekslerle doldur, topla\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int sumNew(int n) {\n        if (n < 0) return 0;\n        int[] data = new int[n]; // object lives on the heap\n        int sum = 0;             // primitive local lives in the stack frame\n        for (int i = 0; i < n; i++) {\n            data[i] = i;\n            sum += data[i];\n        }\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void emptyForZero() {\n        assertEquals(0, Solution.sumNew(0));\n    }\n    @Test\n    void negativeIsZero() {\n        assertEquals(0, Solution.sumNew(-5));\n    }\n    @Test\n    void sumsIndices() {\n        assertEquals(0 + 1 + 2 + 3 + 4, Solution.sumNew(5));\n        assertEquals(45, Solution.sumNew(10));\n    }\n}\n",
+      "hint": { "tr": "`new int[n]` diziyi heap'te ayırır; döngü değişkenleri ve toplam (sum) ise stack frame'deki ilkellerdir.", "en": "`new int[n]` allocates the array on the heap; the loop variable and the running sum are primitives in the stack frame." },
+      "explanation": { "tr": "n negatifse 0 döndürürüz. Aksi halde `new int[n]` ile heap'te bir dizi ayırırız, her elemana indeksini yazarız ve toplarız. 'data' referansı ve 'sum' ilkeli stack frame'de, dizi nesnesi heap'tedir.", "en": "If n is negative we return 0. Otherwise we allocate an array on the heap with `new int[n]`, write each index into its slot, and sum them. The 'data' reference and the 'sum' primitive live in the stack frame, while the array object lives on the heap." }
+    }
+  ]
+}

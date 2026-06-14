@@ -1,0 +1,100 @@
+{
+  "id": 147,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "andThen ve compose ile fonksiyonları zincirlemek", "en": "Chain functions together with andThen and compose" },
+    { "tr": "andThen ve compose arasındaki uygulama sırasını ayırt etmek", "en": "Distinguish the application order of andThen versus compose" },
+    { "tr": "Consumer.andThen ve Function.identity gibi kompozisyon yardımcılarını kullanmak", "en": "Use composition helpers like Consumer.andThen and Function.identity" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Fonksiyonları Birleştirmek", "en": "Combining Functions" },
+      "body": {
+        "tr": "Fonksiyonel kompozisyon, küçük ve tek işli fonksiyonları birleştirerek daha büyük bir dönüşüm elde etmektir. `java.util.function.Function` arayüzü bunun için iki `default` metot sunar: **`andThen`** ve **`compose`**. İkisi de yeni bir `Function` döndürür; orijinalleri değiştirmezler.\n\nMatematikteki `g ∘ f` (yani `g(f(x))`) bileşkesini düşün. Java'da bunu iki farklı okuma yönüyle yazabilirsin:\n\n```java\nFunction<Integer, Integer> plusOne = x -> x + 1;\nFunction<Integer, Integer> times2  = x -> x * 2;\n\n// andThen: ÖNCE this, SONRA argüman\nFunction<Integer, Integer> a = plusOne.andThen(times2); // times2(plusOne(x))\n\n// compose: ÖNCE argüman, SONRA this\nFunction<Integer, Integer> c = plusOne.compose(times2); // plusOne(times2(x))\n\nSystem.out.println(a.apply(5)); // (5+1)*2 = 12\nSystem.out.println(c.apply(5)); // (5*2)+1 = 11\n```\n\nİki metodun da imzası tip-güvenlidir: `andThen` çıktı tipini, `compose` ise girdi tipini eşleştirmek zorundadır. Bu sayede uyumsuz zincirler derlenmez.\n\n> [!tip] Akılda tutmanın kolay yolu: `f.andThen(g)` soldan sağa okunur (önce f, *sonra* g), `f.compose(g)` ise sağdan sola (g, *ardından* f) — tıpkı matematikteki `f ∘ g` gibi.",
+        "en": "Functional composition means building a larger transformation by combining small, single-purpose functions. The `java.util.function.Function` interface offers two `default` methods for this: **`andThen`** and **`compose`**. Both return a brand new `Function` and never mutate the originals.\n\nThink of the mathematical composition `g ∘ f` (that is, `g(f(x))`). In Java you can express it in two reading directions:\n\n```java\nFunction<Integer, Integer> plusOne = x -> x + 1;\nFunction<Integer, Integer> times2  = x -> x * 2;\n\n// andThen: FIRST this, THEN the argument\nFunction<Integer, Integer> a = plusOne.andThen(times2); // times2(plusOne(x))\n\n// compose: FIRST the argument, THEN this\nFunction<Integer, Integer> c = plusOne.compose(times2); // plusOne(times2(x))\n\nSystem.out.println(a.apply(5)); // (5+1)*2 = 12\nSystem.out.println(c.apply(5)); // (5*2)+1 = 11\n```\n\nBoth signatures are type-safe: `andThen` must line up the output type, while `compose` must line up the input type. Incompatible chains simply will not compile.\n\n> [!tip] An easy mnemonic: `f.andThen(g)` reads left-to-right (f first, *then* g), while `f.compose(g)` reads right-to-left (g, *followed by* f) — exactly like `f ∘ g` in maths."
+      }
+    },
+    {
+      "heading": { "tr": "İmzalar ve Tip Akışı", "en": "Signatures and Type Flow" },
+      "body": {
+        "tr": "İki metodun genel imzasına bakmak sırayı kalıcı olarak netleştirir:\n\n```java\n// Function<T, R> üzerinde tanımlı\n<V> Function<T, V> andThen(Function<? super R, ? extends V> after);\n<V> Function<V, R> compose(Function<? super V, ? extends T> before);\n```\n\n- `andThen` ile `this` `T`'yi `R`'ye dönüştürür, ardından `after` `R`'yi `V`'ye taşır. Sonuç: `T -> V`.\n- `compose` ile `before` `V`'yi `T`'ye dönüştürür, ardından `this` `T`'yi `R`'ye taşır. Sonuç: `V -> R`.\n\nFarklı tipler arasında zincirleme yapabilirsin; yeter ki ara tipler uyuşsun:\n\n```java\nFunction<String, Integer> length   = String::length;\nFunction<Integer, String> describe = n -> \"len=\" + n;\n\nFunction<String, String> pipeline = length.andThen(describe);\nSystem.out.println(pipeline.apply(\"hello\")); // len=5\n```\n\n`Function.identity()` ise hiçbir şey yapmayan, `x -> x` davranışındaki bir fonksiyondur; bir zincir kurarken nötr başlangıç noktası olarak kullanışlıdır (örneğin bir döngüde `andThen` ile fonksiyon biriktirirken).\n\n> [!note] `andThen` ve `compose` tamamen tembeldir: yeni `Function` döndürülür ama içindeki fonksiyonlar yalnızca `apply` çağrıldığında çalışır.",
+        "en": "Looking at the generic signatures of both methods nails the order down for good:\n\n```java\n// declared on Function<T, R>\n<V> Function<T, V> andThen(Function<? super R, ? extends V> after);\n<V> Function<V, R> compose(Function<? super V, ? extends T> before);\n```\n\n- With `andThen`, `this` turns `T` into `R`, then `after` carries `R` to `V`. Result: `T -> V`.\n- With `compose`, `before` turns `V` into `T`, then `this` carries `T` to `R`. Result: `V -> R`.\n\nYou can chain across different types as long as the intermediate types line up:\n\n```java\nFunction<String, Integer> length   = String::length;\nFunction<Integer, String> describe = n -> \"len=\" + n;\n\nFunction<String, String> pipeline = length.andThen(describe);\nSystem.out.println(pipeline.apply(\"hello\")); // len=5\n```\n\n`Function.identity()` is a do-nothing function behaving like `x -> x`; it is handy as a neutral starting point when building a chain (for example, accumulating functions with `andThen` inside a loop).\n\n> [!note] `andThen` and `compose` are fully lazy: a new `Function` is returned, but the wrapped functions only run when `apply` is finally called."
+      }
+    },
+    {
+      "heading": { "tr": "Consumer, Predicate ve Pratik Kullanım", "en": "Consumer, Predicate, and Practical Use" },
+      "body": {
+        "tr": "Kompozisyon yalnızca `Function`'a özgü değildir. Diğer fonksiyonel arayüzlerde de benzer birleştiriciler vardır:\n\n| Arayüz | Birleştirici(ler) | Anlamı |\n|---|---|---|\n| `Function<T,R>` | `andThen`, `compose` | dönüşümleri zincirle |\n| `Consumer<T>` | `andThen` | yan etkileri sırayla çalıştır |\n| `Predicate<T>` | `and`, `or`, `negate` | mantıksal koşulları birleştir |\n\n`Consumer`'ın `compose`'u yoktur; çünkü değer döndürmez, dolayısıyla zincirde \"sonradan beslenecek\" bir çıktısı yoktur. `andThen` ise aynı girdiyi iki tüketiciye de aktarır:\n\n```java\nConsumer<String> log   = s -> System.out.println(\"[LOG] \" + s);\nConsumer<String> store = s -> saved.add(s);\nConsumer<String> both  = log.andThen(store); // önce log, sonra store\nboth.accept(\"event\");\n```\n\nKompozisyon, küçük ve test edilebilir parçaları büyük bir işlem hattına dönüştürmenin temiz yoludur; her parça tek bir işi yapar ve yeniden kullanılabilir.\n\n> [!warn] `andThen`/`compose` sırasını karıştırmak, derleme hatası vermeyen ama yanlış sonuç üreten sessiz hatalara yol açar. Aritmetik olmayan (örneğin biçimlendirme + doğrulama) zincirlerde bu özellikle tehlikelidir; sırayı testle doğrula.",
+        "en": "Composition is not unique to `Function`. Other functional interfaces ship with similar combinators:\n\n| Interface | Combinator(s) | Meaning |\n|---|---|---|\n| `Function<T,R>` | `andThen`, `compose` | chain transformations |\n| `Consumer<T>` | `andThen` | run side effects in sequence |\n| `Predicate<T>` | `and`, `or`, `negate` | combine boolean conditions |\n\n`Consumer` has no `compose`, because it returns no value and therefore has no output to feed \"earlier\" in a chain. Its `andThen` instead passes the *same* input to both consumers:\n\n```java\nConsumer<String> log   = s -> System.out.println(\"[LOG] \" + s);\nConsumer<String> store = s -> saved.add(s);\nConsumer<String> both  = log.andThen(store); // log first, then store\nboth.accept(\"event\");\n```\n\nComposition is the clean way to turn small, testable pieces into a larger processing pipeline; each piece does one job and stays reusable.\n\n> [!warn] Mixing up the `andThen`/`compose` order produces silent bugs that still compile but give the wrong result. This is especially dangerous in non-arithmetic chains (e.g. formatting + validation); confirm the order with a test."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l147-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`f.andThen(g)` ifadesi `x` için neyi hesaplar?", "en": "What does `f.andThen(g)` compute for `x`?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "f(g(x))", "en": "f(g(x))" } },
+        { "id": "b", "text": { "tr": "g(f(x))", "en": "g(f(x))" } },
+        { "id": "c", "text": { "tr": "f(x) ve g(x) ayrı ayrı", "en": "f(x) and g(x) separately" } },
+        { "id": "d", "text": { "tr": "g(x) + f(x)", "en": "g(x) + f(x)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "andThen önce this (f), sonra argüman (g) uygulanır: g(f(x)). compose ise tersini yapar: f(g(x)).", "en": "andThen applies this (f) first, then the argument (g): g(f(x)). compose does the reverse: f(g(x))." }
+    },
+    {
+      "id": "l147-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Function<Integer, Integer> plus3 = x -> x + 3;\n        Function<Integer, Integer> sq    = x -> x * x;\n\n        System.out.println(plus3.andThen(sq).apply(2));\n        System.out.println(plus3.compose(sq).apply(2));\n    }\n}\n",
+      "expected": "25\n7",
+      "hint": { "tr": "andThen: önce plus3, sonra sq. compose: önce sq, sonra plus3.", "en": "andThen: plus3 first, then sq. compose: sq first, then plus3." },
+      "explanation": { "tr": "andThen(2) = sq(plus3(2)) = sq(5) = 25. compose(2) = plus3(sq(2)) = plus3(4) = 7.", "en": "andThen(2) = sq(plus3(2)) = sq(5) = 25. compose(2) = plus3(sq(2)) = plus3(4) = 7." }
+    },
+    {
+      "id": "l147-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "`trim` sonra `toUpperCase` uygulayan bir zincir kur (önce trim).", "en": "Build a chain that applies `trim` then `toUpperCase` (trim first)." },
+      "code": "Function<String, String> trim  = String::trim;\nFunction<String, String> upper = String::toUpperCase;\nFunction<String, String> clean = trim.{{0}}(upper);\nString r = clean.{{1}}(\"  hi  \"); // \"HI\"",
+      "blanks": [
+        { "accepted": ["andThen"], "width": 9 },
+        { "accepted": ["apply"], "width": 7 }
+      ],
+      "hint": { "tr": "Önce this (trim) çalışmalı, sonra argüman (upper). Fonksiyonu çalıştırmak için apply kullanılır.", "en": "this (trim) must run first, then the argument (upper). Use apply to run the function." },
+      "explanation": { "tr": "trim önce çalışacağı için andThen doğrudur: trim'i this yapıp upper'ı sonradan ekleriz. apply ile zinciri bir girdiye uygularız.", "en": "Since trim runs first, andThen is correct: trim is this and upper is added after. apply runs the chain on an input." }
+    },
+    {
+      "id": "l147-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Amaç: önce parse (String->Integer), sonra ikiye katla. Bu zincir yanlış sırada. Doğru olanı seç.", "en": "Goal: parse first (String->Integer), then double. This chain is in the wrong order. Pick the correct one." },
+      "code": "Function<String, Integer> parse  = Integer::parseInt;\nFunction<Integer, Integer> doubleIt = n -> n * 2;\n// istenen: doubleIt(parse(\"21\")) == 42\nFunction<String, Integer> f = parse.compose(doubleIt);",
+      "options": [
+        { "id": "a", "text": { "tr": "Function<String, Integer> f = parse.andThen(doubleIt);", "en": "Function<String, Integer> f = parse.andThen(doubleIt);" } },
+        { "id": "b", "text": { "tr": "Function<String, Integer> f = doubleIt.andThen(parse);", "en": "Function<String, Integer> f = doubleIt.andThen(parse);" } },
+        { "id": "c", "text": { "tr": "Function<String, Integer> f = doubleIt.compose(parse).compose(parse);", "en": "Function<String, Integer> f = doubleIt.compose(parse).compose(parse);" } },
+        { "id": "d", "text": { "tr": "Function<String, Integer> f = parse.compose(parse);", "en": "Function<String, Integer> f = parse.compose(parse);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "parse önce çalışmalı; bu yüzden parse this olur ve andThen(doubleIt) eklenir: doubleIt(parse(x)). parse.compose(doubleIt) ise Integer'ı String bekleyen parse'a vermeye çalışır ve zaten derlenmez.", "en": "parse must run first, so parse is this and andThen(doubleIt) is added: doubleIt(parse(x)). parse.compose(doubleIt) would feed an Integer into parse (which expects a String) and would not even compile." }
+    },
+    {
+      "id": "l147-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "İki Function alıp önce f'i, sonra g'yi uygulayan bir Function döndüren pipe(f, g) metodunu yaz (g(f(x))). andThen kullan.", "en": "Write pipe(f, g) returning a Function that applies f first, then g (g(f(x))). Use andThen." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.Function;\n\npublic class Solution {\n    public static <A, B, C> Function<A, C> pipe(Function<A, B> f, Function<B, C> g) {\n        // TODO: f'i önce, g'yi sonra uygulayan zinciri döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.function.Function;\n\npublic class Solution {\n    public static <A, B, C> Function<A, C> pipe(Function<A, B> f, Function<B, C> g) {\n        return f.andThen(g);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.function.Function;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void appliesFThenG() {\n        Function<Integer, Integer> plus1 = x -> x + 1;\n        Function<Integer, Integer> times3 = x -> x * 3;\n        assertEquals(18, Solution.pipe(plus1, times3).apply(5));\n    }\n\n    @Test\n    void worksAcrossTypes() {\n        Function<String, Integer> length = String::length;\n        Function<Integer, String> tag = n -> \"n=\" + n;\n        assertEquals(\"n=4\", Solution.pipe(length, tag).apply(\"java\"));\n    }\n}\n",
+      "hint": { "tr": "f.andThen(g) tam olarak g(f(x)) anlamına gelir; bunu döndür.", "en": "f.andThen(g) means exactly g(f(x)); return that." },
+      "explanation": { "tr": "pipe, f'in çıktısını g'ye besler. Function.andThen tam olarak bunu yapar: f.andThen(g) yeni bir Function<A,C> üretir ve apply çağrıldığında g(f(x)) hesaplar.", "en": "pipe feeds f's output into g. Function.andThen does exactly this: f.andThen(g) yields a new Function<A,C> that computes g(f(x)) when applied." }
+    }
+  ]
+}

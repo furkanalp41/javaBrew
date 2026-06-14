@@ -1,0 +1,112 @@
+{
+  "id": 164,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir metodun fırlatabileceği her istisnayı @throws ile belgelemek", "en": "Document every exception a method can throw with @throws" },
+    { "tr": "Checked istisnaları ayrı ayrı, unchecked istisnaları sözleşme olarak belgelemek", "en": "Document checked exceptions individually and unchecked exceptions as a contract" },
+    { "tr": "İyi belgelenmiş bir API ile çağıranların güvenle hata yönetmesini sağlamak", "en": "Let callers handle errors safely through a well-documented API" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden İstisnaları Belgeleriz?", "en": "Why Document Exceptions?" },
+      "body": {
+        "tr": "Bir metodun **imzası** sadece adını, parametrelerini ve dönüş tipini söyler. Ama o metodun hangi koşullarda **patlayacağını** söylemez. Çağıran kişi `IllegalArgumentException` mı yakalamalı, yoksa `null` mu kontrol etmeli? Bunu bilmenin tek yolu iyi bir **belgelemedir**.\n\nJava'da bu belgeleme **Javadoc**'un `@throws` (veya eş anlamlısı `@exception`) etiketiyle yapılır. Her `@throws` satırı şunu söyler: *\"bu istisna, şu koşulda fırlatılır.\"*\n\n```java\n/**\n * Bir dizinin ortalamasını döndürür.\n *\n * @param values ortalaması alınacak değerler\n * @return değerlerin aritmetik ortalaması\n * @throws NullPointerException values null ise\n * @throws IllegalArgumentException values boş ise\n */\npublic static double average(int[] values) { ... }\n```\n\nİyi belgelenmiş bir API, çağıranın hangi hataları beklemesi gerektiğini **tahmin etmek yerine okumasını** sağlar.\n\n> [!tip] `@throws` ve `@exception` aynı işi yapar; modern kodda neredeyse her zaman `@throws` tercih edilir.",
+        "en": "A method's **signature** only tells you its name, parameters, and return type. It does not tell you under what conditions the method will **blow up**. Should the caller catch `IllegalArgumentException`, or check for `null`? The only way to know is good **documentation**.\n\nIn Java this documentation is written with Javadoc's `@throws` tag (or its synonym `@exception`). Each `@throws` line states: *\"this exception is thrown under this condition.\"*\n\n```java\n/**\n * Returns the average of an array.\n *\n * @param values the values to average\n * @return the arithmetic mean of the values\n * @throws NullPointerException if values is null\n * @throws IllegalArgumentException if values is empty\n */\npublic static double average(int[] values) { ... }\n```\n\nA well-documented API lets the caller **read** which errors to expect instead of **guessing** them.\n\n> [!tip] `@throws` and `@exception` do the same thing; modern code almost always prefers `@throws`."
+      }
+    },
+    {
+      "heading": { "tr": "Checked vs Unchecked Belgeleme", "en": "Documenting Checked vs Unchecked" },
+      "body": {
+        "tr": "Her istisna türü için belgeleme yaklaşımı biraz farklıdır:\n\n| Tür | Derleyici zorlar mı? | Nasıl belgelenir |\n|---|---|---|\n| **Checked** (örn. `IOException`) | Evet — `throws` ya da `catch` şart | Her birini **ayrı** `@throws` ile |\n| **Unchecked** (örn. `IllegalArgumentException`) | Hayır | `@throws` ile, ama metodun **ön koşulu** olarak |\n\nKritik fark: **checked istisnaları asla tek bir üst sınıf altında toplama.** `throws Exception` yazmak çağırana hiçbir bilgi vermez ve hangi spesifik hataları yöneteceğini saklar.\n\n```java\n// KÖTÜ: çağıran ne bekleyeceğini bilmez\nvoid load() throws Exception { ... }\n\n// İYİ: her checked istisna açıkça belgelenir\n/**\n * @throws IOException dosya okunamazsa\n * @throws ParseException içerik bozuksa\n */\nvoid load() throws IOException, ParseException { ... }\n```\n\nUnchecked istisnalar `throws` cümlesine konulmaz; ama yine de `@throws` ile belgelenmeleri, metodun **ön koşullarını** (precondition) etkili biçimde tanımlar.\n\n> [!ej 74] Bir metodun fırlatabileceği her istisnayı belgele. Checked istisnaları tek tek `@throws` ile açıkla; unchecked istisnaları da `@throws` ile belgele ama `throws` cümlesine ekleme — böylece çağıran metodun ön koşullarını öğrenir.",
+        "en": "The documentation approach differs slightly by exception kind:\n\n| Kind | Compiler-enforced? | How to document |\n|---|---|---|\n| **Checked** (e.g. `IOException`) | Yes — must `throws` or `catch` | Each one with a **separate** `@throws` |\n| **Unchecked** (e.g. `IllegalArgumentException`) | No | With `@throws`, as a method **precondition** |\n\nThe critical rule: **never lump checked exceptions under a single superclass.** Declaring `throws Exception` gives the caller no information and hides which specific failures they must handle.\n\n```java\n// BAD: the caller cannot know what to expect\nvoid load() throws Exception { ... }\n\n// GOOD: each checked exception is documented explicitly\n/**\n * @throws IOException if the file cannot be read\n * @throws ParseException if the content is malformed\n */\nvoid load() throws IOException, ParseException { ... }\n```\n\nUnchecked exceptions are not placed in the `throws` clause; yet documenting them with `@throws` effectively describes the method's **preconditions**.\n\n> [!ej 74] Document every exception a method can throw. Describe each checked exception individually with `@throws`; document unchecked exceptions with `@throws` too, but do not add them to the `throws` clause — this teaches the caller the method's preconditions."
+      }
+    },
+    {
+      "heading": { "tr": "İyi @throws Yazmanın Kuralları", "en": "Rules for Writing Good @throws" },
+      "body": {
+        "tr": "İyi bir `@throws` açıklaması her zaman **\"if/eğer\"** ile başlayan bir koşul cümlesidir — istisnanın *ne zaman* fırlatıldığını söyler, *ne olduğunu* değil.\n\n1. **Koşulu yaz:** `@throws IndexOutOfBoundsException if index is negative`.\n2. **Spesifik ol:** En dar (en özel) istisna tipini belgele; `Exception` veya `Throwable` değil.\n3. **Paylaşılan koşulları sınıf düzeyinde belgele:** Bir sınıftaki tüm metotlar aynı nedenle (örn. `null` argüman) aynı istisnayı fırlatıyorsa, bunu sınıf Javadoc'unda bir kez yazmak kabul edilebilir.\n4. **Tutarlı ol:** Aynı koşul her zaman aynı istisna tipini fırlatmalı.\n\n```java\n/**\n * Belirtilen indeksteki karakteri döndürür.\n *\n * @param index 0 tabanlı karakter konumu\n * @return o konumdaki karakter\n * @throws IndexOutOfBoundsException index negatifse\n *         veya uzunluktan büyük/eşitse\n */\npublic char charAt(int index) { ... }\n```\n\n> [!warn] `@throws Exception fırlatabilir` gibi belirsiz bir açıklama hiç yoktan iyi değildir; çağırana hangi koşulda ne olacağını söylemez.\n\n> [!note] IDE'ler (IntelliJ, Eclipse) `throws` cümlesindeki her checked istisna için eksik `@throws` etiketini uyarı olarak gösterir — bu uyarıları dikkate al.",
+        "en": "A good `@throws` description is always a condition clause beginning with **\"if\"** — it states *when* the exception is thrown, not *what* it is.\n\n1. **State the condition:** `@throws IndexOutOfBoundsException if index is negative`.\n2. **Be specific:** Document the narrowest (most specific) exception type; not `Exception` or `Throwable`.\n3. **Document shared conditions at the class level:** If every method in a class throws the same exception for the same reason (e.g. a `null` argument), documenting it once in the class Javadoc is acceptable.\n4. **Be consistent:** The same condition should always throw the same exception type.\n\n```java\n/**\n * Returns the character at the given index.\n *\n * @param index the 0-based character position\n * @return the character at that position\n * @throws IndexOutOfBoundsException if index is negative\n *         or greater than or equal to the length\n */\npublic char charAt(int index) { ... }\n```\n\n> [!warn] A vague description like `@throws Exception may be thrown` is no better than nothing; it never tells the caller what happens under which condition.\n\n> [!note] IDEs (IntelliJ, Eclipse) flag a missing `@throws` tag for each checked exception in the `throws` clause as a warning — heed those warnings."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l164-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir metodun fırlatabileceği checked istisnaları belgelemenin doğru yolu nedir?", "en": "What is the correct way to document the checked exceptions a method can throw?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hepsini tek bir `@throws Exception` etiketinde topla", "en": "Lump them all under a single `@throws Exception` tag" } },
+        { "id": "b", "text": { "tr": "Her birini ayrı bir `@throws` etiketiyle koşuluyla birlikte belgele", "en": "Document each one with its own `@throws` tag and its condition" } },
+        { "id": "c", "text": { "tr": "Hiç belgeleme; derleyici zaten zorluyor", "en": "Don't document them; the compiler already enforces them" } },
+        { "id": "d", "text": { "tr": "Sadece metot adını açıklayıcı yaparak", "en": "Just by making the method name descriptive" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her checked istisna ayrı bir `@throws` ile, hangi koşulda fırlatıldığı belirtilerek belgelenmelidir. `throws Exception` veya tek bir üst sınıfta toplama, çağırandan kritik bilgiyi gizler.", "en": "Each checked exception should be documented with its own `@throws`, stating the condition under which it is thrown. Declaring `throws Exception` or lumping them under one superclass hides critical information from the caller." }
+    },
+    {
+      "id": "l164-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Unchecked istisnalar hakkında hangisi doğrudur?", "en": "Which statement about unchecked exceptions is correct?" },
+      "options": [
+        { "id": "a", "text": { "tr": "`@throws` ile belgelenmeli ve metodun `throws` cümlesine eklenmeli", "en": "Document with `@throws` and add to the method's `throws` clause" } },
+        { "id": "b", "text": { "tr": "Belgelenmemeli, çünkü derleyici onları zorlamaz", "en": "Don't document them, since the compiler does not enforce them" } },
+        { "id": "c", "text": { "tr": "`@throws` ile belgelenmeli ama `throws` cümlesine eklenmemeli", "en": "Document with `@throws` but do not add to the `throws` clause" } },
+        { "id": "d", "text": { "tr": "Sadece `@return` etiketinde belirtilmeli", "en": "Mention them only in the `@return` tag" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Unchecked istisnalar genellikle metodun ön koşullarının ihlalini gösterir. Bunları `@throws` ile belgelemek çağırana ön koşulları öğretir; ancak `throws` cümlesine eklemek yanıltıcı olur (derleyici zaten zorlamaz).", "en": "Unchecked exceptions usually signal violations of a method's preconditions. Documenting them with `@throws` teaches the caller those preconditions; but adding them to the `throws` clause is misleading (the compiler does not enforce them anyway)." }
+    },
+    {
+      "id": "l164-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Javadoc bloğunu, istisnayı koşuluyla belgeleyecek şekilde tamamla.", "en": "Complete the Javadoc block so it documents the exception with its condition." },
+      "code": "/**\n * Returns the element at the given position.\n *\n * @param i the position\n * @{{0}} IndexOutOfBoundsException {{1}} i is out of range\n */\npublic E get(int i) { ... }",
+      "blanks": [
+        { "accepted": ["throws"], "width": 8 },
+        { "accepted": ["if"], "width": 6 }
+      ],
+      "hint": { "tr": "Etiketin adı istisna fırlatmayı belirtir; koşul açıklaması her zaman 'if/eğer' ile başlar.", "en": "The tag name marks throwing an exception; the condition description always starts with 'if'." },
+      "explanation": { "tr": "`@throws` etiketi istisnayı belgeler ve açıklama 'if' (eğer) ile başlayan bir koşul cümlesi olmalıdır: `@throws IndexOutOfBoundsException if i is out of range`.", "en": "The `@throws` tag documents the exception, and the description should be a condition clause beginning with 'if': `@throws IndexOutOfBoundsException if i is out of range`." }
+    },
+    {
+      "id": "l164-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu Javadoc, çağırana yararlı bilgi vermiyor. En iyi düzeltme hangisi?", "en": "This Javadoc gives the caller no useful information. Which is the best fix?" },
+      "code": "/**\n * Parses the configuration file.\n *\n * @throws Exception if something goes wrong\n */\nvoid parseConfig() throws IOException, ParseException { ... }",
+      "options": [
+        { "id": "a", "text": { "tr": "@throws Exception if something goes wrong", "en": "@throws Exception if something goes wrong" } },
+        { "id": "b", "text": { "tr": "@throws IOException if the file cannot be read\n * @throws ParseException if the content is malformed", "en": "@throws IOException if the file cannot be read\n * @throws ParseException if the content is malformed" } },
+        { "id": "c", "text": { "tr": "@throws Throwable on failure", "en": "@throws Throwable on failure" } },
+        { "id": "d", "text": { "tr": "// no @throws needed", "en": "// no @throws needed" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`throws` cümlesindeki her checked istisna kendi `@throws` etiketiyle, fırlatılma koşuluyla birlikte belgelenmelidir. `Exception` veya `Throwable` gibi genel tipler çağırana hangi spesifik hatayı yöneteceğini söylemez.", "en": "Each checked exception in the `throws` clause should be documented with its own `@throws` tag and its throwing condition. Generic types like `Exception` or `Throwable` do not tell the caller which specific failure to handle." }
+    },
+    {
+      "id": "l164-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Belgelenmiş ön koşulun ihlali bir istisna fırlatır.)", "en": "What does this program print? (Violating the documented precondition throws an exception.)" },
+      "code": "public class Main {\n    /**\n     * Returns the first element.\n     *\n     * @param a the array\n     * @return the first element\n     * @throws IllegalArgumentException if a is empty\n     */\n    static int first(int[] a) {\n        if (a.length == 0) {\n            throw new IllegalArgumentException(\"empty array\");\n        }\n        return a[0];\n    }\n\n    public static void main(String[] args) {\n        System.out.println(first(new int[]{7, 8, 9}));\n        try {\n            System.out.println(first(new int[]{}));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"caught: \" + e.getMessage());\n        }\n    }\n}",
+      "expected": "7\ncaught: empty array",
+      "explanation": { "tr": "İlk çağrı boş olmayan bir dizi alır ve ilk elemanı (7) döndürür. İkinci çağrı boş dizi geçtiği için belgelenmiş ön koşulu ihlal eder; metot `IllegalArgumentException(\"empty array\")` fırlatır ve catch bloğu bunu yakalayıp mesajını yazdırır.", "en": "The first call passes a non-empty array and returns its first element (7). The second call passes an empty array, violating the documented precondition; the method throws `IllegalArgumentException(\"empty array\")`, which the catch block catches and prints its message." }
+    },
+    {
+      "id": "l164-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "withdraw(balance, amount) metodunu yaz: amount negatifse veya balance'tan büyükse IllegalArgumentException fırlat (mesaj önemsiz); aksi halde kalan bakiyeyi (balance - amount) döndür. Belgelenen ön koşulları kodda uygula.", "en": "Write withdraw(balance, amount): if amount is negative or greater than balance, throw IllegalArgumentException (message irrelevant); otherwise return the remaining balance (balance - amount). Enforce the documented preconditions in code." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    /**\n     * Withdraws an amount from a balance.\n     *\n     * @param balance the current balance (non-negative)\n     * @param amount the amount to withdraw\n     * @return the remaining balance\n     * @throws IllegalArgumentException if amount is negative or exceeds balance\n     */\n    public static int withdraw(int balance, int amount) {\n        // TODO: enforce the documented preconditions, then return balance - amount\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    /**\n     * Withdraws an amount from a balance.\n     *\n     * @param balance the current balance (non-negative)\n     * @param amount the amount to withdraw\n     * @return the remaining balance\n     * @throws IllegalArgumentException if amount is negative or exceeds balance\n     */\n    public static int withdraw(int balance, int amount) {\n        if (amount < 0 || amount > balance) {\n            throw new IllegalArgumentException(\"invalid amount: \" + amount);\n        }\n        return balance - amount;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void withdrawsValidAmount() {\n        assertEquals(70, Solution.withdraw(100, 30));\n    }\n\n    @Test\n    void allowsWithdrawingFullBalance() {\n        assertEquals(0, Solution.withdraw(50, 50));\n    }\n\n    @Test\n    void rejectsNegativeAmount() {\n        assertThrows(IllegalArgumentException.class, () -> Solution.withdraw(100, -5));\n    }\n\n    @Test\n    void rejectsAmountExceedingBalance() {\n        assertThrows(IllegalArgumentException.class, () -> Solution.withdraw(100, 150));\n    }\n}\n",
+      "hint": { "tr": "Önce ön koşulları kontrol et: amount < 0 veya amount > balance ise throw new IllegalArgumentException(...). Sonra balance - amount döndür.", "en": "Check the preconditions first: if amount < 0 or amount > balance, throw new IllegalArgumentException(...). Then return balance - amount." },
+      "explanation": { "tr": "Belgelenen `@throws` sözleşmesini kodda uygulamak gerekir: geçersiz girdilerde IllegalArgumentException fırlat, geçerli girdilerde kalan bakiyeyi döndür. Belgeleme ile davranış böylece tutarlı olur.", "en": "You must enforce the documented `@throws` contract in code: throw IllegalArgumentException on invalid input, and return the remaining balance on valid input. This keeps the documentation and the behavior consistent." }
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "id": 245,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "MethodHandle ile klasik Reflection arasındaki performans ve tasarım farkını açıklayabilmek", "en": "Explain the performance and design differences between MethodHandle and classic Reflection" },
+    { "tr": "MethodHandles.Lookup, findVirtual/findStatic ve MethodType ile bir metoda erişip onu çağırabilmek", "en": "Look up and invoke a method using MethodHandles.Lookup, findVirtual/findStatic and MethodType" },
+    { "tr": "VarHandle ile alanlara atomik ve düşük seviyeli erişim sağlayabilmek", "en": "Use VarHandle for atomic and low-level access to fields" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden MethodHandle? Reflection'ın Ötesi", "en": "Why MethodHandles? Beyond Reflection" },
+      "body": {
+        "tr": "Java 7 ile gelen **`java.lang.invoke`** paketi, klasik `java.lang.reflect` API'sine modern bir alternatif sunar. Klasik Reflection (`Method.invoke`) güçlüdür ama iki büyük zaafı vardır: her çağrıda erişim denetimi (access check) yapılır ve argümanlar `Object[]` içinde kutulanır (boxing). JIT bunları kolayca satır içine alamaz (inline).\n\n**`MethodHandle`** ise bir metoda, kuruculara ya da alanlara doğrudan, yazılabilir (typed) bir referanstır. Erişim denetimi yalnızca **arama (lookup) anında bir kez** yapılır; sonraki her çağrı neredeyse doğrudan bir çağrı kadar hızlıdır. JVM, `MethodHandle.invokeExact`'i adeta gerçek bir bytecode çağrısı gibi işler.\n\n| Özellik | `reflect.Method` | `invoke.MethodHandle` |\n|---|---|---|\n| Erişim denetimi | Her çağrıda | Sadece lookup anında |\n| Argümanlar | `Object[]` (boxing) | Tip-güvenli, kutusuz |\n| JIT inline | Zor | Kolay |\n| `setAccessible` | Gerekli olabilir | Lookup yetkisiyle çözülür |\n\n> [!note] `invokedynamic` bytecode'u ve lambda'ların ardındaki mekanizma da bu pakete dayanır; yani MethodHandle'ları her gün dolaylı olarak kullanıyorsun.",
+        "en": "The **`java.lang.invoke`** package, introduced in Java 7, offers a modern alternative to the classic `java.lang.reflect` API. Classic Reflection (`Method.invoke`) is powerful but has two big weaknesses: an access check is performed on **every** call, and arguments are boxed into an `Object[]`. The JIT cannot easily inline this.\n\nA **`MethodHandle`** is a direct, typed reference to a method, constructor or field. The access check is done **once, at lookup time**; every subsequent call is nearly as fast as a direct call. The JVM treats `MethodHandle.invokeExact` almost like a real bytecode invocation.\n\n| Feature | `reflect.Method` | `invoke.MethodHandle` |\n|---|---|---|\n| Access check | On every call | Only at lookup |\n| Arguments | `Object[]` (boxing) | Type-safe, unboxed |\n| JIT inlining | Hard | Easy |\n| `setAccessible` | Often required | Resolved via lookup rights |\n\n> [!note] The `invokedynamic` bytecode and the machinery behind lambdas are also built on this package, so you already use MethodHandles indirectly every day."
+      }
+    },
+    {
+      "heading": { "tr": "Lookup, MethodType ve invokeExact", "en": "Lookup, MethodType and invokeExact" },
+      "body": {
+        "tr": "Her şey bir **`MethodHandles.Lookup`** ile başlar. Bu nesne senin erişim yetkilerini (\"lookup context\") taşır. `MethodHandles.lookup()` çağıran sınıfın `private` üyelerine bile erişebilen tam yetkili bir lookup döndürür.\n\nBir metodu bulmak için onun **şeklini** bir **`MethodType`** ile tanımlarsın: `MethodType.methodType(dönüşTipi, parametreTipleri...)`.\n\n```java\nimport java.lang.invoke.*;\n\nMethodHandles.Lookup lookup = MethodHandles.lookup();\n\n// String.length() -> int : örnek (alıcı) metodu\nMethodType mt = MethodType.methodType(int.class);\nMethodHandle lengthMH = lookup.findVirtual(String.class, \"length\", mt);\n\nint n = (int) lengthMH.invokeExact(\"hello\"); // 5\n```\n\nİki çağrı biçimi vardır:\n\n- **`invokeExact`** — argüman ve dönüş tipleri handle'ın `MethodType`'ı ile **birebir** eşleşmelidir; en hızlısıdır.\n- **`invoke`** — gerekirse otomatik tür dönüşümü (asType) uygular; biraz daha esnek, biraz daha yavaştır.\n\n> [!warn] `invokeExact` kullanırken dönüş tipini doğru cast etmezsen `WrongMethodTypeException` alırsın. `(int) lengthMH.invokeExact(...)` doğru; `Object r = lengthMH.invokeExact(...)` yanlıştır çünkü dönüş tipi `int`'tir, `Object` değil.\n\n`findStatic`, `findConstructor`, `findGetter`/`findSetter` gibi kuzenleri de aynı mantıkla çalışır. `static` metotlar için alıcı (receiver) parametresi yoktur.",
+        "en": "Everything begins with a **`MethodHandles.Lookup`**. This object carries your access rights (the \"lookup context\"). `MethodHandles.lookup()` returns a fully-privileged lookup that can even reach the `private` members of the calling class.\n\nTo find a method you describe its **shape** with a **`MethodType`**: `MethodType.methodType(returnType, parameterTypes...)`.\n\n```java\nimport java.lang.invoke.*;\n\nMethodHandles.Lookup lookup = MethodHandles.lookup();\n\n// String.length() -> int : an instance (receiver) method\nMethodType mt = MethodType.methodType(int.class);\nMethodHandle lengthMH = lookup.findVirtual(String.class, \"length\", mt);\n\nint n = (int) lengthMH.invokeExact(\"hello\"); // 5\n```\n\nThere are two call forms:\n\n- **`invokeExact`** — the argument and return types must match the handle's `MethodType` **exactly**; it is the fastest.\n- **`invoke`** — applies automatic type conversion (asType) when needed; a bit more flexible, a bit slower.\n\n> [!warn] When using `invokeExact` you must cast the return type correctly, or you get a `WrongMethodTypeException`. `(int) lengthMH.invokeExact(...)` is correct; `Object r = lengthMH.invokeExact(...)` is wrong because the return type is `int`, not `Object`.\n\nIts cousins `findStatic`, `findConstructor`, `findGetter`/`findSetter` work the same way. For `static` methods there is no receiver parameter."
+      }
+    },
+    {
+      "heading": { "tr": "VarHandle: Alanlara Atomik Erişim", "en": "VarHandle: Atomic Access to Fields" },
+      "body": {
+        "tr": "Java 9 ile gelen **`VarHandle`**, bir değişkene (alan, dizi elemanı vb.) yazılı (typed) bir referanstır ve `MethodHandle`'ın \"değişken\" karşılığıdır. Asıl gücü, `sun.misc.Unsafe`'in tehlikeli işlevlerini **güvenli ve standart** bir biçimde sunmasıdır: atomik okuma/yazma, compare-and-set, memory fence'ler.\n\nBir `VarHandle`'ı `MethodHandles.lookup().findVarHandle(...)` ile elde edersin:\n\n```java\nimport java.lang.invoke.*;\n\nclass Counter {\n    volatile int value;\n}\n\nMethodHandles.Lookup l = MethodHandles.lookup();\nVarHandle VH = l.findVarHandle(Counter.class, \"value\", int.class);\n\nCounter c = new Counter();\nVH.set(c, 10);                 // düz yazma\nboolean ok = VH.compareAndSet(c, 10, 11); // atomik CAS -> true\nint cur = (int) VH.getVolatile(c);         // 11\n```\n\nErişim modları (access modes) farklı bellek garantileri sunar:\n\n- `get` / `set` — düz (plain) erişim.\n- `getVolatile` / `setVolatile` — `volatile` semantiği.\n- `compareAndSet`, `getAndAdd`, `getAndSet` — atomik okuma-değiştir-yaz.\n\n> [!tip] `AtomicInteger` gibi sınıflar yerine var olan bir `int` alanı üzerinde atomik işlem yapmak istediğinde `VarHandle` ekstra nesne yükü olmadan çözüm sağlar; modern `java.util.concurrent.atomic` kodu da içte VarHandle kullanır.\n\n> [!warn] `VarHandle` çağrıları da imza-polimorfiktir (signature-polymorphic): `compareAndSet`'in argüman tipleri alanın tipiyle eşleşmeli, dönüş değerini doğru cast etmelisin.",
+        "en": "Introduced in Java 9, a **`VarHandle`** is a typed reference to a variable (a field, array element, etc.) — the \"variable\" counterpart of a `MethodHandle`. Its real power is exposing the dangerous capabilities of `sun.misc.Unsafe` in a **safe, standard** way: atomic reads/writes, compare-and-set, and memory fences.\n\nYou obtain a `VarHandle` via `MethodHandles.lookup().findVarHandle(...)`:\n\n```java\nimport java.lang.invoke.*;\n\nclass Counter {\n    volatile int value;\n}\n\nMethodHandles.Lookup l = MethodHandles.lookup();\nVarHandle VH = l.findVarHandle(Counter.class, \"value\", int.class);\n\nCounter c = new Counter();\nVH.set(c, 10);                 // plain write\nboolean ok = VH.compareAndSet(c, 10, 11); // atomic CAS -> true\nint cur = (int) VH.getVolatile(c);         // 11\n```\n\nAccess modes provide different memory guarantees:\n\n- `get` / `set` — plain access.\n- `getVolatile` / `setVolatile` — `volatile` semantics.\n- `compareAndSet`, `getAndAdd`, `getAndSet` — atomic read-modify-write.\n\n> [!tip] When you want atomic operations on an existing `int` field instead of wrapping it in something like `AtomicInteger`, `VarHandle` does it with no extra object overhead; modern `java.util.concurrent.atomic` code uses VarHandle internally too.\n\n> [!warn] `VarHandle` calls are also signature-polymorphic: the argument types of `compareAndSet` must match the field's type, and you must cast the return value correctly."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l245-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "MethodHandle'ın klasik Reflection (Method.invoke) karşısındaki temel performans avantajı nedir?", "en": "What is MethodHandle's core performance advantage over classic Reflection (Method.invoke)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Erişim denetimi her çağrıda tekrarlanır, bu da daha güvenlidir", "en": "Access checks are repeated on every call, which is safer" } },
+        { "id": "b", "text": { "tr": "Erişim denetimi sadece lookup anında yapılır ve argümanlar kutulanmaz, böylece JIT inline edebilir", "en": "Access checks happen only at lookup time and arguments are not boxed, so the JIT can inline calls" } },
+        { "id": "c", "text": { "tr": "Tüm metotları otomatik olarak çok iş parçacıklı çalıştırır", "en": "It automatically runs all methods on multiple threads" } },
+        { "id": "d", "text": { "tr": "Bytecode'u yeniden derleyerek kaynak koda dönüştürür", "en": "It decompiles bytecode back into source code" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Klasik Reflection her çağrıda erişim denetimi yapar ve argümanları Object[] içinde kutular. MethodHandle erişim denetimini sadece arama anında bir kez yapar, tip-güvenli/kutusuz argümanlarla çalışır ve JIT tarafından kolayca satır içine alınır.", "en": "Classic Reflection performs an access check on every call and boxes arguments into an Object[]. A MethodHandle performs the access check once at lookup time, works with type-safe/unboxed arguments, and is easily inlined by the JIT." }
+    },
+    {
+      "id": "l245-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "String.length() metodunu bulup çağıran kodu tamamla. lengthMH bir örnek metodu için MethodHandle'dır.", "en": "Complete the code that looks up and invokes String.length(). lengthMH is a MethodHandle for an instance method." },
+      "code": "MethodHandles.Lookup lookup = MethodHandles.lookup();\nMethodType mt = MethodType.methodType(int.class);\nMethodHandle lengthMH = lookup.{{0}}(String.class, \"length\", mt);\nint n = ({{1}}) lengthMH.invokeExact(\"hello\");",
+      "blanks": [
+        { "accepted": ["findVirtual"], "width": 14 },
+        { "accepted": ["int"], "width": 6 }
+      ],
+      "hint": { "tr": "Örnek (instance) metotlar için findVirtual kullanılır; invokeExact'in dönüşünü tam dönüş tipine cast etmelisin.", "en": "Instance methods use findVirtual; you must cast invokeExact's result to the exact return type." },
+      "explanation": { "tr": "findVirtual sanal (örnek) metotlar içindir; alıcı (\"hello\") ilk argüman olur. invokeExact'in dönüşü int olduğu için (int) ile cast etmelisin, aksi halde WrongMethodTypeException alırsın.", "en": "findVirtual is for virtual (instance) methods; the receiver (\"hello\") becomes the first argument. Since invokeExact returns int, you must cast with (int), otherwise you get a WrongMethodTypeException." }
+    },
+    {
+      "id": "l245-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "VarHandle bir volatile int alanı üzerinde atomik bir karşılaştır-ve-değiştir (CAS) işlemi için hangi metodu kullanırsın?", "en": "Which VarHandle method performs an atomic compare-and-set (CAS) on a volatile int field?" },
+      "options": [
+        { "id": "a", "text": { "tr": "vh.set(obj, newValue)", "en": "vh.set(obj, newValue)" } },
+        { "id": "b", "text": { "tr": "vh.get(obj)", "en": "vh.get(obj)" } },
+        { "id": "c", "text": { "tr": "vh.compareAndSet(obj, expected, newValue)", "en": "vh.compareAndSet(obj, expected, newValue)" } },
+        { "id": "d", "text": { "tr": "vh.toMethodHandle()", "en": "vh.toMethodHandle()" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "compareAndSet, alanın mevcut değeri expected'a eşitse newValue'ya atomik olarak günceller ve boolean döner. set/get atomik CAS değildir.", "en": "compareAndSet atomically updates the field to newValue if its current value equals expected, returning a boolean. set/get are not atomic CAS operations." }
+    },
+    {
+      "id": "l245-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod çalışma zamanında WrongMethodTypeException fırlatıyor. invokeExact'in tip kuralına göre hatayı düzelt.", "en": "This code throws WrongMethodTypeException at runtime. Fix it to satisfy invokeExact's type rule." },
+      "code": "MethodHandle lengthMH =\n    lookup.findVirtual(String.class, \"length\", MethodType.methodType(int.class));\n// length() int döndürür ama burada Object olarak alınıyor:\nObject n = lengthMH.invokeExact(\"hello\");",
+      "options": [
+        { "id": "a", "text": { "tr": "int n = (int) lengthMH.invokeExact(\"hello\");", "en": "int n = (int) lengthMH.invokeExact(\"hello\");" } },
+        { "id": "b", "text": { "tr": "Object n = lengthMH.invoke(\"hello\".getClass());", "en": "Object n = lengthMH.invoke(\"hello\".getClass());" } },
+        { "id": "c", "text": { "tr": "Integer n = lengthMH.invokeExact((Object) \"hello\");", "en": "Integer n = lengthMH.invokeExact((Object) \"hello\");" } },
+        { "id": "d", "text": { "tr": "int n = lengthMH.invokeExact(\"hello\");", "en": "int n = lengthMH.invokeExact(\"hello\");" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "invokeExact'te derleyici, çağrı yerindeki tiplerin handle'ın MethodType'ı ile birebir eşleşmesini ister. Handle (String)int olduğundan dönüş int'e cast edilmeli ve argüman String olmalı: int n = (int) lengthMH.invokeExact(\"hello\");", "en": "With invokeExact the compiler requires the call-site types to match the handle's MethodType exactly. Since the handle is (String)int, the return must be cast to int and the argument must be a String: int n = (int) lengthMH.invokeExact(\"hello\");" }
+    },
+    {
+      "id": "l245-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? findStatic, findVirtual ve VarHandle'ın CAS davranışını izle.", "en": "What does this program print? Trace findStatic, findVirtual and the VarHandle CAS behaviour." },
+      "code": "import java.lang.invoke.*;\n\npublic class Main {\n    static class Box {\n        volatile int v;\n    }\n\n    static int twice(int x) {\n        return x * 2;\n    }\n\n    public static void main(String[] args) throws Throwable {\n        MethodHandles.Lookup lookup = MethodHandles.lookup();\n\n        // static method: int twice(int)\n        MethodHandle twiceMH =\n            lookup.findStatic(Main.class, \"twice\", MethodType.methodType(int.class, int.class));\n        int a = (int) twiceMH.invokeExact(21);\n        System.out.println(a);\n\n        // virtual method: String.length() -> int\n        MethodHandle lenMH =\n            lookup.findVirtual(String.class, \"length\", MethodType.methodType(int.class));\n        int b = (int) lenMH.invokeExact(\"JavaBrew\");\n        System.out.println(b);\n\n        // VarHandle on Box.v\n        VarHandle vh = lookup.findVarHandle(Box.class, \"v\", int.class);\n        Box box = new Box();\n        vh.set(box, 5);\n        boolean cas1 = vh.compareAndSet(box, 5, 9);\n        boolean cas2 = vh.compareAndSet(box, 5, 99);\n        System.out.println(cas1 + \" \" + cas2 + \" \" + (int) vh.getVolatile(box));\n    }\n}\n",
+      "expected": "42\n8\ntrue false 9",
+      "explanation": { "tr": "twice(21) = 42. \"JavaBrew\".length() = 8. set ile v=5 olur; ilk CAS beklenen 5'i bulur ve 9 yapar (true); ikinci CAS artık 5 değil 9 gördüğü için başarısız olur (false); son değer 9 kalır.", "en": "twice(21) = 42. \"JavaBrew\".length() = 8. set makes v=5; the first CAS finds the expected 5 and sets 9 (true); the second CAS now sees 9, not 5, so it fails (false); the final value stays 9." }
+    },
+    {
+      "id": "l245-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "MethodHandles API'sini kullanarak verilen örnek üzerinde String.toUpperCase() metodunu çağıran invokeUpper(String s) metodunu tamamla. Klasik Reflection değil, java.lang.invoke kullan.", "en": "Using the MethodHandles API, complete invokeUpper(String s) so it invokes String.toUpperCase() on the given instance. Use java.lang.invoke, not classic Reflection." },
+      "entryClass": "Solution",
+      "starter": "import java.lang.invoke.*;\nimport java.util.Locale;\n\npublic class Solution {\n    // Use MethodHandles to call s.toUpperCase(Locale.ROOT) and return the result.\n    public static String invokeUpper(String s) throws Throwable {\n        MethodHandles.Lookup lookup = MethodHandles.lookup();\n        // TODO: build a MethodType for toUpperCase(Locale) -> String,\n        //       find the virtual method, and invoke it on s.\n        return null;\n    }\n}\n",
+      "solution": "import java.lang.invoke.*;\nimport java.util.Locale;\n\npublic class Solution {\n    public static String invokeUpper(String s) throws Throwable {\n        MethodHandles.Lookup lookup = MethodHandles.lookup();\n        MethodType mt = MethodType.methodType(String.class, Locale.class);\n        MethodHandle upper = lookup.findVirtual(String.class, \"toUpperCase\", mt);\n        return (String) upper.invoke(s, Locale.ROOT);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void upcasesAscii() throws Throwable {\n        assertEquals(\"JAVABREW\", Solution.invokeUpper(\"JavaBrew\"));\n    }\n\n    @Test\n    void handlesAlreadyUpper() throws Throwable {\n        assertEquals(\"HELLO\", Solution.invokeUpper(\"HELLO\"));\n    }\n\n    @Test\n    void emptyStays() throws Throwable {\n        assertEquals(\"\", Solution.invokeUpper(\"\"));\n    }\n}\n",
+      "hint": { "tr": "toUpperCase(Locale) imzası String döner ve Locale alır: MethodType.methodType(String.class, Locale.class). findVirtual ile bul, sonra upper.invoke(s, Locale.ROOT) ile çağır.", "en": "toUpperCase(Locale) returns String and takes a Locale: MethodType.methodType(String.class, Locale.class). Find it with findVirtual, then call upper.invoke(s, Locale.ROOT)." },
+      "explanation": { "tr": "findVirtual örnek metodu bulur; alıcı (s) invoke'un ilk argümanı olur. methodType(String.class, Locale.class) toUpperCase(Locale)'ın şeklini tarif eder. Burada invoke kullanmak, dönüşü doğrudan (String) cast etmemizi kolaylaştırır.", "en": "findVirtual locates the instance method; the receiver (s) is invoke's first argument. methodType(String.class, Locale.class) describes the shape of toUpperCase(Locale). Using invoke here lets us cast the result to (String) cleanly." }
+    }
+  ]
+}

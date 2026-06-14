@@ -1,0 +1,118 @@
+{
+  "id": 150,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Yaygın imperatif döngü desenlerini eşdeğer stream pipeline'larına dönüştürmek", "en": "Translate common imperative loop patterns into equivalent stream pipelines" },
+    { "tr": "Bir döngünün filter/map/reduce/collect adımlarını tanıyıp ayıklamak", "en": "Recognize and extract the filter/map/reduce/collect steps hidden in a loop" },
+    { "tr": "Stream'in okunabilirliği artırdığı durumları, döngünün daha iyi kaldığı durumlardan ayırt etmek", "en": "Tell apart when a stream improves readability from when a loop is the better choice" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Döngünün İçindeki Stream'i Görmek", "en": "Seeing the Stream Inside a Loop" },
+      "body": {
+        "tr": "Pek çok `for` döngüsü aslında gizli bir **stream pipeline**'dır. Refactoring'in ilk adımı, döngünün her satırını bir stream işlemine eşlemektir:\n\n| Döngüdeki satır | Stream işlemi |\n|---|---|\n| `if (x...) continue;` veya koşullu ekleme | `filter` |\n| `var y = transform(x);` | `map` |\n| `total += ...;` | `reduce` / `sum` |\n| `result.add(...);` | `collect(toList())` |\n| eleman üzerinde yan etki | `forEach` |\n\nKlasik bir imperatif örnek: bir kelime listesinden, uzunluğu 3'ten büyük olanları büyük harfe çevirip toplamak.\n\n```java\nList<String> words = List.of(\"go\", \"java\", \"to\", \"stream\");\nList<String> result = new ArrayList<>();\nfor (String w : words) {            // kaynak\n    if (w.length() > 3) {           // filter\n        result.add(w.toUpperCase()); // map + collect\n    }\n}\n// [JAVA, STREAM]\n```\n\nAynı niyet, stream ile **ne yaptığını** doğrudan okutur:\n\n```java\nList<String> result = words.stream()\n    .filter(w -> w.length() > 3)   // filter\n    .map(String::toUpperCase)      // map\n    .toList();                     // collect\n// [JAVA, STREAM]\n```\n\n> [!tip] Refactoring yaparken döngüyü zihninde **kaynak → ara işlemler → uçlu (terminal) işlem** olarak böl. Her `if`/dönüşüm/biriktirme satırı tek bir pipeline adımına karşılık gelir.",
+        "en": "Many `for` loops are really a hidden **stream pipeline**. The first step of refactoring is to map each line of the loop to a stream operation:\n\n| Line in the loop | Stream operation |\n|---|---|\n| `if (x...) continue;` or conditional add | `filter` |\n| `var y = transform(x);` | `map` |\n| `total += ...;` | `reduce` / `sum` |\n| `result.add(...);` | `collect(toList())` |\n| side effect per element | `forEach` |\n\nA classic imperative example: from a list of words, take those longer than 3 characters, uppercase them, and collect them.\n\n```java\nList<String> words = List.of(\"go\", \"java\", \"to\", \"stream\");\nList<String> result = new ArrayList<>();\nfor (String w : words) {            // source\n    if (w.length() > 3) {           // filter\n        result.add(w.toUpperCase()); // map + collect\n    }\n}\n// [JAVA, STREAM]\n```\n\nThe same intent, expressed as a stream, reads as **what** it does directly:\n\n```java\nList<String> result = words.stream()\n    .filter(w -> w.length() > 3)   // filter\n    .map(String::toUpperCase)      // map\n    .toList();                     // collect\n// [JAVA, STREAM]\n```\n\n> [!tip] When refactoring, split the loop in your head into **source → intermediate operations → terminal operation**. Each `if`/transform/accumulate line corresponds to exactly one pipeline step."
+      }
+    },
+    {
+      "heading": { "tr": "Biriktirme Döngülerini reduce ve collect ile Değiştirmek", "en": "Replacing Accumulation Loops with reduce and collect" },
+      "body": {
+        "tr": "En sık karşılaşılan döngü, bir **biriktirici** (accumulator) değişkeni güncelleyen döngüdür. Bir toplama döngüsünü düşünelim:\n\n```java\nint total = 0;\nfor (int n : nums) {\n    if (n % 2 == 0) {\n        total += n * n;\n    }\n}\n```\n\nBu döngü bir ilkel akışa (`IntStream`) çok temiz şekilde çevrilir. İlkel akışları kullanmak **autoboxing**'i önler ve `sum()` gibi hazır toplulaştırmalar sunar:\n\n```java\nint total = nums.stream()\n    .filter(n -> n % 2 == 0)\n    .mapToInt(n -> n * n)   // IntStream'e geç\n    .sum();\n```\n\nGruplama döngüleri ise `Collectors` ile çok daha kısalır. Şu kelime-uzunluğuna-göre-gruplama döngüsü:\n\n```java\nMap<Integer, List<String>> byLen = new HashMap<>();\nfor (String w : words) {\n    byLen.computeIfAbsent(w.length(), k -> new ArrayList<>()).add(w);\n}\n```\n\ntek bir collector'a iner:\n\n```java\nMap<Integer, List<String>> byLen = words.stream()\n    .collect(Collectors.groupingBy(String::length));\n```\n\n> [!warn] Bir stream içinde döngüdekine benzer şekilde **dışarıdaki bir değişkene yan etki** uygulamaya çalışma (ör. `forEach` içinde `total += n`). Yerel değişkenler lambdalarda effectively final olmalıdır ve böyle paylaşılan değişiklik paralelde bozulur. Birikimi `reduce`/`collect` ile ifade et.\n\n> [!ej 45] Effective Java Madde 45: **stream'leri ölçülü kullan.** Stream'ler her döngünün yerini almak için değildir. İyi bir aday; veriyi süzme, dönüştürme ve birleştirme gibi **fonksiyonel** dönüşümlerden oluşur. Döngüyü stream'e çevirmek niyeti netleştiriyorsa dönüştür; ama okunabilirliği bozuyorsa döngüde kal.",
+        "en": "The most common loop is one that updates an **accumulator** variable. Consider a summation loop:\n\n```java\nint total = 0;\nfor (int n : nums) {\n    if (n % 2 == 0) {\n        total += n * n;\n    }\n}\n```\n\nThis loop converts very cleanly to a primitive stream (`IntStream`). Using primitive streams avoids **autoboxing** and offers ready aggregations like `sum()`:\n\n```java\nint total = nums.stream()\n    .filter(n -> n % 2 == 0)\n    .mapToInt(n -> n * n)   // switch to IntStream\n    .sum();\n```\n\nGrouping loops get far shorter with `Collectors`. This group-words-by-length loop:\n\n```java\nMap<Integer, List<String>> byLen = new HashMap<>();\nfor (String w : words) {\n    byLen.computeIfAbsent(w.length(), k -> new ArrayList<>()).add(w);\n}\n```\n\ncollapses into a single collector:\n\n```java\nMap<Integer, List<String>> byLen = words.stream()\n    .collect(Collectors.groupingBy(String::length));\n```\n\n> [!warn] Do not try to mutate an **outer variable as a side effect** inside a stream the way a loop would (e.g. `total += n` inside `forEach`). Local variables captured by lambdas must be effectively final, and such shared mutation breaks under parallelism. Express accumulation with `reduce`/`collect` instead.\n\n> [!ej 45] Effective Java Item 45: **use streams judiciously.** Streams are not meant to replace every loop. A good candidate consists of **functional** transformations such as filtering, mapping and combining data. Convert a loop to a stream when it clarifies intent; if it hurts readability, stay with the loop."
+      }
+    },
+    {
+      "heading": { "tr": "Ne Zaman Döngüde Kalmalı?", "en": "When to Stay With the Loop" },
+      "body": {
+        "tr": "Her döngü stream'e çevrilmeye değmez. Bazı işler kod bloklarında doğal, lambdalarda ise zahmetlidir. Stream'e çevirmekten **kaçınman** gereken durumlar:\n\n- **Yerel değişkenleri değiştirme:** Bir lambda yalnızca effectively final yerel değişkenleri okuyabilir; döngüdeki gibi sayaç güncelleyemezsin.\n- **break / continue / return ile akış kontrolü:** Stream'lerin doğrudan `break`'i yoktur (en yakını `findFirst`, `takeWhile`, `anyMatch` gibi kısa devre işlemleridir).\n- **Kontrollü istisnalar fırlatmak:** Standart fonksiyonel arayüzler checked exception fırlatamaz; lambda içinde `IOException` ile boğuşmak çirkinleşir.\n- **Birden çok ara değişkene erişmek:** Aynı anda hem indekse hem önceki elemana hem de bir toplama ihtiyaç duyan döngüler stream'de okunmaz hale gelir.\n\nKöşeli karşılaştırma:\n\n```java\n// Döngü: erken çıkış (break) doğal\nString firstAdmin = null;\nfor (User u : users) {\n    if (u.isAdmin()) { firstAdmin = u.name(); break; }\n}\n\n// Stream: kısa devre ile aynı niyet\nString firstAdmin = users.stream()\n    .filter(User::isAdmin)\n    .map(User::name)\n    .findFirst()\n    .orElse(null);\n```\n\nBurada her ikisi de okunaklı; ama döngü içinde birden fazla yan etki ve erken dönüş olsaydı stream zorlama olurdu.\n\n> [!note] Pratik kural: pipeline **kısa ve yan etkisiz** ise (filter/map/reduce/collect) stream genelde daha iyidir. Pipeline'da \"lambda içinde lambda\" veya kontrol akışı hileleri belirmeye başladığında, döngü muhtemelen daha okunaklıdır.\n\n> [!ej 45] Madde 45 ayrıca **fonksiyon nesnelerinin (lambda) kod bloklarından daha iyi olmadığı** işleri sıralar: yerel değişken okuyup yazmak, `return`/`break`/`continue` ile akıştan çıkmak ve kontrollü istisna fırlatmak. Bu üçü gerekiyorsa döngü doğru araçtır. Stream ve döngüyü bir **arada** kullanmaktan da çekinme; her zaman ya hep ya hiç değildir.",
+        "en": "Not every loop is worth turning into a stream. Some work is natural in code blocks but awkward in lambdas. Cases where you should **avoid** converting to a stream:\n\n- **Mutating local variables:** A lambda may only read effectively final locals; it cannot update a counter the way a loop does.\n- **Flow control with break / continue / return:** Streams have no direct `break` (the closest are short-circuiting operations like `findFirst`, `takeWhile`, `anyMatch`).\n- **Throwing checked exceptions:** Standard functional interfaces cannot throw checked exceptions; wrestling with `IOException` inside a lambda gets ugly.\n- **Touching several intermediate variables:** Loops that need an index, the previous element, and a running total at once become unreadable as streams.\n\nA side-by-side comparison:\n\n```java\n// Loop: early exit (break) is natural\nString firstAdmin = null;\nfor (User u : users) {\n    if (u.isAdmin()) { firstAdmin = u.name(); break; }\n}\n\n// Stream: same intent via short-circuiting\nString firstAdmin = users.stream()\n    .filter(User::isAdmin)\n    .map(User::name)\n    .findFirst()\n    .orElse(null);\n```\n\nHere both are readable; but if the loop had multiple side effects and early returns, the stream would be forced.\n\n> [!note] Rule of thumb: if the pipeline is **short and side-effect-free** (filter/map/reduce/collect), a stream is usually better. Once \"lambda inside a lambda\" or control-flow tricks start appearing in the pipeline, a loop is probably more readable.\n\n> [!ej 45] Item 45 also lists work that **function objects (lambdas) do not do better than code blocks**: reading and writing local variables, escaping the flow with `return`/`break`/`continue`, and throwing checked exceptions. If you need any of these three, a loop is the right tool. And don't be afraid to use streams and loops **together**; it is not always all-or-nothing."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l150-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir döngüdeki `if (...) continue;` veya koşullu ekleme satırı, stream pipeline'ında hangi işleme karşılık gelir?", "en": "A `if (...) continue;` or conditional-add line in a loop corresponds to which stream operation?" },
+      "options": [
+        { "id": "a", "text": { "tr": "map", "en": "map" } },
+        { "id": "b", "text": { "tr": "filter", "en": "filter" } },
+        { "id": "c", "text": { "tr": "reduce", "en": "reduce" } },
+        { "id": "d", "text": { "tr": "collect", "en": "collect" } }
+      ],
+      "correctOptionId": "b",
+      "optionsMono": true,
+      "explanation": { "tr": "Bir elemanı atlamaya/seçmeye karar veren koşul, bir predicate'tir ve `filter` işlemine karşılık gelir. `map` dönüştürür, `reduce`/`collect` ise sonucu biriktirir.", "en": "A condition that decides to skip/keep an element is a predicate and maps to the `filter` operation. `map` transforms, while `reduce`/`collect` accumulate the result." }
+    },
+    {
+      "id": "l150-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Effective Java Madde 45'e göre, aşağıdaki işlerden hangisi bir döngüyü stream'e çevirmemeyi gerektiren tipik bir sebep DEĞİLDİR?", "en": "Per Effective Java Item 45, which of the following is NOT a typical reason to keep a loop instead of a stream?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Lambda içinde bir yerel sayaç değişkenini güncellemek", "en": "Updating a local counter variable inside the lambda" } },
+        { "id": "b", "text": { "tr": "break/return ile döngüden erken çıkmak", "en": "Exiting early from the loop with break/return" } },
+        { "id": "c", "text": { "tr": "Bir kontrollü (checked) istisna fırlatmak", "en": "Throwing a checked exception" } },
+        { "id": "d", "text": { "tr": "Her elemanı süzüp dönüştürerek bir listeye toplamak", "en": "Filtering and mapping each element and collecting into a list" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "Süzme + dönüştürme + toplama tam da stream'lerin parladığı fonksiyonel iştir; çevrilmeli. Diğer üçü (yerel değişken değiştirme, akış kontrolü, kontrollü istisna) Madde 45'in döngüde kal dediği durumlardır.", "en": "Filtering + mapping + collecting is exactly the functional work where streams shine; it should be converted. The other three (mutating locals, flow control, checked exceptions) are the cases where Item 45 says to keep the loop." }
+    },
+    {
+      "id": "l150-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program, bir biriktirme döngüsünün IntStream'e refactor edilmiş halidir. Ne yazdırır?", "en": "This program is an accumulation loop refactored into an IntStream. What does it print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n        int total = nums.stream()\n            .filter(n -> n % 2 == 0)\n            .mapToInt(n -> n * n)\n            .sum();\n        System.out.println(total);\n    }\n}",
+      "expected": "56",
+      "hint": { "tr": "Çift sayılar 2, 4, 6; karelerini topla.", "en": "Even numbers are 2, 4, 6; sum their squares." },
+      "explanation": { "tr": "filter çiftleri seçer (2, 4, 6), mapToInt karelerini alır (4, 16, 36), sum() bunları toplar: 4 + 16 + 36 = 56.", "en": "filter keeps the evens (2, 4, 6), mapToInt squares them (4, 16, 36), and sum() adds them: 4 + 16 + 36 = 56." }
+    },
+    {
+      "id": "l150-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki imperatif döngüye eşdeğer bir stream pipeline kur: en uzun ada sahip kişinin adını büyük harfle al. Satırları doğru sıraya koy.", "en": "Build a stream pipeline equivalent to an imperative loop: get the uppercased name of the longest name. Put the lines in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "people.stream()" },
+        { "id": "s2", "text": "    .map(Person::name)" },
+        { "id": "s3", "text": "    .max(Comparator.comparingInt(String::length))" },
+        { "id": "s4", "text": "    .map(String::toUpperCase)" },
+        { "id": "s5", "text": "    .orElse(\"\");" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Kaynaktan (stream) adları çıkarırsın (map), uzunluğa göre en büyüğü bulursun (max → Optional<String>), Optional üzerinde büyük harfe çevirirsin (map) ve yoksa boş döndürürsün (orElse).", "en": "From the source (stream) you extract names (map), find the longest (max → Optional<String>), uppercase it on the Optional (map), and fall back to empty (orElse)." }
+    },
+    {
+      "id": "l150-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu refactoring, bir döngüyü stream'e çevirmeye çalışıyor ama derlenmiyor: lambda dışarıdaki `count` değişkenini değiştiriyor. En iyi düzeltme hangisidir?", "en": "This refactoring tries to turn a loop into a stream but does not compile: the lambda mutates the outer `count` variable. Which is the best fix?" },
+      "code": "long count = 0;\nwords.stream()\n     .filter(w -> w.length() > 3)\n     .forEach(w -> count++);  // hata: count effectively final değil",
+      "options": [
+        { "id": "a", "text": { "tr": "long count = words.stream().filter(w -> w.length() > 3).count();", "en": "long count = words.stream().filter(w -> w.length() > 3).count();" } },
+        { "id": "b", "text": { "tr": "final long count = 0; words.stream().filter(w -> w.length() > 3).forEach(w -> count++);", "en": "final long count = 0; words.stream().filter(w -> w.length() > 3).forEach(w -> count++);" } },
+        { "id": "c", "text": { "tr": "long[] count = {0}; words.stream().filter(w -> w.length() > 3).forEach(w -> count[0]++);", "en": "long[] count = {0}; words.stream().filter(w -> w.length() > 3).forEach(w -> count[0]++);" } },
+        { "id": "d", "text": { "tr": "long count = words.stream().filter(w -> w.length() > 3).forEach(w -> {}).count();", "en": "long count = words.stream().filter(w -> w.length() > 3).forEach(w -> {}).count();" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "Niyet \"saymak\". Stream'in bunun için uçlu (terminal) bir işlemi var.", "en": "The intent is to count. The stream has a terminal operation for exactly that." },
+      "explanation": { "tr": "Doğru fonksiyonel refactoring sayım niyetini doğrudan ifade eder: filter + count(). (c) dizi hilesiyle derlenir ama yan etkili ve paralelde güvensizdir; (b) yine count++ yapamaz; (d) forEach void döndürür, üzerine count() çağrılamaz.", "en": "The correct functional refactoring expresses the counting intent directly: filter + count(). (c) compiles via an array trick but is side-effecting and unsafe in parallel; (b) still cannot do count++; (d) forEach returns void, so count() cannot be called on it." }
+    },
+    {
+      "id": "l150-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Aşağıdaki imperatif döngüyü tek bir stream pipeline'ına refactor et. sumOfEvenSquares(List<Integer>) metodu: çift sayıların karelerinin toplamını döndürmeli (long). Döngü değil, stream + IntStream kullan.", "en": "Refactor the imperative loop below into a single stream pipeline. sumOfEvenSquares(List<Integer>) must return the sum of the squares of the even numbers (as long). Use stream + IntStream, not a loop." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    // Refactor this loop into a stream:\n    //   long total = 0;\n    //   for (int n : nums) if (n % 2 == 0) total += (long) n * n;\n    //   return total;\n    public static long sumOfEvenSquares(List<Integer> nums) {\n        // TODO: filter even, square, sum (as long)\n        return 0L;\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    public static long sumOfEvenSquares(List<Integer> nums) {\n        return nums.stream()\n            .filter(n -> n % 2 == 0)\n            .mapToLong(n -> (long) n * n)\n            .sum();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsEvenSquares() {\n        assertEquals(56L, Solution.sumOfEvenSquares(List.of(1, 2, 3, 4, 5, 6)));\n    }\n\n    @Test\n    void noEvensIsZero() {\n        assertEquals(0L, Solution.sumOfEvenSquares(List.of(1, 3, 5, 7)));\n    }\n\n    @Test\n    void emptyIsZero() {\n        assertEquals(0L, Solution.sumOfEvenSquares(List.of()));\n    }\n\n    @Test\n    void usesLongToAvoidOverflow() {\n        assertEquals(2_000_000_000_000L, Solution.sumOfEvenSquares(List.of(1_000_000, 1_000_000)));\n    }\n}\n",
+      "hint": { "tr": "filter(n -> n % 2 == 0) çiftleri seçer; mapToLong(n -> (long) n * n) taşmayı önler; sum() toplar.", "en": "filter(n -> n % 2 == 0) keeps evens; mapToLong(n -> (long) n * n) avoids overflow; sum() adds them up." },
+      "explanation": { "tr": "filter ile çiftleri süzer, mapToLong ile long bir ilkel akışa geçip kareyi alır (long cast'i int taşmasını önler) ve sum() ile toplarsın. Bu, döngünün niyetini yan etkisiz tek bir pipeline'la ifade eder.", "en": "filter keeps the evens, mapToLong moves to a long primitive stream and squares each element (the long cast prevents int overflow), and sum() adds them. This expresses the loop's intent as a single, side-effect-free pipeline." }
+    }
+  ]
+}

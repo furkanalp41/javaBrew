@@ -1,0 +1,114 @@
+{
+  "id": 275,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir build.gradle dosyasının temel bloklarını (plugins, repositories, dependencies) tanımak", "en": "Recognize the core blocks of a build.gradle file (plugins, repositories, dependencies)" },
+    { "tr": "Bağımlılık koordinatlarını (group:artifact:version) ve yapılandırmaları (implementation, testImplementation) doğru kullanmak", "en": "Use dependency coordinates (group:artifact:version) and configurations (implementation, testImplementation) correctly" },
+    { "tr": "Temel Gradle görevlerini (build, test, run) ve Gradle Wrapper'ı çalıştırmak", "en": "Run the basic Gradle tasks (build, test, run) and the Gradle Wrapper" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Gradle Nedir ve build.gradle", "en": "What Gradle Is and build.gradle" },
+      "body": {
+        "tr": "**Gradle**, Maven gibi bir derleme aracıdır: kodunu derler, testleri çalıştırır, bağımlılıkları indirir ve dağıtılabilir bir paket üretir. Maven'ın sabit XML yapısının aksine Gradle, betik tabanlıdır ve iki dilden birini kullanır:\n\n- **Groovy DSL** → `build.gradle`\n- **Kotlin DSL** → `build.gradle.kts` (modern projelerde tercih edilir, IDE'de tam otomatik tamamlama verir)\n\nTipik bir proje düzeni Maven ile aynı kuralları izler:\n\n```text\nmy-app/\n  build.gradle          // derleme betiği\n  settings.gradle       // proje adı, alt modüller\n  gradlew, gradlew.bat  // Gradle Wrapper\n  src/main/java/...     // uygulama kodu\n  src/test/java/...     // test kodu\n```\n\nEn küçük bir Java uygulaması için `build.gradle` şöyle görünür:\n\n```groovy\nplugins {\n    id 'java'\n    id 'application'\n}\n\nrepositories {\n    mavenCentral()\n}\n\ndependencies {\n    implementation 'com.google.guava:guava:33.2.1-jre'\n    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'\n}\n\napplication {\n    mainClass = 'com.example.App'\n}\n\ntasks.named('test') {\n    useJUnitPlatform()\n}\n```\n\n> [!note] `settings.gradle` zorunludur ve genellikle tek bir satır içerir: `rootProject.name = 'my-app'`. Çoklu modüllü projelerde `include 'core', 'web'` gibi alt modülleri de burada bildirirsin.",
+        "en": "**Gradle**, like Maven, is a build tool: it compiles your code, runs tests, downloads dependencies, and produces a distributable package. Unlike Maven's fixed XML structure, Gradle is script-based and uses one of two languages:\n\n- **Groovy DSL** → `build.gradle`\n- **Kotlin DSL** → `build.gradle.kts` (preferred in modern projects; gives full autocompletion in the IDE)\n\nA typical project layout follows the same conventions as Maven:\n\n```text\nmy-app/\n  build.gradle          // the build script\n  settings.gradle       // project name, submodules\n  gradlew, gradlew.bat  // the Gradle Wrapper\n  src/main/java/...     // application code\n  src/test/java/...     // test code\n```\n\nFor the smallest Java application a `build.gradle` looks like this:\n\n```groovy\nplugins {\n    id 'java'\n    id 'application'\n}\n\nrepositories {\n    mavenCentral()\n}\n\ndependencies {\n    implementation 'com.google.guava:guava:33.2.1-jre'\n    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'\n}\n\napplication {\n    mainClass = 'com.example.App'\n}\n\ntasks.named('test') {\n    useJUnitPlatform()\n}\n```\n\n> [!note] `settings.gradle` is mandatory and usually contains a single line: `rootProject.name = 'my-app'`. In multi-module projects you also declare submodules here, e.g. `include 'core', 'web'`."
+      }
+    },
+    {
+      "heading": { "tr": "Bağımlılıklar ve Yapılandırmalar", "en": "Dependencies and Configurations" },
+      "body": {
+        "tr": "Her bağımlılık, üç parçalı bir **koordinat** ile tanımlanır: `group:artifact:version` (Maven'daki `groupId:artifactId:version` ile birebir aynı). Örnek:\n\n```groovy\nimplementation 'com.fasterxml.jackson.core:jackson-databind:2.17.1'\n//              └──── group ────────────┘ └─ artifact ──┘ └ version ┘\n```\n\nKoordinatın önündeki kelime, bağımlılığın hangi **yapılandırmaya** (configuration) ait olduğunu söyler. En sık kullanılanlar:\n\n| Yapılandırma | Anlamı | Derleme sınıf yolunda? | Çalışma sınıf yolunda? |\n|---|---|---|---|\n| `implementation` | Uygulamanın çalışması için gerekli | Evet | Evet |\n| `api` | `implementation` gibi ama bağımlılığı tüketicilere de sızdırır (kütüphaneler için) | Evet | Evet |\n| `compileOnly` | Sadece derleme anında (ör. Lombok) | Evet | Hayır |\n| `runtimeOnly` | Sadece çalışma anında (ör. JDBC sürücüsü) | Hayır | Evet |\n| `testImplementation` | Sadece testler için | Sadece testte | Sadece testte |\n\n> [!tip] Eski projelerdeki `compile` yapılandırması kaldırıldı; bugün `implementation` kullan. `implementation`, bağımlılığı dışarıya sızdırmadığı için derlemeleri hızlandırır ve modülleri daha iyi yalıtır.\n\nBir kütüphane bağımlılığı başka bağımlılıkları da çeker; bunlara **geçişli (transitive) bağımlılıklar** denir. Hangilerinin geldiğini görmek için:\n\n```bash\n./gradlew dependencies --configuration runtimeClasspath\n```",
+        "en": "Every dependency is identified by a three-part **coordinate**: `group:artifact:version` (exactly the same as Maven's `groupId:artifactId:version`). Example:\n\n```groovy\nimplementation 'com.fasterxml.jackson.core:jackson-databind:2.17.1'\n//              └──── group ────────────┘ └─ artifact ──┘ └ version ┘\n```\n\nThe word before the coordinate tells you which **configuration** the dependency belongs to. The most common ones:\n\n| Configuration | Meaning | On compile classpath? | On runtime classpath? |\n|---|---|---|---|\n| `implementation` | Required for the app to run | Yes | Yes |\n| `api` | Like `implementation` but also leaks the dependency to consumers (for libraries) | Yes | Yes |\n| `compileOnly` | Compile time only (e.g. Lombok) | Yes | No |\n| `runtimeOnly` | Runtime only (e.g. a JDBC driver) | No | Yes |\n| `testImplementation` | Tests only | Test only | Test only |\n\n> [!tip] The old `compile` configuration was removed; use `implementation` today. Because `implementation` does not leak the dependency outward, it speeds up builds and isolates modules better.\n\nA library dependency also pulls in its own dependencies; these are called **transitive dependencies**. To see which ones come along:\n\n```bash\n./gradlew dependencies --configuration runtimeClasspath\n```"
+      }
+    },
+    {
+      "heading": { "tr": "Görevler ve Gradle Wrapper", "en": "Tasks and the Gradle Wrapper" },
+      "body": {
+        "tr": "Gradle'da her iş bir **görev (task)** olarak modellenir. Pluginler hazır görevler ekler. En sık kullanılanlar:\n\n| Komut | Ne yapar |\n|---|---|\n| `./gradlew build` | Derler, test eder, paketler (her şeyi yapar) |\n| `./gradlew test` | Sadece testleri çalıştırır |\n| `./gradlew run` | `application` plugini ile uygulamayı çalıştırır |\n| `./gradlew clean` | `build/` dizinini siler |\n| `./gradlew tasks` | Mevcut tüm görevleri listeler |\n\nMaven ve Gradle görevlerinin kabaca karşılığı:\n\n| Maven | Gradle |\n|---|---|\n| `mvn compile` | `gradle compileJava` |\n| `mvn test` | `gradle test` |\n| `mvn package` | `gradle build` |\n| `mvn clean` | `gradle clean` |\n\nİki güçlü özellik Gradle'ı hızlı yapar: **incremental build** (yalnızca değişen kısmı yeniden derler) ve **build cache** (önceki çıktıları yeniden kullanır).\n\n> [!warn] Projeyi her zaman `gradle` ile değil, **Gradle Wrapper** (`./gradlew` veya Windows'ta `gradlew.bat`) ile çalıştır. Wrapper, projenin `gradle/wrapper/gradle-wrapper.properties` dosyasında sabitlenmiş tam Gradle sürümünü indirip kullanır; böylece her geliştirici ve CI sunucusu **aynı** sürümle derleme yapar. Wrapper dosyalarını sürüm kontrolüne (git) eklemeyi unutma.\n\nKendi görevini de tanımlayabilirsin:\n\n```groovy\ntasks.register('hello') {\n    doLast {\n        println 'Merhaba Gradle!'\n    }\n}\n```\n\n`./gradlew hello` çalıştırıldığında `Merhaba Gradle!` yazdırır.",
+        "en": "In Gradle every piece of work is modeled as a **task**. Plugins add ready-made tasks. The most common ones:\n\n| Command | What it does |\n|---|---|\n| `./gradlew build` | Compiles, tests, packages (does everything) |\n| `./gradlew test` | Runs only the tests |\n| `./gradlew run` | Runs the app via the `application` plugin |\n| `./gradlew clean` | Deletes the `build/` directory |\n| `./gradlew tasks` | Lists all available tasks |\n\nA rough mapping between Maven and Gradle tasks:\n\n| Maven | Gradle |\n|---|---|\n| `mvn compile` | `gradle compileJava` |\n| `mvn test` | `gradle test` |\n| `mvn package` | `gradle build` |\n| `mvn clean` | `gradle clean` |\n\nTwo powerful features make Gradle fast: **incremental builds** (it recompiles only what changed) and the **build cache** (it reuses previous outputs).\n\n> [!warn] Always run the project with the **Gradle Wrapper** (`./gradlew`, or `gradlew.bat` on Windows), not a globally installed `gradle`. The wrapper downloads and uses the exact Gradle version pinned in the project's `gradle/wrapper/gradle-wrapper.properties`, so every developer and CI server builds with the **same** version. Don't forget to commit the wrapper files to version control (git).\n\nYou can also define your own task:\n\n```groovy\ntasks.register('hello') {\n    doLast {\n        println 'Hello Gradle!'\n    }\n}\n```\n\nRunning `./gradlew hello` prints `Hello Gradle!`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l275-mcq-config",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir JDBC sürücüsü yalnızca uygulama çalışırken gereklidir, kodun derlenmesi için gerekli değildir. Hangi yapılandırmayı kullanmalısın?", "en": "A JDBC driver is needed only while the application runs, not to compile your code. Which configuration should you use?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "compileOnly", "en": "compileOnly" } },
+        { "id": "b", "text": { "tr": "runtimeOnly", "en": "runtimeOnly" } },
+        { "id": "c", "text": { "tr": "testImplementation", "en": "testImplementation" } },
+        { "id": "d", "text": { "tr": "api", "en": "api" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "runtimeOnly, bağımlılığı çalışma sınıf yoluna ekler ama derleme sınıf yoluna eklemez. Kodun sürücünün API'sine doğrudan derleme anında ihtiyaç duymadığı (sadece JDBC arayüzlerini kullandığı) JDBC sürücüleri için idealdir. compileOnly tam tersini yapar; testImplementation yalnızca testler içindir.", "en": "runtimeOnly puts the dependency on the runtime classpath but not the compile classpath. It is ideal for JDBC drivers, where your code does not compile against the driver's API directly (it uses only the JDBC interfaces). compileOnly does the opposite; testImplementation is for tests only." }
+    },
+    {
+      "id": "l275-mcq-wrapper",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Gradle Wrapper'ı (./gradlew) global olarak kurulu gradle yerine kullanmanın temel nedeni nedir?", "en": "What is the main reason to use the Gradle Wrapper (./gradlew) instead of a globally installed gradle?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her geliştirici ve CI'nin tam olarak aynı Gradle sürümünü kullanmasını garanti eder", "en": "It guarantees every developer and CI uses exactly the same Gradle version" } },
+        { "id": "b", "text": { "tr": "Bağımlılıkları daha hızlı indirir", "en": "It downloads dependencies faster" } },
+        { "id": "c", "text": { "tr": "Java'nın kurulu olmasını gereksiz kılar", "en": "It removes the need for Java to be installed" } },
+        { "id": "d", "text": { "tr": "Testleri otomatik olarak paralel çalıştırır", "en": "It runs tests in parallel automatically" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Wrapper, gradle-wrapper.properties dosyasında sabitlenen tam sürümü indirip kullanır. Bu, 'benim makinemde çalışıyor' sorununu ortadan kaldırarak tekrarlanabilir derlemeler sağlar. Java yine de gereklidir ve indirme hızı veya paralel test ile ilgisi yoktur.", "en": "The wrapper downloads and uses the exact version pinned in gradle-wrapper.properties, giving reproducible builds and eliminating 'works on my machine'. Java is still required, and it is unrelated to download speed or parallel testing." }
+    },
+    {
+      "id": "l275-fill-coord",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Guava'yı uygulamanın hem derlemesi hem çalışması için ekle ve JUnit Jupiter'i sadece testler için ekle. Boşlukları doldur.", "en": "Add Guava so the app both compiles and runs against it, and add JUnit Jupiter for tests only. Fill in the blanks." },
+      "code": "dependencies {\n    {{0}} 'com.google.guava:guava:33.2.1-jre'\n    {{1}} 'org.junit.jupiter:junit-jupiter:5.10.2'\n}",
+      "blanks": [
+        { "accepted": ["implementation"], "width": 18 },
+        { "accepted": ["testImplementation"], "width": 20 }
+      ],
+      "hint": { "tr": "Biri normal kullanım içindir, diğeri test sözcüğüyle başlar.", "en": "One is for normal use, the other starts with the word test." },
+      "explanation": { "tr": "implementation, bağımlılığı hem derleme hem çalışma sınıf yoluna koyar. testImplementation ise yalnızca test kaynaklarını derlerken ve testleri çalıştırırken kullanılabilir, böylece test kütüphaneleri üretim sınıf yoluna sızmaz.", "en": "implementation puts the dependency on both the compile and runtime classpaths. testImplementation is available only when compiling and running tests, so test libraries don't leak into the production classpath." }
+    },
+    {
+      "id": "l275-order-build",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Sıfırdan bir Gradle Java projesi kurup çalıştırma adımlarını doğru sıraya koy.", "en": "Put the steps to set up and run a Gradle Java project from scratch in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "gradle init  (proje iskeletini ve wrapper'ı oluştur)" },
+        { "id": "s2", "text": "build.gradle içinde plugins, repositories ve dependencies bloklarını düzenle" },
+        { "id": "s3", "text": "src/main/java altına Java kodunu yaz" },
+        { "id": "s4", "text": "./gradlew build  (derle, test et, paketle)" },
+        { "id": "s5", "text": "./gradlew run  (uygulamayı çalıştır)" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Önce 'gradle init' iskeleti ve wrapper'ı üretir; sonra build betiğini yapılandırır, kodu yazar, build ile derleyip test eder ve run ile çalıştırırsın.", "en": "First 'gradle init' produces the skeleton and wrapper; then you configure the build script, write code, compile and test with build, and finally execute with run." }
+    },
+    {
+      "id": "l275-predict-deps",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program bir bağımlılık koordinatını group, artifact ve version olarak ayrıştırıyor. Ne yazdırır?", "en": "This program parses a dependency coordinate into group, artifact and version. What does it print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        String coord = \"com.google.guava:guava:33.2.1-jre\";\n        String[] parts = coord.split(\":\");\n        System.out.println(\"group=\" + parts[0]);\n        System.out.println(\"artifact=\" + parts[1]);\n        System.out.println(\"version=\" + parts[2]);\n        System.out.println(\"count=\" + parts.length);\n    }\n}",
+      "expected": "group=com.google.guava\nartifact=guava\nversion=33.2.1-jre\ncount=3",
+      "hint": { "tr": "split(\":\") metni iki nokta üst üste karakterinde böler. Sürümdeki tire bir sınırlayıcı değildir.", "en": "split(\":\") splits the text at colons. The dash in the version is not a delimiter." },
+      "explanation": { "tr": "Koordinat tam olarak iki ':' içerir, bu yüzden split üç parça döndürür: group, artifact ve version. Sürümdeki '-jre' aynı parçanın içinde kalır çünkü ayraç sadece ':' karakteridir.", "en": "The coordinate contains exactly two ':' characters, so split returns three parts: group, artifact and version. The '-jre' in the version stays within the same part because the delimiter is only the ':' character." }
+    },
+    {
+      "id": "l275-code-coord",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir Gradle bağımlılık koordinatı (group:artifact:version) verildiğinde sadece artifact (ortadaki) parçasını döndüren artifactOf metodunu tamamla.", "en": "Complete the artifactOf method that, given a Gradle dependency coordinate (group:artifact:version), returns only the artifact (middle) part." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // \"com.google.guava:guava:33.2.1-jre\" -> \"guava\"\n    public static String artifactOf(String coordinate) {\n        // TODO: koordinatı ':' ile böl ve ortadaki parçayı döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String artifactOf(String coordinate) {\n        String[] parts = coordinate.split(\":\");\n        return parts[1];\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void extractsGuava() {\n        assertEquals(\"guava\", Solution.artifactOf(\"com.google.guava:guava:33.2.1-jre\"));\n    }\n\n    @Test\n    void extractsJackson() {\n        assertEquals(\"jackson-databind\", Solution.artifactOf(\"com.fasterxml.jackson.core:jackson-databind:2.17.1\"));\n    }\n\n    @Test\n    void extractsJunit() {\n        assertEquals(\"junit-jupiter\", Solution.artifactOf(\"org.junit.jupiter:junit-jupiter:5.10.2\"));\n    }\n}\n",
+      "hint": { "tr": "coordinate.split(\":\") üç elemanlı bir dizi verir; artifact, indeks 1'deki elemandır.", "en": "coordinate.split(\":\") gives a three-element array; the artifact is the element at index 1." },
+      "explanation": { "tr": "Koordinatı ':' karakterinde böldüğünde [group, artifact, version] dizisini elde edersin. Ortadaki (indeks 1) eleman artifact adıdır. 'jackson-databind' gibi tireli adlar etkilenmez çünkü ayraç yalnızca ':' karakteridir.", "en": "Splitting the coordinate on ':' yields the array [group, artifact, version]. The middle element (index 1) is the artifact name. Hyphenated names like 'jackson-databind' are unaffected because the delimiter is only the ':' character." }
+    }
+  ]
+}

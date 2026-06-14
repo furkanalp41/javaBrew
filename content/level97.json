@@ -1,0 +1,102 @@
+{
+  "id": 97,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Optional'ın null yerine 'değer yok' durumunu nasıl temsil ettiğini açıklayabilmek", "en": "Explain how Optional represents 'no value' instead of using null" },
+    { "tr": "Optional oluşturmak (of, ofNullable, empty) ve değer okumak (orElse, orElseGet, orElseThrow, map) için doğru metotları seçmek", "en": "Pick the right methods to create (of, ofNullable, empty) and read (orElse, orElseGet, orElseThrow, map) an Optional" },
+    { "tr": "get() ve isPresent() gibi tuzakları tanıyıp daha güvenli alternatifleri tercih etmek", "en": "Recognize pitfalls like get() and isPresent() and prefer safer alternatives" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "null Problemi ve Optional", "en": "The null Problem and Optional" },
+      "body": {
+        "tr": "Bir metot her zaman bir değer döndüremez. Geleneksel çözüm `null` döndürmekti; ama çağıran taraf `null` kontrolünü unutursa programı `NullPointerException` (NPE) ile çöker. Daha da kötüsü, imzaya bakarak bir metodun `null` döndürüp döndürmeyeceğini anlayamazsın.\n\n`Optional<T>`, **\"bir T değeri olabilir ya da olmayabilir\"** durumunu tip sisteminde açıkça ifade eden bir sarmalayıcıdır. Döndürdüğün şey `Optional<User>` ise, çağıran taraf değerin yokluğunu ele almak zorunda kalır — derleyici bunu hatırlatır.\n\n```java\n// Eski yol: null tehlikeli ve gizli\nUser findUser(String id) {\n    return null; // çağıran unutursa NPE\n}\n\n// Yeni yol: yokluk imzada görünür\nOptional<User> findUser(String id) {\n    return Optional.empty();\n}\n```\n\n> [!note] `Optional` bir koleksiyon değildir; en fazla **bir** değer taşır. Onu \"0 veya 1 elemanlı bir kutu\" gibi düşün.\n\n> [!ej 55] Bir metot her zaman değer döndüremiyorsa ve çağıranın bu durumu özel olarak ele alması gerekiyorsa, `null` veya istisna yerine bir `Optional` döndürmeyi düşün. Optional, çağıranı yokluk olasılığıyla yüzleşmeye zorlar.",
+        "en": "A method cannot always return a value. The traditional fix was to return `null`, but if the caller forgets the null check the program crashes with a `NullPointerException` (NPE). Worse, you cannot tell from the signature whether a method might return `null`.\n\n`Optional<T>` is a wrapper that expresses **\"there may or may not be a T value\"** explicitly in the type system. If you return an `Optional<User>`, the caller is forced to deal with the absence of a value — the compiler reminds them.\n\n```java\n// Old way: null is dangerous and hidden\nUser findUser(String id) {\n    return null; // NPE if the caller forgets\n}\n\n// New way: absence is visible in the signature\nOptional<User> findUser(String id) {\n    return Optional.empty();\n}\n```\n\n> [!note] An `Optional` is not a collection; it holds **at most one** value. Think of it as a \"box with 0 or 1 element\".\n\n> [!ej 55] If a method cannot always return a value and the caller must specially handle that case, consider returning an `Optional` instead of `null` or throwing an exception. An Optional forces the caller to confront the possibility of absence."
+      }
+    },
+    {
+      "heading": { "tr": "Optional Oluşturmak", "en": "Creating an Optional" },
+      "body": {
+        "tr": "Optional oluşturmanın üç ana yolu vardır:\n\n| Metot | Ne yapar | Dikkat |\n|---|---|---|\n| `Optional.of(x)` | `x`'i sarar | `x` `null` ise **NPE** fırlatır |\n| `Optional.ofNullable(x)` | `x` `null` değilse sarar, `null` ise boş döndürür | Değer gerçekten null olabiliyorsa kullan |\n| `Optional.empty()` | Boş bir Optional döndürür | \"Değer yok\" demek için |\n\n```java\nOptional<String> a = Optional.of(\"hi\");        // dolu\nOptional<String> b = Optional.ofNullable(null); // boş, NPE yok\nOptional<String> c = Optional.empty();          // boş\n```\n\n> [!warn] `Optional.of(null)` derhal `NullPointerException` fırlatır. Değerin null olabileceği yerlerde **her zaman** `ofNullable` kullan.\n\n> [!tip] Optional dönen bir metot **asla** `null` döndürmemelidir. \"Değer yok\" demek için `Optional.empty()` döndür — `null` bir Optional, Optional kullanmanın bütün amacını boşa çıkarır.",
+        "en": "There are three main ways to create an Optional:\n\n| Method | What it does | Watch out |\n|---|---|---|\n| `Optional.of(x)` | Wraps `x` | Throws **NPE** if `x` is `null` |\n| `Optional.ofNullable(x)` | Wraps `x` if non-null, else returns empty | Use when the value really can be null |\n| `Optional.empty()` | Returns an empty Optional | To say \"no value\" |\n\n```java\nOptional<String> a = Optional.of(\"hi\");        // present\nOptional<String> b = Optional.ofNullable(null); // empty, no NPE\nOptional<String> c = Optional.empty();          // empty\n```\n\n> [!warn] `Optional.of(null)` immediately throws a `NullPointerException`. Where a value might be null, **always** use `ofNullable`.\n\n> [!tip] A method that returns an Optional should **never** return `null`. Return `Optional.empty()` to mean \"no value\" — a null Optional defeats the entire purpose of using Optional."
+      }
+    },
+    {
+      "heading": { "tr": "Değeri Okumak", "en": "Reading the Value" },
+      "body": {
+        "tr": "Bir Optional'dan değer almanın güvenli yolları vardır. Asıl güç, değeri **doğrudan** çıkarmak yerine yokluğu nasıl ele alacağını belirtmektir.\n\n```java\nOptional<String> opt = findName();\n\n// 1) Varsayılan bir değerle\nString s1 = opt.orElse(\"anonim\");\n\n// 2) Varsayılanı tembel üreten bir lambda ile (pahalıysa)\nString s2 = opt.orElseGet(() -> computeDefault());\n\n// 3) Yoksa istisna fırlat\nString s3 = opt.orElseThrow(() -> new NoSuchElementException(\"yok\"));\n\n// 4) Dönüştür: dolu ise map çalışır, boşsa boş kalır\nOptional<Integer> len = opt.map(String::length);\n\n// 5) Sadece doluysa bir iş yap\nopt.ifPresent(name -> System.out.println(\"Merhaba \" + name));\n```\n\n`orElse(x)` ile `orElseGet(supplier)` farkı önemlidir: `orElse`'in argümanı **her zaman** hesaplanır (Optional dolu olsa bile); `orElseGet`'in lambda'sı **yalnızca** Optional boşsa çağrılır. Varsayılanı üretmek pahalıysa `orElseGet` tercih et.\n\n> [!warn] `get()` ve önce `isPresent()` ile kontrol edip sonra `get()` çağırmak, eski `if (x != null)` desenini taklit eder ve atlanabilir. Bunun yerine `map`, `orElse`, `orElseGet`, `orElseThrow` veya `ifPresent` kullan.\n\n> [!tip] Optional'ı **alan**, **koleksiyon elemanı**, **map değeri** veya **metot parametresi** olarak kullanma; o esas olarak metot dönüş tipi içindir. Ayrıca ilkel tipler için `Optional<Integer>` yerine kutu açma maliyetinden kaçınan `OptionalInt`, `OptionalLong`, `OptionalDouble` türlerini kullan.",
+        "en": "There are safe ways to obtain a value from an Optional. The real power is specifying how you handle absence rather than extracting the value **directly**.\n\n```java\nOptional<String> opt = findName();\n\n// 1) With a default value\nString s1 = opt.orElse(\"anonymous\");\n\n// 2) With a lambda that lazily produces the default (if it is expensive)\nString s2 = opt.orElseGet(() -> computeDefault());\n\n// 3) Throw if absent\nString s3 = opt.orElseThrow(() -> new NoSuchElementException(\"missing\"));\n\n// 4) Transform: map runs only when present, stays empty otherwise\nOptional<Integer> len = opt.map(String::length);\n\n// 5) Do something only when present\nopt.ifPresent(name -> System.out.println(\"Hello \" + name));\n```\n\nThe difference between `orElse(x)` and `orElseGet(supplier)` matters: the argument to `orElse` is **always** evaluated (even when the Optional is present); the lambda of `orElseGet` is called **only** when the Optional is empty. If producing the default is expensive, prefer `orElseGet`.\n\n> [!warn] Calling `get()`, or checking with `isPresent()` and then calling `get()`, imitates the old `if (x != null)` pattern and can be skipped. Use `map`, `orElse`, `orElseGet`, `orElseThrow`, or `ifPresent` instead.\n\n> [!tip] Do not use Optional as a **field**, **collection element**, **map value**, or **method parameter**; it is primarily meant for method return types. Also, for primitives use `OptionalInt`, `OptionalLong`, `OptionalDouble` instead of `Optional<Integer>` to avoid boxing costs."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l97-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Sarmaladığın değerin null olabileceği bir durumda hangi metodu kullanmalısın?", "en": "Which method should you use when the value you wrap might be null?" },
+      "code": "String maybeNull = lookup(); // null dönebilir\nOptional<String> opt = ____ (maybeNull);",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Optional.of", "en": "Optional.of" } },
+        { "id": "b", "text": { "tr": "Optional.ofNullable", "en": "Optional.ofNullable" } },
+        { "id": "c", "text": { "tr": "Optional.empty", "en": "Optional.empty" } },
+        { "id": "d", "text": { "tr": "Optional.get", "en": "Optional.get" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Optional.of(null) anında NPE fırlatır. Değer null olabiliyorsa Optional.ofNullable kullan: null ise boş, değilse dolu bir Optional verir.", "en": "Optional.of(null) throws an NPE immediately. When the value may be null, use Optional.ofNullable: it gives an empty Optional for null and a present one otherwise." }
+    },
+    {
+      "id": "l97-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.Optional;\n\npublic class Main {\n    public static void main(String[] args) {\n        Optional<String> a = Optional.of(\"java\");\n        Optional<String> b = Optional.empty();\n        System.out.println(a.map(String::length).orElse(-1));\n        System.out.println(b.map(String::length).orElse(-1));\n        System.out.println(a.orElse(\"none\"));\n        System.out.println(b.orElse(\"none\"));\n    }\n}\n",
+      "expected": "4\n-1\njava\nnone",
+      "hint": { "tr": "map dolu Optional üzerinde çalışır, boşta boş kalır; orElse boşken varsayılanı verir.", "en": "map runs on a present Optional and stays empty otherwise; orElse supplies the default when empty." },
+      "explanation": { "tr": "a doludur: map ile \"java\".length() = 4. b boştur: map boş kalır, orElse(-1) => -1. a.orElse(\"none\") değeri verir (\"java\"); b.orElse(\"none\") boş olduğu için \"none\".", "en": "a is present: map gives \"java\".length() = 4. b is empty: map stays empty, orElse(-1) => -1. a.orElse(\"none\") returns the value (\"java\"); b.orElse(\"none\") is \"none\" because it is empty." }
+    },
+    {
+      "id": "l97-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, Optional kullanmanın amacını boşa çıkaran eski null kontrolünü taklit ediyor ve boşken patlama riski taşıyor. Hangi düzeltme en idiomatiktir?", "en": "This code imitates the old null check that defeats the purpose of Optional and risks blowing up when empty. Which fix is the most idiomatic?" },
+      "code": "Optional<String> name = find();\nif (name.isPresent()) {\n    return name.get();\n} else {\n    return \"guest\";\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "return name.orElse(\"guest\");", "en": "return name.orElse(\"guest\");" } },
+        { "id": "b", "text": { "tr": "return name.get();", "en": "return name.get();" } },
+        { "id": "c", "text": { "tr": "return name == null ? \"guest\" : name.get();", "en": "return name == null ? \"guest\" : name.get();" } },
+        { "id": "d", "text": { "tr": "return name.isPresent();", "en": "return name.isPresent();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "isPresent()/get() ikilisi tam olarak orElse'in tek satırda yaptığı şeydir. name.orElse(\"guest\") doluysa değeri, boşsa \"guest\" döndürür ve hiç get() çağırmaz.", "en": "The isPresent()/get() pair is exactly what orElse does in one line. name.orElse(\"guest\") returns the value when present and \"guest\" when empty, never calling get()." }
+    },
+    {
+      "id": "l97-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: değer boşken pahalı bir varsayılan üretmek için tembel değerlendirilen metodu, ve değer boşken istisna fırlatan metodu kullan.", "en": "Fill the blanks: use the lazily evaluated method to build an expensive default when empty, and the method that throws when empty." },
+      "code": "String s = opt.{{0}}(() -> expensiveDefault());\nString t = opt.{{1}}(() -> new IllegalStateException());",
+      "blanks": [
+        { "accepted": ["orElseGet"], "width": 12 },
+        { "accepted": ["orElseThrow"], "width": 12 }
+      ],
+      "hint": { "tr": "Biri Supplier alıp varsayılanı tembel üretir; diğeri bir Supplier<Throwable> alıp boşken fırlatır.", "en": "One takes a Supplier and lazily produces a default; the other takes a Supplier of a throwable and throws when empty." },
+      "explanation": { "tr": "orElseGet, lambda'yı yalnızca Optional boşsa çağırır, böylece pahalı varsayılan gereksiz yere hesaplanmaz. orElseThrow, boşken sağlanan istisnayı fırlatır.", "en": "orElseGet calls the lambda only if the Optional is empty, so the expensive default is not computed needlessly. orElseThrow throws the supplied exception when empty." }
+    },
+    {
+      "id": "l97-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "firstLongerThan(words, min) metodunu yaz: listedeki uzunluğu min'den BÜYÜK ilk kelimeyi Optional<String> olarak döndür; yoksa boş Optional döndür. Listenin null olamayacağını varsayabilirsin.", "en": "Write firstLongerThan(words, min): return the first word whose length is GREATER than min as an Optional<String>; return an empty Optional if none. You may assume the list is not null." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Optional;\n\npublic class Solution {\n    public static Optional<String> firstLongerThan(List<String> words, int min) {\n        // TODO: uzunluğu min'den büyük ilk kelimeyi Optional olarak döndür\n        return Optional.empty();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Optional;\n\npublic class Solution {\n    public static Optional<String> firstLongerThan(List<String> words, int min) {\n        for (String w : words) {\n            if (w != null && w.length() > min) {\n                return Optional.of(w);\n            }\n        }\n        return Optional.empty();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.Optional;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void findsFirstMatch() {\n        Optional<String> r = Solution.firstLongerThan(List.of(\"a\", \"bb\", \"ccc\", \"dddd\"), 2);\n        assertTrue(r.isPresent());\n        assertEquals(\"ccc\", r.get());\n    }\n\n    @Test\n    void emptyWhenNoneMatch() {\n        Optional<String> r = Solution.firstLongerThan(List.of(\"a\", \"bb\"), 5);\n        assertTrue(r.isEmpty());\n    }\n\n    @Test\n    void emptyListGivesEmpty() {\n        assertEquals(Optional.empty(), Solution.firstLongerThan(List.of(), 0));\n    }\n}\n",
+      "hint": { "tr": "Listeyi gez; w.length() > min olan ilk kelimede Optional.of(w) döndür. Hiçbiri uymazsa döngü sonunda Optional.empty() döndür.", "en": "Iterate the list; return Optional.of(w) at the first word where w.length() > min. If none match, return Optional.empty() after the loop." },
+      "explanation": { "tr": "İlk eşleşmeyi bulunca Optional.of(w) ile sararak döndürüyoruz; döngü hiçbir şey bulmadan biterse Optional.empty() döndürüyoruz. Böylece çağıran taraf null kontrolü yerine yokluğu açıkça ele alır.", "en": "On the first match we wrap and return with Optional.of(w); if the loop ends without finding anything we return Optional.empty(). This way the caller handles absence explicitly instead of doing a null check." }
+    }
+  ]
+}

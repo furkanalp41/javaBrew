@@ -1,0 +1,114 @@
+{
+  "id": 166,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Hata atomikliğinin (failure atomicity) ne anlama geldiğini ve neden önemli olduğunu açıklamak", "en": "Explain what failure atomicity means and why it matters" },
+    { "tr": "Bir metodu hata atomik yapmanın dört yolunu tanımak ve uygulamak", "en": "Recognize and apply the four ways to make a method failure-atomic" },
+    { "tr": "Bir istisna fırlatıldığında nesnenin durumunu tutarlı bırakacak kod yazmak", "en": "Write code that leaves an object's state consistent when an exception is thrown" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Hata Atomikliği Nedir?", "en": "What Is Failure Atomicity?" },
+      "body": {
+        "tr": "Bir metot çağrısı bir istisna ile **başarısız olduğunda**, çağıran genellikle hatadan kurtulup programa devam etmek ister. Ama bunu güvenle yapabilmesi için, başarısız çağrının dokunduğu nesnenin **çağrıdan önceki tutarlı durumunda** kalmış olması gerekir.\n\nBir metot bu garantiyi verdiğinde **hata atomik (failure-atomic)** olur: ya tamamen başarılı olur ya da hiç etki etmemiş gibi nesneyi olduğu gibi bırakır. Tıpkı bir veritabanı işlemindeki gibi: ya commit ya rollback, arada \"yarı yapılmış\" bir durum yok.\n\nAşağıdaki `Stack.pop()` hata atomik **değildir** — boş yığında çağrılınca taşan indeksi düzeltmez:\n\n```java\npublic Object pop() {\n    size--;                     // önce küçült (HATA: kontrolden önce!)\n    Object result = elements[size]; // size == -1 ise patlar\n    elements[size] = null;\n    return result;\n}\n```\n\nBoş bir yığında `pop()` çağırırsan `size` artık `-1` olur ve `ArrayIndexOutOfBoundsException` fırlar. İstisna yakalansa bile nesne artık **bozuk**: `size` negatif kaldı.\n\n> [!tip] İyi tasarlanmış bir metot, bir istisna fırlattıktan sonra bile çağrılabilir durumda kalmalıdır. Hata atomikliği, çağıranın hatadan sonra nesneye güvenmeye devam edebilmesini sağlar.\n\n> [!ej 76] Genel kural: **başarısız bir metot çağrısı, nesneyi çağrıdan önceki durumunda bırakmalıdır.** Bu özelliğe sahip metotlara hata atomik denir. Hata atomikliği için çabala; çünkü çağıran, kurtarabileceği bir istisna yakaladığında nesnenin hâlâ kullanılabilir olmasını bekler.",
+        "en": "When a method call **fails** with an exception, the caller usually wants to recover and continue the program. But to do that safely, the object the failed call touched must be left in the **consistent state it was in before the call**.\n\nWhen a method gives this guarantee it is **failure-atomic**: it either succeeds completely, or it leaves the object exactly as it was, as if the call never happened. Just like a database transaction: either commit or rollback, with no \"half-done\" state in between.\n\nThe `Stack.pop()` below is **not** failure-atomic — called on an empty stack, it does not repair the corrupted index:\n\n```java\npublic Object pop() {\n    size--;                     // shrink first (BUG: before the check!)\n    Object result = elements[size]; // explodes when size == -1\n    elements[size] = null;\n    return result;\n}\n```\n\nIf you call `pop()` on an empty stack, `size` becomes `-1` and an `ArrayIndexOutOfBoundsException` is thrown. Even if the exception is caught, the object is now **corrupted**: `size` stayed negative.\n\n> [!tip] A well-designed method should still be usable after it throws an exception. Failure atomicity lets the caller keep trusting the object after a failure.\n\n> [!ej 76] The general rule: **a failed method invocation should leave the object in the state it was in prior to the invocation.** Methods with this property are said to be failure-atomic. Strive for failure atomicity, because a caller who catches a recoverable exception expects the object to still be usable."
+      }
+    },
+    {
+      "heading": { "tr": "Hata Atomikliği Sağlamanın Dört Yolu", "en": "Four Ways to Achieve Failure Atomicity" },
+      "body": {
+        "tr": "Bir metodu hata atomik yapmanın birkaç standart tekniği vardır.\n\n**1) Değişmez (immutable) nesneler kullan.** Değişmez bir nesnenin durumu zaten hiç değişmediği için, bir metot başarısız olsa bile eski nesne bozulmadan kalır. Hata atomikliği bedava gelir.\n\n**2) Durumu değiştirmeden önce parametreleri kontrol et.** Çoğu durumda en basit yol budur: nesneyi değiştirecek hiçbir işlem yapmadan **önce** geçerliliği doğrula. Düzeltilmiş `pop()`:\n\n```java\npublic Object pop() {\n    if (size == 0)              // önce kontrol et\n        throw new EmptyStackException();\n    Object result = elements[--size]; // ancak ondan sonra değiştir\n    elements[size] = null;      // eskiyen referansı temizle\n    return result;\n}\n```\n\n**3) İşlemi geçici bir kopya üzerinde yap.** Hesaplama başarılı olursa sonucu asıl nesneye yaz. Örneğin bazı sıralama metotları, diziyi sıralamadan önce bir kopyaya alır; böylece karşılaştırma sırasında bir istisna fırlarsa orijinal dizi bozulmaz.\n\n**4) Hatayı yakalayıp önceki duruma geri al (recovery code).** Disk tabanlı veri yapıları gibi yerlerde, başarısızlığı yakalayan ve nesneyi işlem öncesi durumuna döndüren bir kurtarma kodu yazarsın. En az kullanılan yöntem budur.\n\n> [!note] En yaygın iki yol birinci ve ikincidir: ya nesneyi en başından değişmez yap, ya da herhangi bir şeyi değiştirmeden önce argümanları doğrula. Geçici kopya ve geri alma kodu daha pahalı, daha nadir tekniklerdir.\n\n> [!warn] Bir istisna fırlattıktan sonra nesneyi yarı değiştirilmiş bırakmak, çağıranı sessizce bozuk bir nesneyle baş başa bırakır. Bu tür hatalar üretimde teşhisi en zor olanlardandır.",
+        "en": "There are a few standard techniques for making a method failure-atomic.\n\n**1) Use immutable objects.** An immutable object's state never changes, so even if a method fails the old object remains intact. Failure atomicity comes for free.\n\n**2) Check parameters before mutating state.** This is the simplest approach in most cases: validate before performing **any** operation that modifies the object. The fixed `pop()`:\n\n```java\npublic Object pop() {\n    if (size == 0)              // check first\n        throw new EmptyStackException();\n    Object result = elements[--size]; // only then mutate\n    elements[size] = null;      // clear the obsolete reference\n    return result;\n}\n```\n\n**3) Perform the work on a temporary copy.** If the computation succeeds, write the result back into the real object. For example, some sorting methods copy the array before sorting, so that if a comparison throws an exception the original array is not corrupted.\n\n**4) Catch the failure and roll back (recovery code).** In places such as disk-based data structures, you write recovery code that intercepts the failure and restores the object to its pre-operation state. This is the least common approach.\n\n> [!note] The two most common approaches are the first and second: either make the object immutable to begin with, or validate the arguments before modifying anything. Temporary copies and rollback code are more expensive, rarer techniques.\n\n> [!warn] Leaving an object half-modified after throwing an exception silently hands the caller a corrupted object. These bugs are among the hardest to diagnose in production."
+      }
+    },
+    {
+      "heading": { "tr": "Sınırlar ve Pratik Kurallar", "en": "Limits and Practical Rules" },
+      "body": {
+        "tr": "Hata atomikliği her zaman istenir ama her zaman **ulaşılabilir** ya da değecek kadar **ucuz** değildir.\n\nBir işlem **birden çok nesneyi** değiştiriyorsa, biri değiştirilip diğeri değiştirilmeden bir hata oluşursa nesneler tutarsız hâle gelebilir. Bu durumda atomiklik genellikle bir kilit (lock) ya da işlem (transaction) gerektirir; tek bir metodun sorumluluğunu aşar.\n\nBazen atomikliği sağlamanın maliyeti, sağladığı yarardan **çok daha yüksektir**. Pahalı bir kopyalama gerektiren bir işlemi her seferinde kopyalamak yerine, basitçe atomik olmadığını **belgelemek** daha mantıklı olabilir.\n\nGenel kural niyet beyanıdır, mutlak bir zorunluluk değil: hata atomikliği için **çabala**. Bir metot atomikliği bozabiliyorsa, bunu API belgesinde açıkça belirt — çağıran ne bekleyeceğini bilsin.\n\n> [!warn] `Error`'lardan (örn. `OutOfMemoryError`, `StackOverflowError`) sonra hata atomikliğini korumaya çalışma. Bunlar kurtarılamaz kabul edilir; yöntemlerin bu durumlarda atomik kalması ne mümkün ne de gereklidir.\n\n> [!tip] Atomiklik garanti edilemiyorsa **belgelemek** garanti etmek kadar değerlidir. \"Bu metot başarısız olursa nesnenin durumu tanımsızdır\" demek, çağıranın sessizce bozuk veriyle çalışmasından çok daha iyidir.\n\n> [!note] Genel kural şöyle de okunabilir: bir metot atomik olamıyorsa, API açıklaması başarısızlık durumunda nesnenin hangi duruma geleceğini belirtmelidir. Maalesef çoğu API bu konuda sessizdir.",
+        "en": "Failure atomicity is always desirable but not always **achievable** or cheap enough to be **worth it**.\n\nIf an operation modifies **multiple objects**, a failure that mutates one but not another can leave them inconsistent. Atomicity then usually requires a lock or a transaction; it goes beyond what a single method can guarantee.\n\nSometimes the cost of achieving atomicity is **far higher** than the benefit it brings. Rather than making an expensive copy on every call of an operation that requires one, it may make more sense to simply **document** that it is not atomic.\n\nThe general rule is a statement of intent, not an absolute requirement: **strive** for failure atomicity. If a method can break atomicity, state it clearly in the API documentation so the caller knows what to expect.\n\n> [!warn] Do not try to preserve failure atomicity after `Error`s (e.g. `OutOfMemoryError`, `StackOverflowError`). These are considered unrecoverable; keeping methods atomic in those cases is neither feasible nor necessary.\n\n> [!tip] If atomicity cannot be guaranteed, **documenting** it is as valuable as providing it. Saying \"if this method fails, the object's state is undefined\" is far better than letting the caller silently work with corrupted data.\n\n> [!note] The general rule can also be read as: where a method cannot be atomic, the API description should indicate what state the object will be left in on failure. Unfortunately, most APIs are silent on this point."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l166-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "\"Hata atomik (failure-atomic)\" bir metot ne anlama gelir?", "en": "What does a \"failure-atomic\" method mean?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Asla istisna fırlatmayan bir metot", "en": "A method that never throws an exception" } },
+        { "id": "b", "text": { "tr": "Başarısız olursa nesneyi çağrıdan önceki durumunda bırakan bir metot", "en": "A method that, if it fails, leaves the object in the state it was in before the call" } },
+        { "id": "c", "text": { "tr": "Yalnızca tek bir iş parçacığından (thread) çağrılabilen bir metot", "en": "A method that can only be called from a single thread" } },
+        { "id": "d", "text": { "tr": "Her zaman aynı değeri döndüren bir metot", "en": "A method that always returns the same value" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Hata atomikliği, başarısız bir çağrının nesneyi çağrı öncesi tutarlı durumunda bırakmasıdır; metot ya tamamen başarılı olur ya da hiç etkilememiş gibi davranır. İstisna fırlatmamakla ya da iş parçacığı güvenliğiyle ilgili değildir.", "en": "Failure atomicity means a failed call leaves the object in the consistent state it had before the call; the method either fully succeeds or behaves as if it never ran. It is not about avoiding exceptions or thread safety." }
+    },
+    {
+      "id": "l166-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? (Stack.pop() argümanı durumu değiştirmeden önce kontrol ediyor.)", "en": "What does this program print? (Stack.pop() checks before mutating state.)" },
+      "code": "import java.util.EmptyStackException;\n\npublic class Main {\n    static class Stack {\n        private Object[] elements = new Object[8];\n        private int size = 0;\n\n        void push(Object e) { elements[size++] = e; }\n\n        Object pop() {\n            if (size == 0)\n                throw new EmptyStackException();\n            Object result = elements[--size];\n            elements[size] = null;\n            return result;\n        }\n\n        int size() { return size; }\n    }\n\n    public static void main(String[] args) {\n        Stack s = new Stack();\n        s.push(\"a\");\n        try {\n            s.pop();\n            s.pop();\n        } catch (EmptyStackException e) {\n            System.out.println(\"caught\");\n        }\n        System.out.println(\"size=\" + s.size());\n        s.push(\"b\");\n        System.out.println(s.pop());\n    }\n}",
+      "expected": "caught\nsize=0\nb",
+      "hint": { "tr": "İlk pop \"a\"yı çıkarır ve size 0 olur. İkinci pop boş yığında çalıştığı için DURUMU DEĞİŞTİRMEDEN istisna fırlatır. Yığın hâlâ kullanılabilir.", "en": "The first pop removes \"a\" and size becomes 0. The second pop runs on an empty stack, so it throws WITHOUT mutating state. The stack is still usable." },
+      "explanation": { "tr": "İlk pop \"a\"yı döndürür, size=0 olur. İkinci pop, size==0 olduğu için herhangi bir değişiklik yapmadan EmptyStackException fırlatır; \"caught\" yazılır. Hata atomik olduğu için size hâlâ 0'dır ve sonradan push(\"b\") ve pop() düzgün çalışır, \"b\" yazılır.", "en": "The first pop returns \"a\", making size=0. The second pop throws EmptyStackException without any mutation because size==0, so \"caught\" prints. Because the method is failure-atomic, size is still 0, and the later push(\"b\") and pop() work correctly, printing \"b\"." }
+    },
+    {
+      "id": "l166-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu withdraw metodu hata atomik DEĞİL: yetersiz bakiyede istisna fırlatmadan önce balance'ı zaten değiştiriyor. Metodu hata atomik yapmak için hangi düzeltme doğru?", "en": "This withdraw method is NOT failure-atomic: on insufficient balance it already mutates balance before throwing. Which fix makes it failure-atomic?" },
+      "code": "void withdraw(long amount) {\n    balance -= amount;\n    if (balance < 0)\n        throw new IllegalArgumentException(\"insufficient funds\");\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "if (amount > balance)\n    throw new IllegalArgumentException(\"insufficient funds\");\nbalance -= amount;", "en": "if (amount > balance)\n    throw new IllegalArgumentException(\"insufficient funds\");\nbalance -= amount;" } },
+        { "id": "b", "text": { "tr": "balance -= amount;\nif (balance < 0)\n    balance = 0;", "en": "balance -= amount;\nif (balance < 0)\n    balance = 0;" } },
+        { "id": "c", "text": { "tr": "try { balance -= amount; } catch (Exception e) {}", "en": "try { balance -= amount; } catch (Exception e) {}" } },
+        { "id": "d", "text": { "tr": "balance -= amount;\nassert balance >= 0;", "en": "balance -= amount;\nassert balance >= 0;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Hata atomikliğinin en basit yolu: durumu değiştirmeden ÖNCE parametreyi kontrol et. amount > balance ise daha balance'a dokunmadan istisna fırlat; geçerliyse ancak o zaman balance'ı azalt. B sessizce bakiyeyi bozar, C istisnayı yutar, D ise -ea olmadan kontrolü atlar ve yine durumu değiştirir.", "en": "The simplest path to failure atomicity: check the parameter BEFORE mutating state. If amount > balance, throw before touching balance; only if valid do you subtract. B silently corrupts the balance, C swallows the exception, and D skips the check without -ea and still mutates state." }
+    },
+    {
+      "id": "l166-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "add metodunu hata atomik yap: listeyi değiştirmeden ÖNCE null kontrolü yap.", "en": "Make add failure-atomic: do the null check BEFORE mutating the list." },
+      "code": "public void add(String item) {\n    if (item == {{0}})\n        throw new NullPointerException(\"item\");\n    items.{{1}}(item);   // ancak kontrolden sonra değiştir\n}",
+      "blanks": [
+        { "accepted": ["null"], "width": 6 },
+        { "accepted": ["add"], "width": 6 }
+      ],
+      "hint": { "tr": "Önce argümanın geçerliliğini doğrula (null mı?), liste değişikliği (add) en sona kalsın.", "en": "Validate the argument first (is it null?), and leave the list mutation (add) for last." },
+      "explanation": { "tr": "Argümanı (item == null) listeyi değiştirmeden önce kontrol ederek metodu hata atomik yaparsın: istisna fırlarsa items hiç değişmemiş olur. items.add(item) yalnızca kontrol geçildikten sonra çalışır.", "en": "By checking the argument (item == null) before mutating the list you make the method failure-atomic: if the exception is thrown, items is left untouched. items.add(item) runs only after the check passes." }
+    },
+    {
+      "id": "l166-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi hata atomikliği sağlamanın geçerli bir yolu DEĞİLDİR?", "en": "Which of the following is NOT a valid way to achieve failure atomicity?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Nesneyi değişmez (immutable) yapmak", "en": "Making the object immutable" } },
+        { "id": "b", "text": { "tr": "Durumu değiştirmeden önce parametreleri kontrol etmek", "en": "Checking parameters before mutating state" } },
+        { "id": "c", "text": { "tr": "İşlemi geçici bir kopya üzerinde yapıp sonucu geri yazmak", "en": "Doing the work on a temporary copy and writing the result back" } },
+        { "id": "d", "text": { "tr": "İstisnayı boş bir catch bloğunda yutup yarı değişmiş durumu olduğu gibi bırakmak", "en": "Swallowing the exception in an empty catch block and leaving the half-modified state as is" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "İstisnayı yutmak nesneyi bozuk (yarı değişmiş) durumda bırakır — bu hata atomikliğinin tam tersidir. Geçerli yollar: değişmezlik, ön kontrol, geçici kopya üzerinde çalışma ve (nadiren) hatayı yakalayıp önceki duruma geri alma. Empty catch ayrıca hatayı da gizler.", "en": "Swallowing the exception leaves the object corrupted (half-modified) — the opposite of failure atomicity. The valid ways are: immutability, checking parameters first, working on a temporary copy, and (rarely) catching the failure to roll back. An empty catch also hides the error." }
+    },
+    {
+      "id": "l166-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Solution.transfer(int[] balances, int from, int to, int amount) yaz. amount, balances[from]'dan büyükse IllegalArgumentException (\"insufficient funds\") fırlat ve HİÇBİR bakiyeyi değiştirme (hata atomik). Aksi halde amount'u from'dan çıkar, to'ya ekle.", "en": "Write Solution.transfer(int[] balances, int from, int to, int amount). If amount is greater than balances[from], throw IllegalArgumentException (\"insufficient funds\") and leave ALL balances unchanged (failure-atomic). Otherwise subtract amount from from and add it to to." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static void transfer(int[] balances, int from, int to, int amount) {\n        // TODO: önce kontrol et, sonra değiştir (hata atomik ol)\n    }\n}\n",
+      "solution": "public class Solution {\n    public static void transfer(int[] balances, int from, int to, int amount) {\n        if (amount > balances[from]) {\n            throw new IllegalArgumentException(\"insufficient funds\");\n        }\n        balances[from] -= amount;\n        balances[to] += amount;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void transfersWhenEnough() {\n        int[] b = {100, 20};\n        Solution.transfer(b, 0, 1, 30);\n        assertArrayEquals(new int[]{70, 50}, b);\n    }\n\n    @Test\n    void leavesStateUnchangedOnFailure() {\n        int[] b = {100, 20};\n        IllegalArgumentException ex = assertThrows(\n            IllegalArgumentException.class,\n            () -> Solution.transfer(b, 0, 1, 130));\n        assertEquals(\"insufficient funds\", ex.getMessage());\n        assertArrayEquals(new int[]{100, 20}, b);\n    }\n\n    @Test\n    void transfersExactBalance() {\n        int[] b = {50, 0};\n        Solution.transfer(b, 0, 1, 50);\n        assertArrayEquals(new int[]{0, 50}, b);\n    }\n}\n",
+      "hint": { "tr": "Hata atomikliğinin anahtarı sıralama: önce if (amount > balances[from]) throw ...; HİÇBİR diziye dokunma. Ancak kontrol geçildikten sonra balances[from] -= amount; balances[to] += amount; yap.", "en": "The key to failure atomicity is ordering: first if (amount > balances[from]) throw ...; touch NO array element. Only after the check passes do balances[from] -= amount; balances[to] += amount;." },
+      "explanation": { "tr": "Diziyi değiştirmeden önce amount > balances[from] kontrolünü yaparak metodu hata atomik yaparsın: yetersiz bakiyede istisna fırlar ve balances tamamen değişmeden kalır. Yeterliyse from azalır, to artar. Testler hem başarılı transferi hem de başarısızlıkta durumun korunduğunu doğrular.", "en": "By checking amount > balances[from] before mutating the array, the method becomes failure-atomic: on insufficient funds the exception is thrown and balances is left entirely unchanged. When sufficient, from is decremented and to is incremented. The tests verify both a successful transfer and that state is preserved on failure." }
+    }
+  ]
+}

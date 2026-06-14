@@ -1,0 +1,121 @@
+{
+  "id": 249,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Statik (premain) ve dinamik (agentmain) agent'ları ve manifest niteliklerini ayırt edebilmek", "en": "Distinguish static (premain) and dynamic (agentmain) agents and their manifest attributes" },
+    { "tr": "Instrumentation API ile ClassFileTransformer kullanarak bytecode'u dönüştürmek", "en": "Transform bytecode with a ClassFileTransformer via the Instrumentation API" },
+    { "tr": "redefineClasses ile retransformClasses arasındaki kısıtlamaları ve farkları kavramak", "en": "Grasp the constraints and difference between redefineClasses and retransformClasses" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Java Agent Nedir?", "en": "What Is a Java Agent?" },
+      "body": {
+        "tr": "Bir **Java agent**, JVM'in `java.lang.instrument` paketi aracılığıyla **diğer sınıfların bytecode'unu yükleme anında (veya çalışma anında) değiştirebilen** özel bir JAR'dır. APM araçları (Datadog, New Relic, OpenTelemetry), profiler'lar, kod kapsama araçları (JaCoCo) ve hot-reload kütüphaneleri tam olarak bu mekanizmayı kullanır.\n\nİki tür agent vardır:\n\n| Tür | Giriş metodu | Nasıl yüklenir | Ne zaman |\n|---|---|---|---|\n| **Statik** | `premain` | `-javaagent:agent.jar` | `main`'den **önce** |\n| **Dinamik** | `agentmain` | Attach API (`VirtualMachine.attach`) | Çalışan JVM'e **sonradan** |\n\nStatik agent'ın giriş noktası, uygulamanın `main` metodundan **önce** çağrılır:\n\n```java\npackage com.example;\nimport java.lang.instrument.Instrumentation;\n\npublic class MyAgent {\n    // Statik agent: -javaagent ile yüklenince çağrılır\n    public static void premain(String args, Instrumentation inst) {\n        System.out.println(\"agent started, args=\" + args);\n        inst.addTransformer(new MyTransformer());\n    }\n}\n```\n\nJVM, agent JAR'ının `MANIFEST.MF` dosyasındaki nitelikleri okuyarak hangi sınıfın agent olduğunu bulur:\n\n```\nPremain-Class: com.example.MyAgent\nCan-Retransform-Classes: true\nCan-Redefine-Classes: true\n```\n\n> [!note] `premain(String, Instrumentation)` imzası tercih edilir. Eğer bu yoksa JVM `premain(String)` imzasını dener; ikisi de yoksa agent yüklenmez ve JVM hata verir."
+      , "en": "A **Java agent** is a special JAR that, through the JVM's `java.lang.instrument` package, can **modify the bytecode of other classes at load time (or at runtime)**. APM tools (Datadog, New Relic, OpenTelemetry), profilers, code-coverage tools (JaCoCo) and hot-reload libraries all rely on exactly this mechanism.\n\nThere are two kinds of agents:\n\n| Kind | Entry method | How it loads | When |\n|---|---|---|---|\n| **Static** | `premain` | `-javaagent:agent.jar` | **before** `main` |\n| **Dynamic** | `agentmain` | Attach API (`VirtualMachine.attach`) | **into a running** JVM |\n\nA static agent's entry point is invoked **before** the application's `main`:\n\n```java\npackage com.example;\nimport java.lang.instrument.Instrumentation;\n\npublic class MyAgent {\n    // Static agent: called when loaded via -javaagent\n    public static void premain(String args, Instrumentation inst) {\n        System.out.println(\"agent started, args=\" + args);\n        inst.addTransformer(new MyTransformer());\n    }\n}\n```\n\nThe JVM discovers which class is the agent by reading attributes from the agent JAR's `MANIFEST.MF`:\n\n```\nPremain-Class: com.example.MyAgent\nCan-Retransform-Classes: true\nCan-Redefine-Classes: true\n```\n\n> [!note] The `premain(String, Instrumentation)` signature is preferred. If it is absent the JVM tries `premain(String)`; if neither exists the agent does not load and the JVM errors out."
+      }
+    },
+    {
+      "heading": { "tr": "ClassFileTransformer ile Bytecode Dönüştürme", "en": "Transforming Bytecode with ClassFileTransformer" },
+      "body": {
+        "tr": "Asıl iş `ClassFileTransformer` arayüzünde gerçekleşir. Bir sınıf yüklenirken JVM, kayıtlı her transformer'ın `transform` metodunu **ham bytecode dizisiyle (`byte[]`)** çağırır. Transformer ya **yeni bir `byte[]`** döndürür (değiştirilmiş sınıf) ya da **`null`** döndürür (\"dokunma, olduğu gibi bırak\").\n\n```java\nimport java.lang.instrument.ClassFileTransformer;\nimport java.security.ProtectionDomain;\n\npublic class MyTransformer implements ClassFileTransformer {\n    @Override\n    public byte[] transform(ClassLoader loader, String className,\n                            Class<?> classBeingRedefined,\n                            ProtectionDomain pd, byte[] classfileBuffer) {\n        if (!\"com/example/Service\".equals(className)) {\n            return null; // dokunma\n        }\n        // ASM / Byte Buddy / Javassist ile classfileBuffer'ı düzenle\n        return instrument(classfileBuffer);\n    }\n}\n```\n\nDikkat edilecek noktalar:\n\n- `className` **iç biçimdedir** (`com/example/Service`), nokta değil **eğik çizgi** kullanır.\n- Ham `byte[]`'ı elle yazmak işkencedir; herkes **ASM**, **Byte Buddy** veya **Javassist** gibi bir kütüphane kullanır.\n- Transformer içinden dönüştürdüğün sınıfı kullanmaktan kaçın; **sonsuz döngü / ClassCircularityError** riski vardır.\n\n> [!tip] Hiçbir değişiklik yapmayacaksan `transform`'dan `null` döndür — orijinal `byte[]`'ı kopyalayıp döndürmek hem yavaştır hem gereksizdir.\n\n> [!warn] Bir transformer atarsa (exception fırlatırsa), JVM bunu yutar ve sınıf **dönüştürülmeden** yüklenir. Bu yüzden agent içi hataları kendin loglamalısın; sessizce kaybolurlar."
+      , "en": "The real work happens in the `ClassFileTransformer` interface. As a class is being loaded, the JVM calls each registered transformer's `transform` method with the **raw bytecode array (`byte[]`)**. The transformer either returns a **new `byte[]`** (the modified class) or returns **`null`** (\"leave it untouched\").\n\n```java\nimport java.lang.instrument.ClassFileTransformer;\nimport java.security.ProtectionDomain;\n\npublic class MyTransformer implements ClassFileTransformer {\n    @Override\n    public byte[] transform(ClassLoader loader, String className,\n                            Class<?> classBeingRedefined,\n                            ProtectionDomain pd, byte[] classfileBuffer) {\n        if (!\"com/example/Service\".equals(className)) {\n            return null; // leave untouched\n        }\n        // edit classfileBuffer with ASM / Byte Buddy / Javassist\n        return instrument(classfileBuffer);\n    }\n}\n```\n\nThings to watch:\n\n- `className` is in **internal form** (`com/example/Service`) — it uses **slashes**, not dots.\n- Writing the raw `byte[]` by hand is torture; everyone uses a library like **ASM**, **Byte Buddy** or **Javassist**.\n- Avoid using the very class you are transforming from inside the transformer; you risk an **infinite loop / ClassCircularityError**.\n\n> [!tip] If you will not change anything, return `null` from `transform` — copying and returning the original `byte[]` is both slow and pointless.\n\n> [!warn] If a transformer throws an exception, the JVM swallows it and the class is loaded **untransformed**. So you must log errors inside the agent yourself; they vanish silently."
+      }
+    },
+    {
+      "heading": { "tr": "redefine vs retransform vs Dinamik Attach", "en": "redefine vs retransform vs Dynamic Attach" },
+      "body": {
+        "tr": "Bir sınıf **zaten yüklendikten sonra** da değiştirilebilir, ama iki ayrı yol ve katı kurallar vardır:\n\n- **`retransformClasses(Class...)`** — Sınıfı kayıtlı (retransform-yetkili) transformer'lardan tekrar geçirir. Orijinal bytecode'dan başlar, böylece bir agent'ın değişikliğini geri alıp başka bir agent'ınkini uygulayabilirsin. `Can-Retransform-Classes: true` gerekir.\n- **`redefineClasses(ClassDefinition...)`** — Tamamen yeni bir `byte[]` ile sınıfı değiştirir, transformer'ları **atlar**. `Can-Redefine-Classes: true` gerekir.\n\nHer iki durumda da değişiklik **şema-uyumlu** olmalıdır. Çalışan bir sınıfta **YAPAMAZSIN**:\n\n- Metot veya alan **ekleyip/çıkaramazsın**\n- Metot imzalarını veya alan tiplerini **değiştiremezsin**\n- Kalıtım hiyerarşisini veya `implements` listesini **değiştiremezsin**\n\nSadece **metot gövdelerini** ve sabit havuzunu değiştirebilirsin. Aksi halde `UnsupportedOperationException` alırsın.\n\nDinamik agent ise çalışan başka bir JVM'e Attach API ile bağlanır:\n\n```java\nimport com.sun.tools.attach.VirtualMachine;\n\nVirtualMachine vm = VirtualMachine.attach(\"<pid>\");\nvm.loadAgent(\"/path/to/agent.jar\", \"options\");\nvm.detach();\n```\n\nBu durumda JVM, agent JAR'ının manifestinde `Agent-Class` arar ve `agentmain(String, Instrumentation)` metodunu çağırır.\n\n> [!warn] JDK 21'de bir JVM'in **kendine** attach olması varsayılan olarak uyarı verir ve gelecekte yasaklanacaktır (`jdk.attach.allowAttachSelf`). Üretimde dinamik attach genelde harici bir süreçten yapılır.\n\n> [!note] Statik agent'lar JVM başında yüklendiği için tüm sınıfları (uygulamanın `main`'i dahil) yakalayabilir. Dinamik agent attach edildiğinde bazı sınıflar zaten yüklenmiş olabilir; onları görmek için `retransformClasses` çağırman gerekir."
+      , "en": "A class can be changed **after it is already loaded**, but there are two separate paths and strict rules:\n\n- **`retransformClasses(Class...)`** — Runs the class back through the registered (retransform-capable) transformers. It starts from the original bytecode, so you can undo one agent's change and apply another's. Requires `Can-Retransform-Classes: true`.\n- **`redefineClasses(ClassDefinition...)`** — Replaces the class with an entirely new `byte[]`, **bypassing** transformers. Requires `Can-Redefine-Classes: true`.\n\nIn both cases the change must be **schema-compatible**. On a live class you **CANNOT**:\n\n- **add or remove** methods or fields\n- **change** method signatures or field types\n- **change** the inheritance hierarchy or the `implements` list\n\nYou may only change **method bodies** and the constant pool. Otherwise you get an `UnsupportedOperationException`.\n\nA dynamic agent attaches to another running JVM via the Attach API:\n\n```java\nimport com.sun.tools.attach.VirtualMachine;\n\nVirtualMachine vm = VirtualMachine.attach(\"<pid>\");\nvm.loadAgent(\"/path/to/agent.jar\", \"options\");\nvm.detach();\n```\n\nHere the JVM looks for `Agent-Class` in the agent JAR's manifest and calls its `agentmain(String, Instrumentation)` method.\n\n> [!warn] In JDK 21 a JVM attaching to **itself** warns by default and will be disallowed in the future (`jdk.attach.allowAttachSelf`). In production, dynamic attach is usually done from an external process.\n\n> [!note] Static agents load at JVM startup, so they can intercept every class (including the app's `main`). When a dynamic agent attaches, some classes may already be loaded; you must call `retransformClasses` to reach them."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l249-mcq-entry",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir JAR'ı `-javaagent:agent.jar` ile yüklediğinde JVM hangi metodu çağırır?", "en": "When you load a JAR with `-javaagent:agent.jar`, which method does the JVM call?" },
+      "options": [
+        { "id": "a", "text": { "tr": "main(String[])", "en": "main(String[])" } },
+        { "id": "b", "text": { "tr": "agentmain(String, Instrumentation)", "en": "agentmain(String, Instrumentation)" } },
+        { "id": "c", "text": { "tr": "premain(String, Instrumentation)", "en": "premain(String, Instrumentation)" } },
+        { "id": "d", "text": { "tr": "transform(ClassLoader, String, ...)", "en": "transform(ClassLoader, String, ...)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "`-javaagent` statik yüklemedir; uygulamanın `main`'inden önce `premain` çağrılır. `agentmain` ise çalışan JVM'e Attach API ile bağlanan dinamik agent'lar içindir.", "en": "`-javaagent` is static loading; `premain` is called before the application's `main`. `agentmain` is for dynamic agents that attach to a running JVM via the Attach API." }
+    },
+    {
+      "id": "l249-mcq-classname",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`ClassFileTransformer.transform`'a geçen `className` parametresinin biçimi nedir?", "en": "What is the format of the `className` parameter passed to `ClassFileTransformer.transform`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İç biçim, eğik çizgili: com/example/Service", "en": "Internal form, with slashes: com/example/Service" } },
+        { "id": "b", "text": { "tr": "İkili ad, noktalı: com.example.Service", "en": "Binary name, with dots: com.example.Service" } },
+        { "id": "c", "text": { "tr": "Dosya yolu: com/example/Service.class", "en": "File path: com/example/Service.class" } },
+        { "id": "d", "text": { "tr": "Sadece basit ad: Service", "en": "Just the simple name: Service" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Transformer içinde sınıf adı JVM'in iç biçimindedir: paket ayraçları nokta değil eğik çizgidir ve `.class` uzantısı yoktur. `Class.getName()` ise noktalı ikili adı verir — ikisini karıştırmak yaygın bir hatadır.", "en": "Inside the transformer the class name is in the JVM's internal form: package separators are slashes, not dots, and there is no `.class` extension. `Class.getName()` returns the dotted binary name — confusing the two is a common mistake." }
+    },
+    {
+      "id": "l249-order-static",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir statik (`-javaagent`) agent'ın yaşam döngüsünü doğru sıraya koy.", "en": "Put the lifecycle of a static (`-javaagent`) agent in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "JVM, agent JAR'ının MANIFEST.MF'indeki Premain-Class'i okur" },
+        { "id": "s2", "text": "premain(args, instrumentation) cagrilir" },
+        { "id": "s3", "text": "premain icinde inst.addTransformer(...) ile transformer kaydedilir" },
+        { "id": "s4", "text": "Uygulamanin main metodu calismaya baslar" },
+        { "id": "s5", "text": "Her sinif yuklendiginde transform(...) cagrilir" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "JVM önce manifesti okuyup agent sınıfını bulur, `premain`'i çağırır; orada transformer kaydedilir; sonra `main` başlar ve sınıflar yüklendikçe transformer'lar devreye girer.", "en": "The JVM first reads the manifest to find the agent class, calls `premain`, where a transformer is registered; then `main` starts and the transformers fire as classes load." }
+    },
+    {
+      "id": "l249-mcq-redefine",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Çalışan (zaten yüklü) bir sınıfı `redefineClasses` ile değiştirirken aşağıdakilerden hangisine İZİN VARDIR?", "en": "When changing a live (already-loaded) class with `redefineClasses`, which of the following IS allowed?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yeni bir public metot eklemek", "en": "Adding a new public method" } },
+        { "id": "b", "text": { "tr": "Mevcut bir metodun gövdesini değiştirmek", "en": "Changing the body of an existing method" } },
+        { "id": "c", "text": { "tr": "Bir alanın tipini int'ten long'a çevirmek", "en": "Changing a field's type from int to long" } },
+        { "id": "d", "text": { "tr": "Üst sınıfı (superclass) değiştirmek", "en": "Changing the superclass" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Çalışan bir sınıfta yalnızca metot gövdeleri (ve sabit havuzu) değiştirilebilir. Metot/alan ekleme-çıkarma, imza/tip değişikliği veya hiyerarşi değişikliği şema uyumsuzdur ve `UnsupportedOperationException` fırlatır.", "en": "On a live class only method bodies (and the constant pool) may change. Adding/removing methods or fields, changing signatures/types, or altering the hierarchy is schema-incompatible and throws `UnsupportedOperationException`." }
+    },
+    {
+      "id": "l249-fix-transform",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu transformer, hedef sınıf dışındaki TÜM sınıfları yanlışlıkla bozuyor (boş bir byte[] döndürerek geçersiz kılıyor). Doğru davranış nedir?", "en": "This transformer accidentally corrupts ALL classes other than the target (returning an empty byte[] makes them invalid). What is the correct behavior?" },
+      "code": "public byte[] transform(ClassLoader loader, String className,\n        Class<?> beingRedefined, ProtectionDomain pd, byte[] buffer) {\n    if (\"com/example/Service\".equals(className)) {\n        return instrument(buffer);\n    }\n    return new byte[0]; // BUG\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return null;", "en": "return null;" } },
+        { "id": "b", "text": { "tr": "return new byte[buffer.length];", "en": "return new byte[buffer.length];" } },
+        { "id": "c", "text": { "tr": "throw new RuntimeException(\"skip\");", "en": "throw new RuntimeException(\"skip\");" } },
+        { "id": "d", "text": { "tr": "return buffer.clone();", "en": "return buffer.clone();" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bir sınıfı değiştirmek istemiyorsan `null` döndürmelisin; bu, JVM'e \"olduğu gibi bırak\" demektir. Sıfırlarla dolu veya boş bir dizi döndürmek geçersiz bir sınıf üretir; exception fırlatmak ise yutulur ve verimsizdir, `buffer.clone()` ise gereksiz kopya maliyeti getirir.", "en": "If you do not want to change a class you must return `null`, which tells the JVM \"leave it as is\". Returning an empty or zero-filled array yields an invalid class; throwing is swallowed and wasteful, and `buffer.clone()` incurs a pointless copy." }
+    },
+    {
+      "id": "l249-code-agentargs",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir agent'ın aldığı argüman dizesi `key1=val1,key2=val2` biçimindedir. `parseAgentArgs` metodunu, bu dizeyi sırasını koruyan bir `LinkedHashMap<String,String>`'e ayrıştıracak şekilde tamamla. `null` veya boş girdi boş bir map döndürmeli; değeri olmayan bir anahtar (`flag`) boş string ile eşleştirilmeli.", "en": "An agent's argument string has the form `key1=val1,key2=val2`. Complete `parseAgentArgs` to parse it into an order-preserving `LinkedHashMap<String,String>`. `null` or empty input must return an empty map; a key with no value (`flag`) must map to an empty string." },
+      "entryClass": "Solution",
+      "starter": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Solution {\n    // Java agent'in premain/agentmain'e gelen args dizesini ayristirir.\n    public static Map<String, String> parseAgentArgs(String args) {\n        Map<String, String> result = new LinkedHashMap<>();\n        // TODO: \"k=v,k2=v2\" bicimini ayristir\n        return result;\n    }\n}\n",
+      "solution": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Solution {\n    public static Map<String, String> parseAgentArgs(String args) {\n        Map<String, String> result = new LinkedHashMap<>();\n        if (args == null || args.isEmpty()) {\n            return result;\n        }\n        for (String pair : args.split(\",\")) {\n            if (pair.isEmpty()) {\n                continue;\n            }\n            int eq = pair.indexOf('=');\n            if (eq < 0) {\n                result.put(pair, \"\");\n            } else {\n                result.put(pair.substring(0, eq), pair.substring(eq + 1));\n            }\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void emptyAndNull() {\n        assertTrue(Solution.parseAgentArgs(null).isEmpty());\n        assertTrue(Solution.parseAgentArgs(\"\").isEmpty());\n    }\n\n    @Test\n    void parsesPairs() {\n        Map<String, String> m = Solution.parseAgentArgs(\"port=8080,mode=debug\");\n        assertEquals(2, m.size());\n        assertEquals(\"8080\", m.get(\"port\"));\n        assertEquals(\"debug\", m.get(\"mode\"));\n    }\n\n    @Test\n    void flagHasEmptyValue() {\n        Map<String, String> m = Solution.parseAgentArgs(\"verbose,port=80\");\n        assertEquals(\"\", m.get(\"verbose\"));\n        assertEquals(\"80\", m.get(\"port\"));\n    }\n\n    @Test\n    void preservesInsertionOrder() {\n        Map<String, String> m = Solution.parseAgentArgs(\"c=3,a=1,b=2\");\n        List<String> keys = new ArrayList<>(m.keySet());\n        assertEquals(List.of(\"c\", \"a\", \"b\"), keys);\n    }\n}\n",
+      "hint": { "tr": "Önce virgülle böl, sonra her parçada ilk '=' karakterini bul. '=' yoksa anahtarı boş string'e eşle. Sıra için LinkedHashMap zaten doğru seçim.", "en": "Split on commas first, then find the first '=' in each piece. If there is no '=', map the key to an empty string. LinkedHashMap already preserves order." },
+      "explanation": { "tr": "Agent argümanları tek bir String olarak gelir; ayrıştırma tamamen sana kalır. `indexOf('=')` ile ilk eşittiri bulmak, değerin içinde '=' geçse bile (örn. base64) güvenlidir; `split(\"=\")` kullanmak bu durumda bozulurdu. `LinkedHashMap` ekleme sırasını korur.", "en": "Agent arguments arrive as a single String; parsing is entirely up to you. Using `indexOf('=')` for the first equals is safe even when the value itself contains '=' (e.g. base64); `split(\"=\")` would break there. `LinkedHashMap` preserves insertion order." }
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "id": 124,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "sorted() ile doğal sıralamayı ve Comparator ile özel sıralamayı uygulayabilmek", "en": "Apply natural ordering with sorted() and custom ordering with a Comparator" },
+    { "tr": "limit() ve skip() ile akışı dilimlemek ve sayfalama yapmak", "en": "Slice and paginate a stream using limit() and skip()" },
+    { "tr": "Bu ara işlemlerin tembel ve durum-bağımlı (stateful) davranışını kavramak", "en": "Understand the lazy and stateful behavior of these intermediate operations" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "sorted(): Akışı Sıralamak", "en": "sorted(): Ordering a Stream" },
+      "body": {
+        "tr": "`sorted()` bir **ara işlemdir** (intermediate operation): yeni bir akış döndürür ve elemanları sıralı olarak aşağı akıtır. İki biçimi vardır:\n\n- `sorted()` — elemanların **doğal sıralamasını** kullanır. Bu, elemanların `Comparable` arayüzünü uygulamasını gerektirir; aksi halde çalışma anında `ClassCastException` alırsın.\n- `sorted(Comparator)` — verdiğin **özel karşılaştırıcıyı** kullanır.\n\n```java\nList<String> names = List.of(\"Cenk\", \"Ada\", \"Berk\");\n\n// Doğal sıralama (alfabetik)\nList<String> asc = names.stream()\n    .sorted()\n    .toList();                 // [Ada, Berk, Cenk]\n\n// Comparator ile özel sıralama (uzunluğa göre)\nList<String> byLen = names.stream()\n    .sorted(Comparator.comparingInt(String::length))\n    .toList();                 // [Ada, Berk, Cenk] (3,4,4)\n```\n\n`Comparator.comparing`, `reversed()` ve `thenComparing` ile karşılaştırıcıları zincirleyebilirsin:\n\n```java\nrecord Person(String name, int age) {}\nList<Person> people = ...;\nList<Person> sorted = people.stream()\n    .sorted(Comparator.comparingInt(Person::age).reversed()\n                      .thenComparing(Person::name))\n    .toList();\n```\n\n> [!warn] `sorted()` **durum-bağımlı (stateful)** bir işlemdir: sonucu üretmeden önce tüm elemanları tamponlamak (buffer) zorundadır. Bu yüzden **sonsuz bir akışta** `limit()` olmadan `sorted()` çağırmak asla tamamlanmaz.\n\n> [!tip] Akışın sıralaması zaten gerekli değilse `sorted()` ekleme; gereksiz bir O(n log n) maliyeti getirir.",
+        "en": "`sorted()` is an **intermediate operation**: it returns a new stream and pushes the elements downstream in sorted order. It comes in two forms:\n\n- `sorted()` — uses the elements' **natural ordering**. This requires the elements to implement `Comparable`; otherwise you get a `ClassCastException` at runtime.\n- `sorted(Comparator)` — uses the **custom comparator** you supply.\n\n```java\nList<String> names = List.of(\"Cenk\", \"Ada\", \"Berk\");\n\n// Natural ordering (alphabetical)\nList<String> asc = names.stream()\n    .sorted()\n    .toList();                 // [Ada, Berk, Cenk]\n\n// Custom ordering with a Comparator (by length)\nList<String> byLen = names.stream()\n    .sorted(Comparator.comparingInt(String::length))\n    .toList();                 // [Ada, Berk, Cenk] (3,4,4)\n```\n\nYou can chain comparators with `Comparator.comparing`, `reversed()` and `thenComparing`:\n\n```java\nrecord Person(String name, int age) {}\nList<Person> people = ...;\nList<Person> sorted = people.stream()\n    .sorted(Comparator.comparingInt(Person::age).reversed()\n                      .thenComparing(Person::name))\n    .toList();\n```\n\n> [!warn] `sorted()` is a **stateful** operation: it must buffer all elements before it can emit any result. That is why calling `sorted()` on an **infinite stream** without a `limit()` will never complete.\n\n> [!tip] Don't add `sorted()` unless you actually need the order; it costs an unnecessary O(n log n)."
+      }
+    },
+    {
+      "heading": { "tr": "limit() ve skip(): Dilimleme", "en": "limit() and skip(): Slicing" },
+      "body": {
+        "tr": "`limit(n)` akıştan **ilk n** elemanı geçirir, gerisini keser. `skip(n)` ise **ilk n** elemanı atlar, gerisini geçirir. İkisi birlikte sayfalama (pagination) için biçilmiş kaftandır:\n\n```java\nList<Integer> nums = List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);\n\nnums.stream().limit(3).toList();        // [0, 1, 2]\nnums.stream().skip(7).toList();         // [7, 8, 9]\n\n// Sayfa 2, sayfa boyutu 3 (sıfır tabanlı sayfa numarası)\nint page = 2, size = 3;\nList<Integer> p = nums.stream()\n    .skip((long) page * size)           // 6 elemanı atla\n    .limit(size)                        // sonraki 3'ü al\n    .toList();                          // [6, 7, 8]\n```\n\nÖnemli kurallar:\n\n| İşlem | n elemandan azsa | n = 0 ise |\n|---|---|---|\n| `limit(n)` | hepsini geçirir | boş akış |\n| `skip(n)` | boş akış | hepsini geçirir |\n\n`limit()` bir **kısa devre (short-circuiting)** işlemidir: gereken eleman sayısına ulaşınca akış kaynağını işlemeyi durdurur. Bu sayede `limit()`, `Stream.iterate` veya `Stream.generate` gibi **sonsuz akışları** sonlandırmanın standart yoludur:\n\n```java\nList<Integer> firstFive = Stream.iterate(1, x -> x + 1)\n    .limit(5)\n    .toList();                          // [1, 2, 3, 4, 5]\n```\n\n> [!note] `skip()` durum-bağımlı ama kısa devre değildir: atlanacak elemanlar yine de akıştan çekilip atılır. Sıralı (ordered) akışlarda hem `limit` hem `skip` ilk/atlanan elemanları **karşılaşma sırasına (encounter order)** göre seçer.",
+        "en": "`limit(n)` lets the **first n** elements through and cuts off the rest. `skip(n)` discards the **first n** elements and lets the rest through. Together they are perfect for pagination:\n\n```java\nList<Integer> nums = List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);\n\nnums.stream().limit(3).toList();        // [0, 1, 2]\nnums.stream().skip(7).toList();         // [7, 8, 9]\n\n// Page 2, page size 3 (zero-based page index)\nint page = 2, size = 3;\nList<Integer> p = nums.stream()\n    .skip((long) page * size)           // skip 6 elements\n    .limit(size)                        // take the next 3\n    .toList();                          // [6, 7, 8]\n```\n\nKey rules:\n\n| Operation | Fewer than n elements | n = 0 |\n|---|---|---|\n| `limit(n)` | passes all | empty stream |\n| `skip(n)` | empty stream | passes all |\n\n`limit()` is a **short-circuiting** operation: once it has produced the required number of elements, it stops pulling from the source. That makes `limit()` the standard way to terminate **infinite streams** such as `Stream.iterate` or `Stream.generate`:\n\n```java\nList<Integer> firstFive = Stream.iterate(1, x -> x + 1)\n    .limit(5)\n    .toList();                          // [1, 2, 3, 4, 5]\n```\n\n> [!note] `skip()` is stateful but not short-circuiting: the skipped elements are still pulled from the stream and thrown away. On ordered streams both `limit` and `skip` choose the first/skipped elements according to **encounter order**."
+      }
+    },
+    {
+      "heading": { "tr": "Sıra Önemlidir: Pipeline Düzeni", "en": "Order Matters: Pipeline Arrangement" },
+      "body": {
+        "tr": "Ara işlemleri **hangi sırayla** dizdiğin hem doğruluğu hem de performansı etkiler. Akış tembel (lazy) olduğu için, işlemler yazıldıkları sırayla her elemana uygulanır.\n\n`filter` → `sorted` → `limit` genellikle en verimli sıradır: önce eleyip kümeyi küçültür, sonra daha az eleman sıralarsın.\n\n```java\nList<String> words = List.of(\"kek\", \"armut\", \"elma\", \"un\", \"incir\");\n\n// İyi: önce filtrele, sonra sırala, en sonra ilk 2'yi al\nList<String> top2 = words.stream()\n    .filter(w -> w.length() >= 4)        // [armut, elma, incir]\n    .sorted()                            // [armut, elma, incir]\n    .limit(2)                            // [armut, elma]\n    .toList();\n```\n\nFakat **`sorted()` ile `limit()` sırası anlamı tamamen değiştirir**:\n\n```java\nList<Integer> v = List.of(5, 1, 4, 2, 3);\n\nv.stream().sorted().limit(2).toList();   // [1, 2]  → en küçük 2 (top-N)\nv.stream().limit(2).sorted().toList();   // [1, 5]  → ilk 2'yi alıp sırala\n```\n\n\"En küçük N\" istiyorsan **önce `sorted`, sonra `limit`** gelmelidir. Tembel değerlendirme, `sorted` durum-bağımlı olduğu için tüm elemanların yine de tamponlanması gerektiği anlamına gelir; `limit` yalnızca tamponlanmış sıralı sonuçtan ilk N'i çeker.\n\n> [!tip] `skip` ve `limit`'i birlikte kullanırken **önce `skip`, sonra `limit`** yaz; bu \"şu ofsetten itibaren N eleman al\" demektir ve sayfalamanın doğru yoludur.",
+        "en": "The **order** in which you arrange intermediate operations affects both correctness and performance. Because the stream is lazy, the operations are applied to each element in the order you wrote them.\n\n`filter` → `sorted` → `limit` is usually the most efficient order: shrink the set first, then sort fewer elements.\n\n```java\nList<String> words = List.of(\"cake\", \"pear\", \"apple\", \"ox\", \"fig\");\n\n// Good: filter first, then sort, then take the first 2\nList<String> top2 = words.stream()\n    .filter(w -> w.length() >= 4)        // [cake, pear, apple]\n    .sorted()                            // [apple, cake, pear]\n    .limit(2)                            // [apple, cake]\n    .toList();\n```\n\nBut the **order of `sorted()` and `limit()` changes the meaning entirely**:\n\n```java\nList<Integer> v = List.of(5, 1, 4, 2, 3);\n\nv.stream().sorted().limit(2).toList();   // [1, 2]  → the smallest 2 (top-N)\nv.stream().limit(2).sorted().toList();   // [1, 5]  → take the first 2, then sort\n```\n\nIf you want the \"smallest N\", **`sorted` must come before `limit`**. Lazy evaluation still means all elements must be buffered because `sorted` is stateful; `limit` then pulls only the first N from the buffered sorted result.\n\n> [!tip] When combining `skip` and `limit`, write **`skip` first, then `limit`**; that means \"take N elements starting at this offset\" and is the correct way to paginate."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l124-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bu pipeline ne döndürür?", "en": "What does this pipeline return?" },
+      "code": "List.of(5, 3, 1, 4, 2).stream()\n    .sorted()\n    .limit(2)\n    .toList();",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "[5, 3]", "en": "[5, 3]" } },
+        { "id": "b", "text": { "tr": "[1, 2]", "en": "[1, 2]" } },
+        { "id": "c", "text": { "tr": "[1, 5]", "en": "[1, 5]" } },
+        { "id": "d", "text": { "tr": "[4, 5]", "en": "[4, 5]" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Önce sorted() doğal sıralamayla [1, 2, 3, 4, 5] üretir, ardından limit(2) ilk iki elemanı (en küçük ikisi) alır: [1, 2].", "en": "First sorted() produces [1, 2, 3, 4, 5] in natural order, then limit(2) takes the first two (the smallest two): [1, 2]." }
+    },
+    {
+      "id": "l124-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(10, 20, 30, 40, 50, 60);\n        List<Integer> page = nums.stream()\n                .skip(2)\n                .limit(3)\n                .toList();\n        System.out.println(page);\n    }\n}",
+      "expected": "[30, 40, 50]",
+      "hint": { "tr": "Önce ilk 2 elemanı atla, sonra kalanlardan ilk 3'ünü al.", "en": "Skip the first 2 elements, then take the first 3 of what remains." },
+      "explanation": { "tr": "skip(2) ilk iki elemanı (10, 20) atar; geriye [30, 40, 50, 60] kalır. limit(3) bundan ilk üçünü alır: [30, 40, 50].", "en": "skip(2) drops the first two elements (10, 20), leaving [30, 40, 50, 60]. limit(3) then takes the first three: [30, 40, 50]." }
+    },
+    {
+      "id": "l124-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Comparator ile sıralanan bu akış ne yazdırır?", "en": "What does this Comparator-sorted stream print?" },
+      "code": "import java.util.Comparator;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"fig\", \"apple\", \"kiwi\", \"pear\");\n        List<String> result = words.stream()\n                .sorted(Comparator.comparingInt(String::length).reversed())\n                .limit(2)\n                .toList();\n        System.out.println(result);\n    }\n}",
+      "expected": "[apple, kiwi]",
+      "hint": { "tr": "Uzunluğa göre azalan sırala, sonra ilk 2'yi al. Eşit uzunlukta olanlar arasında kararlı (stable) sıralama girdi sırasını korur.", "en": "Sort by length descending, then take the first 2. Among equal lengths, stable sorting keeps the input order." },
+      "explanation": { "tr": "Uzunluklar: apple(5), kiwi(4), pear(4), fig(3). Azalan uzunluk sıralaması apple'ı başa koyar. kiwi ve pear eşit uzunlukta; sorted kararlı olduğu için girdi sırasını korur (kiwi pear'dan önce gelir). limit(2) → [apple, kiwi].", "en": "Lengths: apple(5), kiwi(4), pear(4), fig(3). Descending-length ordering puts apple first. kiwi and pear are tied; since sorted is stable it keeps the input order (kiwi before pear). limit(2) → [apple, kiwi]." }
+    },
+    {
+      "id": "l124-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Amaç: en küçük 3 sayıyı almak. Aşağıdaki kod yanlış sonuç veriyor. Hangi düzeltme doğrudur?", "en": "Goal: get the smallest 3 numbers. The code below gives the wrong result. Which fix is correct?" },
+      "code": "List<Integer> smallest3 = nums.stream()\n    .limit(3)\n    .sorted()\n    .toList();",
+      "options": [
+        { "id": "a", "text": { "tr": ".sorted()\n.limit(3)", "en": ".sorted()\n.limit(3)" } },
+        { "id": "b", "text": { "tr": ".limit(3)\n.sorted()\n.reversed()", "en": ".limit(3)\n.sorted()\n.reversed()" } },
+        { "id": "c", "text": { "tr": ".skip(3)\n.sorted()", "en": ".skip(3)\n.sorted()" } },
+        { "id": "d", "text": { "tr": ".limit(3)\n.skip(0)", "en": ".limit(3)\n.skip(0)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Orijinal kod önce limit(3) ile rastgele ilk 3 elemanı alıp onları sıralar; bu \"en küçük 3\" değildir. Doğrusu önce tüm akışı sorted() ile sıralayıp ardından limit(3) ile en küçük üçü almaktır.", "en": "The original takes the first 3 elements with limit(3) and then sorts only those; that is not the \"smallest 3\". The fix is to sorted() the whole stream first and then limit(3) to take the smallest three." }
+    },
+    {
+      "id": "l124-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sonsuz bir akıştan ilk 5 çift sayıyı toplayan pipeline'ı tamamla.", "en": "Complete the pipeline that collects the first 5 even numbers from an infinite stream." },
+      "code": "Stream.iterate(0, x -> x + 2)\n    .{{0}}(5)\n    .toList();",
+      "blanks": [
+        { "accepted": ["limit"], "width": 7 }
+      ],
+      "hint": { "tr": "Sonsuz bir akışı sonlandıran kısa devre işlemi hangisidir?", "en": "Which short-circuiting operation terminates an infinite stream?" },
+      "explanation": { "tr": "limit(5) kısa devre yaptığı için sonsuz Stream.iterate akışından sadece ilk 5 elemanı çeker ve durur: [0, 2, 4, 6, 8].", "en": "limit(5) short-circuits, so it pulls only the first 5 elements from the infinite Stream.iterate and stops: [0, 2, 4, 6, 8]." }
+    },
+    {
+      "id": "l124-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "page(items, page, size) metodunu yaz: 0 tabanlı sayfa numarasına göre, akışı önce doğal sıralamayla sıralayıp ilgili sayfayı (size adet eleman) döndürsün. skip ve limit kullan.", "en": "Write page(items, page, size): sort the items by natural order, then return the requested page (size elements) for a zero-based page index. Use skip and limit." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static List<Integer> page(List<Integer> items, int page, int size) {\n        // TODO: sırala, sonra skip + limit ile sayfayı döndür\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static List<Integer> page(List<Integer> items, int page, int size) {\n        return items.stream()\n                .sorted()\n                .skip((long) page * size)\n                .limit(size)\n                .toList();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void firstPage() {\n        assertEquals(List.of(1, 2, 3),\n                Solution.page(List.of(5, 3, 1, 4, 2, 6), 0, 3));\n    }\n\n    @Test\n    void secondPage() {\n        assertEquals(List.of(4, 5, 6),\n                Solution.page(List.of(5, 3, 1, 4, 2, 6), 1, 3));\n    }\n\n    @Test\n    void partialLastPage() {\n        assertEquals(List.of(7),\n                Solution.page(List.of(5, 3, 1, 4, 2, 6, 7), 2, 3));\n    }\n}\n",
+      "hint": { "tr": "Atlanacak eleman sayısı page * size'dır. Taşmayı önlemek için (long) page * size kullan.", "en": "The number of elements to skip is page * size. Use (long) page * size to avoid overflow." },
+      "explanation": { "tr": "Önce sorted() ile akışı doğal sıraya sokarsın, ardından skip(page * size) ile önceki sayfaları atlar, limit(size) ile geçerli sayfayı alırsın. Son sayfa kısmi olabilir; limit eksik kalanı sorunsuz geçirir.", "en": "First sorted() puts the stream in natural order, then skip(page * size) drops the earlier pages and limit(size) takes the current one. The last page may be partial; limit happily passes whatever is left." }
+    }
+  ]
+}

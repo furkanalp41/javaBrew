@@ -1,0 +1,115 @@
+{
+  "id": 89,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Queue (FIFO) ile Deque (çift uçlu kuyruk) arasındaki farkı kavramak", "en": "Grasp the difference between a Queue (FIFO) and a Deque (double-ended queue)" },
+    { "tr": "Patlatan (exception) ve null döndüren Queue/Deque metotlarını ayırt etmek", "en": "Distinguish the exception-throwing from the null/false-returning Queue/Deque methods" },
+    { "tr": "ArrayDeque'i hem kuyruk hem yığın olarak doğru şekilde kullanmak", "en": "Use ArrayDeque correctly as both a queue and a stack" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Queue: FIFO Sırası", "en": "Queue: FIFO Ordering" },
+      "body": {
+        "tr": "`Queue<E>`, elemanları işlenmeden önce **tutan** bir koleksiyondur. Çoğu uygulamada davranış **FIFO** (First-In-First-Out / ilk giren ilk çıkar) şeklindedir: tıpkı bir kasa sırasındaki gibi, en önce eklenen eleman en önce çıkar.\n\nQueue arayüzü her işlem için **iki sürüm** sunar: biri başarısızlıkta **istisna fırlatır**, diğeri özel bir değer (`null` ya da `false`) döndürür.\n\n| İşlem | İstisna fırlatır | Özel değer döndürür |\n|---|---|---|\n| Ekle (kuyruğun sonuna) | `add(e)` | `offer(e)` → `boolean` |\n| Çıkar (kuyruğun başından) | `remove()` | `poll()` → `null` |\n| İncele (başı, çıkarmadan) | `element()` | `peek()` → `null` |\n\nBoş bir kuyrukta `remove()` ve `element()` `NoSuchElementException` fırlatır; `poll()` ve `peek()` ise `null` döndürür.\n\n```java\nQueue<String> q = new LinkedList<>();\nq.offer(\"a\");\nq.offer(\"b\");\nq.offer(\"c\");\nSystem.out.println(q.peek()); // a  (baş, çıkarılmaz)\nSystem.out.println(q.poll()); // a  (baş çıkarıldı)\nSystem.out.println(q.poll()); // b\nSystem.out.println(q);        // [c]\n```\n\n> [!tip] Üretim kodunda, kapasite sınırlı kuyruklarla çalışırken `offer`/`poll`/`peek` çiftini tercih et: kontrol akışını istisnalarla değil dönüş değeriyle yönetmek daha temizdir.\n\n> [!warn] `LinkedList` aynı zamanda bir `Queue`'dur ama genel amaçlı kuyruk için `ArrayDeque` neredeyse her zaman daha hızlıdır.",
+        "en": "A `Queue<E>` is a collection that **holds** elements before they are processed. In most implementations the behavior is **FIFO** (First-In-First-Out): like a checkout line, the element added first comes out first.\n\nThe Queue interface offers **two flavors** of each operation: one that **throws an exception** on failure, and one that returns a special value (`null` or `false`).\n\n| Operation | Throws exception | Returns special value |\n|---|---|---|\n| Insert (at tail) | `add(e)` | `offer(e)` → `boolean` |\n| Remove (from head) | `remove()` | `poll()` → `null` |\n| Examine (head, no remove) | `element()` | `peek()` → `null` |\n\nOn an empty queue `remove()` and `element()` throw `NoSuchElementException`, whereas `poll()` and `peek()` return `null`.\n\n```java\nQueue<String> q = new LinkedList<>();\nq.offer(\"a\");\nq.offer(\"b\");\nq.offer(\"c\");\nSystem.out.println(q.peek()); // a  (head, not removed)\nSystem.out.println(q.poll()); // a  (head removed)\nSystem.out.println(q.poll()); // b\nSystem.out.println(q);        // [c]\n```\n\n> [!tip] In production code, prefer the `offer`/`poll`/`peek` trio when working with capacity-bounded queues: steering control flow with return values is cleaner than with exceptions.\n\n> [!warn] `LinkedList` is also a `Queue`, but for a general-purpose queue `ArrayDeque` is almost always faster."
+      }
+    },
+    {
+      "heading": { "tr": "Deque: Çift Uçlu Kuyruk", "en": "Deque: Double-Ended Queue" },
+      "body": {
+        "tr": "`Deque<E>` (\"deck\" diye okunur, *double-ended queue*) her **iki uçtan** da ekleme ve çıkarmaya izin verir. Her uç (baş = `First`, son = `Last`) için yine istisna fırlatan ve özel değer döndüren ikişer metot vardır.\n\n| Uç & İşlem | İstisna fırlatır | Özel değer döndürür |\n|---|---|---|\n| Başa ekle | `addFirst(e)` | `offerFirst(e)` |\n| Sona ekle | `addLast(e)` | `offerLast(e)` |\n| Baştan çıkar | `removeFirst()` | `pollFirst()` |\n| Sondan çıkar | `removeLast()` | `pollLast()` |\n| Başı incele | `getFirst()` | `peekFirst()` |\n| Sonu incele | `getLast()` | `peekLast()` |\n\n`Deque`, `Queue`'yu genişletir; yani `offer` = `offerLast`, `poll` = `pollFirst`, `peek` = `peekFirst`. Bu yüzden bir `Deque`'i sorunsuzca FIFO kuyruk olarak kullanabilirsin.\n\n```java\nDeque<Integer> d = new ArrayDeque<>();\nd.addLast(1);   // [1]\nd.addLast(2);   // [1, 2]\nd.addFirst(0);  // [0, 1, 2]\nSystem.out.println(d.peekFirst()); // 0\nSystem.out.println(d.peekLast());  // 2\nSystem.out.println(d.pollFirst()); // 0\nSystem.out.println(d);             // [1, 2]\n```\n\n> [!note] `ArrayDeque` `null` elemana **izin vermez**: `null`, `poll`/`peek`'in \"boş\" sinyali olarak ayrıldığından, gerçek bir eleman olarak saklanamaz. Bir `null` eklemeye çalışmak `NullPointerException` fırlatır.",
+        "en": "A `Deque<E>` (pronounced \"deck\", *double-ended queue*) allows insertion and removal at **both ends**. For each end (head = `First`, tail = `Last`) there are again two methods: one that throws and one that returns a special value.\n\n| End & Operation | Throws exception | Returns special value |\n|---|---|---|\n| Insert at head | `addFirst(e)` | `offerFirst(e)` |\n| Insert at tail | `addLast(e)` | `offerLast(e)` |\n| Remove from head | `removeFirst()` | `pollFirst()` |\n| Remove from tail | `removeLast()` | `pollLast()` |\n| Examine head | `getFirst()` | `peekFirst()` |\n| Examine tail | `getLast()` | `peekLast()` |\n\n`Deque` extends `Queue`, so `offer` = `offerLast`, `poll` = `pollFirst`, `peek` = `peekFirst`. That is why you can use a `Deque` as a FIFO queue without any friction.\n\n```java\nDeque<Integer> d = new ArrayDeque<>();\nd.addLast(1);   // [1]\nd.addLast(2);   // [1, 2]\nd.addFirst(0);  // [0, 1, 2]\nSystem.out.println(d.peekFirst()); // 0\nSystem.out.println(d.peekLast());  // 2\nSystem.out.println(d.pollFirst()); // 0\nSystem.out.println(d);             // [1, 2]\n```\n\n> [!note] `ArrayDeque` does **not** permit `null` elements: since `null` is reserved as the \"empty\" signal for `poll`/`peek`, it cannot be stored as a real element. Trying to add a `null` throws `NullPointerException`."
+      }
+    },
+    {
+      "heading": { "tr": "Deque'i Yığın (Stack) Olarak Kullanmak", "en": "Using a Deque as a Stack" },
+      "body": {
+        "tr": "Eski `java.util.Stack` sınıfı `Vector`'den türediği için tüm metotları `synchronized`'dır ve mirasından dolayı kötü tasarlanmıştır. Modern Java'da bir **LIFO yığını** (Last-In-First-Out / son giren ilk çıkar) gerektiğinde `Deque`'i kullan; bunun için `push`, `pop` ve `peek` metotları vardır.\n\n- `push(e)` = `addFirst(e)` — yığının tepesine ekler\n- `pop()` = `removeFirst()` — tepedeki elemanı çıkarır\n- `peek()` = `peekFirst()` — tepeyi çıkarmadan inceler\n\nDikkat: yığın işlemleri **baş** (First) ucunda çalışır, kuyruğun varsayılan ekleme/çıkarma ucuyla (sona ekle, baştan çıkar) karıştırma.\n\n```java\nDeque<String> stack = new ArrayDeque<>();\nstack.push(\"a\"); // tepe: a\nstack.push(\"b\"); // tepe: b\nstack.push(\"c\"); // tepe: c\nSystem.out.println(stack.pop()); // c\nSystem.out.println(stack.pop()); // b\nSystem.out.println(stack.peek()); // a\n```\n\n> [!tip] Pratik kural: FIFO kuyruk için `offer`/`poll`, LIFO yığın için `push`/`pop`. Her ikisini de tek bir `ArrayDeque` ile yapabilirsin — ama bir veri yapısında ikisini aynı anda karıştırmak okunabilirliği bozar.\n\n> [!warn] `ArrayDeque`, `Stack` ya da `LinkedList`'ten daha hızlı ve daha az bellek tüketir; CPython'daki gibi iş parçacığı güvenliği gerekmiyorsa modern yığın/kuyruk seçimi her zaman `ArrayDeque` olmalıdır.",
+        "en": "The legacy `java.util.Stack` class extends `Vector`, so all of its methods are `synchronized` and it is poorly designed because of that inheritance. In modern Java, when you need a **LIFO stack** (Last-In-First-Out), use a `Deque`; it provides `push`, `pop`, and `peek` for exactly this.\n\n- `push(e)` = `addFirst(e)` — pushes onto the top of the stack\n- `pop()` = `removeFirst()` — removes the top element\n- `peek()` = `peekFirst()` — examines the top without removing it\n\nNote: the stack operations work on the **head** (First) end; do not confuse them with the queue's default insert/remove ends (insert at tail, remove from head).\n\n```java\nDeque<String> stack = new ArrayDeque<>();\nstack.push(\"a\"); // top: a\nstack.push(\"b\"); // top: b\nstack.push(\"c\"); // top: c\nSystem.out.println(stack.pop()); // c\nSystem.out.println(stack.pop()); // b\nSystem.out.println(stack.peek()); // a\n```\n\n> [!tip] Rule of thumb: `offer`/`poll` for a FIFO queue, `push`/`pop` for a LIFO stack. You can do both with a single `ArrayDeque` — but mixing the two on one structure at the same time hurts readability.\n\n> [!warn] `ArrayDeque` is faster and uses less memory than `Stack` or `LinkedList`; unless you need thread safety, the modern choice for a stack or queue should always be `ArrayDeque`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l89-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Boş bir Queue üzerinde çağrıldığında istisna fırlatmak yerine null döndüren metot hangisidir?", "en": "Which method returns null instead of throwing an exception when called on an empty Queue?" },
+      "options": [
+        { "id": "a", "text": { "tr": "element()", "en": "element()" } },
+        { "id": "b", "text": { "tr": "remove()", "en": "remove()" } },
+        { "id": "c", "text": { "tr": "poll()", "en": "poll()" } },
+        { "id": "d", "text": { "tr": "add(e)", "en": "add(e)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "hint": { "tr": "Bir grup metot istisna fırlatır, diğer grup özel bir değer (null/false) döndürür.", "en": "One group of methods throws; the other returns a special value (null/false)." },
+      "explanation": { "tr": "poll() ve peek() boş kuyrukta null döndürür; remove() ve element() ise NoSuchElementException fırlatır. add(e) ekleme metodudur.", "en": "poll() and peek() return null on an empty queue, while remove() and element() throw NoSuchElementException. add(e) is an insertion method." }
+    },
+    {
+      "id": "l89-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.ArrayDeque;\nimport java.util.Queue;\n\npublic class Main {\n    public static void main(String[] args) {\n        Queue<Integer> q = new ArrayDeque<>();\n        q.offer(10);\n        q.offer(20);\n        q.offer(30);\n        System.out.println(q.poll());\n        System.out.println(q.peek());\n        System.out.println(q.poll());\n        System.out.println(q.size());\n    }\n}\n",
+      "expected": "10\n20\n20\n1",
+      "hint": { "tr": "ArrayDeque'i Queue olarak kullanınca FIFO çalışır: offer sona ekler, poll baştan çıkarır, peek başı inceler.", "en": "Used as a Queue, ArrayDeque is FIFO: offer adds at the tail, poll removes from the head, peek examines the head." },
+      "explanation": { "tr": "Sıra [10,20,30]. poll()→10 (kalan [20,30]). peek()→20 (çıkarmaz). poll()→20 (kalan [30]). size()→1.", "en": "Queue is [10,20,30]. poll()→10 (left [20,30]). peek()→20 (no removal). poll()→20 (left [30]). size()→1." }
+    },
+    {
+      "id": "l89-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Deque'i LIFO yığın olarak kullanırken push(e) hangi metoda eşdeğerdir?", "en": "When using a Deque as a LIFO stack, which method is push(e) equivalent to?" },
+      "options": [
+        { "id": "a", "text": { "tr": "addLast(e)", "en": "addLast(e)" } },
+        { "id": "b", "text": { "tr": "addFirst(e)", "en": "addFirst(e)" } },
+        { "id": "c", "text": { "tr": "offerLast(e)", "en": "offerLast(e)" } },
+        { "id": "d", "text": { "tr": "pollFirst()", "en": "pollFirst()" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "hint": { "tr": "Yığın işlemleri baş (First) ucunda çalışır; push tepeye ekler.", "en": "Stack operations work on the head (First) end; push adds to the top." },
+      "explanation": { "tr": "Deque'te push(e) = addFirst(e), pop() = removeFirst(), peek() = peekFirst(). Yığının tepesi baş ucundadır.", "en": "On a Deque, push(e) = addFirst(e), pop() = removeFirst(), peek() = peekFirst(). The top of the stack is the head end." }
+    },
+    {
+      "id": "l89-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Deque hem yığın hem çift uçlu kuyruk olarak)", "en": "What does this program print? (Deque used as a stack and double-ended)" },
+      "code": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Main {\n    public static void main(String[] args) {\n        Deque<String> d = new ArrayDeque<>();\n        d.push(\"a\");\n        d.push(\"b\");\n        d.addLast(\"z\");\n        System.out.println(d.peekFirst());\n        System.out.println(d.peekLast());\n        System.out.println(d.pop());\n        System.out.println(d.pollLast());\n    }\n}\n",
+      "expected": "b\nz\nb\nz",
+      "hint": { "tr": "push baş ucuna ekler (addFirst), addLast son uca ekler. pop baştan, pollLast sondan çıkarır.", "en": "push adds at the head (addFirst), addLast adds at the tail. pop removes from the head, pollLast from the tail." },
+      "explanation": { "tr": "push(\"a\")→[a]; push(\"b\")→[b,a]; addLast(\"z\")→[b,a,z]. peekFirst→b, peekLast→z. pop→b (kalan [a,z]). pollLast→z.", "en": "push(\"a\")→[a]; push(\"b\")→[b,a]; addLast(\"z\")→[b,a,z]. peekFirst→b, peekLast→z. pop→b (left [a,z]). pollLast→z." }
+    },
+    {
+      "id": "l89-fix-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "ArrayDeque kullanan bu kod NullPointerException fırlatıyor. Sorunu giderecek değişiklik hangisidir?", "en": "This code using ArrayDeque throws a NullPointerException. Which change fixes it?" },
+      "code": "Deque<String> d = new ArrayDeque<>();\nd.offer(null); // patlar\nString s = d.poll();",
+      "options": [
+        { "id": "a", "text": { "tr": "d.offer(null); satırını d.offer(\"\"); ile değiştir (ArrayDeque null kabul etmez)", "en": "Replace d.offer(null); with d.offer(\"\"); (ArrayDeque forbids null)" } },
+        { "id": "b", "text": { "tr": "poll() yerine remove() kullan", "en": "Use remove() instead of poll()" } },
+        { "id": "c", "text": { "tr": "Deque yerine Queue tipinde bildir", "en": "Declare the variable as Queue instead of Deque" } },
+        { "id": "d", "text": { "tr": "offer yerine add kullan", "en": "Use add instead of offer" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "ArrayDeque null'ı boşluk sinyali olarak ayırdığından gerçek eleman olarak saklayamaz.", "en": "ArrayDeque reserves null as its emptiness signal, so it cannot store it as a real element." },
+      "explanation": { "tr": "ArrayDeque null elemanları yasaklar; null eklemek NPE fırlatır. add ya da offer fark etmez, ikisi de NPE verir. Gerçek (null olmayan) bir değer eklemek gerekir.", "en": "ArrayDeque forbids null elements; adding null throws an NPE. Using add vs offer makes no difference, both throw. You must insert a real (non-null) value." }
+    },
+    {
+      "id": "l89-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir String dizisini, son giren ilk çıkacak (LIFO) şekilde ters çevirip tek bir String olarak birleştiren reverse metodunu ArrayDeque kullanarak yaz. Örnek: [\"a\",\"b\",\"c\"] → \"cba\".", "en": "Using an ArrayDeque, write reverse, which reverses a String array in LIFO order and joins it into a single String. Example: [\"a\",\"b\",\"c\"] → \"cba\"." },
+      "entryClass": "Solution",
+      "starter": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Solution {\n    public static String reverse(String[] items) {\n        // TODO: bir Deque'i yığın olarak kullan (push/pop) ve ters sırada birleştir\n        return \"\";\n    }\n}\n",
+      "solution": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic class Solution {\n    public static String reverse(String[] items) {\n        Deque<String> stack = new ArrayDeque<>();\n        for (String item : items) {\n            stack.push(item);\n        }\n        StringBuilder sb = new StringBuilder();\n        while (!stack.isEmpty()) {\n            sb.append(stack.pop());\n        }\n        return sb.toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void reversesThree() {\n        assertEquals(\"cba\", Solution.reverse(new String[]{\"a\", \"b\", \"c\"}));\n    }\n\n    @Test\n    void reversesSingle() {\n        assertEquals(\"x\", Solution.reverse(new String[]{\"x\"}));\n    }\n\n    @Test\n    void handlesEmpty() {\n        assertEquals(\"\", Solution.reverse(new String[]{}));\n    }\n\n    @Test\n    void reversesWords() {\n        assertEquals(\"threetwoone\", Solution.reverse(new String[]{\"one\", \"two\", \"three\"}));\n    }\n}\n",
+      "hint": { "tr": "Her elemanı push ile yığına koy; sonra yığın boşalana kadar pop ile çıkarıp StringBuilder'a ekle.", "en": "push each element onto the stack; then pop until empty, appending each to a StringBuilder." },
+      "explanation": { "tr": "Yığın LIFO olduğundan, elemanları sırayla push edip sonra pop etmek onları ters sırada verir. push=addFirst, pop=removeFirst.", "en": "Because a stack is LIFO, pushing elements in order and then popping them yields reverse order. push=addFirst, pop=removeFirst." }
+    }
+  ]
+}

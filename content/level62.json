@@ -1,0 +1,115 @@
+{
+  "id": 62,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Enum sabitlerine alan ekleyip yapıcı ile başlatabilmek", "en": "Add fields to enum constants and initialize them via a constructor" },
+    { "tr": "Sabite özgü davranış için metotları ve sabit-gövdeli enum'ları kullanmak", "en": "Use methods and constant-specific bodies for per-constant behavior" },
+    { "tr": "ordinal() yerine örnek alanları tercih etmenin nedenini kavramak", "en": "Understand why to favor instance fields over ordinal()" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Enum'lara Alan ve Yapıcı Eklemek", "en": "Adding Fields and Constructors to Enums" },
+      "body": {
+        "tr": "Bir enum, sadece isim listesinden çok daha fazlasıdır: her sabit, kendi **veri alanlarına** sahip tam bir nesnedir. Sabitlere veri iliştirmek için bir **yapıcı** tanımlar ve her sabitin yanında argümanları parantez içinde veririz.\n\nKritik kurallar:\n- Enum sabitleri **her zaman** listenin başında, diğer üyelerden önce gelir ve `;` ile sonlanır.\n- Enum yapıcısı **örtük olarak `private`**'tır; `public`/`protected` olamaz. Onu dışarıdan çağırıp yeni örnek üretemezsin.\n- Alanları `final` yapmak iyi bir alışkanlıktır; enum'lar değişmez (immutable) olmalıdır.\n\n```java\npublic enum Planet {\n    MERCURY(3.303e+23, 2.4397e6),\n    EARTH(5.976e+24, 6.37814e6),\n    JUPITER(1.9e+27, 7.1492e7);\n\n    private final double mass;     // kilograms\n    private final double radius;   // meters\n\n    Planet(double mass, double radius) {\n        this.mass = mass;\n        this.radius = radius;\n    }\n\n    public double surfaceGravity() {\n        final double G = 6.67300E-11;\n        return G * mass / (radius * radius);\n    }\n}\n```\n\n`Planet.EARTH.surfaceGravity()` çağrısı, `EARTH` sabitine iliştirilmiş `mass` ve `radius` değerlerini kullanır. Her sabit kendi verisini taşır.\n\n> [!tip] Argüman sırası, yapıcı parametrelerinin sırasıyla eşleşir. `EARTH(5.976e+24, 6.37814e6)` çağrısı `mass=5.976e+24`, `radius=6.37814e6` demektir.",
+        "en": "An enum is much more than a list of names: each constant is a full-fledged object that can carry its own **data fields**. To attach data to constants we declare a **constructor** and pass arguments in parentheses next to each constant.\n\nKey rules:\n- The enum constants **always** come first, before any other members, and the list ends with a `;`.\n- The enum constructor is **implicitly `private`**; it can never be `public` or `protected`. You cannot call it from outside to create a new instance.\n- Making the fields `final` is good practice; enums should be immutable.\n\n```java\npublic enum Planet {\n    MERCURY(3.303e+23, 2.4397e6),\n    EARTH(5.976e+24, 6.37814e6),\n    JUPITER(1.9e+27, 7.1492e7);\n\n    private final double mass;     // kilograms\n    private final double radius;   // meters\n\n    Planet(double mass, double radius) {\n        this.mass = mass;\n        this.radius = radius;\n    }\n\n    public double surfaceGravity() {\n        final double G = 6.67300E-11;\n        return G * mass / (radius * radius);\n    }\n}\n```\n\nCalling `Planet.EARTH.surfaceGravity()` uses the `mass` and `radius` attached to the `EARTH` constant. Each constant carries its own data.\n\n> [!tip] The argument order matches the constructor parameter order. The call `EARTH(5.976e+24, 6.37814e6)` means `mass=5.976e+24`, `radius=6.37814e6`."
+      }
+    },
+    {
+      "heading": { "tr": "Sabite Özgü Davranış: constant-specific methods", "en": "Per-Constant Behavior: Constant-Specific Methods" },
+      "body": {
+        "tr": "Bazen her sabitin **farklı davranması** gerekir. İlk akla gelen, bir alana göre `switch` yazmaktır; ama bu kırılgan ve hataya açıktır. Java'nın güçlü çözümü, enum'da bir **soyut metot** tanımlayıp her sabitin onu **kendi gövdesinde** geçersiz kılmasıdır (constant-specific method bodies):\n\n```java\npublic enum Operation {\n    PLUS  { public int apply(int a, int b) { return a + b; } },\n    MINUS { public int apply(int a, int b) { return a - b; } },\n    TIMES { public int apply(int a, int b) { return a * b; } };\n\n    public abstract int apply(int a, int b);\n}\n```\n\n`Operation.TIMES.apply(6, 7)` çağrısı `42` döndürür. Yeni bir işlem eklediğinde `apply`'ı tanımlamak **zorunludur** — derleyici seni unutmaktan korur. `switch` yaklaşımında ise yeni bir case eklemeyi sessizce unutabilirsin.\n\nVeriyi davranışla birleştirebilirsin: her sabite bir sembol alanı verip onu `toString`'de kullanmak yaygın bir kalıptır.\n\n> [!ej 35] Enum'larda **ordinal() yerine örnek alanları kullan**. `ordinal()`, sabitin bildirimdeki konumunu (0, 1, 2, ...) döndürür ve yalnızca `EnumSet`/`EnumMap` gibi genel amaçlı yapılar için tasarlanmıştır. Bir sabite anlamlı bir sayı (ör. müzik notası sayısı, gezegen numarası) iliştirmen gerekiyorsa, bunu bir `private final int` alanında sakla. Aksi halde sabitlerin sırasını değiştirmek veya araya yeni sabit eklemek programını sessizce bozar.\n\n> [!warn] `ordinal()` değerine asla iş mantığı bağlama. `WEDNESDAY.ordinal()` bugün 2 olabilir; biri listeyi yeniden sıralayınca 5 olur ve hiçbir derleme hatası almazsın.",
+        "en": "Sometimes each constant must **behave differently**. The first idea is to `switch` on a field, but that is brittle and error-prone. Java's powerful answer is to declare an **abstract method** on the enum and have each constant override it in its **own body** (constant-specific method bodies):\n\n```java\npublic enum Operation {\n    PLUS  { public int apply(int a, int b) { return a + b; } },\n    MINUS { public int apply(int a, int b) { return a - b; } },\n    TIMES { public int apply(int a, int b) { return a * b; } };\n\n    public abstract int apply(int a, int b);\n}\n```\n\nCalling `Operation.TIMES.apply(6, 7)` returns `42`. When you add a new operation you are **forced** to define `apply` — the compiler protects you from forgetting. With the `switch` approach you can silently forget to add a new case.\n\nYou can combine data with behavior: giving each constant a symbol field and using it in `toString` is a common pattern.\n\n> [!ej 35] In enums, **use instance fields instead of ordinals**. `ordinal()` returns the constant's position in the declaration (0, 1, 2, ...) and is meant only for general-purpose structures like `EnumSet`/`EnumMap`. If you need to associate a meaningful number with a constant (e.g. a count of music notes, a planet number), store it in a `private final int` field. Otherwise, reordering the constants or inserting a new one silently breaks your program.\n\n> [!warn] Never tie business logic to `ordinal()`. `WEDNESDAY.ordinal()` might be 2 today; once someone reorders the list it becomes 5, and you get no compile error."
+      }
+    },
+    {
+      "heading": { "tr": "Yardımcı Metotlar ve Sözlük Aramaları", "en": "Helper Methods and Dictionary Lookups" },
+      "body": {
+        "tr": "Enum'lar normal sınıflar gibi statik metotlara, sözlüklere ve `values()`/`valueOf()` araçlarına sahip olabilir.\n\n- `values()` — tüm sabitleri bildirim sırasıyla bir dizi olarak döndürür (her çağrıda yeni kopya).\n- `valueOf(String)` — tam adı eşleşen sabiti döndürür; eşleşme yoksa `IllegalArgumentException` fırlatır.\n\nBir alandan sabite (ör. semboldan `Operation`'a) hızlı arama yapmak istersen, statik bir `Map` ön belleği kurmak yaygın ve verimli bir kalıptır:\n\n```java\nimport java.util.Map;\nimport java.util.stream.Stream;\nimport java.util.function.Function;\n\npublic enum Operation {\n    PLUS(\"+\"), MINUS(\"-\"), TIMES(\"*\"), DIVIDE(\"/\");\n\n    private final String symbol;\n    Operation(String symbol) { this.symbol = symbol; }\n\n    @Override public String toString() { return symbol; }\n\n    private static final Map<String, Operation> BY_SYMBOL =\n        Stream.of(values())\n              .collect(java.util.stream.Collectors.toMap(Object::toString, Function.identity()));\n\n    public static Operation fromSymbol(String s) {\n        return BY_SYMBOL.get(s);\n    }\n}\n```\n\n> [!note] Statik alan, tüm enum sabitleri oluşturulduktan **sonra** başlatılır. Bu yüzden `BY_SYMBOL` map'ini `values()` ile güvenle doldurabilirsin — sabitler o noktada hazırdır. Bir enum yapıcısının içinden statik alana yazmaya çalışmak ise derleme hatası verir.",
+        "en": "Enums can have static methods, dictionaries, and the `values()`/`valueOf()` tools just like ordinary classes.\n\n- `values()` — returns all constants in declaration order as an array (a fresh copy each call).\n- `valueOf(String)` — returns the constant whose exact name matches; throws `IllegalArgumentException` if there is no match.\n\nIf you want a fast lookup from a field to a constant (e.g. from a symbol to an `Operation`), building a static `Map` cache is a common and efficient pattern:\n\n```java\nimport java.util.Map;\nimport java.util.stream.Stream;\nimport java.util.function.Function;\n\npublic enum Operation {\n    PLUS(\"+\"), MINUS(\"-\"), TIMES(\"*\"), DIVIDE(\"/\");\n\n    private final String symbol;\n    Operation(String symbol) { this.symbol = symbol; }\n\n    @Override public String toString() { return symbol; }\n\n    private static final Map<String, Operation> BY_SYMBOL =\n        Stream.of(values())\n              .collect(java.util.stream.Collectors.toMap(Object::toString, Function.identity()));\n\n    public static Operation fromSymbol(String s) {\n        return BY_SYMBOL.get(s);\n    }\n}\n```\n\n> [!note] A static field is initialized **after** all enum constants are created. That is why you can safely populate the `BY_SYMBOL` map with `values()` — the constants are ready by then. Trying to write to a static field from inside an enum constructor, by contrast, is a compile error."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l62-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir enum yapıcısının erişim belirleyicisi hakkında hangisi doğrudur?", "en": "Which statement about an enum constructor's access modifier is correct?" },
+      "options": [
+        { "id": "a", "text": { "tr": "public olmalıdır, yoksa sabitler oluşturulamaz", "en": "It must be public, otherwise constants cannot be created" } },
+        { "id": "b", "text": { "tr": "Örtük olarak private'tır ve public/protected olamaz", "en": "It is implicitly private and cannot be public/protected" } },
+        { "id": "c", "text": { "tr": "Varsayılan (package-private) olmak zorundadır", "en": "It must be default (package-private)" } },
+        { "id": "d", "text": { "tr": "static olmalıdır", "en": "It must be static" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Enum yapıcıları örtük olarak private'tır; bu yüzden dışarıdan new ile yeni örnek üretemezsin. Sabit kümesi sabittir ve derleme anında bellidir.", "en": "Enum constructors are implicitly private, so you cannot create new instances with new from outside. The set of constants is fixed and known at compile time." }
+    },
+    {
+      "id": "l62-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    enum Coin {\n        PENNY(1), NICKEL(5), DIME(10), QUARTER(25);\n        private final int cents;\n        Coin(int cents) { this.cents = cents; }\n        int cents() { return cents; }\n    }\n    public static void main(String[] args) {\n        int total = 0;\n        for (Coin c : Coin.values()) {\n            total += c.cents();\n        }\n        System.out.println(total);\n        System.out.println(Coin.DIME.cents());\n    }\n}",
+      "expected": "41\n10",
+      "hint": { "tr": "values() sabitleri bildirim sırasıyla verir; her sabitin cents alanını topla.", "en": "values() yields the constants in declaration order; sum each constant's cents field." },
+      "explanation": { "tr": "1 + 5 + 10 + 25 = 41 ve DIME sabitinin cents alanı 10'dur. Her sabit kendi verisini taşır.", "en": "1 + 5 + 10 + 25 = 41, and the DIME constant's cents field is 10. Each constant carries its own data." }
+    },
+    {
+      "id": "l62-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu enum derlenmiyor. Sabitleri ve yapıcıyı doğru sıraya koyan düzeltmeyi seç.", "en": "This enum does not compile. Pick the fix that orders the constants and constructor correctly." },
+      "code": "public enum Size {\n    private final String label;\n    SMALL(\"S\"), MEDIUM(\"M\"), LARGE(\"L\");\n    Size(String label) { this.label = label; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public enum Size {\n    SMALL(\"S\"), MEDIUM(\"M\"), LARGE(\"L\");\n    private final String label;\n    Size(String label) { this.label = label; }\n}", "en": "public enum Size {\n    SMALL(\"S\"), MEDIUM(\"M\"), LARGE(\"L\");\n    private final String label;\n    Size(String label) { this.label = label; }\n}" } },
+        { "id": "b", "text": { "tr": "public enum Size {\n    private final String label;\n    public Size(String label) { this.label = label; }\n    SMALL(\"S\"), MEDIUM(\"M\"), LARGE(\"L\");\n}", "en": "public enum Size {\n    private final String label;\n    public Size(String label) { this.label = label; }\n    SMALL(\"S\"), MEDIUM(\"M\"), LARGE(\"L\");\n}" } },
+        { "id": "c", "text": { "tr": "public enum Size {\n    SMALL, MEDIUM, LARGE;\n    private final String label;\n    Size(String label) { this.label = label; }\n}", "en": "public enum Size {\n    SMALL, MEDIUM, LARGE;\n    private final String label;\n    Size(String label) { this.label = label; }\n}" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Enum sabitleri her zaman gövdenin en başında, alanlardan ve yapıcıdan önce gelmelidir.", "en": "Enum constants must always come first in the body, before fields and the constructor." },
+      "explanation": { "tr": "Sabitler gövdenin başında olmalı (a). Seçenek b'de yapıcı public yapılamaz ve sabitler en başta değil; c'de ise sabitler argüman vermediği için tek argümanlı yapıcıyla eşleşmez (no-arg yapıcı yoktur).", "en": "Constants must come first (a). In b the constructor cannot be public and constants are not first; in c the constants pass no arguments, so they do not match the single-argument constructor (there is no no-arg constructor)." }
+    },
+    {
+      "id": "l62-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sabite özgü davranış için soyut metodu ve sabit gövdesini tamamla.", "en": "Complete the abstract method and constant body for per-constant behavior." },
+      "code": "public enum Operation {\n    SQUARE { public int apply(int x) { return x * x; } },\n    NEGATE { public int apply(int x) { return {{0}}; } };\n\n    public {{1}} int apply(int x);\n}",
+      "blanks": [
+        { "accepted": ["-x"], "width": 6 },
+        { "accepted": ["abstract"], "width": 10 }
+      ],
+      "hint": { "tr": "NEGATE değeri ters çevirir; her sabit tanımlamak zorunda olduğu için metot soyuttur.", "en": "NEGATE flips the sign; the method is abstract because every constant must implement it." },
+      "explanation": { "tr": "NEGATE için gövde -x döndürür. Metot abstract bildirildiği için her sabit apply'ı kendi gövdesinde sağlamak zorundadır — derleyici unutmana izin vermez.", "en": "The body for NEGATE returns -x. Because the method is declared abstract, every constant must supply apply in its own body — the compiler won't let you forget." }
+    },
+    {
+      "id": "l62-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 35'e göre, bir sabite anlamlı bir sayı (ör. bir akoru oluşturan nota sayısı) iliştirmek için ne yapmalısın?", "en": "Per Effective Java Item 35, how should you associate a meaningful number (e.g. the number of notes in a chord) with a constant?" },
+      "code": "enum Ensemble { SOLO, DUET, TRIO, QUARTET }",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "constant.ordinal() + 1 kullan", "en": "Use constant.ordinal() + 1" } },
+        { "id": "b", "text": { "tr": "Bir private final int alanı ekle ve yapıcıda başlat", "en": "Add a private final int field and set it in the constructor" } },
+        { "id": "c", "text": { "tr": "Sabitleri sayıya göre yeniden sırala", "en": "Reorder the constants by number" } },
+        { "id": "d", "text": { "tr": "Ayrı bir int[] dizisi tut ve ordinal ile indeksle", "en": "Keep a separate int[] array and index it by ordinal" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "ordinal() yalnızca bildirim konumunu yansıtır; sabitleri yeniden sıralamak veya araya yeni sabit eklemek değeri sessizce bozar. Veriyi her sabite ait bir örnek alanında saklamak doğru ve dayanıklı yoldur.", "en": "ordinal() only reflects declaration position; reordering or inserting a constant silently breaks the value. Storing the data in a per-constant instance field is the correct, robust approach." }
+    },
+    {
+      "id": "l62-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir Planet enum'u yazıp surfaceWeight metodunu tamamla. Her gezegen kendi yerçekimini bir kütle ve yarıçap alanından hesaplamalı; surfaceWeight(mass) = mass * surfaceGravity. Test EARTH ve MARS değerlerini kontrol eder.", "en": "Write a Planet enum and complete surfaceWeight. Each planet computes its gravity from a mass and radius field; surfaceWeight(mass) = mass * surfaceGravity. The test checks EARTH and MARS values." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public enum Planet {\n        EARTH(5.976e+24, 6.37814e6),\n        MARS(6.421e+23, 3.3972e6);\n\n        private final double mass;\n        private final double radius;\n\n        Planet(double mass, double radius) {\n            this.mass = mass;\n            this.radius = radius;\n        }\n\n        private static final double G = 6.67300E-11;\n\n        public double surfaceGravity() {\n            // TODO: G * mass / (radius * radius)\n            return 0;\n        }\n\n        public double surfaceWeight(double otherMass) {\n            // TODO: otherMass * surfaceGravity()\n            return 0;\n        }\n    }\n}\n",
+      "solution": "public class Solution {\n    public enum Planet {\n        EARTH(5.976e+24, 6.37814e6),\n        MARS(6.421e+23, 3.3972e6);\n\n        private final double mass;\n        private final double radius;\n\n        Planet(double mass, double radius) {\n            this.mass = mass;\n            this.radius = radius;\n        }\n\n        private static final double G = 6.67300E-11;\n\n        public double surfaceGravity() {\n            return G * mass / (radius * radius);\n        }\n\n        public double surfaceWeight(double otherMass) {\n            return otherMass * surfaceGravity();\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void earthGravity() {\n        assertEquals(9.802652743, Solution.Planet.EARTH.surfaceGravity(), 1e-6);\n    }\n\n    @Test\n    void marsWeightScales() {\n        double g = Solution.Planet.MARS.surfaceGravity();\n        assertEquals(75.0 * g, Solution.Planet.MARS.surfaceWeight(75.0), 1e-9);\n    }\n\n    @Test\n    void earthHeavierThanMars() {\n        assertTrue(Solution.Planet.EARTH.surfaceGravity() > Solution.Planet.MARS.surfaceGravity());\n    }\n}\n",
+      "hint": { "tr": "surfaceGravity için Newton'un formülü G * mass / (radius * radius); surfaceWeight ise bunu verilen kütleyle çarpar.", "en": "For surfaceGravity use Newton's formula G * mass / (radius * radius); surfaceWeight multiplies that by the given mass." },
+      "explanation": { "tr": "Her sabit kendi mass ve radius alanlarını yapıcıdan alır. surfaceGravity bu alanları kullanır, surfaceWeight de onu verilen kütleyle çarpar. Davranış ve veri tek bir enum'da birleşir.", "en": "Each constant receives its own mass and radius fields from the constructor. surfaceGravity uses those fields, and surfaceWeight multiplies it by the given mass. Behavior and data are combined in a single enum." }
+    }
+  ]
+}

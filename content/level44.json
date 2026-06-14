@@ -1,0 +1,113 @@
+{
+  "id": 44,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "extends ile bir üst sınıftan (superclass) alt sınıf (subclass) türetebilmek", "en": "Derive a subclass from a superclass using extends" },
+    { "tr": "Alanların ve metotların kalıtımla nasıl miras alındığını ve hangi üyelerin erişilebilir olduğunu anlamak", "en": "Understand how fields and methods are inherited and which members are accessible" },
+    { "tr": "Bir alt sınıf nesnesinin başlatma sırasını (üst sınıf önce) açıklayabilmek", "en": "Explain the initialization order of a subclass object (superclass first)" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Kalıtım Nedir?", "en": "What Is Inheritance?" },
+      "body": {
+        "tr": "**Kalıtım (inheritance)**, bir sınıfın başka bir sınıfın alanlarını ve metotlarını devralmasını sağlayan nesne yönelimli bir mekanizmadır. `extends` anahtar kelimesini kullanan sınıfa **alt sınıf (subclass)**, devralınan sınıfa ise **üst sınıf (superclass)** denir.\n\nTemel fikir: ortak davranışı bir kez üst sınıfta yaz, alt sınıflarda **yeniden kullan**. Bu bir **\"is-a\" (bir tür ...)** ilişkisini modeller: `Dog`, bir tür `Animal`'dır.\n\n```java\nclass Animal {\n    String name;\n    void breathe() {\n        System.out.println(name + \" breathes\");\n    }\n}\n\nclass Dog extends Animal {   // Dog, bir Animal'dır\n    void bark() {\n        System.out.println(name + \" barks\");   // miras alınan name'e erişim\n    }\n}\n```\n\nKullanımı:\n\n```java\nDog d = new Dog();\nd.name = \"Rex\";\nd.breathe();   // Animal'dan miras alındı  ->  Rex breathes\nd.bark();      // Dog'a özgü            ->  Rex barks\n```\n\nJava'da her sınıf, açıkça `extends` yazmasanız bile dolaylı olarak `java.lang.Object`'ten türer. Bu yüzden her nesnede `toString()`, `equals()`, `hashCode()` gibi metotlar bulunur.\n\n> [!note] Java **tek kalıtımı** destekler: bir sınıf yalnızca **tek** bir üst sınıftan `extends` edebilir. Birden çok davranış sözleşmesi gerektiğinde arayüzler (`implements`) kullanılır.",
+        "en": "**Inheritance** is an object-oriented mechanism that lets a class take over the fields and methods of another class. The class using the `extends` keyword is the **subclass**, and the class being inherited from is the **superclass**.\n\nThe core idea: write shared behavior once in the superclass and **reuse** it in subclasses. This models an **\"is-a\" relationship**: a `Dog` is an `Animal`.\n\n```java\nclass Animal {\n    String name;\n    void breathe() {\n        System.out.println(name + \" breathes\");\n    }\n}\n\nclass Dog extends Animal {   // a Dog is an Animal\n    void bark() {\n        System.out.println(name + \" barks\");   // accesses inherited name\n    }\n}\n```\n\nUsing it:\n\n```java\nDog d = new Dog();\nd.name = \"Rex\";\nd.breathe();   // inherited from Animal  ->  Rex breathes\nd.bark();      // specific to Dog        ->  Rex barks\n```\n\nIn Java every class implicitly extends `java.lang.Object`, even if you never write `extends`. That is why every object has methods like `toString()`, `equals()`, and `hashCode()`.\n\n> [!note] Java supports **single inheritance**: a class can `extends` only **one** superclass. When you need several behavior contracts, use interfaces (`implements`)."
+      }
+    },
+    {
+      "heading": { "tr": "Neler Miras Alınır, Neler Alınmaz?", "en": "What Is Inherited and What Is Not?" },
+      "body": {
+        "tr": "Bir alt sınıf, üst sınıfın **erişilebilir** üyelerini miras alır. Ama her şey miras alınmaz.\n\n| Üye türü | Miras alınır mı? |\n|---|---|\n| `public` / `protected` alan ve metotlar | Evet |\n| Paket-özel (varsayılan) üyeler | Yalnızca **aynı pakette** |\n| `private` alan ve metotlar | Hayır (nesnede vardır ama doğrudan erişilemez) |\n| Yapıcılar (constructors) | **Hayır** — miras alınmaz |\n| `static` üyeler | Evet (sınıf düzeyinde paylaşılır) |\n\n`protected`, kalıtım için tasarlanmış erişim düzeyidir: üye, alt sınıflar (ve aynı paket) tarafından görülebilir ama dışarıdan gizli kalır.\n\n```java\nclass Account {\n    protected double balance;        // alt sınıflar erişebilir\n    private String pin;              // alt sınıflar erişemez\n\n    public void deposit(double amount) {\n        balance += amount;\n    }\n}\n\nclass SavingsAccount extends Account {\n    void addInterest(double rate) {\n        balance += balance * rate;   // OK: protected balance erişilebilir\n        // pin += \"x\";               // DERLEME HATASI: private pin erişilemez\n    }\n}\n```\n\n> [!tip] Bir alt sınıf `private` bir alanı doğrudan göremez, ama üst sınıfın `public`/`protected` metotları (getter/setter gibi) aracılığıyla ona dolaylı olarak erişebilir. Bu, kapsüllemeyi korur.\n\n> [!warn] Yapıcılar miras alınmaz. Alt sınıf, üst sınıfın yapıcısını çalıştırmak için `super(...)` çağrısı yapar (bunu bir sonraki seviyede derinlemesine göreceğiz).",
+        "en": "A subclass inherits the **accessible** members of its superclass. But not everything is inherited.\n\n| Member kind | Inherited? |\n|---|---|\n| `public` / `protected` fields and methods | Yes |\n| Package-private (default) members | Only **within the same package** |\n| `private` fields and methods | No (they exist in the object but cannot be accessed directly) |\n| Constructors | **No** — not inherited |\n| `static` members | Yes (shared at the class level) |\n\n`protected` is the access level designed for inheritance: the member is visible to subclasses (and the same package) but hidden from the outside.\n\n```java\nclass Account {\n    protected double balance;        // subclasses can access it\n    private String pin;              // subclasses cannot access it\n\n    public void deposit(double amount) {\n        balance += amount;\n    }\n}\n\nclass SavingsAccount extends Account {\n    void addInterest(double rate) {\n        balance += balance * rate;   // OK: protected balance is accessible\n        // pin += \"x\";               // COMPILE ERROR: private pin is inaccessible\n    }\n}\n```\n\n> [!tip] A subclass cannot see a `private` field directly, but it can reach it indirectly through the superclass's `public`/`protected` methods (such as getters/setters). This preserves encapsulation.\n\n> [!warn] Constructors are not inherited. A subclass calls the superclass constructor with `super(...)` to run it (we cover this in depth in the next level)."
+      }
+    },
+    {
+      "heading": { "tr": "Başlatma Sırası: Üst Sınıf Önce", "en": "Initialization Order: Superclass First" },
+      "body": {
+        "tr": "`new Dog()` yazdığında JVM, nesnenin **üst sınıf kısmını önce** kurar. Yapıcı zinciri yukarı doğru çalışır, sonra aşağı doğru tamamlanır:\n\n1. `Object`'in yapıcısı (en üstteki ata),\n2. ara üst sınıfların yapıcıları (yukarıdan aşağıya),\n3. en son alt sınıfın yapıcısı.\n\nBunun nedeni mantıklıdır: alt sınıf, üst sınıftan miras aldığı alanlara güvenebilmek için onların önce başlatılmış olmasına ihtiyaç duyar.\n\n```java\nclass Animal {\n    Animal() { System.out.println(\"Animal ctor\"); }\n}\n\nclass Dog extends Animal {\n    Dog() { System.out.println(\"Dog ctor\"); }\n}\n\nnew Dog();\n// çıktı:\n// Animal ctor\n// Dog ctor\n```\n\nAlt sınıf yapıcısının ilk satırı, açıkça yazmasanız bile dolaylı olarak `super()` (üst sınıfın argümansız yapıcısı) çağrısıdır. Yani derleyici yukarıdaki `Dog()` yapıcısını şöyle görür:\n\n```java\nDog() {\n    super();   // derleyici tarafından eklenir\n    System.out.println(\"Dog ctor\");\n}\n```\n\n> [!tip] Üst sınıfta argümansız yapıcı yoksa, alt sınıf yapıcısı **açıkça** `super(args)` çağırmak zorundadır; aksi halde derleme hatası alırsın.",
+        "en": "When you write `new Dog()`, the JVM builds the **superclass part of the object first**. The constructor chain runs upward, then completes downward:\n\n1. the constructor of `Object` (the topmost ancestor),\n2. the constructors of intermediate superclasses (top to bottom),\n3. finally the subclass constructor.\n\nThe reason is logical: a subclass needs the fields it inherits from the superclass to be initialized first so it can rely on them.\n\n```java\nclass Animal {\n    Animal() { System.out.println(\"Animal ctor\"); }\n}\n\nclass Dog extends Animal {\n    Dog() { System.out.println(\"Dog ctor\"); }\n}\n\nnew Dog();\n// output:\n// Animal ctor\n// Dog ctor\n```\n\nThe first line of a subclass constructor is implicitly a call to `super()` (the superclass's no-argument constructor), even if you don't write it. So the compiler sees the `Dog()` constructor above as:\n\n```java\nDog() {\n    super();   // inserted by the compiler\n    System.out.println(\"Dog ctor\");\n}\n```\n\n> [!tip] If the superclass has no no-argument constructor, the subclass constructor must call `super(args)` **explicitly**; otherwise you get a compile error."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l44-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`class Dog extends Animal` ifadesinde Animal nedir?", "en": "In `class Dog extends Animal`, what is Animal?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Alt sınıf (subclass)", "en": "The subclass" } },
+        { "id": "b", "text": { "tr": "Üst sınıf (superclass)", "en": "The superclass" } },
+        { "id": "c", "text": { "tr": "Bir arayüz (interface)", "en": "An interface" } },
+        { "id": "d", "text": { "tr": "Bir yapıcı (constructor)", "en": "A constructor" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "extends'ten sonra gelen sınıf üst sınıftır (superclass). extends yazan Dog ise alt sınıftır (subclass) ve Animal'ın erişilebilir üyelerini miras alır.", "en": "The class after extends is the superclass. Dog, which writes extends, is the subclass and inherits Animal's accessible members." }
+    },
+    {
+      "id": "l44-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir alt sınıf üst sınıftan aşağıdakilerden hangisini miras ALMAZ?", "en": "Which of the following does a subclass NOT inherit from its superclass?" },
+      "options": [
+        { "id": "a", "text": { "tr": "public metotlar", "en": "public methods" } },
+        { "id": "b", "text": { "tr": "protected alanlar", "en": "protected fields" } },
+        { "id": "c", "text": { "tr": "Yapıcılar (constructors)", "en": "Constructors" } },
+        { "id": "d", "text": { "tr": "static metotlar", "en": "static methods" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Yapıcılar miras alınmaz. Bir alt sınıf nesnesi oluşturulurken üst sınıfın yapıcısı super() ile çağrılır, ama yapıcının kendisi alt sınıfın bir üyesi olmaz.", "en": "Constructors are not inherited. When a subclass object is created the superclass constructor is invoked via super(), but the constructor itself does not become a member of the subclass." }
+    },
+    {
+      "id": "l44-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Animal {\n        Animal() { System.out.println(\"Animal ctor\"); }\n    }\n    static class Dog extends Animal {\n        Dog() { System.out.println(\"Dog ctor\"); }\n    }\n    public static void main(String[] args) {\n        new Dog();\n    }\n}\n",
+      "expected": "Animal ctor\nDog ctor",
+      "hint": { "tr": "Alt sınıf yapıcısının ilk satırı dolaylı bir super() çağrısıdır; üst sınıf önce kurulur.", "en": "The first line of a subclass constructor is an implicit super() call; the superclass is built first." },
+      "explanation": { "tr": "new Dog() önce dolaylı super() ile Animal yapıcısını çalıştırır (Animal ctor), sonra Dog yapıcısının gövdesi çalışır (Dog ctor). Başlatma her zaman üst sınıftan alt sınıfa doğru ilerler.", "en": "new Dog() first runs the Animal constructor via the implicit super() (Animal ctor), then the body of the Dog constructor runs (Dog ctor). Initialization always proceeds from superclass down to subclass." }
+    },
+    {
+      "id": "l44-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "SavingsAccount alt sınıfı, üst sınıftaki private alana erişmeye çalıştığı için derlenmiyor. Hangi düzeltme doğrudur?", "en": "The SavingsAccount subclass does not compile because it tries to access a private field in the superclass. Which fix is correct?" },
+      "code": "class Account {\n    private double balance;\n    public double getBalance() { return balance; }\n}\n\nclass SavingsAccount extends Account {\n    void show() {\n        System.out.println(balance);   // ERROR: balance is private\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "System.out.println(getBalance()); // miras alınan public getter'ı kullan", "en": "System.out.println(getBalance()); // use the inherited public getter" } },
+        { "id": "b", "text": { "tr": "System.out.println(super.balance); // super ile eriş", "en": "System.out.println(super.balance); // access it via super" } },
+        { "id": "c", "text": { "tr": "System.out.println(Account.balance); // sınıf adıyla eriş", "en": "System.out.println(Account.balance); // access it by class name" } },
+        { "id": "d", "text": { "tr": "System.out.println(this.balance); // this ile eriş", "en": "System.out.println(this.balance); // access it via this" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "private alanlar alt sınıftan doğrudan görülemez; super veya this de bunu değiştirmez. Doğru yol, miras alınan public getBalance() metoduyla alana dolaylı erişmektir. Bu, kapsüllemeyi de korur.", "en": "private fields cannot be accessed directly from a subclass; neither super nor this changes that. The correct approach is to reach the field indirectly through the inherited public getBalance() method, which also preserves encapsulation." }
+    },
+    {
+      "id": "l44-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Car sınıfını Vehicle'dan türet ve protected alana erişimi tamamla.", "en": "Make Car inherit from Vehicle and complete access to the protected field." },
+      "code": "class Vehicle {\n    protected int wheels = 4;\n}\n\nclass Car {{0}} Vehicle {\n    int wheelCount() {\n        return {{1}};\n    }\n}",
+      "blanks": [
+        { "accepted": ["extends"], "width": 9 },
+        { "accepted": ["wheels", "this.wheels", "super.wheels"], "width": 12 }
+      ],
+      "hint": { "tr": "Kalıtım için extends anahtar kelimesi kullanılır; protected bir alan alt sınıftan doğrudan adıyla erişilebilir.", "en": "Inheritance uses the extends keyword; a protected field can be accessed directly by its name from the subclass." },
+      "explanation": { "tr": "class Car extends Vehicle ile Car, Vehicle'dan türer. wheels alanı protected olduğu için alt sınıftan doğrudan wheels (veya this.wheels / super.wheels) ile erişilebilir.", "en": "class Car extends Vehicle makes Car inherit from Vehicle. Since wheels is protected, it can be accessed directly from the subclass as wheels (or this.wheels / super.wheels)." }
+    },
+    {
+      "id": "l44-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Employee sınıfını Person'dan türet. Person'da protected String name alanı ve constructor vardır. Employee'ye, miras alınan name'i kullanarak \"Employee: <name>\" döndüren describe() metodunu ekle.", "en": "Make Employee inherit from Person. Person has a protected String name field and a constructor. Add a describe() method to Employee that returns \"Employee: <name>\" using the inherited name." },
+      "entryClass": "Solution",
+      "starter": "class Person {\n    protected String name;\n    Person(String name) { this.name = name; }\n}\n\npublic class Solution extends Person {\n    Solution(String name) { super(name); }\n\n    // TODO: return \"Employee: \" + name using the inherited field\n    public String describe() {\n        return \"\";\n    }\n}\n",
+      "solution": "class Person {\n    protected String name;\n    Person(String name) { this.name = name; }\n}\n\npublic class Solution extends Person {\n    Solution(String name) { super(name); }\n\n    public String describe() {\n        return \"Employee: \" + name;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void describesUsingInheritedField() {\n        Solution s = new Solution(\"Ada\");\n        assertEquals(\"Employee: Ada\", s.describe());\n    }\n\n    @Test\n    void isAPerson() {\n        Solution s = new Solution(\"Lin\");\n        assertTrue(s instanceof Person);\n    }\n}\n",
+      "hint": { "tr": "name alanı protected olduğu için Employee içinden doğrudan adıyla kullanılabilir; super(name) ile başlatıldı.", "en": "The name field is protected, so it can be used directly by name inside Employee; it was initialized via super(name)." },
+      "explanation": { "tr": "Solution sınıfı Person'dan extends ile türediği için protected name alanını miras alır ve doğrudan kullanabilir. super(name) çağrısı üst sınıf yapıcısını çalıştırarak name'i ayarlar; describe() bu alanı okuyup \"Employee: \" + name döndürür.", "en": "Because Solution extends Person, it inherits the protected name field and can use it directly. The super(name) call runs the superclass constructor to set name; describe() reads that field and returns \"Employee: \" + name." }
+    }
+  ]
+}

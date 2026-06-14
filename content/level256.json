@@ -1,0 +1,111 @@
+{
+  "id": 256,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "java.nio.file.Path nesnesini Path.of ile oluşturabilmek", "en": "Create a java.nio.file.Path object with Path.of" },
+    { "tr": "resolve, relativize ve normalize gibi yol işlemlerini doğru kullanmak", "en": "Use path operations like resolve, relativize and normalize correctly" },
+    { "tr": "Path'in yalnızca soyut bir yol olduğunu, dosyaya dokunmadığını anlamak", "en": "Understand that a Path is only an abstract path and does not touch the file" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Path Nedir?", "en": "What Is a Path?" },
+      "body": {
+        "tr": "`java.nio.file.Path`, bir dosya veya dizinin sistemdeki **konumunu** temsil eden soyut bir nesnedir. Eski `java.io.File` sınıfının modern halefidir ve Java 7'de NIO.2 ile gelmiştir.\n\nEn önemli kavram: bir `Path` yalnızca bir **yol değeridir**; oluşturmak diske dokunmaz, dosyanın var olup olmadığını kontrol etmez. Gerçek dosya işlemleri için `Files` yardımcı sınıfına yolu verirsin.\n\nBir `Path` oluşturmanın iki standart yolu vardır:\n\n```java\nimport java.nio.file.Path;\n\nPath p1 = Path.of(\"docs\", \"notes.txt\");   // Java 11+, tercih edilen\nPath p2 = Path.of(\"docs/notes.txt\");        // tek string de olur\nPath p3 = java.nio.file.Paths.get(\"docs\", \"notes.txt\"); // eski yardımcı\n```\n\n`Path.of(...)` aslında içeride `FileSystems.getDefault().getPath(...)` çağırır; `Paths.get(...)` ise yalnızca `Path.of(...)` için bir takma addır.\n\n> [!tip] Yeni kodda `Paths.get` yerine `Path.of` kullan. İkisi de aynı işi yapar ama `Path.of` daha okunaklıdır ve doğrudan `Path` arayüzünde durur.\n\n> [!warn] `Path.of(\"docs\", \"notes.txt\")` ile parçaları ayrı ayrı vermek, ayraç (`/` veya `\\`) kullanmaktan daha taşınabilirdir; her platform kendi ayracını ekler.",
+        "en": "`java.nio.file.Path` is an abstract object that represents the **location** of a file or directory on the system. It is the modern successor to the old `java.io.File` class and arrived with NIO.2 in Java 7.\n\nThe most important idea: a `Path` is just a **path value**; creating one does not touch the disk or check whether the file exists. For real file operations you hand the path to the `Files` utility class.\n\nThere are two standard ways to create a `Path`:\n\n```java\nimport java.nio.file.Path;\n\nPath p1 = Path.of(\"docs\", \"notes.txt\");   // Java 11+, preferred\nPath p2 = Path.of(\"docs/notes.txt\");        // a single string works too\nPath p3 = java.nio.file.Paths.get(\"docs\", \"notes.txt\"); // legacy helper\n```\n\nUnder the hood `Path.of(...)` calls `FileSystems.getDefault().getPath(...)`, and `Paths.get(...)` is merely an alias for `Path.of(...)`.\n\n> [!tip] In new code prefer `Path.of` over `Paths.get`. They do the same thing, but `Path.of` reads better and lives directly on the `Path` interface.\n\n> [!warn] Passing the segments separately, `Path.of(\"docs\", \"notes.txt\")`, is more portable than embedding a separator (`/` or `\\`); each platform inserts its own separator."
+      }
+    },
+    {
+      "heading": { "tr": "Bir Path'i Çözümlemek", "en": "Inspecting a Path" },
+      "body": {
+        "tr": "Bir `Path`, ayraçla bölünmüş **adlardan (name elements)** oluşur. Bu parçaları sorgulayan çok kullanışlı metotlar vardır:\n\n| Metot | Açıklama | `Path.of(\"a/b/c.txt\")` için |\n|---|---|---|\n| `getFileName()` | Son ad öğesi | `c.txt` |\n| `getParent()` | Üst dizin | `a/b` |\n| `getName(0)` | İndeksli ad öğesi | `a` |\n| `getNameCount()` | Ad öğesi sayısı | `3` |\n| `getRoot()` | Kök bileşen | `null` (göreceli) |\n| `isAbsolute()` | Mutlak mı? | `false` |\n\nGöreceli (relative) bir yolun kökü yoktur ve `isAbsolute()` `false` döner; mutlak (absolute) bir yol kökten başlar (Unix'te `/`, Windows'ta `C:\\`).\n\n```java\nPath p = Path.of(\"a\", \"b\", \"c.txt\");\nSystem.out.println(p.getFileName());  // c.txt\nSystem.out.println(p.getParent());    // a/b\nSystem.out.println(p.getNameCount()); // 3\n```\n\n> [!note] `getFileName()` ve `getParent()` bir `Path` döndürür (String değil) ya da yok ise `null` döndürür. Örneğin tek öğeli bir yolun `getParent()` değeri `null`'dır.",
+        "en": "A `Path` is made of **name elements** split by the separator. There are handy methods to query these parts:\n\n| Method | Description | For `Path.of(\"a/b/c.txt\")` |\n|---|---|---|\n| `getFileName()` | Last name element | `c.txt` |\n| `getParent()` | Parent directory | `a/b` |\n| `getName(0)` | Indexed name element | `a` |\n| `getNameCount()` | Number of name elements | `3` |\n| `getRoot()` | Root component | `null` (relative) |\n| `isAbsolute()` | Is it absolute? | `false` |\n\nA relative path has no root and `isAbsolute()` returns `false`; an absolute path starts from a root (`/` on Unix, `C:\\` on Windows).\n\n```java\nPath p = Path.of(\"a\", \"b\", \"c.txt\");\nSystem.out.println(p.getFileName());  // c.txt\nSystem.out.println(p.getParent());    // a/b\nSystem.out.println(p.getNameCount()); // 3\n```\n\n> [!note] `getFileName()` and `getParent()` return a `Path` (not a String), or `null` when absent. For example, a single-element path has a `null` `getParent()`."
+      }
+    },
+    {
+      "heading": { "tr": "Yolları Birleştirmek: resolve, relativize, normalize", "en": "Combining Paths: resolve, relativize, normalize" },
+      "body": {
+        "tr": "Üç anahtar metot yolları birleştirir ve sadeleştirir. Hiçbiri diske dokunmaz; hepsi tamamen metinsel (lexical) çalışır.\n\n**resolve** — bir yolu başka bir yola **ekler** (birleştirir):\n\n```java\nPath base = Path.of(\"/home/user\");\nPath full = base.resolve(\"docs/notes.txt\"); // /home/user/docs/notes.txt\nPath abs  = base.resolve(\"/etc/hosts\");      // /etc/hosts  (mutlaksa onu döndürür)\n```\n\n**relativize** — bir yoldan diğerine giden **göreceli** yolu hesaplar (resolve'un tersi):\n\n```java\nPath a = Path.of(\"/a/b\");\nPath b = Path.of(\"/a/c/d\");\nPath r = a.relativize(b); // ../c/d\n```\n\n**normalize** — `.` (geçerli dizin) ve `..` (üst dizin) öğelerini metinsel olarak sadeleştirir:\n\n```java\nPath messy = Path.of(\"a/./b/../c\");\nSystem.out.println(messy.normalize()); // a/c\n```\n\n> [!tip] `Path` nesneleri **değişmezdir (immutable)**. `resolve`, `relativize`, `normalize`, `getParent` gibi metotlar her zaman **yeni** bir `Path` döndürür; orijinali asla değiştirmezler.\n\n> [!warn] `normalize()` yalnızca metin üzerinde çalışır; sembolik bağlantıları (symlink) çözmez. Gerçek, fiziksel yolu istiyorsan `toRealPath()` kullan (bu dosya sisteminden okur ve `IOException` fırlatabilir).",
+        "en": "Three key methods combine and simplify paths. None of them touch the disk; they all work purely lexically (on text).\n\n**resolve** — **appends** (joins) one path onto another:\n\n```java\nPath base = Path.of(\"/home/user\");\nPath full = base.resolve(\"docs/notes.txt\"); // /home/user/docs/notes.txt\nPath abs  = base.resolve(\"/etc/hosts\");      // /etc/hosts  (returns it if absolute)\n```\n\n**relativize** — computes the **relative** path that goes from one path to another (the inverse of resolve):\n\n```java\nPath a = Path.of(\"/a/b\");\nPath b = Path.of(\"/a/c/d\");\nPath r = a.relativize(b); // ../c/d\n```\n\n**normalize** — lexically simplifies `.` (current directory) and `..` (parent directory) elements:\n\n```java\nPath messy = Path.of(\"a/./b/../c\");\nSystem.out.println(messy.normalize()); // a/c\n```\n\n> [!tip] `Path` objects are **immutable**. Methods like `resolve`, `relativize`, `normalize`, and `getParent` always return a **new** `Path`; they never mutate the original.\n\n> [!warn] `normalize()` works only on text; it does not resolve symbolic links (symlinks). If you want the real, physical path use `toRealPath()` (it reads the file system and can throw `IOException`)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l256-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir Path nesnesi oluşturduğunda ne olur?", "en": "What happens when you create a Path object?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İlgili dosya diskte oluşturulur", "en": "The corresponding file is created on disk" } },
+        { "id": "b", "text": { "tr": "Yalnızca soyut bir yol değeri oluşur; diske dokunulmaz", "en": "Only an abstract path value is created; the disk is not touched" } },
+        { "id": "c", "text": { "tr": "Dosya yoksa hemen IOException fırlatılır", "en": "An IOException is thrown immediately if the file is missing" } },
+        { "id": "d", "text": { "tr": "Dosyanın tüm içeriği belleğe yüklenir", "en": "The whole content of the file is loaded into memory" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Path yalnızca bir yolu temsil eden değişmez bir değerdir. Var olma kontrolü, okuma, yazma gibi gerçek işlemler için yolu Files sınıfına vermen gerekir.", "en": "A Path is just an immutable value that represents a path. For real operations like existence checks, reading, or writing you must hand the path to the Files class." }
+    },
+    {
+      "id": "l256-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.nio.file.Path;\n\npublic class Main {\n    public static void main(String[] args) {\n        Path p = Path.of(\"a\", \"b\", \"c.txt\");\n        System.out.println(p.getFileName());\n        System.out.println(p.getParent());\n        System.out.println(p.getNameCount());\n        System.out.println(p.isAbsolute());\n    }\n}\n",
+      "expected": "c.txt\na/b\n3\nfalse",
+      "hint": { "tr": "getFileName son öğeyi, getParent ise son öğe hariç kalanı verir. Yol kökten başlamıyor.", "en": "getFileName gives the last element, getParent everything but the last. The path does not start at a root." },
+      "explanation": { "tr": "getFileName() son ad öğesini (c.txt), getParent() üst yolu (a/b), getNameCount() öğe sayısını (3) döndürür. Yol kökle başlamadığı için isAbsolute() false'tur.", "en": "getFileName() returns the last name element (c.txt), getParent() the parent (a/b), getNameCount() the number of elements (3). Since the path does not start at a root, isAbsolute() is false." }
+    },
+    {
+      "id": "l256-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "resolve ve normalize için çıktıyı tahmin et.", "en": "Predict the output for resolve and normalize." },
+      "code": "import java.nio.file.Path;\n\npublic class Main {\n    public static void main(String[] args) {\n        Path base = Path.of(\"/home/user\");\n        System.out.println(base.resolve(\"docs/notes.txt\"));\n        System.out.println(base.resolve(\"/etc/hosts\"));\n        System.out.println(Path.of(\"a/./b/../c\").normalize());\n    }\n}\n",
+      "expected": "/home/user/docs/notes.txt\n/etc/hosts\na/c",
+      "hint": { "tr": "resolve mutlak bir argüman alırsa onu doğrudan döndürür. normalize . ve .. öğelerini sadeleştirir.", "en": "resolve returns an absolute argument directly. normalize collapses . and .. elements." },
+      "explanation": { "tr": "İlk resolve göreceli yolu base'e ekler. İkincisinde argüman mutlak olduğu için base yok sayılır ve argüman döner. normalize ise . ve .. öğelerini metinsel olarak sadeleştirip a/c üretir.", "en": "The first resolve appends the relative path to base. In the second, the argument is absolute so base is ignored and the argument is returned. normalize lexically collapses . and .. to produce a/c." }
+    },
+    {
+      "id": "l256-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Geliştirici '/home/user' altındaki 'data/log.txt' dosyasının tam yolunu istiyor ama hep '/home/user' yazdırıyor. Hatayı düzelt.", "en": "The developer wants the full path of 'data/log.txt' under '/home/user' but it always prints '/home/user'. Fix the bug." },
+      "code": "Path base = Path.of(\"/home/user\");\nbase.resolve(\"data/log.txt\");\nSystem.out.println(base);",
+      "options": [
+        { "id": "a", "text": { "tr": "Path full = base.resolve(\"data/log.txt\");\nSystem.out.println(full);", "en": "Path full = base.resolve(\"data/log.txt\");\nSystem.out.println(full);" } },
+        { "id": "b", "text": { "tr": "base.append(\"data/log.txt\");\nSystem.out.println(base);", "en": "base.append(\"data/log.txt\");\nSystem.out.println(base);" } },
+        { "id": "c", "text": { "tr": "base.resolve(\"data/log.txt\").getParent();\nSystem.out.println(base);", "en": "base.resolve(\"data/log.txt\").getParent();\nSystem.out.println(base);" } },
+        { "id": "d", "text": { "tr": "System.out.println(base.normalize());", "en": "System.out.println(base.normalize());" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Path değişmezdir; resolve orijinali değiştirmez, yeni bir Path döndürür.", "en": "Path is immutable; resolve does not modify the original, it returns a new Path." },
+      "explanation": { "tr": "Path değişmez olduğundan base.resolve(...) base'i değiştirmez; sonuç dönen değerdedir. Bu yüzden dönen Path'i bir değişkene atayıp onu yazdırmak gerekir.", "en": "Because Path is immutable, base.resolve(...) does not change base; the result is the returned value. So you must capture the returned Path in a variable and print that." }
+    },
+    {
+      "id": "l256-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: göreceli bir yol oluştur, sonra dosya adını ve üst dizini al.", "en": "Fill in the blanks: build a relative path, then get the file name and the parent." },
+      "code": "Path p = Path.{{0}}(\"reports\", \"2025\", \"q1.csv\");\nPath name = p.{{1}}();   // q1.csv\nPath dir  = p.{{2}}();    // reports/2025",
+      "blanks": [
+        { "accepted": ["of"], "width": 6 },
+        { "accepted": ["getFileName"], "width": 14 },
+        { "accepted": ["getParent"], "width": 12 }
+      ],
+      "hint": { "tr": "Path.of fabrikasıdır; son öğe için getFileName, üst yol için getParent.", "en": "Path.of is the factory; getFileName for the last element, getParent for the parent." },
+      "explanation": { "tr": "Path.of(...) bir Path üretir. getFileName() son ad öğesini (q1.csv), getParent() üst dizini (reports/2025) Path olarak döndürür.", "en": "Path.of(...) builds a Path. getFileName() returns the last name element (q1.csv) and getParent() returns the parent directory (reports/2025) as a Path." }
+    },
+    {
+      "id": "l256-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "joinPath(base, child) metodunu, base yoluna child'ı ekleyip sonucu '/' ayracıyla String olarak döndürecek şekilde tamamla. (Platformdan bağımsız olması için '/' ile birleştir.)", "en": "Complete joinPath(base, child) so it appends child onto base and returns the result as a String joined with '/'. (Use '/' so it is platform-independent.)" },
+      "entryClass": "Solution",
+      "starter": "import java.nio.file.Path;\nimport java.util.stream.Collectors;\nimport java.util.stream.StreamSupport;\n\npublic class Solution {\n    // base ile child'i birlestir, ad ogelerini '/' ile birlestirip dondur.\n    public static String joinPath(String base, String child) {\n        // TODO: Path.of ve resolve kullan, sonra ogeleri '/' ile birlestir\n        return \"\";\n    }\n}\n",
+      "solution": "import java.nio.file.Path;\nimport java.util.stream.Collectors;\nimport java.util.stream.StreamSupport;\n\npublic class Solution {\n    public static String joinPath(String base, String child) {\n        Path joined = Path.of(base).resolve(child);\n        return StreamSupport.stream(joined.spliterator(), false)\n                .map(Path::toString)\n                .collect(Collectors.joining(\"/\"));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void joinsSimple() {\n        assertEquals(\"home/user/docs/notes.txt\", Solution.joinPath(\"home/user\", \"docs/notes.txt\"));\n    }\n\n    @Test\n    void joinsSingleChild() {\n        assertEquals(\"reports/q1.csv\", Solution.joinPath(\"reports\", \"q1.csv\"));\n    }\n}\n",
+      "hint": { "tr": "Path.of(base).resolve(child) birleşik yolu verir. Path, Iterable<Path> olduğu için ad öğelerini gezebilir ve '/' ile birleştirebilirsin.", "en": "Path.of(base).resolve(child) gives the combined path. Since Path is Iterable<Path>, you can iterate its name elements and join them with '/'." },
+      "explanation": { "tr": "resolve, child'ı base'e ekler. Path bir Iterable<Path> olduğundan ad öğeleri üzerinde dolaşıp '/' ile birleştirerek platformdan bağımsız bir String elde ederiz.", "en": "resolve appends child onto base. Because Path is an Iterable<Path>, we walk its name elements and join them with '/' to get a platform-independent String." }
+    }
+  ]
+}

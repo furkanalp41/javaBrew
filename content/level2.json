@@ -1,0 +1,115 @@
+{
+  "id": 2,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir \"Merhaba Dünya\" programını satır satır açıklayabilmek", "en": "Explain a \"Hello World\" program line by line" },
+    { "tr": "main metodunun imzasını ve neden tam bu şekilde olduğunu anlamak", "en": "Understand the main method signature and why it must be exactly that" },
+    { "tr": "System.out.println ile print arasındaki farkı bilmek", "en": "Know the difference between System.out.println and print" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İlk Program: Anatomisi", "en": "Your First Program: Anatomy" },
+      "body": {
+        "tr": "Geleneksel olarak her dilin öğrenilen ilk programı ekrana **\"Hello World\"** yazar. Java'da bu program şöyle görünür:\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello World\");\n    }\n}\n```\n\nKüçük gibi görünse de her parçanın bir görevi var:\n\n- `public class Main` — kodu bir **sınıf** içine koyarız. Java'da her şey bir sınıfın içinde yaşar; sınıf adı (`Main`), dosya adıyla (`Main.java`) eşleşmelidir.\n- `{ ... }` — süslü parantezler bir **blok** açar ve kapatır; sınıfın ve metodun gövdesini sınırlar.\n- `System.out.println(\"Hello World\");` — bu satır asıl işi yapar: metni konsola yazar. Sonundaki **noktalı virgül (`;`)** ifadeyi bitirir.\n\n> [!warn] `public` olan bir sınıfın adı, dosya adıyla **birebir** aynı olmak zorundadır (büyük/küçük harf dahil). `public class Main` ise dosya `Main.java` olmalıdır.",
+        "en": "By tradition, the first program in any language prints **\"Hello World\"** to the screen. In Java that program looks like this:\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello World\");\n    }\n}\n```\n\nIt looks tiny, but every part has a job:\n\n- `public class Main` — we put code inside a **class**. In Java everything lives inside a class, and the class name (`Main`) must match the file name (`Main.java`).\n- `{ ... }` — curly braces open and close a **block**; they delimit the body of the class and of the method.\n- `System.out.println(\"Hello World\");` — this line does the real work: it writes the text to the console. The **semicolon (`;`)** at the end terminates the statement.\n\n> [!warn] A `public` class name must match the file name **exactly** (including case). If you write `public class Main`, the file must be `Main.java`."
+      }
+    },
+    {
+      "heading": { "tr": "main: Giriş Noktası", "en": "main: The Entry Point" },
+      "body": {
+        "tr": "Bir programı çalıştırdığında JVM, belirli bir imzaya sahip bir metot arar ve oradan başlar. Bu **giriş noktasıdır** ve şu tam imzaya sahip olmalıdır:\n\n```java\npublic static void main(String[] args)\n```\n\nHer kelimenin nedeni var:\n\n| Parça | Anlamı |\n|---|---|\n| `public` | JVM dışarıdan çağırabilsin diye herkese açık |\n| `static` | Nesne oluşturmadan, sınıf üzerinden çağrılır |\n| `void` | Hiçbir değer döndürmez |\n| `main` | JVM'in aradığı tam ad |\n| `String[] args` | Komut satırı argümanları (bir String dizisi) |\n\nBu imzanın **herhangi bir parçasını** değiştirirsen JVM `main`'i bulamaz ve şu hatayı verir:\n\n```text\nError: Main method not found in class Main\n```\n\n> [!tip] `String[] args` yerine `String... args` de yazabilirsin; ikisi de geçerli giriş noktasıdır. Parametre adı (`args`) önemli değildir; tip (`String[]`) önemlidir.\n\n> [!note] Java 21'de, derslerde kullanılan adsız sınıf + örnek main gibi **önizleme** özellikleri vardır; ancak standart, taşınabilir giriş noktası hâlâ `public static void main(String[] args)`'tır.",
+        "en": "When you run a program, the JVM looks for a method with a specific signature and starts there. This is the **entry point**, and it must have exactly this signature:\n\n```java\npublic static void main(String[] args)\n```\n\nEvery word is there for a reason:\n\n| Part | Meaning |\n|---|---|\n| `public` | Visible to everyone so the JVM can call it from outside |\n| `static` | Called on the class itself, without creating an object |\n| `void` | Returns no value |\n| `main` | The exact name the JVM looks for |\n| `String[] args` | Command-line arguments (an array of String) |\n\nIf you change **any part** of this signature, the JVM cannot find `main` and reports:\n\n```text\nError: Main method not found in class Main\n```\n\n> [!tip] You may also write `String... args` instead of `String[] args`; both are valid entry points. The parameter name (`args`) does not matter; the type (`String[]`) does.\n\n> [!note] Java 21 has **preview** features used in teaching, such as unnamed classes plus an instance main; but the standard, portable entry point is still `public static void main(String[] args)`."
+      }
+    },
+    {
+      "heading": { "tr": "Ekrana Yazmak: print vs println", "en": "Writing to the Screen: print vs println" },
+      "body": {
+        "tr": "`System.out`, standart çıktıya (konsola) bağlı bir nesnedir. Üzerinde çağırdığın iki yaygın metot vardır:\n\n- `System.out.println(x)` — `x`'i yazar ve **bir alt satıra geçer** (ln = line).\n- `System.out.print(x)` — `x`'i yazar ama satır sonu **eklemez**.\n\n```java\nSystem.out.print(\"Hello, \");\nSystem.out.print(\"World\");\nSystem.out.println(\"!\");\nSystem.out.println(\"Next line\");\n```\n\nBu kod şunu üretir:\n\n```text\nHello, World!\nNext line\n```\n\nİlk iki `print` aynı satırda kaldı; `println` ise `!`'ten sonra satırı bitirdi. Biçimli çıktı için `System.out.printf` veya `String.format` da vardır:\n\n```java\nSystem.out.printf(\"%s is %d years old%n\", \"Ada\", 36);\n// Ada is 36 years old\n```\n\n> [!tip] Satır sonu için elle `\\n` yerine `printf`'te `%n` kullanmak, platformlar arası (Windows/Linux) doğru satır sonunu seçer.",
+        "en": "`System.out` is an object connected to standard output (the console). There are two common methods you call on it:\n\n- `System.out.println(x)` — prints `x` and **moves to the next line** (ln = line).\n- `System.out.print(x)` — prints `x` but does **not** add a line break.\n\n```java\nSystem.out.print(\"Hello, \");\nSystem.out.print(\"World\");\nSystem.out.println(\"!\");\nSystem.out.println(\"Next line\");\n```\n\nThis code produces:\n\n```text\nHello, World!\nNext line\n```\n\nThe first two `print` calls stayed on one line; `println` ended the line after `!`. For formatted output there is also `System.out.printf` or `String.format`:\n\n```java\nSystem.out.printf(\"%s is %d years old%n\", \"Ada\", 36);\n// Ada is 36 years old\n```\n\n> [!tip] Using `%n` in `printf` instead of a hand-written `\\n` picks the correct line separator across platforms (Windows/Linux)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l2-mcq-signature",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "JVM'in çağırdığı standart giriş noktasının doğru imzası hangisidir?", "en": "Which is the correct signature of the standard entry point the JVM calls?" },
+      "options": [
+        { "id": "a", "text": { "tr": "public void main(String[] args)", "en": "public void main(String[] args)" } },
+        { "id": "b", "text": { "tr": "public static void main(String[] args)", "en": "public static void main(String[] args)" } },
+        { "id": "c", "text": { "tr": "static void Main(String args)", "en": "static void Main(String args)" } },
+        { "id": "d", "text": { "tr": "public static int main(String[] args)", "en": "public static int main(String[] args)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "JVM tam olarak public static void main(String[] args) imzasını arar. static olmaması, void yerine int, ya da küçük m ile main yazılması metodu bulunamaz hale getirir.", "en": "The JVM looks for exactly public static void main(String[] args). Missing static, int instead of void, or a capital Main all make the method unfindable." }
+    },
+    {
+      "id": "l2-predict-printbreak",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ekrana ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.print(\"Java\");\n        System.out.print(\"Brew\");\n        System.out.println(\"!\");\n        System.out.println(\"Done\");\n    }\n}\n",
+      "expected": "JavaBrew!\nDone",
+      "hint": { "tr": "print satır sonu eklemez; println ekler.", "en": "print adds no newline; println does." },
+      "explanation": { "tr": "İki print aynı satırda birikir: JavaBrew. Sonra println(\"!\") satırı bitirir, ardından Done ayrı satıra yazılır.", "en": "The two print calls accumulate on one line: JavaBrew. Then println(\"!\") ends the line, and Done is written on a separate line." }
+    },
+    {
+      "id": "l2-fixbug-main",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu program derlenir ama çalıştırınca \"Main method not found\" hatası verir. Hangi düzeltme doğru?", "en": "This program compiles but at run time gives \"Main method not found\". Which fix is correct?" },
+      "code": "public class Main {\n    public void main(String[] args) {\n        System.out.println(\"Hi\");\n    }\n}\n",
+      "options": [
+        { "id": "a", "text": { "tr": "public static void main(String[] args)", "en": "public static void main(String[] args)" } },
+        { "id": "b", "text": { "tr": "public void Main(String[] args)", "en": "public void Main(String[] args)" } },
+        { "id": "c", "text": { "tr": "private static void main(String[] args)", "en": "private static void main(String[] args)" } },
+        { "id": "d", "text": { "tr": "public static int main(String[] args)", "en": "public static int main(String[] args)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Eksik olan static anahtar kelimesiydi. JVM, nesne oluşturmadan çağırabilmek için main'in static olmasını ister. Dönüş tipi void, erişim public kalmalıdır.", "en": "The missing piece was the static keyword. The JVM needs main to be static so it can call it without creating an object. The return type must stay void and access public." }
+    },
+    {
+      "id": "l2-fill-helloline",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Konsola \"Hello World\" yazıp satırı bitirecek satırı tamamla.", "en": "Complete the line that prints \"Hello World\" to the console and ends the line." },
+      "code": "System.out.{{0}}(\"Hello World\"){{1}}",
+      "blanks": [
+        { "accepted": ["println"], "width": 10 },
+        { "accepted": [";"], "width": 3 }
+      ],
+      "hint": { "tr": "Alt satıra geçen metot ln ile biter; her ifade noktalı virgülle kapanır.", "en": "The method that moves to a new line ends with ln; every statement ends with a semicolon." },
+      "explanation": { "tr": "println metot adı satırı yazıp alt satıra geçirir, ve her Java ifadesi noktalı virgül (;) ile sonlanır.", "en": "The println method writes the line and moves down, and every Java statement ends with a semicolon (;)." }
+    },
+    {
+      "id": "l2-order-anatomy",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Geçerli bir Merhaba Dünya programı oluşturacak şekilde satırları sırala.", "en": "Order the lines to form a valid Hello World program." },
+      "lines": [
+        { "id": "a", "text": "public class Main {" },
+        { "id": "b", "text": "    public static void main(String[] args) {" },
+        { "id": "c", "text": "        System.out.println(\"Hello World\");" },
+        { "id": "d", "text": "    }" },
+        { "id": "e", "text": "}" }
+      ],
+      "correctOrder": ["a", "b", "c", "d", "e"],
+      "explanation": { "tr": "Önce sınıf açılır, içine main metodu, onun içine println ifadesi gelir; sonra önce metot, sonra sınıf parantezleri kapanır.", "en": "First the class opens, then the main method, then the println statement inside it; then the method brace closes, and finally the class brace." }
+    },
+    {
+      "id": "l2-code-shout",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "shout(String name) metodunu, verilen ada \"Hello, \" ön eki ve \"!\" son eki ekleyip döndürecek şekilde tamamla. Örn: shout(\"Ada\") -> \"Hello, Ada!\"", "en": "Complete shout(String name) so it returns the given name wrapped with the prefix \"Hello, \" and the suffix \"!\". E.g. shout(\"Ada\") -> \"Hello, Ada!\"" },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String shout(String name) {\n        // TODO: \"Hello, \" + name + \"!\" döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String shout(String name) {\n        return \"Hello, \" + name + \"!\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void greetsAda() {\n        assertEquals(\"Hello, Ada!\", Solution.shout(\"Ada\"));\n    }\n\n    @Test\n    void greetsWorld() {\n        assertEquals(\"Hello, World!\", Solution.shout(\"World\"));\n    }\n}\n",
+      "hint": { "tr": "String'leri + operatörüyle birleştirebilirsin: \"Hello, \" + name + \"!\"", "en": "You can join strings with the + operator: \"Hello, \" + name + \"!\"" },
+      "explanation": { "tr": "+ operatörü String'lerde birleştirme yapar. Sabit ön ek, parametre ve son eki birleştirip döndürmek yeterli.", "en": "The + operator concatenates strings. Joining the constant prefix, the parameter and the suffix and returning it is enough." }
+    }
+  ]
+}

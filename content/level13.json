@@ -1,0 +1,119 @@
+{
+  "id": 13,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "if, else if ve else ile karar yapıları kurmak", "en": "Build decision structures with if, else if and else" },
+    { "tr": "boolean koşulların nasıl değerlendirildiğini ve kısa devre mantığını anlamak", "en": "Understand how boolean conditions are evaluated and short-circuit logic" },
+    { "tr": "üçlü (ternary) operatörü ?: yerinde kullanmak", "en": "Use the ternary operator ?: in the right places" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "if / else if / else", "en": "if / else if / else" },
+      "body": {
+        "tr": "Karar yapıları, programın bir **boolean koşula** göre farklı yollar izlemesini sağlar. En temel biçim `if` ifadesidir:\n\n```java\nint score = 72;\nif (score >= 50) {\n    System.out.println(\"Geçti\");\n}\n```\n\nKoşul (`score >= 50`) `true` ise blok çalışır, değilse atlanır. Birden çok durumu sırayla denemek için `else if` ve son çare olarak `else` eklenir:\n\n```java\nint score = 72;\nif (score >= 85) {\n    System.out.println(\"Pekiyi\");\n} else if (score >= 50) {\n    System.out.println(\"Geçti\");\n} else {\n    System.out.println(\"Kaldı\");\n}\n```\n\nZincir **yukarıdan aşağıya** denetlenir ve **ilk** `true` olan dal çalışıp gerisi atlanır. Yukarıda `72`, `>= 85` koşulunu sağlamaz ama `>= 50` koşulunu sağlar; bu yüzden çıktı `Geçti` olur, `else` hiç denenmez.\n\n> [!tip] Koşulun parantezleri ( ) zorunludur. C/C++'ın aksine Java'da koşul mutlaka `boolean` tipinde olmalıdır; `if (1)` derlenmez.\n\n> [!warn] `if (x = 5)` yanlıştır: `=` atamadır, karşılaştırma için `==` kullanılır. Java bu hatayı yakalar çünkü atama sonucu `int`'tir, `boolean` değildir (boolean'larda ise `if (b = true)` sessizce hata olabilir).",
+        "en": "Decision structures let a program take different paths based on a **boolean condition**. The most basic form is the `if` statement:\n\n```java\nint score = 72;\nif (score >= 50) {\n    System.out.println(\"Pass\");\n}\n```\n\nIf the condition (`score >= 50`) is `true` the block runs, otherwise it is skipped. To try several cases in order, add `else if` and a final fallback `else`:\n\n```java\nint score = 72;\nif (score >= 85) {\n    System.out.println(\"Distinction\");\n} else if (score >= 50) {\n    System.out.println(\"Pass\");\n} else {\n    System.out.println(\"Fail\");\n}\n```\n\nThe chain is checked **top to bottom** and the **first** branch that is `true` runs while the rest are skipped. Above, `72` does not satisfy `>= 85` but does satisfy `>= 50`, so the output is `Pass` and `else` is never tried.\n\n> [!tip] The parentheses ( ) around the condition are required. Unlike C/C++, in Java the condition must be of type `boolean`; `if (1)` will not compile.\n\n> [!warn] `if (x = 5)` is wrong: `=` is assignment, use `==` to compare. Java catches this because the result of the assignment is an `int`, not a `boolean` (with booleans, though, `if (b = true)` can be a silent bug)."
+      }
+    },
+    {
+      "heading": { "tr": "Boolean Koşullar & Kısa Devre", "en": "Boolean Conditions & Short-Circuiting" },
+      "body": {
+        "tr": "Koşullar genelde karşılaştırma ve mantıksal operatörlerle kurulur:\n\n| Operatör | Anlamı |\n|---|---|\n| `==` `!=` | eşit / eşit değil |\n| `<` `<=` `>` `>=` | sıralama karşılaştırmaları |\n| `&&` | mantıksal VE (kısa devre) |\n| `\\|\\|` | mantıksal VEYA (kısa devre) |\n| `!` | mantıksal DEĞİL |\n\n`&&` ve `||` operatörleri **kısa devre** yapar: sol taraf sonucu belirliyorsa sağ taraf hiç değerlendirilmez.\n\n```java\nString name = null;\n// Sol taraf false olduğu için name.isEmpty() ASLA çağrılmaz → NPE yok\nif (name != null && !name.isEmpty()) {\n    System.out.println(\"Merhaba \" + name);\n}\n```\n\nBurada `name != null` `false` olduğunda `&&` hemen `false` döner ve `name.isEmpty()` çalışmaz; bu, `NullPointerException`'ı önler. Aynı şekilde `||` ile sol taraf `true` ise sağ taraf atlanır.\n\n> [!note] Tek karakterli `&` ve `|` de mantıksal çalışır ama **kısa devre yapmaz** — her iki tarafı da her zaman değerlendirir. Bu yüzden koşullarda neredeyse her zaman `&&` ve `||` tercih edilir.\n\n> [!tip] `boolean` bir değişkeni `if (flag == true)` diye değil, doğrudan `if (flag)` (ve tersi için `if (!flag)`) diye yaz. Daha kısa ve okunaklıdır.",
+        "en": "Conditions are usually built from comparison and logical operators:\n\n| Operator | Meaning |\n|---|---|\n| `==` `!=` | equal / not equal |\n| `<` `<=` `>` `>=` | ordering comparisons |\n| `&&` | logical AND (short-circuit) |\n| `\\|\\|` | logical OR (short-circuit) |\n| `!` | logical NOT |\n\nThe `&&` and `||` operators **short-circuit**: if the left side already determines the result, the right side is never evaluated.\n\n```java\nString name = null;\n// The left side is false, so name.isEmpty() is NEVER called → no NPE\nif (name != null && !name.isEmpty()) {\n    System.out.println(\"Hello \" + name);\n}\n```\n\nHere, when `name != null` is `false`, `&&` returns `false` immediately and `name.isEmpty()` never runs; this avoids a `NullPointerException`. Likewise with `||`, if the left side is `true` the right side is skipped.\n\n> [!note] The single-character `&` and `|` also work logically but do **not** short-circuit — they always evaluate both sides. That is why conditions almost always prefer `&&` and `||`.\n\n> [!tip] Write a `boolean` variable directly as `if (flag)` (and `if (!flag)` for the opposite), not `if (flag == true)`. It is shorter and clearer."
+      }
+    },
+    {
+      "heading": { "tr": "Üçlü (Ternary) Operatör ?:", "en": "The Ternary Operator ?:" },
+      "body": {
+        "tr": "Üçlü operatör `?:`, küçük bir `if/else`'i **tek bir ifadeye** dönüştürür ve bir **değer üretir**. Söz dizimi:\n\n```\nkoşul ? koşulDoğruysaDeğer : koşulYanlışsaDeğer\n```\n\nÖrnek:\n\n```java\nint age = 20;\nString status = age >= 18 ? \"adult\" : \"minor\";\nSystem.out.println(status); // adult\n```\n\nBu, şu `if/else` ile aynı işi yapar ama bir değişkene doğrudan değer atamak için çok daha kısadır:\n\n```java\nString status;\nif (age >= 18) {\n    status = \"adult\";\n} else {\n    status = \"minor\";\n}\n```\n\n`if` bir **deyimdir** (statement, değer döndürmez), ternary ise bir **ifadedir** (expression, değer döndürür). Bu yüzden ternary'yi `System.out.println(...)` içine veya bir `return` satırına gömebilirsin:\n\n```java\nreturn n % 2 == 0 ? \"even\" : \"odd\";\n```\n\n> [!tip] Ternary'yi **kısa, basit** seçimler için kullan. İç içe geçmiş ternary'ler (`a ? b : c ? d : e`) okumayı zorlaştırır; böyle durumlarda klasik `if/else` veya `switch` daha temizdir.\n\n> [!warn] Ternary'nin iki dalının tipleri uyumlu olmalıdır. `cond ? 1 : \"x\"` derlenmez; `cond ? 1 : 2` ise `int` üretir.",
+        "en": "The ternary operator `?:` turns a small `if/else` into a **single expression** that **produces a value**. The syntax is:\n\n```\ncondition ? valueIfTrue : valueIfFalse\n```\n\nExample:\n\n```java\nint age = 20;\nString status = age >= 18 ? \"adult\" : \"minor\";\nSystem.out.println(status); // adult\n```\n\nThis does the same work as the following `if/else`, but is far shorter for assigning a value directly to a variable:\n\n```java\nString status;\nif (age >= 18) {\n    status = \"adult\";\n} else {\n    status = \"minor\";\n}\n```\n\nAn `if` is a **statement** (it returns no value), while a ternary is an **expression** (it returns a value). That is why you can embed a ternary inside `System.out.println(...)` or on a `return` line:\n\n```java\nreturn n % 2 == 0 ? \"even\" : \"odd\";\n```\n\n> [!tip] Use the ternary for **short, simple** choices. Nested ternaries (`a ? b : c ? d : e`) are hard to read; in such cases a classic `if/else` or `switch` is cleaner.\n\n> [!warn] The two branches of a ternary must have compatible types. `cond ? 1 : \"x\"` will not compile; `cond ? 1 : 2` produces an `int`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l13-mcq-chain",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bu if/else if zinciri ne yazdırır?", "en": "What does this if/else if chain print?" },
+      "code": "int n = 0;\nif (n > 0) {\n    System.out.println(\"positive\");\n} else if (n < 0) {\n    System.out.println(\"negative\");\n} else {\n    System.out.println(\"zero\");\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "positive", "en": "positive" } },
+        { "id": "b", "text": { "tr": "negative", "en": "negative" } },
+        { "id": "c", "text": { "tr": "zero", "en": "zero" } },
+        { "id": "d", "text": { "tr": "Hiçbir şey", "en": "Nothing" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "n = 0 olduğu için ne n > 0 ne de n < 0 doğrudur; bu yüzden son else dalı çalışır ve zero yazılır.", "en": "Since n = 0, neither n > 0 nor n < 0 is true, so the final else branch runs and prints zero." }
+    },
+    {
+      "id": "l13-predict-shortcircuit",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program tam olarak ne yazdırır?", "en": "What exactly does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int x = 5;\n        if (x > 0 && x < 10) {\n            System.out.println(\"in range\");\n        }\n        boolean even = x % 2 == 0;\n        if (!even) {\n            System.out.println(\"odd\");\n        }\n    }\n}",
+      "expected": "in range\nodd",
+      "hint": { "tr": "x = 5: 0 ile 10 arasında mı? Çift mi tek mi?", "en": "x = 5: is it between 0 and 10? Is it even or odd?" },
+      "explanation": { "tr": "x = 5 hem > 0 hem < 10 olduğu için ilk blok in range yazar. x % 2 == 0 false'tır (5 tektir), bu yüzden even = false ve !even = true olur, odd yazılır.", "en": "x = 5 is both > 0 and < 10, so the first block prints in range. x % 2 == 0 is false (5 is odd), so even = false and !even = true, printing odd." }
+    },
+    {
+      "id": "l13-fill-ternary",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir sayının çift mi tek mi olduğunu döndüren ternary ifadesini tamamla.", "en": "Complete the ternary expression that returns whether a number is even or odd." },
+      "code": "int n = 7;\nString result = n % 2 == 0 {{0}} \"even\" {{1}} \"odd\";",
+      "blanks": [
+        { "accepted": ["?"], "width": 3 },
+        { "accepted": [":"], "width": 3 }
+      ],
+      "hint": { "tr": "Üçlü operatör: koşul ? doğruDeğer : yanlışDeğer", "en": "Ternary operator: condition ? trueValue : falseValue" },
+      "explanation": { "tr": "Ternary'nin söz dizimi koşul ? deger1 : deger2 şeklindedir. Koşul true ise deger1, false ise deger2 üretilir.", "en": "The ternary syntax is condition ? value1 : value2. If the condition is true value1 is produced, otherwise value2." }
+    },
+    {
+      "id": "l13-fixbug-equals",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu koşul, iki int'in eşit olup olmadığını kontrol etmeli ama derlenmiyor. Doğru düzeltmeyi seç.", "en": "This condition should check whether two ints are equal but it does not compile. Pick the correct fix." },
+      "code": "int a = 3, b = 3;\nif (a = b) {\n    System.out.println(\"equal\");\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "if (a == b) {", "en": "if (a == b) {" } },
+        { "id": "b", "text": { "tr": "if (a := b) {", "en": "if (a := b) {" } },
+        { "id": "c", "text": { "tr": "if (a equals b) {", "en": "if (a equals b) {" } },
+        { "id": "d", "text": { "tr": "if (a = b == true) {", "en": "if (a = b == true) {" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Tek = atamadır ve int üretir, koşul ise boolean olmalıdır; bu yüzden derlenmez. Eşitliği karşılaştırmak için == kullanılır.", "en": "A single = is assignment and yields an int, but a condition must be boolean, so it does not compile. Use == to compare for equality." }
+    },
+    {
+      "id": "l13-order-grade",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir notu harfe çeviren if/else if/else bloğunu doğru sıraya koy.", "en": "Order the if/else if/else block that converts a score to a letter grade." },
+      "lines": [
+        { "id": "g1", "text": "if (score >= 90) {" },
+        { "id": "g2", "text": "    grade = \"A\";" },
+        { "id": "g3", "text": "} else if (score >= 80) {" },
+        { "id": "g4", "text": "    grade = \"B\";" },
+        { "id": "g5", "text": "} else {" },
+        { "id": "g6", "text": "    grade = \"C\";" },
+        { "id": "g7", "text": "}" }
+      ],
+      "correctOrder": ["g1", "g2", "g3", "g4", "g5", "g6", "g7"],
+      "explanation": { "tr": "Zincir yüksek eşikten düşüğe doğru sıralanır: önce >= 90 (A), sonra >= 80 (B), kalan her şey için else (C). En yüksek koşul başta olmalı, yoksa daha düşük bir dal onu gölgeler.", "en": "The chain goes from the highest threshold to the lowest: first >= 90 (A), then >= 80 (B), and else for everything remaining (C). The highest condition must come first, otherwise a lower branch would shadow it." }
+    },
+    {
+      "id": "l13-code-max",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "İki int alıp büyük olanı döndüren max metodunu tamamla. Eşitlerse herhangi birini (yani değeri) döndür.", "en": "Complete the max method that takes two ints and returns the larger one. If they are equal, return either (the value)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int max(int a, int b) {\n        // TODO: a ve b'den büyük olanı döndür (if/else veya ternary kullan)\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int max(int a, int b) {\n        return a >= b ? a : b;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void firstLarger() {\n        assertEquals(9, Solution.max(9, 4));\n    }\n\n    @Test\n    void secondLarger() {\n        assertEquals(7, Solution.max(2, 7));\n    }\n\n    @Test\n    void equalValues() {\n        assertEquals(5, Solution.max(5, 5));\n    }\n\n    @Test\n    void negatives() {\n        assertEquals(-2, Solution.max(-2, -8));\n    }\n}\n",
+      "hint": { "tr": "Ternary tek satırda çözer: a >= b ? a : b. İstersen if/else de yazabilirsin.", "en": "A ternary solves it in one line: a >= b ? a : b. You can also write an if/else." },
+      "explanation": { "tr": "a >= b ? a : b ifadesi a büyük veya eşitse a'yı, aksi halde b'yi döndürür. Eşitlik durumunda her iki değer de aynı olduğundan hangisini döndürdüğümüz önemli değildir.", "en": "The expression a >= b ? a : b returns a when a is greater than or equal to b, and b otherwise. When they are equal both values are the same, so it does not matter which is returned." }
+    }
+  ]
+}

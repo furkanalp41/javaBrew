@@ -1,0 +1,115 @@
+{
+  "id": 127,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "reduce'un üç aşırı yüklemesini (identity'li, identity'siz, combiner'lı) ayırt edebilmek", "en": "Distinguish the three reduce overloads (with identity, without identity, and with a combiner)" },
+    { "tr": "Bir akümülatör fonksiyonunun neden ilişkisel (associative) ve yan etkisiz olması gerektiğini açıklamak", "en": "Explain why an accumulator function must be associative and side-effect-free" },
+    { "tr": "Yaygın toplulaştırmaları reduce ile el ile yazmak ve hazır alternatiflerini tanımak", "en": "Hand-write common aggregations with reduce and recognize their ready-made alternatives" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Katlama: reduce Nedir?", "en": "Folding: What Is reduce?" },
+      "body": {
+        "tr": "`reduce`, bir akıştaki **tüm elemanları tek bir değere katlayan** uçtaki (terminal) işlemdir. Fonksiyonel programlamada buna *fold* denir: bir başlangıç değeriyle başlarsın ve her elemanı bir *akümülatör* fonksiyonuyla biriktirirsin.\n\nEn sık kullanılan iki parametreli aşırı yükleme bir **identity** (kimlik) ve bir **accumulator** (birikim fonksiyonu) alır:\n\n```java\nint sum = Stream.of(1, 2, 3, 4)\n        .reduce(0, (a, b) -> a + b); // 10\n```\n\nMantığı zihninde şöyle aç: `((((0 + 1) + 2) + 3) + 4)`. `0` identity'dir; akış boşsa sonuç doğrudan identity olur.\n\n| Aşama | a (birikim) | b (eleman) | sonuç |\n|---|---|---|---|\n| başlangıç | 0 | 1 | 1 |\n| 2. adım | 1 | 2 | 3 |\n| 3. adım | 3 | 3 | 6 |\n| 4. adım | 6 | 4 | 10 |\n\n> [!note] `reduce` bir *terminal* işlemdir: çağrıldığında pipeline yürür ve akış tükenir. Bir akışı iki kez reduce edemezsin.",
+        "en": "`reduce` is the terminal operation that **folds all elements of a stream into a single value**. In functional programming this is called a *fold*: you start from an initial value and accumulate each element with an *accumulator* function.\n\nThe most common two-argument overload takes an **identity** and an **accumulator**:\n\n```java\nint sum = Stream.of(1, 2, 3, 4)\n        .reduce(0, (a, b) -> a + b); // 10\n```\n\nUnfold it in your head as `((((0 + 1) + 2) + 3) + 4)`. Here `0` is the identity; if the stream is empty the result is simply the identity.\n\n| Step | a (accumulated) | b (element) | result |\n|---|---|---|---|\n| start | 0 | 1 | 1 |\n| step 2 | 1 | 2 | 3 |\n| step 3 | 3 | 3 | 6 |\n| step 4 | 6 | 4 | 10 |\n\n> [!note] `reduce` is a *terminal* operation: calling it runs the pipeline and consumes the stream. You cannot reduce the same stream twice."
+      }
+    },
+    {
+      "heading": { "tr": "Üç Aşırı Yükleme", "en": "The Three Overloads" },
+      "body": {
+        "tr": "`Stream<T>` üzerinde `reduce`'un üç biçimi vardır:\n\n**1. identity'siz — `Optional<T> reduce(BinaryOperator<T> acc)`**\n\nBaşlangıç değeri yoktur, bu yüzden akış boş olabileceğinden sonuç bir `Optional`'dır:\n\n```java\nOptional<Integer> max = Stream.of(3, 7, 2)\n        .reduce(Integer::max); // Optional[7]\nOptional<Integer> none = Stream.<Integer>of()\n        .reduce(Integer::max); // Optional.empty()\n```\n\n**2. identity'li — `T reduce(T identity, BinaryOperator<T> acc)`**\n\nBaşlangıç değeri verirsin; dönüş tipi `T`'dir (Optional değil). `identity` *gerçekten* kimlik olmalı: her `x` için `acc(identity, x)` yine `x`'e eşit olmalı (toplama için `0`, çarpma için `1`, String birleştirme için `\"\"`).\n\n**3. combiner'lı — `U reduce(U identity, BiFunction<U,T,U> acc, BinaryOperator<U> combiner)`**\n\nEleman tipi `T`'den **farklı** bir sonuç tipi `U` ürettiğinde kullanılır. `accumulator` kısmi sonuçları toplar; `combiner` ise **paralel** çalışırken bu kısmi sonuçları birleştirir.\n\n```java\nList<String> words = List.of(\"ab\", \"c\", \"def\");\nint totalLen = words.stream()\n        .reduce(0,\n                (len, w) -> len + w.length(), // accumulator: U,T -> U\n                Integer::sum);                 // combiner:    U,U -> U\n// 6\n```\n\n> [!warn] Combiner sıralı (sequential) akışta neredeyse hiç çağrılmaz; yine de **doğru** olmak zorundadır, yoksa kod `.parallel()` ile aniden bozulur. Her zaman `combiner.apply(u, accumulator.apply(identity, t)) == accumulator.apply(u, t)` kuralını sağla.\n\n> [!tip] Sonuç tipi eleman tipiyle aynıysa ve mutable bir kaba toplamıyorsan iki argümanlı biçimi kullan; tip değişiyorsa çoğu zaman `reduce` yerine `collect` daha okunaklıdır.",
+        "en": "On `Stream<T>` there are three forms of `reduce`:\n\n**1. without identity — `Optional<T> reduce(BinaryOperator<T> acc)`**\n\nThere is no starting value, so because the stream may be empty the result is an `Optional`:\n\n```java\nOptional<Integer> max = Stream.of(3, 7, 2)\n        .reduce(Integer::max); // Optional[7]\nOptional<Integer> none = Stream.<Integer>of()\n        .reduce(Integer::max); // Optional.empty()\n```\n\n**2. with identity — `T reduce(T identity, BinaryOperator<T> acc)`**\n\nYou supply a starting value; the return type is `T` (not Optional). The `identity` must *truly* be an identity: for every `x`, `acc(identity, x)` must equal `x` (`0` for addition, `1` for multiplication, `\"\"` for string concatenation).\n\n**3. with combiner — `U reduce(U identity, BiFunction<U,T,U> acc, BinaryOperator<U> combiner)`**\n\nUse this when the result type `U` is **different** from the element type `T`. The `accumulator` folds in elements; the `combiner` merges partial results when running in **parallel**.\n\n```java\nList<String> words = List.of(\"ab\", \"c\", \"def\");\nint totalLen = words.stream()\n        .reduce(0,\n                (len, w) -> len + w.length(), // accumulator: U,T -> U\n                Integer::sum);                 // combiner:    U,U -> U\n// 6\n```\n\n> [!warn] The combiner is almost never invoked on a sequential stream; nonetheless it must be **correct**, otherwise the code breaks the moment you add `.parallel()`. Always uphold `combiner.apply(u, accumulator.apply(identity, t)) == accumulator.apply(u, t)`.\n\n> [!tip] If the result type matches the element type and you are not accumulating into a mutable container, use the two-argument form; when the type changes, `collect` is usually more readable than a three-argument `reduce`."
+      }
+    },
+    {
+      "heading": { "tr": "İlişkisellik ve Yan Etkiler", "en": "Associativity and Side Effects" },
+      "body": {
+        "tr": "`reduce`'un doğru çalışması için akümülatör fonksiyonunun iki özelliği olmalıdır:\n\n- **İlişkisel (associative):** `(a op b) op c == a op (b op c)`. JVM, akışı parçalara bölüp parçaları herhangi bir gruplamayla birleştirmekte özgürdür. Toplama ve `max` ilişkiseldir; **çıkarma değildir**.\n- **Yan etkisiz (side-effect-free):** Fonksiyon dış durumu değiştirmemeli. Listeye eleman eklemek gibi bir yan etki paralel çalışmada yarış koşullarına ve yanlış sonuçlara yol açar.\n\nÇıkarmanın neden ilişkisel olmadığını gör:\n\n```java\n// SEQUENTIAL: ((((0 - 1) - 2) - 3)) = -6\n// PARALLEL kümeleme farklı gruplarsa sonuç değişebilir → öngörülemez!\nint bad = Stream.of(1, 2, 3).reduce(0, (a, b) -> a - b);\n```\n\nMutable toplama (örn. bir `StringBuilder`'a yazmak) için `reduce` yanlış araçtır; bunun için `collect` vardır:\n\n```java\n// reduce ile string birleştirme çalışır ama her adımda yeni String üretir → O(n^2)\nString joined = Stream.of(\"a\", \"b\", \"c\").reduce(\"\", String::concat);\n// Tercih: Collectors.joining (mutable, verimli)\nString better = Stream.of(\"a\", \"b\", \"c\").collect(Collectors.joining());\n```\n\n> [!tip] İlkel akışlarda (`IntStream`, `LongStream`, `DoubleStream`) hazır `sum()`, `min()`, `max()`, `average()` metotları vardır. `mapToInt(...).sum()`, elle yazılmış `reduce(0, Integer::sum)`'dan hem daha net hem de boxing'siz olduğu için daha hızlıdır.",
+        "en": "For `reduce` to be correct, the accumulator function must have two properties:\n\n- **Associative:** `(a op b) op c == a op (b op c)`. The JVM is free to split the stream into chunks and combine those chunks with any grouping. Addition and `max` are associative; **subtraction is not**.\n- **Side-effect-free:** The function must not mutate external state. A side effect such as adding to a list causes race conditions and wrong results under parallel execution.\n\nSee why subtraction is not associative:\n\n```java\n// SEQUENTIAL: ((((0 - 1) - 2) - 3)) = -6\n// PARALLEL grouping differently could change the result -> unpredictable!\nint bad = Stream.of(1, 2, 3).reduce(0, (a, b) -> a - b);\n```\n\nFor mutable accumulation (e.g. writing into a `StringBuilder`), `reduce` is the wrong tool; that is what `collect` is for:\n\n```java\n// string concatenation with reduce works but allocates a new String each step -> O(n^2)\nString joined = Stream.of(\"a\", \"b\", \"c\").reduce(\"\", String::concat);\n// Prefer: Collectors.joining (mutable, efficient)\nString better = Stream.of(\"a\", \"b\", \"c\").collect(Collectors.joining());\n```\n\n> [!tip] Primitive streams (`IntStream`, `LongStream`, `DoubleStream`) have ready-made `sum()`, `min()`, `max()`, `average()` methods. `mapToInt(...).sum()` is both clearer and faster than a hand-written `reduce(0, Integer::sum)` because it avoids boxing."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l127-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "identity'siz `reduce(BinaryOperator)` aşırı yüklemesi neden `Optional` döndürür?", "en": "Why does the identity-less `reduce(BinaryOperator)` overload return an `Optional`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Sonuç her zaman null olabileceği için", "en": "Because the result can always be null" } },
+        { "id": "b", "text": { "tr": "Akış boş olabilir ve döndürülecek bir başlangıç değeri yoktur", "en": "The stream may be empty and there is no starting value to return" } },
+        { "id": "c", "text": { "tr": "Optional, reduce'u paralel yapar", "en": "Optional makes reduce parallel" } },
+        { "id": "d", "text": { "tr": "Performansı artırmak için", "en": "To improve performance" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "identity verilmediğinde boş bir akış için döndürülecek anlamlı bir değer yoktur; bu yüzden sonuç Optional.empty() olur. identity'li biçimde ise boş akışta doğrudan identity döner.", "en": "Without an identity there is no meaningful value to return for an empty stream, so the result is Optional.empty(). The identity form instead returns the identity directly when the stream is empty." }
+    },
+    {
+      "id": "l127-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) {\n        int product = Stream.of(1, 2, 3, 4)\n                .reduce(1, (a, b) -> a * b);\n        int sum = Stream.of(1, 2, 3, 4)\n                .reduce(0, Integer::sum);\n        System.out.println(product);\n        System.out.println(sum);\n    }\n}\n",
+      "expected": "24\n10",
+      "hint": { "tr": "Çarpma için identity 1, toplama için 0'dır.", "en": "The identity is 1 for multiplication and 0 for addition." },
+      "explanation": { "tr": "İlk reduce 1*1*2*3*4 = 24 üretir; ikincisi 0+1+2+3+4 = 10 üretir. Doğru identity seçimi sonucu bozmadan başlangıç değeri sağlar.", "en": "The first reduce yields 1*1*2*3*4 = 24; the second yields 0+1+2+3+4 = 10. Choosing the correct identity provides a starting value without changing the result." }
+    },
+    {
+      "id": "l127-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki akümülatörlerden hangisi `reduce` için GÜVENLİ DEĞİLDİR (paralelde yanlış sonuç verebilir)?", "en": "Which of the following accumulators is NOT safe for `reduce` (may give wrong results in parallel)?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "(a, b) -> a + b", "en": "(a, b) -> a + b" } },
+        { "id": "b", "text": { "tr": "(a, b) -> Math.max(a, b)", "en": "(a, b) -> Math.max(a, b)" } },
+        { "id": "c", "text": { "tr": "(a, b) -> a - b", "en": "(a, b) -> a - b" } },
+        { "id": "d", "text": { "tr": "(a, b) -> a * b", "en": "(a, b) -> a * b" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Çıkarma ilişkisel değildir: (a - b) - c ≠ a - (b - c). reduce parçaları herhangi bir gruplamayla birleştirebileceğinden, ilişkisel olmayan bir fonksiyon paralelde öngörülemeyen sonuçlar üretir. Toplama, max ve çarpma ilişkiseldir.", "en": "Subtraction is not associative: (a - b) - c != a - (b - c). Since reduce may combine chunks with any grouping, a non-associative function yields unpredictable results in parallel. Addition, max and multiplication are associative." }
+    },
+    {
+      "id": "l127-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod `Optional<Integer>`'ı doğrudan `int`'e atamaya çalıştığı için derlenmez. Hangi düzeltme idiomatiktir ve boş akışta da güvenlidir?", "en": "This code does not compile because it assigns an `Optional<Integer>` to an `int`. Which fix is idiomatic and also safe for an empty stream?" },
+      "code": "int max = Stream.of(3, 7, 2)\n        .reduce(Integer::max); // ⛔ Optional<Integer> int'e atanamaz",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "int max = Stream.of(3, 7, 2).reduce(Integer.MIN_VALUE, Integer::max);", "en": "int max = Stream.of(3, 7, 2).reduce(Integer.MIN_VALUE, Integer::max);" } },
+        { "id": "b", "text": { "tr": "int max = Stream.of(3, 7, 2).reduce(Integer::max).get();", "en": "int max = Stream.of(3, 7, 2).reduce(Integer::max).get();" } },
+        { "id": "c", "text": { "tr": "int max = (int) Stream.of(3, 7, 2).reduce(Integer::max);", "en": "int max = (int) Stream.of(3, 7, 2).reduce(Integer::max);" } },
+        { "id": "d", "text": { "tr": "int max = Stream.of(3, 7, 2).reduce(Integer::max);", "en": "int max = Stream.of(3, 7, 2).reduce(Integer::max);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "identity'li biçim doğrudan int döndürür ve boş akışta bile patlamaz (identity döner). Integer.MIN_VALUE, max için nötr bir başlangıçtır. .get() boş akışta NoSuchElementException fırlatır; cast ile Optional int'e çevrilemez; (d) hâlâ tip uyuşmazlığıdır.", "en": "The identity form returns an int directly and never blows up on an empty stream (it returns the identity). Integer.MIN_VALUE is a neutral start for max. .get() throws NoSuchElementException on an empty stream; a cast cannot turn an Optional into an int; (d) is still a type mismatch." }
+    },
+    {
+      "id": "l127-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir String akışını tek bir String'e katla. Doğru identity ve birleştirme metodunu yaz.", "en": "Fold a stream of Strings into a single String. Fill in the correct identity and the joining method." },
+      "code": "String joined = Stream.of(\"Ja\", \"va\", \"21\")\n        .reduce({{0}}, String::{{1}});",
+      "blanks": [
+        { "accepted": ["\"\""], "width": 6 },
+        { "accepted": ["concat"], "width": 10 }
+      ],
+      "hint": { "tr": "String birleştirmenin identity'si boş String'tir; iki String'i birleştiren örnek metot concat'tir.", "en": "The identity for string concatenation is the empty String; the instance method that joins two Strings is concat." },
+      "explanation": { "tr": "\"\" boş String birleştirme için identity'dir (\"\".concat(x) == x). String::concat bir BinaryOperator<String> olarak akümülatör görevi görür ve sonuç \"Java21\" olur. (Üretim kodunda Collectors.joining() daha verimlidir.)", "en": "\"\" is the identity for concatenation (\"\".concat(x) == x). String::concat serves as the BinaryOperator<String> accumulator, producing \"Java21\". (In production, Collectors.joining() is more efficient.)" }
+    },
+    {
+      "id": "l127-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`reduce` kullanarak bir `List<Integer>`'daki TÜM elemanların çarpımını döndüren `product` metodunu tamamla. Liste boşsa 1 döndür (boş çarpımın identity'si).", "en": "Using `reduce`, complete the `product` method that returns the product of ALL elements in a `List<Integer>`. If the list is empty, return 1 (the identity of the empty product)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static int product(List<Integer> nums) {\n        // TODO: reduce ile çarpımı hesapla; boş liste için 1 döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static int product(List<Integer> nums) {\n        return nums.stream().reduce(1, (a, b) -> a * b);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void multipliesElements() {\n        assertEquals(24, Solution.product(List.of(1, 2, 3, 4)));\n    }\n\n    @Test\n    void singleElement() {\n        assertEquals(7, Solution.product(List.of(7)));\n    }\n\n    @Test\n    void emptyListReturnsIdentity() {\n        assertEquals(1, Solution.product(List.of()));\n    }\n}\n",
+      "hint": { "tr": "identity'li reduce'u kullan: reduce(1, (a, b) -> a * b). identity olarak 1 seçmek boş listeyi otomatik olarak halleder.", "en": "Use the identity form: reduce(1, (a, b) -> a * b). Choosing 1 as the identity automatically handles the empty list." },
+      "explanation": { "tr": "reduce(1, (a, b) -> a * b) her elemanı birikime çarparak katlar. identity 1 olduğundan sonucu değiştirmez ve boş listede doğrudan 1 döner — tam da boş çarpımın matematiksel değeri.", "en": "reduce(1, (a, b) -> a * b) folds each element by multiplying it into the accumulator. Since the identity is 1 it does not alter the result, and on an empty list it returns 1 directly — exactly the mathematical value of the empty product." }
+    }
+  ]
+}

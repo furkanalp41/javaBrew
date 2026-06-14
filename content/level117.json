@@ -1,0 +1,117 @@
+{
+  "id": 117,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "UnaryOperator<T> ve BinaryOperator<T>'nin Function/BiFunction'ın özel halleri olduğunu anlamak", "en": "Understand that UnaryOperator<T> and BinaryOperator<T> are specializations of Function/BiFunction" },
+    { "tr": "Aynı tip üzerinde çalışan dönüşümler ve indirgemeler için bu arayüzleri seçebilmek", "en": "Choose these interfaces for same-type transformations and reductions" },
+    { "tr": "identity(), andThen, minBy ve maxBy yardımcılarını yerinde kullanabilmek", "en": "Use the identity(), andThen, minBy and maxBy helpers appropriately" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Aynı Tip İçin Özel Arayüzler", "en": "Specialized Interfaces for One Type" },
+      "body": {
+        "tr": "`java.util.function` paketinde `Function<T, R>` bir `T` alıp bir `R` döndürür. Ama çoğu zaman **girdi ve çıktı tipi aynıdır**: bir `int`'i iki katına çıkarmak, bir `String`'i büyük harfe çevirmek, bir vektörü normalize etmek... İşte bu durumlar için iki özel arayüz vardır:\n\n| Arayüz | Atası | Soyut metot | Anlamı |\n|---|---|---|---|\n| `UnaryOperator<T>` | `Function<T, T>` | `T apply(T t)` | Tek argüman, aynı tip döner |\n| `BinaryOperator<T>` | `BiFunction<T, T, T>` | `T apply(T a, T b)` | İki argüman, aynı tip döner |\n\nİkisi de gerçek bir miras (`extends`) ilişkisindedir; yani bir `UnaryOperator<String>`'i `Function<String, String>` bekleyen her yere geçirebilirsin.\n\n```java\nimport java.util.function.UnaryOperator;\nimport java.util.function.BinaryOperator;\n\nUnaryOperator<String> shout = s -> s.toUpperCase() + \"!\";\nSystem.out.println(shout.apply(\"hello\")); // HELLO!\n\nBinaryOperator<Integer> add = (a, b) -> a + b;\nSystem.out.println(add.apply(2, 3));       // 5\n```\n\n> [!tip] Tip imzasında tek bir tip parametresi görmek niyeti netleştirir: `UnaryOperator<Path>` okuyan biri, çıktının da bir `Path` olacağını anında bilir; `Function<Path, Path>` daha gürültülüdür.",
+        "en": "In `java.util.function`, `Function<T, R>` takes a `T` and returns an `R`. But very often the **input and output type are the same**: doubling an `int`, upper-casing a `String`, normalizing a vector... For exactly these cases there are two specialized interfaces:\n\n| Interface | Parent | Abstract method | Meaning |\n|---|---|---|---|\n| `UnaryOperator<T>` | `Function<T, T>` | `T apply(T t)` | One argument, returns the same type |\n| `BinaryOperator<T>` | `BiFunction<T, T, T>` | `T apply(T a, T b)` | Two arguments, returns the same type |\n\nBoth are real subtypes (`extends`), so you can pass a `UnaryOperator<String>` anywhere a `Function<String, String>` is expected.\n\n```java\nimport java.util.function.UnaryOperator;\nimport java.util.function.BinaryOperator;\n\nUnaryOperator<String> shout = s -> s.toUpperCase() + \"!\";\nSystem.out.println(shout.apply(\"hello\")); // HELLO!\n\nBinaryOperator<Integer> add = (a, b) -> a + b;\nSystem.out.println(add.apply(2, 3));       // 5\n```\n\n> [!tip] A single type parameter in the signature makes intent clear: a reader of `UnaryOperator<Path>` instantly knows the result is also a `Path`; `Function<Path, Path>` is noisier."
+      }
+    },
+    {
+      "heading": { "tr": "Inherited Yardımcılar: identity ve andThen", "en": "Inherited Helpers: identity and andThen" },
+      "body": {
+        "tr": "`UnaryOperator` ana arayüzü `Function`'dan tüm default metotları miras alır: `andThen`, `compose` ve statik `identity`. `BinaryOperator` ise `BiFunction`'dan `andThen`'i miras alır ve ek olarak `minBy` / `maxBy` statik fabrikalarını sunar.\n\n```java\nUnaryOperator<Integer> inc = x -> x + 1;\nUnaryOperator<Integer> dbl = x -> x * 2;\n\n// andThen: önce inc, sonra dbl  →  (3+1)*2 = 8\nSystem.out.println(inc.andThen(dbl).apply(3)); // 8\n// compose: önce dbl, sonra inc  →  (3*2)+1 = 7\nSystem.out.println(inc.compose(dbl).apply(3)); // 7\n```\n\n`UnaryOperator.identity()` argümanını olduğu gibi döndürür. Bir zincirde \"hiçbir şey yapma\" varsayılanı olarak ya da bir akışta no-op dönüşüm olarak işe yarar:\n\n```java\nUnaryOperator<String> op = condition ? String::trim : UnaryOperator.identity();\n```\n\n> [!warn] `andThen` ve `compose` dönüş tipi `Function`'dır, `UnaryOperator` değil. `inc.andThen(dbl)` sonucunu yine bir `UnaryOperator<Integer>` değişkenine atayamazsın; gerekiyorsa `(UnaryOperator<Integer>) (x -> dbl.apply(inc.apply(x)))` gibi yeniden sarmalaman gerekir.\n\n> [!note] `identity()` her çağrıda yeni bir lambda üretmez sayılır ama JDK bunu garanti etmez; performans için bu davranışa güvenme.",
+        "en": "The `UnaryOperator` interface inherits all the default methods from `Function`: `andThen`, `compose` and the static `identity`. `BinaryOperator` inherits `andThen` from `BiFunction` and additionally offers the `minBy` / `maxBy` static factories.\n\n```java\nUnaryOperator<Integer> inc = x -> x + 1;\nUnaryOperator<Integer> dbl = x -> x * 2;\n\n// andThen: inc first, then dbl  →  (3+1)*2 = 8\nSystem.out.println(inc.andThen(dbl).apply(3)); // 8\n// compose: dbl first, then inc  →  (3*2)+1 = 7\nSystem.out.println(inc.compose(dbl).apply(3)); // 7\n```\n\n`UnaryOperator.identity()` returns its argument unchanged. It is handy as a \"do nothing\" default in a chain or as a no-op transform in a stream:\n\n```java\nUnaryOperator<String> op = condition ? String::trim : UnaryOperator.identity();\n```\n\n> [!warn] The return type of `andThen` and `compose` is `Function`, not `UnaryOperator`. You cannot assign the result of `inc.andThen(dbl)` back to a `UnaryOperator<Integer>` variable; if you need that, re-wrap it, e.g. `(UnaryOperator<Integer>) (x -> dbl.apply(inc.apply(x)))`.\n\n> [!note] `identity()` may avoid creating a fresh lambda per call, but the JDK does not guarantee it; do not rely on this behavior for performance."
+      }
+    },
+    {
+      "heading": { "tr": "BinaryOperator: minBy, maxBy ve reduce", "en": "BinaryOperator: minBy, maxBy and reduce" },
+      "body": {
+        "tr": "`BinaryOperator` iki aynı tipli değeri tek bir değere indirger. Bu yüzden `Stream.reduce` ile mükemmel uyum içindedir:\n\n```java\nimport java.util.List;\nimport java.util.function.BinaryOperator;\n\nList<Integer> nums = List.of(4, 2, 7, 1, 9);\nBinaryOperator<Integer> sum = Integer::sum;\nint total = nums.stream().reduce(0, sum); // 23\n```\n\nİki statik fabrika, bir `Comparator` alıp ona göre küçüğü/büyüğü seçen bir `BinaryOperator` üretir:\n\n```java\nimport java.util.Comparator;\n\nBinaryOperator<String> longest =\n    BinaryOperator.maxBy(Comparator.comparingInt(String::length));\nSystem.out.println(longest.apply(\"hi\", \"world\")); // world\n\nBinaryOperator<Integer> smaller = BinaryOperator.minBy(Comparator.naturalOrder());\nSystem.out.println(smaller.apply(8, 3)); // 3\n```\n\n`maxBy`/`minBy`, `reduce` ile birlikte \"listedeki en uzun kelimeyi bul\" gibi işleri tek satıra indirir:\n\n```java\nList<String> words = List.of(\"a\", \"bbbb\", \"cc\");\nString max = words.stream()\n    .reduce(BinaryOperator.maxBy(Comparator.comparingInt(String::length)))\n    .orElseThrow(); // bbbb\n```\n\n> [!tip] Birleştirici (reduce) fonksiyonun **birleşmeli (associative)** olmalıdır; aksi halde paralel akışlarda sonuç tutarsız olur. `Integer::sum` ve `maxBy` birleşmelidir; `(a, b) -> a - b` değildir.",
+        "en": "A `BinaryOperator` reduces two values of the same type to a single value. That is why it pairs perfectly with `Stream.reduce`:\n\n```java\nimport java.util.List;\nimport java.util.function.BinaryOperator;\n\nList<Integer> nums = List.of(4, 2, 7, 1, 9);\nBinaryOperator<Integer> sum = Integer::sum;\nint total = nums.stream().reduce(0, sum); // 23\n```\n\nTwo static factories take a `Comparator` and produce a `BinaryOperator` that picks the smaller/larger value accordingly:\n\n```java\nimport java.util.Comparator;\n\nBinaryOperator<String> longest =\n    BinaryOperator.maxBy(Comparator.comparingInt(String::length));\nSystem.out.println(longest.apply(\"hi\", \"world\")); // world\n\nBinaryOperator<Integer> smaller = BinaryOperator.minBy(Comparator.naturalOrder());\nSystem.out.println(smaller.apply(8, 3)); // 3\n```\n\nCombined with `reduce`, `maxBy`/`minBy` collapse tasks like \"find the longest word in a list\" into a single line:\n\n```java\nList<String> words = List.of(\"a\", \"bbbb\", \"cc\");\nString max = words.stream()\n    .reduce(BinaryOperator.maxBy(Comparator.comparingInt(String::length)))\n    .orElseThrow(); // bbbb\n```\n\n> [!tip] A reduction (combining) function must be **associative**; otherwise parallel streams give inconsistent results. `Integer::sum` and `maxBy` are associative; `(a, b) -> a - b` is not."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l117-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "UnaryOperator<T> hangi arayüzün özel bir halidir?", "en": "UnaryOperator<T> is a specialization of which interface?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Function<T, T>", "en": "Function<T, T>" } },
+        { "id": "b", "text": { "tr": "BiFunction<T, T, T>", "en": "BiFunction<T, T, T>" } },
+        { "id": "c", "text": { "tr": "Supplier<T>", "en": "Supplier<T>" } },
+        { "id": "d", "text": { "tr": "Consumer<T>", "en": "Consumer<T>" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "UnaryOperator<T>, Function<T, T>'yi extend eder: tek bir argüman alır ve aynı tipi döndürür. BinaryOperator<T> ise BiFunction<T, T, T>'yi extend eder.", "en": "UnaryOperator<T> extends Function<T, T>: it takes one argument and returns the same type. BinaryOperator<T> extends BiFunction<T, T, T>." }
+    },
+    {
+      "id": "l117-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.UnaryOperator;\n\npublic class Main {\n    public static void main(String[] args) {\n        UnaryOperator<Integer> inc = x -> x + 1;\n        UnaryOperator<Integer> dbl = x -> x * 2;\n        System.out.println(inc.andThen(dbl).apply(3));\n        System.out.println(inc.compose(dbl).apply(3));\n    }\n}",
+      "expected": "8\n7",
+      "hint": { "tr": "andThen önce soldakini uygular; compose önce argümandakini uygular.", "en": "andThen applies the left one first; compose applies the argument one first." },
+      "explanation": { "tr": "andThen: inc sonra dbl → (3+1)*2 = 8. compose: dbl sonra inc → (3*2)+1 = 7.", "en": "andThen: inc then dbl → (3+1)*2 = 8. compose: dbl then inc → (3*2)+1 = 7." }
+    },
+    {
+      "id": "l117-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "BinaryOperator.maxBy(...) çağrısı argüman olarak neyi bekler?", "en": "What does BinaryOperator.maxBy(...) expect as its argument?" },
+      "code": "BinaryOperator<String> op = BinaryOperator.maxBy( /* ??? */ );",
+      "options": [
+        { "id": "a", "text": { "tr": "Bir Comparator<? super T>", "en": "A Comparator<? super T>" } },
+        { "id": "b", "text": { "tr": "Bir Predicate<T>", "en": "A Predicate<T>" } },
+        { "id": "c", "text": { "tr": "Bir Function<T, T>", "en": "A Function<T, T>" } },
+        { "id": "d", "text": { "tr": "İki adet T değeri", "en": "Two T values" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "minBy ve maxBy bir Comparator alır ve karşılaştırmaya göre küçük/büyük olanı seçen bir BinaryOperator<T> döndürür.", "en": "minBy and maxBy take a Comparator and return a BinaryOperator<T> that picks the smaller/larger value according to that comparison." }
+    },
+    {
+      "id": "l117-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu lambda iki int'i toplayıp aynı tipi döndürmeli ama derlenmiyor. Hangi düzeltme doğru?", "en": "This lambda should add two ints and return the same type, but it does not compile. Which fix is correct?" },
+      "code": "BinaryOperator<Integer, Integer> add = (a, b) -> a + b;",
+      "options": [
+        { "id": "a", "text": { "tr": "BinaryOperator<Integer> add = (a, b) -> a + b;", "en": "BinaryOperator<Integer> add = (a, b) -> a + b;" } },
+        { "id": "b", "text": { "tr": "BinaryOperator<Integer, Integer, Integer> add = (a, b) -> a + b;", "en": "BinaryOperator<Integer, Integer, Integer> add = (a, b) -> a + b;" } },
+        { "id": "c", "text": { "tr": "UnaryOperator<Integer> add = (a, b) -> a + b;", "en": "UnaryOperator<Integer> add = (a, b) -> a + b;" } },
+        { "id": "d", "text": { "tr": "BinaryOperator<Integer> add = a -> a + a;", "en": "BinaryOperator<Integer> add = a -> a + a;" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "BinaryOperator<T> tek bir tip parametresi alır; üç tip (BiFunction'daki gibi) değil. Üç parametre aynı olduğu için tek <Integer> yeterlidir.", "en": "BinaryOperator<T> takes a single type parameter, not three (as BiFunction does). Since all three are the same, a single <Integer> suffices." }
+    },
+    {
+      "id": "l117-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Boşlukları doldur: bir akışta hiçbir dönüşüm yapmayan bir UnaryOperator ve bir Comparator'a göre büyüğü seçen bir BinaryOperator.", "en": "Fill in the blanks: a UnaryOperator that performs no transformation in a stream, and a BinaryOperator that picks the larger value by a Comparator." },
+      "code": "UnaryOperator<String> noOp = UnaryOperator.{{0}}();\nBinaryOperator<String> longest =\n    BinaryOperator.{{1}}(Comparator.comparingInt(String::length));",
+      "blanks": [
+        { "accepted": ["identity"], "width": 10 },
+        { "accepted": ["maxBy"], "width": 8 }
+      ],
+      "hint": { "tr": "Biri Function'dan miras alınan statik fabrika; diğeri BinaryOperator'a özgü 'en büyük' fabrikasıdır.", "en": "One is the static factory inherited from Function; the other is the 'largest' factory specific to BinaryOperator." },
+      "explanation": { "tr": "UnaryOperator.identity() argümanını olduğu gibi döndürür. BinaryOperator.maxBy(cmp) verilen karşılaştırıcıya göre büyüğü seçer.", "en": "UnaryOperator.identity() returns its argument unchanged. BinaryOperator.maxBy(cmp) selects the larger value by the given comparator." }
+    },
+    {
+      "id": "l117-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "BinaryOperator<Integer> kullanarak bir int listesinin elemanlarının çarpımını hesaplayan product(List<Integer>) metodunu yaz. Boş liste için 1 döndür.", "en": "Using a BinaryOperator<Integer>, write product(List<Integer>) that returns the product of the list's elements. Return 1 for an empty list." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.function.BinaryOperator;\n\npublic class Solution {\n    public static int product(List<Integer> nums) {\n        // TODO: bir BinaryOperator<Integer> ile çarpımı reduce et\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.function.BinaryOperator;\n\npublic class Solution {\n    public static int product(List<Integer> nums) {\n        BinaryOperator<Integer> mul = (a, b) -> a * b;\n        return nums.stream().reduce(1, mul);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void multipliesElements() {\n        assertEquals(24, Solution.product(List.of(2, 3, 4)));\n    }\n\n    @Test\n    void emptyListIsOne() {\n        assertEquals(1, Solution.product(List.of()));\n    }\n\n    @Test\n    void singleElement() {\n        assertEquals(7, Solution.product(List.of(7)));\n    }\n}\n",
+      "hint": { "tr": "Stream.reduce(identity, accumulator) imzasını kullan; çarpma için birim eleman 1'dir.", "en": "Use the Stream.reduce(identity, accumulator) signature; the identity element for multiplication is 1." },
+      "explanation": { "tr": "reduce(1, mul) başlangıç değeri 1 ile elemanları (a, b) -> a * b ile birleştirir. Boş listede sadece başlangıç değeri (1) döner.", "en": "reduce(1, mul) starts at 1 and combines elements with (a, b) -> a * b. For an empty list only the identity (1) is returned." }
+    }
+  ]
+}

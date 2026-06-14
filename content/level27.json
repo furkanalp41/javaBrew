@@ -1,0 +1,100 @@
+{
+  "id": 27,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Math sınıfının yaygın metotlarını (abs, max, min, pow, sqrt, round) doğru kullanmak", "en": "Use common Math methods (abs, max, min, pow, sqrt, round) correctly" },
+    { "tr": "Tamsayı taşmasını Math.*Exact ile yakalamak ve floorMod/floorDiv'i anlamak", "en": "Catch integer overflow with Math.*Exact and understand floorMod/floorDiv" },
+    { "tr": "Kayan nokta yerine ne zaman BigDecimal/int/long kullanılacağını bilmek", "en": "Know when to use BigDecimal/int/long instead of floating-point" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Math Sınıfı: Temel Araçlar", "en": "The Math Class: Core Tools" },
+      "body": {
+        "tr": "`java.lang.Math` tamamen **static** metotlardan oluşan bir yardımcı sınıftır; örneklenmez, doğrudan `Math.metot(...)` diye çağrılır. Sık kullanılan metotlar:\n\n| Metot | Ne yapar | Örnek |\n|---|---|---|\n| `Math.abs(x)` | Mutlak değer | `Math.abs(-5) → 5` |\n| `Math.max(a, b)` | Büyük olan | `Math.max(3, 7) → 7` |\n| `Math.min(a, b)` | Küçük olan | `Math.min(3, 7) → 3` |\n| `Math.pow(a, b)` | a üzeri b (`double`) | `Math.pow(2, 10) → 1024.0` |\n| `Math.sqrt(x)` | Karekök (`double`) | `Math.sqrt(144) → 12.0` |\n\nDikkat: `pow` ve `sqrt` her zaman `double` döndürür, tamsayı değil.\n\n```java\nint cells = (int) Math.pow(2, 10); // 1024\ndouble side = Math.sqrt(2);        // 1.4142135623730951\nint biggest = Math.max(Math.max(a, b), c); // üçlü maksimum\n```\n\n> [!tip] `Math.abs(Integer.MIN_VALUE)` yine `Integer.MIN_VALUE` (negatif!) döndürür; çünkü pozitif karşılığı `int` aralığına sığmaz. Bu klasik bir tuzaktır.",
+        "en": "`java.lang.Math` is a utility class made entirely of **static** methods; it is never instantiated and you call it directly as `Math.method(...)`. The most-used methods:\n\n| Method | What it does | Example |\n|---|---|---|\n| `Math.abs(x)` | Absolute value | `Math.abs(-5) → 5` |\n| `Math.max(a, b)` | The larger | `Math.max(3, 7) → 7` |\n| `Math.min(a, b)` | The smaller | `Math.min(3, 7) → 3` |\n| `Math.pow(a, b)` | a to the b (`double`) | `Math.pow(2, 10) → 1024.0` |\n| `Math.sqrt(x)` | Square root (`double`) | `Math.sqrt(144) → 12.0` |\n\nWatch out: `pow` and `sqrt` always return `double`, not an integer.\n\n```java\nint cells = (int) Math.pow(2, 10); // 1024\ndouble side = Math.sqrt(2);        // 1.4142135623730951\nint biggest = Math.max(Math.max(a, b), c); // max of three\n```\n\n> [!tip] `Math.abs(Integer.MIN_VALUE)` still returns `Integer.MIN_VALUE` (negative!) because its positive counterpart does not fit in the `int` range. This is a classic trap."
+      }
+    },
+    {
+      "heading": { "tr": "Yuvarlama, floorMod ve Güvenli Aritmetik", "en": "Rounding, floorMod & Safe Arithmetic" },
+      "body": {
+        "tr": "Yuvarlama metotları farklı kurallar uygular ve dönüş tipleri değişir:\n\n- `Math.round(double)` → `long`, en yakın tamsayıya yuvarlar (`.5` yukarı): `Math.round(2.5) → 3`, `Math.round(-2.5) → -2`.\n- `Math.floor(x)` → `double`, aşağı (`-∞` yönüne): `Math.floor(2.9) → 2.0`.\n- `Math.ceil(x)` → `double`, yukarı (`+∞` yönüne): `Math.ceil(2.1) → 3.0`.\n\n**Negatif sayılarda mod (`%`) tuzağı:** Java'da `%` operatörü, sol işlenenin işaretini korur, bu yüzden `-7 % 3` sonucu `-1`'dir. Her zaman pozitif kalan istiyorsan `Math.floorMod` kullan:\n\n```java\nint a = -7 % 3;            // -1\nint b = Math.floorMod(-7, 3); // 2 (her zaman 0..2)\n```\n\n**Taşmayı sessizce yutmayan aritmetik:** `+`, `-`, `*` taşınca sessizce sarmalar. `Math.addExact`, `Math.multiplyExact`, `Math.incrementExact` taşma olursa `ArithmeticException` fırlatır:\n\n```java\nint x = Math.multiplyExact(100_000, 100_000); // ArithmeticException\n```\n\n> [!ej 60] Tam (kesin) cevap gerektiğinde `float` ve `double`'dan kaçının. Para gibi hassas hesaplarda yuvarlama hatalarını ve sessiz taşmaları önlemek için `BigDecimal`, `int` veya `long` kullanın; `Math.*Exact` ailesi de sessiz taşmayı görünür bir hataya dönüştürerek bu disiplini destekler.",
+        "en": "Rounding methods apply different rules and their return types vary:\n\n- `Math.round(double)` → `long`, rounds to the nearest integer (`.5` goes up): `Math.round(2.5) → 3`, `Math.round(-2.5) → -2`.\n- `Math.floor(x)` → `double`, rounds down (toward `-∞`): `Math.floor(2.9) → 2.0`.\n- `Math.ceil(x)` → `double`, rounds up (toward `+∞`): `Math.ceil(2.1) → 3.0`.\n\n**The negative-modulo (`%`) trap:** In Java the `%` operator keeps the sign of the left operand, so `-7 % 3` is `-1`. When you always want a non-negative remainder, use `Math.floorMod`:\n\n```java\nint a = -7 % 3;            // -1\nint b = Math.floorMod(-7, 3); // 2 (always 0..2)\n```\n\n**Arithmetic that does not swallow overflow:** `+`, `-`, `*` wrap around silently on overflow. `Math.addExact`, `Math.multiplyExact`, `Math.incrementExact` throw `ArithmeticException` if the result overflows:\n\n```java\nint x = Math.multiplyExact(100_000, 100_000); // ArithmeticException\n```\n\n> [!ej 60] Avoid `float` and `double` when exact answers are required. For precise calculations such as money, use `BigDecimal`, `int`, or `long` to avoid rounding errors and silent overflow; the `Math.*Exact` family supports this discipline by turning silent overflow into a visible error."
+      }
+    },
+    {
+      "heading": { "tr": "Hassasiyet: double vs BigDecimal", "en": "Precision: double vs BigDecimal" },
+      "body": {
+        "tr": "Kayan nokta sayıları ikilik (binary) tabanda saklanır, bu yüzden `0.1` gibi ondalıklar **tam** temsil edilemez. Klasik örnek:\n\n```java\nSystem.out.println(0.1 + 0.2); // 0.30000000000000004\n```\n\nPara hesaplarında bu kabul edilemez. İki yol vardır:\n\n1. **Tamsayı kullan:** Tutarı en küçük birimde (kuruş/cent) `int`/`long` olarak tut: `1099` = 10.99 TL.\n2. **BigDecimal kullan:** Ondalık sayıları tam saklar; ama `new BigDecimal(0.1)` yerine **String yapıcısını** kullan, yoksa double hatasını miras alırsın.\n\n```java\nBigDecimal bad  = new BigDecimal(0.1);   // 0.1000000000000000055...\nBigDecimal good = new BigDecimal(\"0.1\"); // tam 0.1\nBigDecimal sum  = good.add(new BigDecimal(\"0.2\")); // 0.3\n```\n\n`BigDecimal` değişmezdir (immutable): `add`, `subtract`, `multiply` yeni bir nesne döndürür. Eşitlik için `equals` ölçeği de dikkate alır (`2.0` ≠ `2.00`); sadece değer kıyaslaması için `compareTo` kullan.\n\n> [!warn] `BigDecimal`'da `equals(\"2.0\", \"2.00\")` `false` döner çünkü ölçek farklıdır. Sayısal eşitlik için `compareTo(...) == 0` kullanın.\n\n> [!note] `double` hâlâ bilimsel/grafik hesaplar için doğru seçimdir; sorun yalnızca **kesin ondalık** gerektiğinde başlar.",
+        "en": "Floating-point numbers are stored in base two, so decimals like `0.1` cannot be represented **exactly**. The classic example:\n\n```java\nSystem.out.println(0.1 + 0.2); // 0.30000000000000004\n```\n\nIn money calculations this is unacceptable. There are two paths:\n\n1. **Use integers:** Keep the amount in the smallest unit (cents) as `int`/`long`: `1099` = $10.99.\n2. **Use BigDecimal:** It stores decimals exactly; but use the **String constructor** rather than `new BigDecimal(0.1)`, or you inherit the double error.\n\n```java\nBigDecimal bad  = new BigDecimal(0.1);   // 0.1000000000000000055...\nBigDecimal good = new BigDecimal(\"0.1\"); // exactly 0.1\nBigDecimal sum  = good.add(new BigDecimal(\"0.2\")); // 0.3\n```\n\n`BigDecimal` is immutable: `add`, `subtract`, `multiply` return a new object. Its `equals` also considers scale (`2.0` ≠ `2.00`); for a value-only comparison use `compareTo`.\n\n> [!warn] In `BigDecimal`, `equals(\"2.0\", \"2.00\")` returns `false` because the scale differs. For numeric equality use `compareTo(...) == 0`.\n\n> [!note] `double` is still the right choice for scientific/graphics math; the problem only begins when you need **exact decimals**."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l27-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bu ifadenin tipi ve değeri nedir?", "en": "What is the type and value of this expression?" },
+      "code": "Math.round(2.5)",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "int değeri 2", "en": "int value 2" } },
+        { "id": "b", "text": { "tr": "long değeri 3", "en": "long value 3" } },
+        { "id": "c", "text": { "tr": "double değeri 3.0", "en": "double value 3.0" } },
+        { "id": "d", "text": { "tr": "long değeri 2", "en": "long value 2" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Math.round(double) bir long döndürür ve .5 yukarı yuvarlandığı için sonuç 3'tür. (Math.round(float) ise int döndürür.)", "en": "Math.round(double) returns a long, and since .5 rounds up the result is 3. (Math.round(float) returns an int instead.)" }
+    },
+    {
+      "id": "l27-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(-7 % 3);\n        System.out.println(Math.floorMod(-7, 3));\n    }\n}\n",
+      "expected": "-1\n2",
+      "hint": { "tr": "% sol işlenenin işaretini korur; floorMod her zaman böleni izleyen işarette pozitif kalan verir.", "en": "% keeps the sign of the left operand; floorMod always yields a remainder with the divisor's sign." },
+      "explanation": { "tr": "-7 % 3, sol işlenenin işaretini koruduğu için -1'dir. Math.floorMod(-7, 3) ise bölenin (pozitif) işaretini izleyerek 2 döndürür.", "en": "-7 % 3 is -1 because it keeps the sign of the left operand. Math.floorMod(-7, 3) follows the divisor's (positive) sign and returns 2." }
+    },
+    {
+      "id": "l27-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod 0.30000000000000004 yazdırıyor ama biz tam 0.3 istiyoruz. Doğru düzeltmeyi seç.", "en": "This code prints 0.30000000000000004 but we want exactly 0.3. Pick the correct fix." },
+      "code": "BigDecimal a = new BigDecimal(0.1);\nBigDecimal b = new BigDecimal(0.2);\nSystem.out.println(a.add(b));",
+      "options": [
+        { "id": "a", "text": { "tr": "BigDecimal a = new BigDecimal(\"0.1\");\nBigDecimal b = new BigDecimal(\"0.2\");", "en": "BigDecimal a = new BigDecimal(\"0.1\");\nBigDecimal b = new BigDecimal(\"0.2\");" } },
+        { "id": "b", "text": { "tr": "double a = 0.1;\ndouble b = 0.2;", "en": "double a = 0.1;\ndouble b = 0.2;" } },
+        { "id": "c", "text": { "tr": "BigDecimal a = new BigDecimal(0.1f);\nBigDecimal b = new BigDecimal(0.2f);", "en": "BigDecimal a = new BigDecimal(0.1f);\nBigDecimal b = new BigDecimal(0.2f);" } },
+        { "id": "d", "text": { "tr": "float a = 0.1f;\nfloat b = 0.2f;", "en": "float a = 0.1f;\nfloat b = 0.2f;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "new BigDecimal(0.1) double'ın kusurlu değerini miras alır. String yapıcısı (new BigDecimal(\"0.1\")) tam 0.1'i saklar, böylece toplam tam 0.3 olur.", "en": "new BigDecimal(0.1) inherits the double's imperfect value. The String constructor (new BigDecimal(\"0.1\")) stores exactly 0.1, so the sum is exactly 0.3." }
+    },
+    {
+      "id": "l27-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İki int'i taşma olursa ArithmeticException fırlatacak şekilde güvenle çarp.", "en": "Multiply two ints safely so that overflow throws an ArithmeticException." },
+      "code": "int safe = Math.{{0}}(a, b);",
+      "blanks": [
+        { "accepted": ["multiplyExact"], "width": 16 }
+      ],
+      "hint": { "tr": "Çarpma + 'kesin/tam' anlamına gelen ek. Sessiz taşmayı hataya çevirir.", "en": "Multiply plus the suffix meaning 'exact'. It turns silent overflow into an error." },
+      "explanation": { "tr": "Math.multiplyExact(a, b) sonuç int aralığını aşarsa ArithmeticException fırlatır; normal * operatörü sessizce sarmalardı.", "en": "Math.multiplyExact(a, b) throws ArithmeticException if the result exceeds the int range; the plain * operator would silently wrap around." }
+    },
+    {
+      "id": "l27-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "hypotenuse(a, b) metodunu, bir dik üçgenin a ve b kenarlarından hipotenüsü hesaplayıp en yakın long'a yuvarlanmış olarak döndürecek şekilde tamamla. Örnek: hypotenuse(3, 4) == 5.", "en": "Complete hypotenuse(a, b) so it computes the hypotenuse from legs a and b of a right triangle and returns it rounded to the nearest long. Example: hypotenuse(3, 4) == 5." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static long hypotenuse(int a, int b) {\n        // TODO: sqrt(a*a + b*b) hesapla ve en yakın long'a yuvarla\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static long hypotenuse(int a, int b) {\n        double c = Math.sqrt((double) a * a + (double) b * b);\n        return Math.round(c);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void classic345() {\n        assertEquals(5L, Solution.hypotenuse(3, 4));\n    }\n\n    @Test\n    void rounds() {\n        assertEquals(7L, Solution.hypotenuse(5, 5)); // sqrt(50)=7.07 -> 7\n    }\n\n    @Test\n    void another() {\n        assertEquals(13L, Solution.hypotenuse(5, 12));\n    }\n}\n",
+      "hint": { "tr": "Math.sqrt double döndürür; sonucu Math.round ile long'a çevir. a*a int taşmasına karşı double'a cast edebilirsin.", "en": "Math.sqrt returns a double; convert it to long with Math.round. Cast a*a to double to guard against int overflow." },
+      "explanation": { "tr": "Math.sqrt((double) a*a + (double) b*b) hipotenüsü double olarak verir; Math.round(...) en yakın long'a yuvarlar. Pisagor: c = √(a² + b²).", "en": "Math.sqrt((double) a*a + (double) b*b) gives the hypotenuse as a double; Math.round(...) rounds to the nearest long. Pythagoras: c = √(a² + b²)." }
+    }
+  ]
+}

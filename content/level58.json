@@ -1,0 +1,116 @@
+{
+  "id": 58,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Fonksiyonel arayüzün tek soyut metot (SAM) kuralını açıklayabilmek", "en": "Explain the single-abstract-method (SAM) rule of a functional interface" },
+    { "tr": "@FunctionalInterface notasyonunun ne işe yaradığını ve neyi engellediğini bilmek", "en": "Know what the @FunctionalInterface annotation does and what it prevents" },
+    { "tr": "Standart java.util.function arayüzlerini kendi yazdıklarına tercih etmek", "en": "Favor the standard java.util.function interfaces over writing your own" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Tek Soyut Metot: SAM", "en": "A Single Abstract Method: SAM" },
+      "body": {
+        "tr": "Bir **fonksiyonel arayüz**, tam olarak **bir tane soyut metoda** sahip arayüzdür. Bu kurala kısaca **SAM** (Single Abstract Method) denir. Tam bir soyut metot olduğu için, böyle bir arayüz bir **lambda ifadesi** veya **metot referansı** ile uygulanabilir; derleyici lambda'nın o tek metodu uyguladığını bilir.\n\n```java\ninterface Greeter {\n    String greet(String name);   // tek soyut metot\n}\n\n// Anonim sınıf yerine lambda:\nGreeter g = name -> \"Merhaba, \" + name;\nSystem.out.println(g.greet(\"Ada\"));   // Merhaba, Ada\n```\n\nLambda'nın parametre listesi ve gövdesi, doğrudan `greet` metodunun imzasına oturur. Java'da lambda'ların bir **tipi** yoktur; her zaman bir fonksiyonel arayüz tipine (burada `Greeter`) atanırlar. Buna **hedef tipleme** (target typing) denir.\n\n> [!note] Java 8 öncesinde de fonksiyonel arayüzler vardı (`Runnable`, `Comparator`, `Callable`). Lambda'lar yalnızca onları yazmanın çok daha kısa bir yolunu getirdi.",
+        "en": "A **functional interface** is an interface with exactly **one abstract method**. This rule is known as **SAM** (Single Abstract Method). Because there is exactly one abstract method, such an interface can be implemented with a **lambda expression** or a **method reference**; the compiler knows the lambda implements that single method.\n\n```java\ninterface Greeter {\n    String greet(String name);   // the single abstract method\n}\n\n// A lambda instead of an anonymous class:\nGreeter g = name -> \"Hello, \" + name;\nSystem.out.println(g.greet(\"Ada\"));   // Hello, Ada\n```\n\nThe lambda's parameter list and body slot directly into the signature of `greet`. In Java a lambda has no type of its own; it is always assigned to a functional-interface type (here `Greeter`). This is called **target typing**.\n\n> [!note] Functional interfaces existed before Java 8 too (`Runnable`, `Comparator`, `Callable`). Lambdas merely gave us a far shorter way to write them."
+      }
+    },
+    {
+      "heading": { "tr": "Hangi Metotlar Sayılır? @FunctionalInterface", "en": "Which Methods Count? @FunctionalInterface" },
+      "body": {
+        "tr": "\"Tek soyut metot\" derken bazı metotlar **sayılmaz**:\n\n- `default` metotlar — gövdeleri vardır, soyut değildir.\n- `static` metotlar — soyut değildir.\n- `Object` sınıfından gelen `public` metotlar (`equals`, `hashCode`, `toString`) — bunları yeniden bildirmek soyut metot sayısını artırmaz.\n\n```java\n@FunctionalInterface\ninterface Calculator {\n    int apply(int a, int b);                 // 1 soyut metot -> OK\n    default int twice(int a) { return apply(a, a); }   // sayılmaz\n    static Calculator add() { return (a, b) -> a + b; } // sayılmaz\n    boolean equals(Object o);                // Object'ten -> sayılmaz\n}\n```\n\n**`@FunctionalInterface`** notasyonu derleyiciye \"bu arayüz tam olarak bir soyut metoda sahip olmalı\" der. Kuralı bozarsan (sıfır veya iki soyut metot) derleme **hatası** alırsın. Bu, niyetini belgeler ve ileride yanlışlıkla ikinci bir soyut metot eklenmesini engeller.\n\n> [!warn] Notasyon zorunlu değildir; bir arayüz tek soyut metoda sahipse, notasyon olmadan da fonksiyonel arayüzdür. Ama niyetin fonksiyonelse, notasyonu **mutlaka** ekle.\n\n> [!ej 44] Standart fonksiyonel arayüzleri tercih et. Kendi arayüzünü yazacaksan onu `@FunctionalInterface` ile işaretle; bu, lambda'larla kullanılacağını belgeler ve birden fazla soyut metot eklenirse derlemeyi durdurur.",
+        "en": "When we say \"single abstract method\", some methods **do not count**:\n\n- `default` methods — they have bodies, so they are not abstract.\n- `static` methods — they are not abstract.\n- `public` methods inherited from `Object` (`equals`, `hashCode`, `toString`) — re-declaring these does not raise the abstract-method count.\n\n```java\n@FunctionalInterface\ninterface Calculator {\n    int apply(int a, int b);                 // 1 abstract method -> OK\n    default int twice(int a) { return apply(a, a); }   // does not count\n    static Calculator add() { return (a, b) -> a + b; } // does not count\n    boolean equals(Object o);                // from Object -> does not count\n}\n```\n\nThe **`@FunctionalInterface`** annotation tells the compiler \"this interface must have exactly one abstract method\". If you break the rule (zero or two abstract methods) you get a compile **error**. It documents your intent and prevents a second abstract method from being added by accident later.\n\n> [!warn] The annotation is not mandatory; if an interface has one abstract method it is a functional interface even without the annotation. But if functional use is your intent, always add it.\n\n> [!ej 44] Favor the use of standard functional interfaces. If you must write your own, mark it with `@FunctionalInterface`; this documents that it is meant for lambdas and stops compilation if a second abstract method is added."
+      }
+    },
+    {
+      "heading": { "tr": "Standart Arayüzleri Tercih Et", "en": "Favor the Standard Interfaces" },
+      "body": {
+        "tr": "`java.util.function` paketi, ihtiyaçların çoğunu karşılayan **43 hazır fonksiyonel arayüz** sunar. Kendi arayüzünü yazmadan önce bunlara bak; tanıdık olmaları kodunu okuyanlara yardım eder ve `andThen`, `compose`, `negate` gibi kullanışlı `default` metotlar bedava gelir.\n\n| Arayüz | İmza | Örnek kullanım |\n|---|---|---|\n| `Predicate<T>` | `boolean test(T t)` | filtreleme |\n| `Function<T,R>` | `R apply(T t)` | dönüştürme |\n| `Supplier<T>` | `T get()` | tembel üretim |\n| `Consumer<T>` | `void accept(T t)` | yan etki |\n| `UnaryOperator<T>` | `T apply(T t)` | aynı tip dönüşümü |\n| `BiFunction<T,U,R>` | `R apply(T t, U u)` | iki girdi |\n\n```java\nPredicate<String> isEmpty = String::isEmpty;\nFunction<String, Integer> length = String::length;\nSupplier<List<String>> newList = ArrayList::new;\n\nSystem.out.println(isEmpty.test(\"\"));      // true\nSystem.out.println(length.apply(\"abc\"));   // 3\n```\n\nİlkel tiplerde gereksiz boxing'den kaçınmak için `IntPredicate`, `ToIntFunction`, `IntUnaryOperator` gibi özelleştirilmiş varyantlar vardır. `Function<Integer,Integer>` yerine `IntUnaryOperator` kullanmak boxing maliyetini ortadan kaldırır.\n\n> [!tip] Kendi fonksiyonel arayüzünü yazmak yalnızca şu durumlarda mantıklıdır: standartta tam karşılığı yoksa, isminin anlamlı olması işe yarıyorsa, özel bir sözleşme (örn. atılacak checked exception) gerekiyorsa veya yararlı `default` metotlar eklemek istiyorsan.",
+        "en": "The `java.util.function` package offers **43 ready-made functional interfaces** that cover most of your needs. Look there before writing your own; familiarity helps your readers, and useful `default` methods such as `andThen`, `compose`, and `negate` come for free.\n\n| Interface | Signature | Typical use |\n|---|---|---|\n| `Predicate<T>` | `boolean test(T t)` | filtering |\n| `Function<T,R>` | `R apply(T t)` | transforming |\n| `Supplier<T>` | `T get()` | lazy production |\n| `Consumer<T>` | `void accept(T t)` | side effect |\n| `UnaryOperator<T>` | `T apply(T t)` | same-type transform |\n| `BiFunction<T,U,R>` | `R apply(T t, U u)` | two inputs |\n\n```java\nPredicate<String> isEmpty = String::isEmpty;\nFunction<String, Integer> length = String::length;\nSupplier<List<String>> newList = ArrayList::new;\n\nSystem.out.println(isEmpty.test(\"\"));      // true\nSystem.out.println(length.apply(\"abc\"));   // 3\n```\n\nTo avoid needless boxing on primitives there are specialized variants like `IntPredicate`, `ToIntFunction`, and `IntUnaryOperator`. Using `IntUnaryOperator` instead of `Function<Integer,Integer>` removes the boxing cost.\n\n> [!tip] Writing your own functional interface makes sense only when: the standard library has no exact match, a meaningful name helps, you need a special contract (e.g. a checked exception to throw), or you want to add useful `default` methods."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l58-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir arayüzün fonksiyonel arayüz olması için ne gerekir?", "en": "What makes an interface a functional interface?" },
+      "options": [
+        { "id": "a", "text": { "tr": "En az iki soyut metoda sahip olması", "en": "It has at least two abstract methods" } },
+        { "id": "b", "text": { "tr": "Tam olarak bir soyut metoda sahip olması", "en": "It has exactly one abstract method" } },
+        { "id": "c", "text": { "tr": "Yalnızca default metotlardan oluşması", "en": "It consists only of default methods" } },
+        { "id": "d", "text": { "tr": "@FunctionalInterface notasyonunu zorunlu olarak içermesi", "en": "It is required to carry the @FunctionalInterface annotation" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Fonksiyonel arayüz tam olarak bir soyut metoda (SAM) sahiptir. default ve static metotlar bu sayıma dahil değildir; notasyon ise faydalı ama zorunlu değildir.", "en": "A functional interface has exactly one abstract method (SAM). default and static methods do not count toward this, and the annotation is helpful but not required." }
+    },
+    {
+      "id": "l58-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bu arayüz @FunctionalInterface ile derlenir mi?", "en": "Will this interface compile with @FunctionalInterface?" },
+      "code": "@FunctionalInterface\ninterface Action {\n    void run();\n    default void log() { System.out.println(\"run\"); }\n    static Action noop() { return () -> {}; }\n    String toString();\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Evet; yalnızca run() soyut, diğerleri sayılmaz", "en": "Yes; only run() is abstract, the others do not count" } },
+        { "id": "b", "text": { "tr": "Hayır; iki soyut metot var (run ve toString)", "en": "No; there are two abstract methods (run and toString)" } },
+        { "id": "c", "text": { "tr": "Hayır; default metot fonksiyonel arayüzde yasaktır", "en": "No; default methods are forbidden in a functional interface" } },
+        { "id": "d", "text": { "tr": "Hayır; static metot fonksiyonel arayüzde yasaktır", "en": "No; static methods are forbidden in a functional interface" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "default ve static metotlar soyut sayılmaz. toString() Object'ten gelir, dolayısıyla o da sayılmaz. Geriye yalnızca run() kalır, bu yüzden derlenir.", "en": "default and static methods are not abstract. toString() comes from Object, so it does not count either. Only run() remains, so it compiles." }
+    },
+    {
+      "id": "l58-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Function<Integer, Integer> plus3 = x -> x + 3;\n        Function<Integer, Integer> times2 = x -> x * 2;\n        System.out.println(plus3.andThen(times2).apply(5));\n        System.out.println(plus3.compose(times2).apply(5));\n    }\n}",
+      "expected": "16\n13",
+      "hint": { "tr": "andThen: önce bu, sonra argüman. compose: önce argüman, sonra bu.", "en": "andThen: this first, then the argument. compose: the argument first, then this." },
+      "explanation": { "tr": "andThen(times2): önce plus3 (5+3=8), sonra times2 (8*2=16). compose(times2): önce times2 (5*2=10), sonra plus3 (10+3=13).", "en": "andThen(times2): plus3 first (5+3=8), then times2 (8*2=16). compose(times2): times2 first (5*2=10), then plus3 (10+3=13)." }
+    },
+    {
+      "id": "l58-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu arayüz @FunctionalInterface ile derlenmiyor. Hangi düzeltme onu geçerli bir fonksiyonel arayüz yapar?", "en": "This interface won't compile with @FunctionalInterface. Which fix makes it a valid functional interface?" },
+      "code": "@FunctionalInterface\ninterface Transformer<T> {\n    T forward(T input);\n    T backward(T input);\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "@FunctionalInterface\ninterface Transformer<T> {\n    T forward(T input);\n    default T backward(T input) { return input; }\n}", "en": "@FunctionalInterface\ninterface Transformer<T> {\n    T forward(T input);\n    default T backward(T input) { return input; }\n}" } },
+        { "id": "b", "text": { "tr": "@FunctionalInterface\ninterface Transformer<T> {\n    abstract T forward(T input);\n    abstract T backward(T input);\n}", "en": "@FunctionalInterface\ninterface Transformer<T> {\n    abstract T forward(T input);\n    abstract T backward(T input);\n}" } },
+        { "id": "c", "text": { "tr": "@FunctionalInterface\ninterface Transformer<T> {\n    static T forward(T input) { return input; }\n    static T backward(T input) { return input; }\n}", "en": "@FunctionalInterface\ninterface Transformer<T> {\n    static T forward(T input) { return input; }\n    static T backward(T input) { return input; }\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Fonksiyonel arayüzde tam olarak bir soyut metot olmalı. backward'ı default yapmak onu soyut olmaktan çıkarır, geriye tek soyut metot (forward) kalır. (b) hâlâ iki soyut metoda sahip; (c) hiç soyut metoda sahip değil.", "en": "A functional interface needs exactly one abstract method. Making backward a default removes it from the abstract count, leaving one abstract method (forward). (b) still has two abstract methods; (c) has zero." }
+    },
+    {
+      "id": "l58-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Standart arayüzleri ve metot adlarını doğru eşleştir.", "en": "Match the standard interfaces to their method names." },
+      "code": "Predicate<String> p = s -> s.isBlank();\nboolean b = p.{{0}}(\"  \");\n\nSupplier<String> sup = () -> \"hi\";\nString s = sup.{{1}}();\n\nFunction<String, Integer> f = String::length;\nint n = f.{{2}}(\"abc\");",
+      "blanks": [
+        { "accepted": ["test"], "width": 6 },
+        { "accepted": ["get"], "width": 6 },
+        { "accepted": ["apply"], "width": 6 }
+      ],
+      "hint": { "tr": "Predicate test eder, Supplier get ile üretir, Function apply ile dönüştürür.", "en": "Predicate tests, Supplier produces with get, Function transforms with apply." },
+      "explanation": { "tr": "Predicate.test(T)->boolean, Supplier.get()->T, Function.apply(T)->R. Bu metot adlarını ezberlemek standart arayüzlerle akıcı çalışmanı sağlar.", "en": "Predicate.test(T)->boolean, Supplier.get()->T, Function.apply(T)->R. Memorizing these method names lets you work fluently with the standard interfaces." }
+    },
+    {
+      "id": "l58-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir T değerini U değerine dönüştüren kendi fonksiyonel arayüzün Converter<T, U> ile, applyAll metodunu yaz: verilen listedeki her elemanı converter ile dönüştürüp yeni bir liste döndürsün.", "en": "Using your own functional interface Converter<T, U> that converts a T into a U, write applyAll: it converts every element of the given list with the converter and returns a new list." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.ArrayList;\n\npublic class Solution {\n    @FunctionalInterface\n    interface Converter<T, U> {\n        U convert(T input);\n    }\n\n    public static <T, U> List<U> applyAll(List<T> items, Converter<T, U> converter) {\n        // TODO: her elemanı converter.convert(...) ile dönüştür ve yeni listeye ekle\n        return new ArrayList<>();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.ArrayList;\n\npublic class Solution {\n    @FunctionalInterface\n    interface Converter<T, U> {\n        U convert(T input);\n    }\n\n    public static <T, U> List<U> applyAll(List<T> items, Converter<T, U> converter) {\n        List<U> result = new ArrayList<>();\n        for (T item : items) {\n            result.add(converter.convert(item));\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void convertsLengths() {\n        List<Integer> out = Solution.applyAll(List.of(\"a\", \"bb\", \"ccc\"), s -> s.length());\n        assertEquals(List.of(1, 2, 3), out);\n    }\n\n    @Test\n    void convertsWithMethodReference() {\n        List<String> out = Solution.applyAll(List.of(1, 22, 333), String::valueOf);\n        assertEquals(List.of(\"1\", \"22\", \"333\"), out);\n    }\n\n    @Test\n    void emptyInputGivesEmptyOutput() {\n        assertEquals(List.of(), Solution.applyAll(List.<Integer>of(), x -> x + 1));\n    }\n}\n",
+      "hint": { "tr": "Bir döngüde her item için converter.convert(item) sonucunu yeni bir ArrayList'e ekle.", "en": "In a loop, add converter.convert(item) for each item to a new ArrayList." },
+      "explanation": { "tr": "Converter<T,U> tek soyut metoda (convert) sahip olduğundan lambda veya metot referansı ile çağrılabilir. applyAll her elemanı dönüştürüp sonucu yeni bir listede toplar.", "en": "Because Converter<T,U> has a single abstract method (convert), it can be supplied as a lambda or a method reference. applyAll converts each element and collects the results into a new list." }
+    }
+  ]
+}

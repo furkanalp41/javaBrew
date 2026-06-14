@@ -1,0 +1,114 @@
+{
+  "id": 82,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Koleksiyon Çatısı'nın temel arayüz hiyerarşisini (Collection, List, Set, Queue, Map) tanımak", "en": "Recognize the core interface hierarchy of the Collections Framework (Collection, List, Set, Queue, Map)" },
+    { "tr": "Her arayüzün ne tür bir veriyi modellediğini ve yaygın uygulamalarını ayırt etmek", "en": "Distinguish what kind of data each interface models and its common implementations" },
+    { "tr": "Bir göreve uygun koleksiyon arayüzünü seçmek ve onu somut bir sınıfla başlatmak", "en": "Pick the right collection interface for a task and instantiate it with a concrete class" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Koleksiyon Çatısı Nedir?", "en": "What Is the Collections Framework?" },
+      "body": {
+        "tr": "**Koleksiyon Çatısı (Java Collections Framework)**, bir grup nesneyi (bir *koleksiyonu*) tutmak ve işlemek için tasarlanmış, `java.util` paketinde bulunan birbiriyle uyumlu arayüzler ve sınıflar kümesidir. Diziye benzer ama çok daha esnektir: boyut dinamik olarak büyür/küçülür ve hazır metotlarla arama, sıralama, ekleme, silme gibi işlemleri kendin yazmazsın.\n\nÇatı üç katmandan oluşur:\n\n1. **Arayüzler** — `List`, `Set`, `Queue`, `Map` gibi soyut sözleşmeler. Davranışı tanımlar.\n2. **Uygulamalar** — `ArrayList`, `HashSet`, `HashMap` gibi somut sınıflar. Davranışı *gerçekleştirir*.\n3. **Algoritmalar** — `Collections.sort`, `Collections.max` gibi yardımcı statik metotlar.\n\nEn üstte iki ayrı kök vardır:\n\n```java\nCollection<E>   // tek elemanlı koleksiyonlar: List, Set, Queue\nMap<K, V>       // anahtar→değer eşlemeleri (Collection'dan TÜREMEZ)\n```\n\n> [!note] Sık karıştırılır: `Map` bir `Collection` *değildir*. Ayrı bir hiyerarşidir çünkü tek eleman değil, anahtar-değer çiftleri tutar.",
+        "en": "The **Java Collections Framework** is a coherent set of interfaces and classes in the `java.util` package, designed to hold and manipulate a group of objects (a *collection*). It is like an array but far more flexible: the size grows and shrinks dynamically, and built-in methods handle searching, sorting, inserting and removing so you don't write them yourself.\n\nThe framework has three layers:\n\n1. **Interfaces** — abstract contracts such as `List`, `Set`, `Queue`, `Map`. They define behavior.\n2. **Implementations** — concrete classes such as `ArrayList`, `HashSet`, `HashMap`. They *realize* that behavior.\n3. **Algorithms** — utility static methods such as `Collections.sort` and `Collections.max`.\n\nAt the very top there are two separate roots:\n\n```java\nCollection<E>   // single-element collections: List, Set, Queue\nMap<K, V>       // key→value mappings (does NOT extend Collection)\n```\n\n> [!note] A common confusion: `Map` is *not* a `Collection`. It is a separate hierarchy because it holds key-value pairs rather than single elements."
+      }
+    },
+    {
+      "heading": { "tr": "Çekirdek Arayüzler ve Anlamları", "en": "The Core Interfaces and What They Mean" },
+      "body": {
+        "tr": "Her çekirdek arayüz farklı bir veri modelini temsil eder. Aralarındaki kalıtım ilişkisi şöyledir:\n\n```\nIterable\n  └─ Collection\n       ├─ List    (sıralı, tekrara izin verir, indeksli)\n       ├─ Set     (tekrara izin VERMEZ)\n       └─ Queue   (genellikle FIFO işleme)\n\nMap            (anahtar→değer, ayrı hiyerarşi)\n```\n\n| Arayüz | Sıra? | Tekrar? | Tipik kullanım |\n|---|---|---|---|\n| **List** | Evet (ekleme sırası) | Evet | İndeksle erişilen sıralı liste |\n| **Set** | Uygulamaya bağlı | Hayır | Benzersiz eleman kümesi |\n| **Queue** | Evet (işleme sırası) | Evet | Sıraya alma / iş kuyruğu |\n| **Map** | Uygulamaya bağlı | Anahtarlar benzersiz | Sözlük / arama tablosu |\n\nEn yaygın uygulamalar:\n\n```java\nList<String>  list = new ArrayList<>();   // dizi destekli\nSet<String>   set  = new HashSet<>();      // hash tablosu\nQueue<String> q    = new ArrayDeque<>();   // çift uçlu kuyruk\nMap<String,Integer> m = new HashMap<>();   // hash tablosu\n```\n\n> [!tip] `Collection` ve `Map` ikisi de **generic**'tir. `List<String>` yazarak yalnızca `String` tutmasını garanti edersin; ham tip `List` kullanma — derleyici tip kontrolünü kaybeder.",
+        "en": "Each core interface represents a different data model. Their inheritance relationship is:\n\n```\nIterable\n  └─ Collection\n       ├─ List    (ordered, allows duplicates, indexed)\n       ├─ Set     (does NOT allow duplicates)\n       └─ Queue   (usually FIFO processing)\n\nMap            (key→value, separate hierarchy)\n```\n\n| Interface | Ordered? | Duplicates? | Typical use |\n|---|---|---|---|\n| **List** | Yes (insertion order) | Yes | An indexed, ordered sequence |\n| **Set** | Depends on impl | No | A set of unique elements |\n| **Queue** | Yes (processing order) | Yes | Buffering / work queue |\n| **Map** | Depends on impl | Keys are unique | Dictionary / lookup table |\n\nThe most common implementations:\n\n```java\nList<String>  list = new ArrayList<>();   // backed by an array\nSet<String>   set  = new HashSet<>();      // hash table\nQueue<String> q    = new ArrayDeque<>();   // double-ended queue\nMap<String,Integer> m = new HashMap<>();   // hash table\n```\n\n> [!tip] Both `Collection` and `Map` are **generic**. Writing `List<String>` guarantees it holds only `String`s; never use the raw type `List` — the compiler loses type checking."
+      }
+    },
+    {
+      "heading": { "tr": "Arayüze Programla, Sınıfa Değil", "en": "Program to the Interface, Not the Class" },
+      "body": {
+        "tr": "Koleksiyonlarla çalışırken altın kural şudur: **değişken tipini arayüz, nesneyi ise somut sınıf yap.** Bu, kodunu uygulama detayına bağlamadan esnek tutar.\n\n```java\n// İYİ: tip arayüz, gerektiğinde uygulamayı değiştirebilirsin\nList<Integer> scores = new ArrayList<>();\n\n// KAÇIN: somut tipe bağlanırsın\nArrayList<Integer> scores2 = new ArrayList<>();\n```\n\nİlk satır sayesinde yarın `ArrayList` yerine `LinkedList` kullanmaya karar verirsen sadece sağ tarafı değiştirirsin; metot imzaların ve geri kalan kod aynı kalır.\n\nÇatının temel işlemlerine bir örnek — hepsi `Collection` veya `List` arayüzünden gelir:\n\n```java\nList<String> cities = new ArrayList<>();\ncities.add(\"Istanbul\");      // ekle\ncities.add(\"Ankara\");\ncities.add(\"Istanbul\");      // List tekrara izin verir\nSystem.out.println(cities.size());        // 3\nSystem.out.println(cities.contains(\"Ankara\")); // true\ncities.remove(\"Ankara\");     // sil\nfor (String c : cities) {    // for-each ile dolaş\n    System.out.println(c);\n}\n```\n\nAynı kodu bir `Set` ile yazsaydık, üçüncü `add(\"Istanbul\")` yok sayılır ve `size()` 1 dönerdi — çünkü `Set` tekrarı reddeder. İşte arayüz seçimi davranışı belirler.\n\n> [!tip] Metot parametrelerinde de en geniş uygun arayüzü kullan: `void printAll(Collection<String> items)` yazarsan, çağıran taraf `List`, `Set` veya `Queue` geçebilir.\n\n> [!warn] Bir koleksiyonu `for-each` ile dolaşırken aynı anda ondan eleman silmeye çalışma; bu `ConcurrentModificationException` fırlatır. Silmek için `Iterator.remove()` ya da `removeIf(...)` kullan.",
+        "en": "When working with collections the golden rule is: **make the variable's type an interface, but the object a concrete class.** This keeps your code flexible without coupling it to an implementation detail.\n\n```java\n// GOOD: type is the interface, you can swap the implementation later\nList<Integer> scores = new ArrayList<>();\n\n// AVOID: you couple to the concrete type\nArrayList<Integer> scores2 = new ArrayList<>();\n```\n\nThanks to the first line, if tomorrow you decide to use `LinkedList` instead of `ArrayList` you only change the right-hand side; your method signatures and the rest of the code stay the same.\n\nHere are the framework's basic operations — all coming from the `Collection` or `List` interface:\n\n```java\nList<String> cities = new ArrayList<>();\ncities.add(\"Istanbul\");      // add\ncities.add(\"Ankara\");\ncities.add(\"Istanbul\");      // List allows duplicates\nSystem.out.println(cities.size());        // 3\nSystem.out.println(cities.contains(\"Ankara\")); // true\ncities.remove(\"Ankara\");     // remove\nfor (String c : cities) {    // iterate with for-each\n    System.out.println(c);\n}\n```\n\nIf we wrote the same code with a `Set`, the third `add(\"Istanbul\")` would be ignored and `size()` would return 1 — because a `Set` rejects duplicates. So the choice of interface determines the behavior.\n\n> [!tip] For method parameters, also use the widest suitable interface: writing `void printAll(Collection<String> items)` lets the caller pass a `List`, `Set` or `Queue`.\n\n> [!warn] Never try to remove an element from a collection while iterating it with `for-each`; that throws a `ConcurrentModificationException`. To remove, use `Iterator.remove()` or `removeIf(...)`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l82-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki arayüzlerden hangisi `Collection` arayüzünden TÜREMEZ?", "en": "Which of the following interfaces does NOT extend `Collection`?" },
+      "options": [
+        { "id": "a", "text": { "tr": "List", "en": "List" } },
+        { "id": "b", "text": { "tr": "Set", "en": "Set" } },
+        { "id": "c", "text": { "tr": "Queue", "en": "Queue" } },
+        { "id": "d", "text": { "tr": "Map", "en": "Map" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "d",
+      "explanation": { "tr": "`Map`, anahtar-değer çiftleri tuttuğu için ayrı bir hiyerarşidir ve `Collection`'dan türemez. `List`, `Set` ve `Queue` ise `Collection`'ı genişletir.", "en": "`Map` is a separate hierarchy because it holds key-value pairs, so it does not extend `Collection`. `List`, `Set` and `Queue` all extend `Collection`." }
+    },
+    {
+      "id": "l82-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Tekrar eden elemanlara izin vermeyen, benzersiz elemanlar tutan koleksiyon arayüzü hangisidir?", "en": "Which collection interface holds unique elements and forbids duplicates?" },
+      "options": [
+        { "id": "a", "text": { "tr": "List", "en": "List" } },
+        { "id": "b", "text": { "tr": "Set", "en": "Set" } },
+        { "id": "c", "text": { "tr": "Queue", "en": "Queue" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "`Set` matematiksel küme kavramını modeller: her eleman en fazla bir kez bulunur. `List` ve `Queue` ise tekrara izin verir.", "en": "`Set` models the mathematical notion of a set: each element appears at most once. `List` and `Queue` both allow duplicates." }
+    },
+    {
+      "id": "l82-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.ArrayList;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> list = new ArrayList<>();\n        list.add(\"a\");\n        list.add(\"b\");\n        list.add(\"a\");\n        System.out.println(list.size());\n        System.out.println(list.contains(\"b\"));\n        list.remove(\"a\");\n        System.out.println(list);\n    }\n}\n",
+      "expected": "3\ntrue\n[b, a]",
+      "hint": { "tr": "`List` tekrara izin verir. `remove(Object)` yalnızca İLK eşleşen elemanı siler.", "en": "A `List` allows duplicates. `remove(Object)` removes only the FIRST matching element." },
+      "explanation": { "tr": "`List` tekrara izin verdiği için boyut 3'tür. `remove(\"a\")` ilk \"a\"yı siler, geriye `[b, a]` kalır. `ArrayList.toString` elemanları köşeli parantez ve virgülle yazar.", "en": "Because a `List` allows duplicates, the size is 3. `remove(\"a\")` deletes the first \"a\", leaving `[b, a]`. `ArrayList.toString` prints elements in square brackets separated by commas." }
+    },
+    {
+      "id": "l82-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Arayüze programlama kuralına uyarak satırı tamamla: tip arayüz, nesne somut sınıf olsun.", "en": "Following the program-to-the-interface rule, complete the line: type is the interface, object is the concrete class." },
+      "code": "{{0}}<Integer> scores = new {{1}}<>();",
+      "blanks": [
+        { "accepted": ["List"], "width": 8 },
+        { "accepted": ["ArrayList"], "width": 12 }
+      ],
+      "hint": { "tr": "Sol taraf en yaygın sıralı koleksiyon arayüzü; sağ taraf onun dizi destekli uygulaması.", "en": "The left side is the most common ordered collection interface; the right side is its array-backed implementation." },
+      "explanation": { "tr": "`List<Integer> scores = new ArrayList<>();` — değişkeni `List` arayüzü tipinde, nesneyi ise `ArrayList` somut sınıfıyla oluşturmak, uygulamayı sonradan değiştirebilmek için esneklik sağlar.", "en": "`List<Integer> scores = new ArrayList<>();` — declaring the variable as the `List` interface while creating the object with the `ArrayList` concrete class gives you the flexibility to swap implementations later." }
+    },
+    {
+      "id": "l82-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu kod derlenmiyor: `Map`, `Collection`'dan türemediği için `add` metodu yoktur. Bir anahtar-değer çiftini doğru şekilde nasıl eklersin?", "en": "This code does not compile: `Map` does not extend `Collection`, so it has no `add` method. How do you correctly insert a key-value pair?" },
+      "code": "Map<String, Integer> ages = new HashMap<>();\nages.add(\"Ada\", 36);",
+      "options": [
+        { "id": "a", "text": { "tr": "ages.put(\"Ada\", 36);", "en": "ages.put(\"Ada\", 36);" } },
+        { "id": "b", "text": { "tr": "ages.add(\"Ada\");", "en": "ages.add(\"Ada\");" } },
+        { "id": "c", "text": { "tr": "ages.insert(\"Ada\", 36);", "en": "ages.insert(\"Ada\", 36);" } },
+        { "id": "d", "text": { "tr": "ages.set(\"Ada\", 36);", "en": "ages.set(\"Ada\", 36);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`Map` arayüzünde eleman eklemenin yolu `put(anahtar, değer)`'dir. `add` `Collection`'a, `set(index, value)` ise `List`'e aittir; `insert` diye bir metot yoktur.", "en": "On the `Map` interface you insert with `put(key, value)`. `add` belongs to `Collection`, `set(index, value)` belongs to `List`, and there is no `insert` method." }
+    },
+    {
+      "id": "l82-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "`countUnique` metodunu tamamla: verilen `List<String>` içindeki benzersiz (tekrarsız) eleman sayısını döndürsün. İpucu: bir `Set` kullan.", "en": "Complete `countUnique`: it should return the number of distinct (non-duplicate) elements in the given `List<String>`. Hint: use a `Set`." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Set;\nimport java.util.HashSet;\n\npublic class Solution {\n    public static int countUnique(List<String> items) {\n        // TODO: items içindeki benzersiz eleman sayısını döndür\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Set;\nimport java.util.HashSet;\n\npublic class Solution {\n    public static int countUnique(List<String> items) {\n        Set<String> unique = new HashSet<>(items);\n        return unique.size();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsDistinct() {\n        assertEquals(2, Solution.countUnique(List.of(\"a\", \"b\", \"a\")));\n    }\n\n    @Test\n    void allDistinct() {\n        assertEquals(3, Solution.countUnique(List.of(\"x\", \"y\", \"z\")));\n    }\n\n    @Test\n    void emptyList() {\n        assertEquals(0, Solution.countUnique(List.of()));\n    }\n}\n",
+      "hint": { "tr": "Bir `List`'i doğrudan `new HashSet<>(list)` yapıcısına verirsen tekrarlar otomatik elenir; sonra `size()` çağır.", "en": "Passing a `List` straight into the `new HashSet<>(list)` constructor drops duplicates automatically; then call `size()`." },
+      "explanation": { "tr": "`Set` tekrara izin vermediği için `List`'i bir `HashSet`'e kopyalamak yinelenenleri eler. Kalan `size()`, benzersiz eleman sayısını verir.", "en": "Because a `Set` allows no duplicates, copying the `List` into a `HashSet` removes repeats. The resulting `size()` is the count of distinct elements." }
+    }
+  ]
+}

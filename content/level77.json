@@ -1,0 +1,115 @@
+{
+  "id": 77,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Denetlenmeyen (unchecked) generics uyarılarının ne anlama geldiğini anlamak", "en": "Understand what unchecked generics warnings mean" },
+    { "tr": "Mümkün olan her uyarıyı gerçek bir tip güvenliği düzeltmesiyle yok etmek", "en": "Eliminate every warning you can with a real type-safety fix" },
+    { "tr": "@SuppressWarnings(\"unchecked\") anotasyonunu en dar kapsamda ve yorumla birlikte kullanmak", "en": "Use @SuppressWarnings(\"unchecked\") on the narrowest scope, with a justifying comment" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Denetlenmeyen Uyarı Nedir?", "en": "What Is an Unchecked Warning?" },
+      "body": {
+        "tr": "Generics ile çalıştığında derleyici sık sık **denetlenmeyen (unchecked) uyarılar** üretir. Bunlar, derleyicinin tür silme (type erasure) yüzünden çalışma anında kontrol edemediği bir tip dönüşümü gördüğünde verdiği uyarılardır. Uyarı, kodun derlendiği ama bir `ClassCastException` riskinin gizlendiği anlamına gelir.\n\nEn klasik örnek, ham (raw) bir tipi parametreli bir tipe atamaktır:\n\n```java\nimport java.util.*;\n\nSet<String> names = new HashSet();   // uyarı!\n// warning: [unchecked] unchecked conversion\n//   required: Set<String>\n//   found:    HashSet\n```\n\nDerleyici tüm uyarıları göstermesi için `-Xlint:unchecked` ile çalıştırılmalıdır; aksi halde sadece \"Note: ... uses unchecked operations\" özetini görürsün. Modern IDE'ler bu uyarıları zaten satır içinde gösterir.\n\nÇözümü basit: sağ tarafa **diamond operatörünü** (`<>`) ekle, böylece derleyici tip argümanını çıkarsın ve uyarı kaybolsun:\n\n```java\nSet<String> names = new HashSet<>();  // uyarı yok, tam tip güvenli\n```\n\n> [!note] Bir uyarıyı görmezden gelmek onu yok etmez. Görmezden gelinen her uyarı, ilerideki gerçek bir hatanın gürültüye karışıp gizlenmesine yol açar."
+        ,
+        "en": "When you work with generics the compiler often produces **unchecked warnings**. These appear whenever the compiler sees a type conversion it cannot verify at runtime because of type erasure. A warning means the code compiles, but a hidden `ClassCastException` risk is lurking.\n\nThe most classic example is assigning a raw type to a parameterized type:\n\n```java\nimport java.util.*;\n\nSet<String> names = new HashSet();   // warning!\n// warning: [unchecked] unchecked conversion\n//   required: Set<String>\n//   found:    HashSet\n```\n\nThe compiler must be run with `-Xlint:unchecked` to show every warning; otherwise you only see a \"Note: ... uses unchecked operations\" summary. Modern IDEs already surface these warnings inline.\n\nThe fix is simple: add the **diamond operator** (`<>`) on the right-hand side so the compiler infers the type argument and the warning disappears:\n\n```java\nSet<String> names = new HashSet<>();  // no warning, fully typesafe\n```\n\n> [!note] Ignoring a warning does not eliminate it. Every warning you ignore makes it more likely a real error later gets lost in the noise."
+      }
+    },
+    {
+      "heading": { "tr": "Önce Yok Et, Sonra Bastır", "en": "Eliminate First, Suppress Second" },
+      "body": {
+        "tr": "Altın kural: **mümkün olan her denetlenmeyen uyarıyı yok et.** Tüm uyarıları temizlersen kodun her tür dönüşümünün tip güvenli olduğundan emin olabilirsin — yani çalışma anında `ClassCastException` almazsın.\n\nÇoğu uyarı gerçek bir düzeltmeyle kaybolur: diamond operatörü kullan, ham tip yerine parametreli tip yaz, doğru tip parametresini belirt.\n\nAma bazen uyarıyı **yok edemezsin** ama kodun gerçekten güvenli olduğunu kanıtlayabilirsin. İşte o zaman — ve **yalnızca o zaman** — `@SuppressWarnings(\"unchecked\")` kullanırsın.\n\n> [!ej 27] Denetlenmeyen uyarıları ortadan kaldır. Yapabildiğin her uyarıyı yok et. Bir uyarıyı yok edemiyor ama kodun tip güvenli olduğundan eminsen, uyarıyı mümkün olan **en küçük kapsamda** bir `@SuppressWarnings(\"unchecked\")` ile bastır ve **neden güvenli olduğunu** açıklayan bir yorum ekle.\n\nKlasik örnek `toArray`'in generic versiyonudur. `Arrays.copyOf` derleyicinin kanıtlayamadığı bir dönüşüm döndürür, ama biz dizinin gerçek tipini biliriz:\n\n```java\npublic <T> T[] toArray(T[] a) {\n    if (a.length < size) {\n        // Bu dönüşüm doğru çünkü oluşturulan dizi\n        // tam olarak parametre a ile aynı tiptedir: T[]\n        @SuppressWarnings(\"unchecked\")\n        T[] result = (T[]) Arrays.copyOf(elements, size, a.getClass());\n        return result;\n    }\n    System.arraycopy(elements, 0, a, 0, size);\n    return a;\n}\n```\n\nDikkat: anotasyonu metodun tamamına değil, sadece dönüşümü içeren **yerel değişken bildirimine** koyduk. Bunu yapabilmek için bazen sonucu önce bir değişkene almak gerekir."
+        ,
+        "en": "The golden rule: **eliminate every unchecked warning you can.** If you clear all of them, you know every type conversion in your code is typesafe — meaning you will not get a `ClassCastException` at runtime.\n\nMost warnings disappear with a real fix: use the diamond operator, replace a raw type with a parameterized one, supply the right type parameter.\n\nBut sometimes you **cannot eliminate** a warning yet can prove the code is genuinely safe. That is when — and **only** when — you reach for `@SuppressWarnings(\"unchecked\")`.\n\n> [!ej 27] Eliminate unchecked warnings. Get rid of every warning you can. If you can't eliminate a warning but are certain the code is typesafe, suppress it with a `@SuppressWarnings(\"unchecked\")` annotation on the **smallest possible scope**, and add a comment explaining **why it is safe**.\n\nThe classic example is a generic `toArray`. `Arrays.copyOf` returns a conversion the compiler can't prove, but we know the array's real type:\n\n```java\npublic <T> T[] toArray(T[] a) {\n    if (a.length < size) {\n        // This cast is correct because the array we create\n        // has exactly the same type as the parameter a: T[]\n        @SuppressWarnings(\"unchecked\")\n        T[] result = (T[]) Arrays.copyOf(elements, size, a.getClass());\n        return result;\n    }\n    System.arraycopy(elements, 0, a, 0, size);\n    return a;\n}\n```\n\nNotice we put the annotation on the **local variable declaration** holding the conversion, not on the whole method. Doing so sometimes means assigning the result to a variable first."
+      }
+    },
+    {
+      "heading": { "tr": "@SuppressWarnings Kapsamını Daralt", "en": "Narrow the @SuppressWarnings Scope" },
+      "body": {
+        "tr": "`@SuppressWarnings` her bildirime konabilir: tek bir yerel değişkenden bütün bir sınıfa kadar. Ama **her zaman ulaşabildiğin en küçük kapsamda** kullan — genellikle bir değişken bildirimi veya çok kısa bir metot.\n\nAnotasyonu koca bir metoda veya sınıfa koyarsan, gelecekte o metoda eklenecek **yeni ve gerçek** bir uyarıyı da sessizce bastırırsın. Bu, tip güvenliği yanılgısı yaratır.\n\n| Kapsam | Değerlendirme |\n|---|---|\n| Sınıf | Çok geniş — asla |\n| Metot | Genellikle çok geniş |\n| Yerel değişken | İdeal — tam olarak ilgili satır |\n\nKötü ve iyi karşılaştırması:\n\n```java\n// KÖTÜ: tüm metot bastırılıyor, ileride gelecek uyarılar da gizlenir\n@SuppressWarnings(\"unchecked\")\nstatic <T> T cast(Object o) {\n    return (T) o;\n}\n\n// İYİ: sadece dönüşüm satırı, gerekçe yorumuyla\nstatic <T> T cast(Object o) {\n    // çağıran taraf T'nin doğruluğunu garanti eder\n    @SuppressWarnings(\"unchecked\")\n    T result = (T) o;\n    return result;\n}\n```\n\n> [!tip] `@SuppressWarnings(\"unchecked\")` kullandığın her yere **neden güvenli olduğunu** anlatan bir yorum ekle. Bunu yapamıyorsan, muhtemelen kod güvenli değildir.\n\n> [!warn] `@SuppressWarnings`'i bir `return` ifadesine doğrudan koyamazsın çünkü o bir bildirim değildir. Bu yüzden sonucu yerel bir değişkene alıp anotasyonu o bildirime koymak yaygın bir kalıptır."
+        ,
+        "en": "`@SuppressWarnings` can be placed on any declaration: from a single local variable up to an entire class. But **always use it on the smallest scope you can reach** — usually a variable declaration or a very short method.\n\nIf you put the annotation on a whole method or class, you will also silently suppress a **new, genuine** warning added to that method later. That creates a false sense of type safety.\n\n| Scope | Verdict |\n|---|---|\n| Class | Far too broad — never |\n| Method | Usually too broad |\n| Local variable | Ideal — exactly the relevant line |\n\nBad vs. good:\n\n```java\n// BAD: the whole method is suppressed, future warnings hidden too\n@SuppressWarnings(\"unchecked\")\nstatic <T> T cast(Object o) {\n    return (T) o;\n}\n\n// GOOD: only the conversion line, with a justifying comment\nstatic <T> T cast(Object o) {\n    // the caller guarantees T is the correct type\n    @SuppressWarnings(\"unchecked\")\n    T result = (T) o;\n    return result;\n}\n```\n\n> [!tip] Every time you use `@SuppressWarnings(\"unchecked\")`, add a comment explaining **why it is safe**. If you can't, the code probably isn't safe.\n\n> [!warn] You cannot place `@SuppressWarnings` directly on a `return` statement because that is not a declaration. That is why moving the result into a local variable and annotating that declaration is a common pattern."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l77-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Effective Java Madde 27'ye göre denetlenmeyen bir uyarıyla ilk olarak ne yapmalısın?", "en": "Per Effective Java Item 27, what should you do first with an unchecked warning?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hemen @SuppressWarnings(\"unchecked\") ile bastırmak", "en": "Immediately suppress it with @SuppressWarnings(\"unchecked\")" } },
+        { "id": "b", "text": { "tr": "Mümkünse gerçek bir düzeltmeyle uyarıyı tamamen yok etmek", "en": "Eliminate it with a real fix whenever possible" } },
+        { "id": "c", "text": { "tr": "Derleyiciyi -Xlint olmadan çalıştırıp uyarıyı görmezden gelmek", "en": "Run the compiler without -Xlint and ignore it" } },
+        { "id": "d", "text": { "tr": "Tüm sınıfa @SuppressWarnings koymak", "en": "Put @SuppressWarnings on the whole class" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Önce yok et, sonra bastır. Bastırmak son çaredir ve yalnızca uyarıyı düzeltemediğin ama kodun güvenli olduğundan emin olduğun durumda kullanılır.", "en": "Eliminate first, suppress second. Suppression is a last resort, used only when you can't fix the warning but are sure the code is safe." }
+    },
+    {
+      "id": "l77-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu satır bir denetlenmeyen uyarı üretiyor. Uyarıyı bastırmadan, gerçek bir düzeltmeyle yok eden seçeneği seç.", "en": "This line produces an unchecked warning. Pick the option that eliminates it with a real fix, not by suppressing it." },
+      "code": "List<String> tags = new ArrayList();",
+      "options": [
+        { "id": "a", "text": { "tr": "List<String> tags = new ArrayList<>();", "en": "List<String> tags = new ArrayList<>();" } },
+        { "id": "b", "text": { "tr": "@SuppressWarnings(\"unchecked\") List<String> tags = new ArrayList();", "en": "@SuppressWarnings(\"unchecked\") List<String> tags = new ArrayList();" } },
+        { "id": "c", "text": { "tr": "List tags = new ArrayList();", "en": "List tags = new ArrayList();" } },
+        { "id": "d", "text": { "tr": "var tags = new ArrayList();", "en": "var tags = new ArrayList();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Diamond operatörü (<>) derleyicinin tip argümanını çıkarmasını sağlar ve uyarıyı tamamen yok eder. B uyarıyı bastırır ama yok etmez; C ve D ham tipe döner (ArrayList<Object>), ki bu da tip güvenliğini kaybeder.", "en": "The diamond operator (<>) lets the compiler infer the type argument and eliminates the warning entirely. B merely suppresses it; C and D fall back to a raw/Object type (ArrayList<Object>), losing type safety." }
+    },
+    {
+      "id": "l77-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "@SuppressWarnings(\"unchecked\") anotasyonunu nereye koymalısın?", "en": "Where should you place a @SuppressWarnings(\"unchecked\") annotation?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Mümkün olan en geniş kapsamda, örneğin sınıfta", "en": "On the widest possible scope, e.g. the class" } },
+        { "id": "b", "text": { "tr": "Ulaşabildiğin en küçük kapsamda, genellikle bir yerel değişken bildiriminde", "en": "On the smallest scope you can reach, usually a local variable declaration" } },
+        { "id": "c", "text": { "tr": "Doğrudan return ifadesinin üzerine", "en": "Directly on the return statement" } },
+        { "id": "d", "text": { "tr": "Her zaman metodun tamamına, kolay olduğu için", "en": "Always on the whole method, because it's easier" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "En küçük kapsam (genellikle bir değişken bildirimi) idealdir; böylece aynı metoda ileride eklenecek gerçek uyarıları yanlışlıkla bastırmazsın. return bir bildirim olmadığından anotasyon doğrudan oraya konamaz.", "en": "The smallest scope (usually a variable declaration) is ideal, so you don't accidentally suppress genuine warnings added to the same method later. A return is not a declaration, so the annotation can't go directly on it." }
+    },
+    {
+      "id": "l77-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Bu generic toArray metodunda dönüşüm güvenlidir ama yok edilemez. En dar kapsamda bastırmak için boşlukları doldur.", "en": "In this generic toArray method the cast is safe but cannot be eliminated. Fill in the blanks to suppress it on the narrowest scope." },
+      "code": "@{{0}}(\"{{1}}\")\nT[] result = (T[]) Arrays.copyOf(elements, size, a.getClass());\nreturn result;",
+      "blanks": [
+        { "accepted": ["SuppressWarnings"], "width": 18 },
+        { "accepted": ["unchecked"], "width": 12 }
+      ],
+      "hint": { "tr": "Anotasyon adı 'Suppress' ile başlar; değeri tek bir kelimedir ve 'un' ile başlar.", "en": "The annotation name starts with 'Suppress'; its value is one word starting with 'un'." },
+      "explanation": { "tr": "@SuppressWarnings(\"unchecked\") yerel değişken bildirimine konularak yalnızca o dönüşümün uyarısı bastırılır, başka hiçbir şey değil.", "en": "@SuppressWarnings(\"unchecked\") placed on the local variable declaration suppresses only that conversion's warning and nothing else." }
+    },
+    {
+      "id": "l77-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program tip güvenli bir dönüşümü en dar kapsamda bastırıyor. Çıktısı nedir?", "en": "This program suppresses a typesafe cast on the narrowest scope. What does it print?" },
+      "code": "import java.util.*;\n\npublic class Main {\n    static <T> T firstOf(List<?> list, Class<T> type) {\n        // safe: caller passes the matching type token\n        @SuppressWarnings(\"unchecked\")\n        T result = (T) list.get(0);\n        return result;\n    }\n\n    public static void main(String[] args) {\n        List<String> words = new ArrayList<>();\n        words.add(\"brew\");\n        words.add(\"java\");\n        String w = firstOf(words, String.class);\n        System.out.println(w.toUpperCase() + \":\" + w.length());\n    }\n}",
+      "expected": "BREW:4",
+      "explanation": { "tr": "firstOf, listenin ilk elemanını (\"brew\") döndürür. toUpperCase() onu \"BREW\" yapar, length() ise 4 verir; aralarında \":\" ile birleştirilir: \"BREW:4\". Bastırma yalnızca dönüşüm satırını kapsar ve dönüşüm gerçekten güvenlidir.", "en": "firstOf returns the first element (\"brew\"). toUpperCase() makes it \"BREW\" and length() gives 4, joined with \":\" to produce \"BREW:4\". The suppression covers only the cast line, and the cast is genuinely safe." }
+    },
+    {
+      "id": "l77-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "asList metodunu tamamla: bir Object[] al ve onu güvenli biçimde List<String> olarak döndür. Dönüşümü en dar kapsamda bir @SuppressWarnings(\"unchecked\") ile bastır (dizinin yalnızca String içerdiğini varsayabilirsin).", "en": "Complete asList: take an Object[] and return it safely as a List<String>. Suppress the cast with @SuppressWarnings(\"unchecked\") on the narrowest scope (you may assume the array contains only Strings)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static List<String> asList(Object[] arr) {\n        // TODO: arr'i güvenli biçimde List<String> olarak döndür\n        // ipucu: Arrays.asList ham bir List döndürür; dönüşümü en dar kapsamda bastır\n        return null;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static List<String> asList(Object[] arr) {\n        // safe: the caller guarantees arr holds only Strings\n        @SuppressWarnings(\"unchecked\")\n        List<String> result = (List<String>) (List<?>) Arrays.asList(arr);\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsTypedList() {\n        List<String> list = Solution.asList(new Object[] { \"a\", \"b\", \"c\" });\n        assertEquals(3, list.size());\n        assertEquals(\"a\", list.get(0));\n        String joined = String.join(\"-\", list);\n        assertEquals(\"a-b-c\", joined);\n    }\n}\n",
+      "hint": { "tr": "Önce List<?> sonra List<String>'e dönüştür ve @SuppressWarnings(\"unchecked\") anotasyonunu yalnızca yerel değişken bildirimine koy.", "en": "Cast via List<?> then to List<String>, and put @SuppressWarnings(\"unchecked\") only on the local variable declaration." },
+      "explanation": { "tr": "Dönüşümü yok edemediğimiz için en dar kapsamda (yerel değişken) bastırıyoruz ve neden güvenli olduğunu bir yorumla belgeliyoruz. Anotasyonu metoda değil bildirime koymak, ileride eklenecek gerçek uyarıların gizlenmesini engeller.", "en": "Since we can't eliminate the cast, we suppress it on the narrowest scope (a local variable) and document why it's safe with a comment. Annotating the declaration rather than the method keeps future genuine warnings from being hidden." }
+    }
+  ]
+}

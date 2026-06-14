@@ -1,0 +1,123 @@
+{
+  "id": 268,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Pattern ile bir regex'i derleyip Matcher ile metne uygulamak", "en": "Compile a regex with Pattern and apply it to text with Matcher" },
+    { "tr": "matches, find, group ve replaceAll arasındaki farkı kavramak", "en": "Grasp the difference between matches, find, group and replaceAll" },
+    { "tr": "Gruplar, geri referanslar ve sık yapılan regex hatalarını yönetmek", "en": "Work with groups, backreferences and avoid common regex mistakes" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Pattern & Matcher: İki Adımlı Model", "en": "Pattern & Matcher: A Two-Step Model" },
+      "body": {
+        "tr": "Java'da düzenli ifadeler `java.util.regex` paketinde yaşar. Model iki nesneden oluşur:\n\n1. **`Pattern`** — derlenmiş bir regex. Değişmez (immutable) ve iş parçacığı güvenlidir (thread-safe).\n2. **`Matcher`** — belirli bir girdiye karşı eşleştirme yapan, **durum tutan** (stateful) motor. İş parçacığı güvenli **değildir**.\n\n```java\nimport java.util.regex.*;\n\nPattern p = Pattern.compile(\"\\\\d+\");   // bir veya daha fazla rakam\nMatcher m = p.matcher(\"abc 42 xyz 7\");\nwhile (m.find()) {\n    System.out.println(m.group()); // 42, sonra 7\n}\n```\n\nJava bir String değişmezinde `\\d` yazmak için ters eğik çizgiyi **iki kez** kaçırmanı gerektirir: `\"\\\\d\"`. Birinci `\\` Java derleyicisi için, ikinci `\\` regex motoru içindir.\n\n> [!warn] `Pattern.compile` pahalıdır. Aynı regex'i bir döngüde tekrar tekrar kullanıyorsan, onu **bir kez** derleyip `static final` bir alanda sakla; her seferinde `String.matches(...)` çağırma.\n\n> [!tip] Kısa yol metotları vardır: `\"abc\".matches(regex)`, `str.split(regex)`, `str.replaceAll(regex, repl)`. Bunlar arka planda her çağrıda regex'i yeniden derler — kolaylık için iyi, sıcak döngüler için kötü.",
+        "en": "In Java, regular expressions live in the `java.util.regex` package. The model has two objects:\n\n1. **`Pattern`** — a compiled regex. It is immutable and thread-safe.\n2. **`Matcher`** — the **stateful** engine that matches against a specific input. It is **not** thread-safe.\n\n```java\nimport java.util.regex.*;\n\nPattern p = Pattern.compile(\"\\\\d+\");   // one or more digits\nMatcher m = p.matcher(\"abc 42 xyz 7\");\nwhile (m.find()) {\n    System.out.println(m.group()); // 42, then 7\n}\n```\n\nTo write `\\d` inside a Java string literal you must escape the backslash **twice**: `\"\\\\d\"`. The first `\\` is for the Java compiler, the second `\\` is for the regex engine.\n\n> [!warn] `Pattern.compile` is expensive. If you use the same regex repeatedly in a loop, compile it **once** into a `static final` field instead of calling `String.matches(...)` each time.\n\n> [!tip] There are shortcut methods: `\"abc\".matches(regex)`, `str.split(regex)`, `str.replaceAll(regex, repl)`. They recompile the regex on every call — fine for convenience, bad for hot loops."
+      }
+    },
+    {
+      "heading": { "tr": "matches vs find: Tüm Girdi mi, Bir Parça mı?", "en": "matches vs find: Whole Input or a Piece?" },
+      "body": {
+        "tr": "Bu, en sık yapılan kafa karışıklığıdır:\n\n| Metot | Anlamı | Örnek (`\\\\d+` ile `\"a1b2\"`) |\n|---|---|---|\n| `matches()` | regex **tüm** girdiyle eşleşmeli | `false` (girdinin tamamı rakam değil) |\n| `find()` | regex girdinin **herhangi bir yerinde** eşleşir | `true` (`1` bulunur, sonra `2`) |\n| `lookingAt()` | girdinin **başında** eşleşir | `false` (`a` ile başlıyor) |\n\n```java\nPattern digits = Pattern.compile(\"\\\\d+\");\nSystem.out.println(digits.matcher(\"12345\").matches()); // true\nSystem.out.println(digits.matcher(\"a1b2\").matches());   // false\nSystem.out.println(digits.matcher(\"a1b2\").find());      // true\n```\n\n`String.matches(regex)`, tam olarak `Pattern.matches` gibi davranır: dizenin **tamamının** eşleşmesini ister. E-posta veya telefon doğrularken bu genelde istediğin şeydir.\n\n> [!note] `Matcher` durum tutar. `find()` her çağrıda son eşleşmeden sonrasından devam eder. Baştan başlamak için `reset()` çağır.",
+        "en": "This is the most common point of confusion:\n\n| Method | Meaning | Example (`\\\\d+` on `\"a1b2\"`) |\n|---|---|---|\n| `matches()` | the regex must match the **entire** input | `false` (the whole input isn't digits) |\n| `find()` | the regex matches **anywhere** in the input | `true` (finds `1`, then `2`) |\n| `lookingAt()` | matches at the **start** of the input | `false` (it starts with `a`) |\n\n```java\nPattern digits = Pattern.compile(\"\\\\d+\");\nSystem.out.println(digits.matcher(\"12345\").matches()); // true\nSystem.out.println(digits.matcher(\"a1b2\").matches());   // false\nSystem.out.println(digits.matcher(\"a1b2\").find());      // true\n```\n\n`String.matches(regex)` behaves exactly like `Pattern.matches`: it requires the **whole** string to match. When validating an email or phone number, that is usually what you want.\n\n> [!note] A `Matcher` is stateful. Each `find()` continues after the previous match. Call `reset()` to start over."
+      }
+    },
+    {
+      "heading": { "tr": "Gruplar, Yakalama ve Değiştirme", "en": "Groups, Capturing and Replacement" },
+      "body": {
+        "tr": "Parantezler bir **yakalama grubu** (capturing group) oluşturur. Gruplar 1'den başlar; `group(0)` ise eşleşmenin tamamıdır.\n\n```java\nPattern p = Pattern.compile(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\");\nMatcher m = p.matcher(\"2026-06-14\");\nif (m.matches()) {\n    System.out.println(m.group(0)); // 2026-06-14\n    System.out.println(m.group(1)); // 2026\n    System.out.println(m.group(2)); // 06\n}\n```\n\n**İsimli gruplar** okunabilirliği artırır: `(?<year>\\\\d{4})` ile `m.group(\"year\")`.\n\nDeğiştirmede `$1`, `$2` ile yakalanan gruplara, isimli gruplarda `${year}` ile gruplara başvurabilirsin:\n\n```java\nString out = \"2026-06-14\".replaceAll(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\", \"$3/$2/$1\");\nSystem.out.println(out); // 14/06/2026\n```\n\nVar olan bir grubu **aynı eşleşme içinde** tekrar zorunlu kılmak için **geri referans** kullanılır: regex içinde `\\\\1`. Örneğin `(\\\\w)\\\\1` ardışık çift harfi (`ee`, `ll`) yakalar.\n\n> [!tip] Yakalama gerekmiyorsa **yakalamayan grup** `(?:...)` kullan; motor grup içeriğini saklamadığı için biraz daha hızlıdır ve grup numaralarını kaydırmaz.\n\n> [!warn] `replaceAll`'da değiştirme dizesinde `$` ve `\\` özeldir. Düz bir `$` yazmak için `\\\\$` ile kaçır ya da `Matcher.quoteReplacement(...)` kullan.",
+        "en": "Parentheses create a **capturing group**. Groups start at 1; `group(0)` is the whole match.\n\n```java\nPattern p = Pattern.compile(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\");\nMatcher m = p.matcher(\"2026-06-14\");\nif (m.matches()) {\n    System.out.println(m.group(0)); // 2026-06-14\n    System.out.println(m.group(1)); // 2026\n    System.out.println(m.group(2)); // 06\n}\n```\n\n**Named groups** improve readability: `(?<year>\\\\d{4})` lets you call `m.group(\"year\")`.\n\nIn replacements you refer to captured groups with `$1`, `$2`, and to named groups with `${year}`:\n\n```java\nString out = \"2026-06-14\".replaceAll(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\", \"$3/$2/$1\");\nSystem.out.println(out); // 14/06/2026\n```\n\nTo force an existing group to repeat **within the same match**, use a **backreference**: `\\\\1` inside the regex. For example `(\\\\w)\\\\1` matches a doubled letter (`ee`, `ll`).\n\n> [!tip] If you don't need to capture, use a **non-capturing group** `(?:...)`; it is slightly faster because the engine doesn't store its content, and it doesn't shift group numbers.\n\n> [!warn] In `replaceAll`, `$` and `\\` are special in the replacement string. To write a literal `$`, escape it as `\\\\$` or use `Matcher.quoteReplacement(...)`."
+      }
+    },
+    {
+      "heading": { "tr": "Açgözlülük, Quantifier'lar ve Bayraklar", "en": "Greediness, Quantifiers and Flags" },
+      "body": {
+        "tr": "Quantifier'lar varsayılan olarak **açgözlüdür** (greedy): mümkün olan en uzun parçayı yutarlar. `?` ekleyince **isteksiz** (lazy/reluctant) olurlar ve en kısa eşleşmeyi alırlar.\n\n```java\nString html = \"<a><b>\";\nSystem.out.println(html.replaceAll(\"<.+>\", \"X\"));  // X   (açgözlü: tüm <...> )\nSystem.out.println(html.replaceAll(\"<.+?>\", \"X\")); // XX  (isteksiz: her etiket)\n```\n\nSık kullanılan quantifier'lar: `*` (0+), `+` (1+), `?` (0 veya 1), `{n}`, `{n,}`, `{n,m}`.\n\n**Bayraklar** (flags) eşleşme davranışını değiştirir:\n\n| Bayrak | Etki |\n|---|---|\n| `Pattern.CASE_INSENSITIVE` | büyük/küçük harf duyarsız |\n| `Pattern.MULTILINE` | `^`/`$` her satıra uygulanır |\n| `Pattern.DOTALL` | `.` satır sonunu da eşler |\n\n```java\nPattern p = Pattern.compile(\"hello\", Pattern.CASE_INSENSITIVE);\nSystem.out.println(p.matcher(\"HELLO\").matches()); // true\n```\n\n> [!warn] Yıkıcı geri izleme (catastrophic backtracking): iç içe geçmiş açgözlü quantifier'lar (`(a+)+`) belirli girdilerde üstel zamana girip uygulamanı dondurabilir. Kötü amaçlı girdilerde bu bir ReDoS güvenlik açığıdır. Quantifier'ları sadeleştir veya **possessive** (`a++`) biçimleri kullan.",
+        "en": "Quantifiers are **greedy** by default: they swallow the longest possible piece. Adding `?` makes them **lazy** (reluctant), taking the shortest match.\n\n```java\nString html = \"<a><b>\";\nSystem.out.println(html.replaceAll(\"<.+>\", \"X\"));  // X   (greedy: the whole <...> )\nSystem.out.println(html.replaceAll(\"<.+?>\", \"X\")); // XX  (lazy: each tag)\n```\n\nCommon quantifiers: `*` (0+), `+` (1+), `?` (0 or 1), `{n}`, `{n,}`, `{n,m}`.\n\n**Flags** change matching behavior:\n\n| Flag | Effect |\n|---|---|\n| `Pattern.CASE_INSENSITIVE` | case-insensitive |\n| `Pattern.MULTILINE` | `^`/`$` apply per line |\n| `Pattern.DOTALL` | `.` also matches a line terminator |\n\n```java\nPattern p = Pattern.compile(\"hello\", Pattern.CASE_INSENSITIVE);\nSystem.out.println(p.matcher(\"HELLO\").matches()); // true\n```\n\n> [!warn] Catastrophic backtracking: nested greedy quantifiers (`(a+)+`) can blow up to exponential time on certain inputs and freeze your app. On malicious input this is a ReDoS vulnerability. Simplify quantifiers or use **possessive** (`a++`) forms."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l268-mcq-matches-find",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod ne yazdırır?", "en": "What does the following code print?" },
+      "code": "Pattern p = Pattern.compile(\"\\\\d+\");\nSystem.out.println(p.matcher(\"a1b2\").matches());\nSystem.out.println(p.matcher(\"a1b2\").find());",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "true\\ntrue", "en": "true\\ntrue" } },
+        { "id": "b", "text": { "tr": "false\\ntrue", "en": "false\\ntrue" } },
+        { "id": "c", "text": { "tr": "false\\nfalse", "en": "false\\nfalse" } },
+        { "id": "d", "text": { "tr": "true\\nfalse", "en": "true\\nfalse" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "matches() girdinin TAMAMININ regex ile eşleşmesini ister; \"a1b2\" baştan sona rakam olmadığı için false. find() ise herhangi bir yerde eşleşme arar ve \"1\" rakamını bulur, bu yüzden true.", "en": "matches() requires the ENTIRE input to match; \"a1b2\" is not all digits so it is false. find() looks for a match anywhere and finds the digit \"1\", so it is true." }
+    },
+    {
+      "id": "l268-predict-groups",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program tam olarak ne yazdırır?", "en": "What exactly does this program print?" },
+      "code": "import java.util.regex.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Pattern p = Pattern.compile(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\");\n        Matcher m = p.matcher(\"2026-06-14\");\n        if (m.matches()) {\n            System.out.println(m.group(0));\n            System.out.println(m.group(1));\n            System.out.println(m.group(3));\n        }\n        System.out.println(\"2026-06-14\".replaceAll(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\", \"$3/$2/$1\"));\n    }\n}\n",
+      "expected": "2026-06-14\n2026\n14\n14/06/2026",
+      "explanation": { "tr": "group(0) tüm eşleşmedir; group(1) ilk parantez (yıl), group(3) üçüncü parantez (gün). replaceAll içinde $3/$2/$1 grupları gün/ay/yıl sırasına dizer.", "en": "group(0) is the whole match; group(1) is the first parenthesis (year), group(3) is the third (day). In replaceAll, $3/$2/$1 reorders the groups to day/month/year." }
+    },
+    {
+      "id": "l268-fill-compile",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir regex'i derleyip eşleşmeleri tek tek dolaşan kodu tamamla.", "en": "Complete the code that compiles a regex and iterates over the matches." },
+      "code": "Pattern p = Pattern.{{0}}(\"\\\\d+\");\nMatcher m = p.{{1}}(\"x12 y3\");\nwhile (m.{{2}}()) {\n    System.out.println(m.group());\n}",
+      "blanks": [
+        { "accepted": ["compile"], "width": 9 },
+        { "accepted": ["matcher"], "width": 9 },
+        { "accepted": ["find"], "width": 7 }
+      ],
+      "hint": { "tr": "Pattern statik metotla derlenir, ondan bir matcher üretilir, sonra döngüde sıradaki eşleşme aranır.", "en": "A Pattern is compiled with a static method, a matcher is produced from it, then the loop looks for the next match." },
+      "explanation": { "tr": "Pattern.compile regex'i derler, Pattern.matcher girdiye bağlı bir Matcher üretir, Matcher.find ise her çağrıda bir sonraki eşleşmeyi bulur.", "en": "Pattern.compile compiles the regex, Pattern.matcher produces a Matcher bound to the input, and Matcher.find locates the next match on each call." }
+    },
+    {
+      "id": "l268-fixbug-escape",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod \"3.14 metre\" dizesinden sayıyı çıkarmaya çalışıyor ama hata veriyor (PatternSyntaxException). Doğru düzeltme hangisi?", "en": "This code tries to extract the number from \"3.14 metre\" but throws (PatternSyntaxException). Which fix is correct?" },
+      "code": "Pattern p = Pattern.compile(\"\\d+\");\nMatcher m = p.matcher(\"3.14 metre\");",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Pattern.compile(\"\\\\d+\")", "en": "Pattern.compile(\"\\\\d+\")" } },
+        { "id": "b", "text": { "tr": "Pattern.compile(\"d+\")", "en": "Pattern.compile(\"d+\")" } },
+        { "id": "c", "text": { "tr": "Pattern.compile(\"/d+/\")", "en": "Pattern.compile(\"/d+/\")" } },
+        { "id": "d", "text": { "tr": "Pattern.compile(\"\\\\\\\\d+\")", "en": "Pattern.compile(\"\\\\\\\\d+\")" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Java String değişmezinde geçerli bir kaçış olmayan \"\\d\" derlenmez. Regex motorunun \\d (rakam) görmesi için ters eğik çizgiyi ikilemen gerekir: \"\\\\d+\". Seçenek d ise \\\\d yazarak motorun düz bir 'd' harfini aramasına yol açar.", "en": "\"\\d\" is not a valid Java string escape, so it won't compile. To let the regex engine see \\d (digit), you must double the backslash: \"\\\\d+\". Option d writes \\\\d, which makes the engine look for a literal 'd' character." }
+    },
+    {
+      "id": "l268-order-pipeline",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir regex'i sıcak döngüde verimli kullanmanın adımlarını doğru sıraya koy.", "en": "Order the steps to use a regex efficiently in a hot loop." },
+      "lines": [
+        { "id": "a", "text": "static final Pattern P = Pattern.compile(\"\\\\d+\");" },
+        { "id": "b", "text": "Matcher m = P.matcher(input);" },
+        { "id": "c", "text": "while (m.find()) { ... }" },
+        { "id": "d", "text": "String value = m.group();" }
+      ],
+      "correctOrder": ["a", "b", "c", "d"],
+      "explanation": { "tr": "Önce regex'i bir kez derleyip static final alanda tut, her girdi için ondan bir matcher üret, sonra find ile eşleşmeleri dolaş ve group ile değeri al.", "en": "First compile the regex once into a static final field, produce a matcher from it per input, then iterate matches with find and read the value with group." }
+    },
+    {
+      "id": "l268-code-extract",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "extractNumbers(String) metodunu yaz: girdideki tüm ardışık rakam dizilerini bulup int listesi olarak (göründükleri sırada) döndür. Rakam yoksa boş liste döndür.", "en": "Write extractNumbers(String): find every run of consecutive digits in the input and return them as a list of ints (in order of appearance). Return an empty list if there are none." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Solution {\n    public static List<Integer> extractNumbers(String input) {\n        // TODO: \\\\d+ ile tüm sayıları bul ve int olarak listele\n        return new ArrayList<>();\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Solution {\n    private static final Pattern NUMBER = Pattern.compile(\"\\\\d+\");\n\n    public static List<Integer> extractNumbers(String input) {\n        List<Integer> result = new ArrayList<>();\n        Matcher m = NUMBER.matcher(input);\n        while (m.find()) {\n            result.add(Integer.parseInt(m.group()));\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void extractsMultiple() {\n        assertEquals(List.of(42, 7, 100), Solution.extractNumbers(\"a42 b7 c100\"));\n    }\n\n    @Test\n    void noDigitsGivesEmpty() {\n        assertEquals(List.of(), Solution.extractNumbers(\"no digits here\"));\n    }\n\n    @Test\n    void multiDigitRuns() {\n        assertEquals(List.of(2026, 6, 14), Solution.extractNumbers(\"2026-06-14\"));\n    }\n}\n",
+      "hint": { "tr": "Pattern.compile(\"\\\\d+\") ile derle, matcher(input).find() döngüsünde m.group() değerini Integer.parseInt ile çevir.", "en": "Compile with Pattern.compile(\"\\\\d+\"), loop matcher(input).find(), and convert m.group() with Integer.parseInt." },
+      "explanation": { "tr": "\\\\d+ bir veya daha fazla ardışık rakamı yakalar. find() her çağrıda bir sonraki sayı dizisini bulur; group() o dizinin metnini verir, Integer.parseInt onu int'e çevirir. \"06\" gibi baştaki sıfırlar parseInt ile 6 olur.", "en": "\\\\d+ matches one or more consecutive digits. find() locates the next run on each call; group() gives its text and Integer.parseInt converts it to an int. Leading zeros like \"06\" become 6 via parseInt." }
+    }
+  ]
+}

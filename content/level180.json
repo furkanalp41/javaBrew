@@ -1,0 +1,111 @@
+{
+  "id": 180,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "sleep, join ve interrupt ile bir thread'in akışını kontrol edebilmek", "en": "Control a thread's flow with sleep, join and interrupt" },
+    { "tr": "InterruptedException'ı doğru şekilde ele almayı ve kesme bayrağını geri yüklemeyi öğrenmek", "en": "Handle InterruptedException correctly and restore the interrupt flag" },
+    { "tr": "isInterrupted() ile static Thread.interrupted() arasındaki farkı kavramak", "en": "Grasp the difference between isInterrupted() and the static Thread.interrupted()" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "sleep ve join: Zaman ve Bekleme", "en": "sleep and join: Time and Waiting" },
+      "body": {
+        "tr": "Bir thread başlattıktan sonra ona genellikle iki şey söylemek istersin: **\"bir süre dur\"** ve **\"işin bitene kadar seni bekleyeyim\"**. İlki `Thread.sleep`, ikincisi `join`.\n\n`Thread.sleep(ms)` **static** bir metottur ve **çağıran thread'i** belirtilen milisaniye kadar uyutur. CPU'yu serbest bırakır ama kilitleri **bırakmaz**. Kontrol edilen bir kesme noktası olduğu için `InterruptedException` fırlatabilir (checked exception).\n\n```java\nThread.sleep(1000);            // mevcut thread'i ~1 saniye uyut\nThread.sleep(1, 500_000);      // 1 ms + 500_000 ns\n```\n\n`t.join()` ise `t` thread'i **ölene kadar** çağıran thread'i bloklar. `main`'in arka plan işlerini beklemesinin en basit yoludur:\n\n```java\nThread worker = new Thread(() -> System.out.println(\"done\"));\nworker.start();\nworker.join();                 // worker bitene kadar burada bekle\nSystem.out.println(\"after\");   // her zaman \"done\"'dan sonra yazılır\n```\n\n`join` zaman aşımı da alabilir: `t.join(500)` en fazla 500 ms bekler; süre dolarsa thread hâlâ çalışıyor olabilir.\n\n> [!tip] Java 19+ ile `Thread.sleep(Duration.ofSeconds(2))` aşırı yüklemesini kullanabilirsin; sihirli sayılardan daha okunaklıdır.\n\n> [!warn] `sleep` ve `join` kesin zamanlama garantisi vermez. `sleep(100)` tam 100 ms değil, **en az** ~100 ms uyur; uyanma anı zamanlayıcıya bağlıdır.",
+        "en": "After starting a thread you usually want to tell it two things: **\"pause for a while\"** and **\"let me wait until you're done\"**. The first is `Thread.sleep`, the second is `join`.\n\n`Thread.sleep(ms)` is a **static** method that puts the **calling thread** to sleep for the given number of milliseconds. It releases the CPU but does **not** release any locks. Because it is a controlled cancellation point, it can throw `InterruptedException` (a checked exception).\n\n```java\nThread.sleep(1000);            // sleep the current thread for ~1 second\nThread.sleep(1, 500_000);      // 1 ms + 500_000 ns\n```\n\n`t.join()` blocks the calling thread **until `t` dies**. It is the simplest way for `main` to wait for background work:\n\n```java\nThread worker = new Thread(() -> System.out.println(\"done\"));\nworker.start();\nworker.join();                 // wait here until worker finishes\nSystem.out.println(\"after\");   // always printed after \"done\"\n```\n\n`join` can also take a timeout: `t.join(500)` waits at most 500 ms; if the time elapses the thread may still be running.\n\n> [!tip] On Java 19+ you can use the `Thread.sleep(Duration.ofSeconds(2))` overload; it reads better than magic numbers.\n\n> [!warn] `sleep` and `join` give no exact timing guarantee. `sleep(100)` does not sleep for exactly 100 ms but for **at least** ~100 ms; the wake-up moment depends on the scheduler."
+      }
+    },
+    {
+      "heading": { "tr": "interrupt: Nazik İptal Mekanizması", "en": "interrupt: The Polite Cancellation Mechanism" },
+      "body": {
+        "tr": "Java'da bir thread'i **zorla durdurmanın güvenli bir yolu yoktur**. `Thread.stop()` yıllar önce kullanımdan kaldırıldı çünkü nesneleri tutarsız bir durumda bırakabiliyordu. Onun yerine Java **işbirlikçi (cooperative)** bir model kullanır: `interrupt()`.\n\n`t.interrupt()` thread'i öldürmez; sadece o thread üzerinde bir **kesme bayrağı (interrupt flag)** ayarlar. Hedef thread bu bayrağı **kontrol etmeyi kabul ederse** durur. İki yol vardır:\n\n1. **Bloklayan metotlar** (`sleep`, `join`, `wait`) bayrak ayarlandığında `InterruptedException` fırlatır ve bayrağı **temizler**.\n2. **CPU-yoğun döngüler** bayrağı kendileri yoklamalıdır: `Thread.currentThread().isInterrupted()`.\n\nBayrağı okumanın iki yolu kolayca karıştırılır:\n\n| Çağrı | Tür | Bayrağı temizler mi? |\n|---|---|---|\n| `t.isInterrupted()` | örnek (instance) | Hayır |\n| `Thread.interrupted()` | static | **Evet** (ve çağıran thread'i kontrol eder) |\n\n```java\nThread worker = new Thread(() -> {\n    while (!Thread.currentThread().isInterrupted()) {\n        // ... iş yap ...\n    }\n    System.out.println(\"durduruldu\");\n});\nworker.start();\nworker.interrupt();            // nazikçe durmasını iste\n```\n\n> [!note] `interrupt()` yalnızca bir istek/bayraktır. Hiçbir bloklayan çağrıda olmayan ve bayrağı hiç kontrol etmeyen bir thread çalışmaya devam eder.",
+        "en": "In Java there is **no safe way to forcibly stop a thread**. `Thread.stop()` was deprecated long ago because it could leave objects in an inconsistent state. Instead Java uses a **cooperative** model: `interrupt()`.\n\n`t.interrupt()` does not kill the thread; it merely sets an **interrupt flag** on that thread. The target thread stops only if it **agrees to check** that flag. There are two ways it gets noticed:\n\n1. **Blocking methods** (`sleep`, `join`, `wait`) throw `InterruptedException` when the flag is set, and they **clear** the flag.\n2. **CPU-bound loops** must poll the flag themselves: `Thread.currentThread().isInterrupted()`.\n\nThe two ways to read the flag are easy to confuse:\n\n| Call | Kind | Clears the flag? |\n|---|---|---|\n| `t.isInterrupted()` | instance | No |\n| `Thread.interrupted()` | static | **Yes** (and checks the calling thread) |\n\n```java\nThread worker = new Thread(() -> {\n    while (!Thread.currentThread().isInterrupted()) {\n        // ... do work ...\n    }\n    System.out.println(\"stopped\");\n});\nworker.start();\nworker.interrupt();            // politely ask it to stop\n```\n\n> [!note] `interrupt()` is only a request/flag. A thread that is in no blocking call and never checks the flag will keep running."
+      }
+    },
+    {
+      "heading": { "tr": "InterruptedException'ı Yutma!", "en": "Don't Swallow InterruptedException!" },
+      "body": {
+        "tr": "Bloklayan bir metot `InterruptedException` fırlattığında bayrağı **temizler**. Bunu yakalayıp hiçbir şey yapmazsan (yutarsan), bu önemli bilgiyi kaybedersin ve üst katmanlardaki kod thread'in iptal edilmek istendiğini asla öğrenemez. **Bu çok yaygın bir hatadır.**\n\n```java\n// KÖTÜ: kesme isteği sessizce kaybolur\ntry {\n    Thread.sleep(1000);\n} catch (InterruptedException e) {\n    // boş — bilgi yutuldu!\n}\n```\n\nÜç doğru seçeneğin var:\n\n1. **Yeniden fırlat** — mümkünse `InterruptedException`'ı metot imzasına ekle (`throws`) ve yukarı bırak.\n2. **Bayrağı geri yükle** — yakalaman gerekiyorsa, kesme durumunu yeniden kur:\n\n```java\ntry {\n    Thread.sleep(1000);\n} catch (InterruptedException e) {\n    Thread.currentThread().interrupt();   // bayrağı geri yükle\n    return;                                // ve nazikçe çık\n}\n```\n\n3. **Özel bir runtime istisnasına sar** — iptali farklı bir mekanizmayla yayacaksan.\n\n> [!tip] Genel kural: ya `InterruptedException`'ı dışarı bırak, ya da yakalarken `Thread.currentThread().interrupt()` ile bayrağı geri yükle. Asla sessizce yutma.",
+        "en": "When a blocking method throws `InterruptedException` it **clears** the flag. If you catch it and do nothing (swallow it), you lose that crucial signal and code higher up the stack never learns the thread was asked to cancel. **This is an extremely common mistake.**\n\n```java\n// BAD: the cancellation request silently vanishes\ntry {\n    Thread.sleep(1000);\n} catch (InterruptedException e) {\n    // empty — the signal is swallowed!\n}\n```\n\nYou have three correct options:\n\n1. **Rethrow** — when possible, add `InterruptedException` to the method signature (`throws`) and let it propagate.\n2. **Restore the flag** — if you must catch it, re-establish the interrupt state:\n\n```java\ntry {\n    Thread.sleep(1000);\n} catch (InterruptedException e) {\n    Thread.currentThread().interrupt();   // restore the flag\n    return;                                // and exit gracefully\n}\n```\n\n3. **Wrap in a custom runtime exception** — when you propagate cancellation by a different mechanism.\n\n> [!tip] Rule of thumb: either let `InterruptedException` propagate, or restore the flag with `Thread.currentThread().interrupt()` when you catch it. Never silently swallow it."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l180-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "t.join() çağrısı ne yapar?", "en": "What does calling t.join() do?" },
+      "options": [
+        { "id": "a", "text": { "tr": "t thread'ini hemen sonlandırır", "en": "Immediately terminates thread t" } },
+        { "id": "b", "text": { "tr": "Çağıran thread'i, t ölene kadar bloklar", "en": "Blocks the calling thread until t dies" } },
+        { "id": "c", "text": { "tr": "t thread'inde bir kesme bayrağı ayarlar", "en": "Sets an interrupt flag on thread t" } },
+        { "id": "d", "text": { "tr": "t'yi belirtilen süre kadar uyutur", "en": "Sleeps t for a given duration" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "join, çağıran thread'i hedef thread tamamlanana kadar bekletir; thread'i durdurmaz ya da uyutmaz.", "en": "join makes the calling thread wait until the target thread completes; it does not stop or sleep the thread itself." }
+    },
+    {
+      "id": "l180-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "isInterrupted() ile static Thread.interrupted() arasındaki temel fark nedir?", "en": "What is the key difference between isInterrupted() and the static Thread.interrupted()?" },
+      "options": [
+        { "id": "a", "text": { "tr": "İkisi de aynıdır, sadece adları farklıdır", "en": "They are identical, only the names differ" } },
+        { "id": "b", "text": { "tr": "Thread.interrupted() kesme bayrağını okur VE temizler; isInterrupted() sadece okur", "en": "Thread.interrupted() reads AND clears the flag; isInterrupted() only reads it" } },
+        { "id": "c", "text": { "tr": "isInterrupted() static, Thread.interrupted() örnek metodudur", "en": "isInterrupted() is static and Thread.interrupted() is an instance method" } },
+        { "id": "d", "text": { "tr": "isInterrupted() InterruptedException fırlatır", "en": "isInterrupted() throws InterruptedException" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "static Thread.interrupted() çağıran thread'in bayrağını okur ve TEMİZLER; örnek metot t.isInterrupted() ise bayrağı temizlemeden okur.", "en": "The static Thread.interrupted() reads and CLEARS the calling thread's flag; the instance method t.isInterrupted() reads it without clearing." }
+    },
+    {
+      "id": "l180-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? join'in çıktıyı nasıl deterministik yaptığına dikkat et.", "en": "What does this program print? Notice how join makes the output deterministic." },
+      "code": "public class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Thread worker = new Thread(() -> System.out.println(\"worker\"));\n        System.out.println(\"start\");\n        worker.start();\n        worker.join();\n        System.out.println(\"end\");\n    }\n}\n",
+      "expected": "start\nworker\nend",
+      "explanation": { "tr": "\"start\" worker başlamadan önce yazılır. join, main'i worker bitene (\"worker\" yazılana) kadar bekletir, sonra \"end\" yazılır. Sıra garanti edilir.", "en": "\"start\" prints before worker starts. join makes main wait until worker finishes (printing \"worker\"), then \"end\" prints. The order is guaranteed." }
+    },
+    {
+      "id": "l180-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bir thread sleep içindeyken kesilirse ne olur? Program ne yazdırır?", "en": "What happens when a thread is interrupted while in sleep? What does the program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Thread worker = new Thread(() -> {\n            try {\n                Thread.sleep(10_000);\n                System.out.println(\"slept fully\");\n            } catch (InterruptedException e) {\n                System.out.println(\"interrupted\");\n            }\n        });\n        worker.start();\n        worker.interrupt();\n        worker.join();\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "interrupted\ndone",
+      "explanation": { "tr": "interrupt(), sleep'i hemen InterruptedException ile keser; \"slept fully\" asla yazılmaz, \"interrupted\" yazılır. Ardından join döner ve \"done\" yazılır.", "en": "interrupt() breaks sleep immediately with an InterruptedException; \"slept fully\" is never printed, \"interrupted\" is. Then join returns and \"done\" prints." }
+    },
+    {
+      "id": "l180-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu catch bloğu InterruptedException'ı yutuyor ve kesme bilgisini kaybediyor. Hangi düzeltme en doğrusudur?", "en": "This catch block swallows InterruptedException and loses the cancellation signal. Which fix is the most correct?" },
+      "code": "try {\n    Thread.sleep(1000);\n} catch (InterruptedException e) {\n    // hiçbir şey yapma\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "catch (InterruptedException e) { Thread.currentThread().interrupt(); }", "en": "catch (InterruptedException e) { Thread.currentThread().interrupt(); }" } },
+        { "id": "b", "text": { "tr": "catch (InterruptedException e) { Thread.interrupted(); }", "en": "catch (InterruptedException e) { Thread.interrupted(); }" } },
+        { "id": "c", "text": { "tr": "catch (InterruptedException e) { e.getMessage(); }", "en": "catch (InterruptedException e) { e.getMessage(); }" } },
+        { "id": "d", "text": { "tr": "catch (InterruptedException e) { Thread.sleep(1000); }", "en": "catch (InterruptedException e) { Thread.sleep(1000); }" } },
+        { "id": "e", "text": { "tr": "catch (InterruptedException e) { Thread.currentThread().isInterrupted(); }", "en": "catch (InterruptedException e) { Thread.currentThread().isInterrupted(); }" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "hint": { "tr": "sleep bayrağı temizler; onu geri yüklemen gerekir.", "en": "sleep clears the flag; you need to restore it." },
+      "explanation": { "tr": "Doğru çözüm Thread.currentThread().interrupt() ile bayrağı geri yüklemektir. Thread.interrupted() bayrağı yeniden temizlerdi; isInterrupted() sadece okur, geri yüklemez; diğer seçenekler iptali yaymaz.", "en": "The correct fix is to restore the flag with Thread.currentThread().interrupt(). Thread.interrupted() would clear it again; isInterrupted() only reads it; the others fail to propagate the cancellation." }
+    },
+    {
+      "id": "l180-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "runAndWait(Runnable task) metodunu tamamla: verilen task'ı yeni bir thread'de çalıştır, BİTENE KADAR bekle (join), sonra true döndür. InterruptedException'ı throws ile yukarı bırakabilirsin.", "en": "Complete runAndWait(Runnable task): run the given task in a new thread, wait until it FINISHES (join), then return true. You may let InterruptedException propagate with throws." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static boolean runAndWait(Runnable task) throws InterruptedException {\n        // TODO: task'ı bir thread'de başlat, join ile bekle, true döndür\n        return false;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static boolean runAndWait(Runnable task) throws InterruptedException {\n        Thread t = new Thread(task);\n        t.start();\n        t.join();\n        return true;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\nclass SolutionTest {\n    @Test\n    void waitsForTaskToFinish() throws InterruptedException {\n        AtomicInteger counter = new AtomicInteger(0);\n        boolean result = Solution.runAndWait(() -> {\n            try { Thread.sleep(50); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n            counter.set(42);\n        });\n        assertTrue(result);\n        assertEquals(42, counter.get(), \"join must guarantee the task completed before returning\");\n    }\n}\n",
+      "hint": { "tr": "new Thread(task) oluştur, start() ile başlat, join() ile bitmesini bekle.", "en": "Create new Thread(task), start() it, then join() to wait for it to finish." },
+      "explanation": { "tr": "Thread'i oluşturup start() ile başlatırsın; join() çağrısı task tamamlanana kadar bloklar, böylece dönüşten önce yan etkilerin (counter) kesinlikle gerçekleşmiş olur.", "en": "You create the thread and start() it; the join() call blocks until the task completes, so the side effects (counter) are guaranteed to have happened before returning." }
+    }
+  ]
+}

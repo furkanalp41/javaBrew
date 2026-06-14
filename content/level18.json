@@ -1,0 +1,117 @@
+{
+  "id": 18,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Tek boyutlu dizileri bildirmeyi, oluşturmayı ve başlatmayı öğrenmek", "en": "Learn to declare, create and initialize one-dimensional arrays" },
+    { "tr": "Dizilere indeksle erişmek ve length alanını kullanmak", "en": "Access arrays by index and use the length field" },
+    { "tr": "Dizilerin sabit boyutlu olduğunu ve sık karşılaşılan tuzakları anlamak", "en": "Understand that arrays are fixed-size and recognize common pitfalls" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Dizi Nedir? Bildirim ve Oluşturma", "en": "What Is an Array? Declaration & Creation" },
+      "body": {
+        "tr": "Bir **dizi (array)**, aynı tipteki sabit sayıda değeri tek bir değişkende, ardışık olarak tutan bir nesnedir. Her eleman bir **indeks** ile adreslenir ve indeksler her zaman **0'dan** başlar.\n\nDizi kullanmak iki adımdan oluşur: önce bir dizi değişkeni **bildirilir**, sonra `new` ile bellekte **oluşturulur**.\n\n```java\nint[] scores;            // bildirim: \"int dizisine referans\"\nscores = new int[5];     // oluşturma: 5 elemanlık dizi\n```\n\nÇoğu zaman tek satırda yazılır:\n\n```java\nint[] scores = new int[5];\nString[] names = new String[3];\n```\n\nKöşeli parantezler tipin yanına da değişkenin yanına da yazılabilir, ama **tercih edilen stil** `int[] a` şeklindedir; çünkü `[]` tipin parçasıdır:\n\n```java\nint[] a;   // tercih edilen\nint b[];   // geçerli ama önerilmez (C tarzı)\n```\n\n> [!note] Dizi `new` ile oluşturulduğunda her eleman **varsayılan değerle** doldurulur: sayısal tipler `0`, `boolean` `false`, referans tipleri (`String` gibi) `null`. Yani `new int[5]` aslında `[0, 0, 0, 0, 0]`'dır.",
+        "en": "An **array** is an object that holds a fixed number of values of the same type, laid out contiguously in a single variable. Each element is addressed by an **index**, and indexes always start at **0**.\n\nUsing an array takes two steps: first you **declare** an array variable, then you **create** it in memory with `new`.\n\n```java\nint[] scores;            // declaration: \"reference to an int array\"\nscores = new int[5];     // creation: an array of 5 elements\n```\n\nMost of the time it is written on a single line:\n\n```java\nint[] scores = new int[5];\nString[] names = new String[3];\n```\n\nThe brackets may sit next to the type or next to the variable, but the **preferred style** is `int[] a`, because `[]` is part of the type:\n\n```java\nint[] a;   // preferred\nint b[];   // valid but discouraged (C-style)\n```\n\n> [!note] When an array is created with `new`, every element is filled with a **default value**: numeric types get `0`, `boolean` gets `false`, and reference types (like `String`) get `null`. So `new int[5]` is really `[0, 0, 0, 0, 0]`."
+      }
+    },
+    {
+      "heading": { "tr": "İndeksleme, length ve Başlatma", "en": "Indexing, length & Initialization" },
+      "body": {
+        "tr": "Bir elemana köşeli parantezle erişir ve değer atarsın. Geçerli indeksler `0` ile `length - 1` arasındadır.\n\n```java\nint[] scores = new int[3];\nscores[0] = 90;\nscores[1] = 85;\nscores[2] = 70;\nSystem.out.println(scores[1]);   // 85\n```\n\nBir dizinin eleman sayısını **`length` alanından** okursun. Dikkat: bu bir **alan**dır, metot değil; `String`'teki `length()` ile karıştırma.\n\n```java\nSystem.out.println(scores.length);   // 3\n```\n\nDeğerleri zaten biliyorsan, **dizi değişmezi (array literal)** ile tek seferde başlatabilirsin; `new int[]{...}` yazmana bile gerek yok:\n\n```java\nint[] primes = {2, 3, 5, 7, 11};   // boyut otomatik: 5\nString[] days = {\"Mon\", \"Tue\", \"Wed\"};\n```\n\nDiziyi dolaşmanın klasik yolu sayaçlı `for`, daha temizi ise **for-each**'tir:\n\n```java\nfor (int i = 0; i < primes.length; i++) {\n    System.out.println(primes[i]);\n}\n\nfor (int p : primes) {   // indekse ihtiyacın yoksa tercih et\n    System.out.println(p);\n}\n```\n\n> [!tip] Kısa kısaltma `{2, 3, 5}` yalnızca **bildirimle aynı satırda** çalışır. Daha sonra atama yaparken tam biçim gerekir: `arr = new int[]{2, 3, 5};`.",
+        "en": "You access an element with square brackets and assign to it the same way. Valid indexes run from `0` to `length - 1`.\n\n```java\nint[] scores = new int[3];\nscores[0] = 90;\nscores[1] = 85;\nscores[2] = 70;\nSystem.out.println(scores[1]);   // 85\n```\n\nYou read the number of elements from the **`length` field**. Note: it is a **field**, not a method, so don't confuse it with `length()` on `String`.\n\n```java\nSystem.out.println(scores.length);   // 3\n```\n\nIf you already know the values, you can initialize everything at once with an **array literal**; you don't even need to write `new int[]{...}`:\n\n```java\nint[] primes = {2, 3, 5, 7, 11};   // size is inferred: 5\nString[] days = {\"Mon\", \"Tue\", \"Wed\"};\n```\n\nThe classic way to traverse an array is a counted `for`; the cleaner way is the **for-each** loop:\n\n```java\nfor (int i = 0; i < primes.length; i++) {\n    System.out.println(primes[i]);\n}\n\nfor (int p : primes) {   // prefer this when you don't need the index\n    System.out.println(p);\n}\n```\n\n> [!tip] The short literal `{2, 3, 5}` only works **on the same line as the declaration**. When assigning later you need the full form: `arr = new int[]{2, 3, 5};`."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzaklar: Sabit Boyut ve Sınır Aşımı", "en": "Pitfalls: Fixed Size & Out-of-Bounds" },
+      "body": {
+        "tr": "Diziler hakkında bilmen gereken en önemli iki gerçek:\n\n**1. Boyut sabittir.** Bir dizi oluşturulduktan sonra büyütülemez veya küçültülemez. \"Daha fazla yer\" gerekiyorsa yeni bir dizi açıp kopyalaman gerekir (ya da `ArrayList` kullanırsın — sonraki modüllerde göreceğiz).\n\n**2. Sınır dışına erişim çalışma anında patlar.** Geçersiz bir indeks `ArrayIndexOutOfBoundsException` fırlatır; derleme anında değil, **çalışma anında**.\n\n```java\nint[] a = {10, 20, 30};\nSystem.out.println(a[3]);   // ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3\n```\n\nKlasik bir hata, döngü koşulunda `<=` kullanmaktır:\n\n```java\nfor (int i = 0; i <= a.length; i++) {   // BUG: son turda i == a.length\n    System.out.println(a[i]);            // patlar!\n}\n```\n\nDiziler **referans tipleridir**: bir diziyi başka bir değişkene atamak kopyalamaz, aynı nesneyi paylaştırır.\n\n```java\nint[] x = {1, 2, 3};\nint[] y = x;        // aynı diziye iki referans\ny[0] = 99;\nSystem.out.println(x[0]);   // 99 — ikisi de aynı diziyi gösterir\n```\n\nGerçek bir kopya için `Arrays.copyOf` veya `clone()` kullan:\n\n```java\nimport java.util.Arrays;\nint[] copy = Arrays.copyOf(x, x.length);   // bağımsız kopya\n```\n\n> [!warn] `arr.length` bir **alandır** (parantez yok); `str.length()` ise bir **metottur** (parantezli). Karıştırırsan derleme hatası alırsın.",
+        "en": "The two most important facts about arrays:\n\n**1. The size is fixed.** Once an array is created it cannot grow or shrink. If you need \"more room\" you must allocate a new array and copy into it (or use `ArrayList` — coming in a later module).\n\n**2. Going out of bounds blows up at runtime.** An invalid index throws `ArrayIndexOutOfBoundsException` — not at compile time, but at **runtime**.\n\n```java\nint[] a = {10, 20, 30};\nSystem.out.println(a[3]);   // ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3\n```\n\nA classic mistake is using `<=` in the loop condition:\n\n```java\nfor (int i = 0; i <= a.length; i++) {   // BUG: on the last pass i == a.length\n    System.out.println(a[i]);            // boom!\n}\n```\n\nArrays are **reference types**: assigning one array to another variable does not copy it, it shares the same object.\n\n```java\nint[] x = {1, 2, 3};\nint[] y = x;        // two references to the same array\ny[0] = 99;\nSystem.out.println(x[0]);   // 99 — both point to the same array\n```\n\nFor a real copy use `Arrays.copyOf` or `clone()`:\n\n```java\nimport java.util.Arrays;\nint[] copy = Arrays.copyOf(x, x.length);   // an independent copy\n```\n\n> [!warn] `arr.length` is a **field** (no parentheses); `str.length()` is a **method** (with parentheses). Mixing them up is a compile error."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l18-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "5 elemanlık bir int dizisinde geçerli en yüksek indeks nedir?", "en": "What is the highest valid index in an int array of 5 elements?" },
+      "code": "int[] a = new int[5];",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "5", "en": "5" } },
+        { "id": "b", "text": { "tr": "4", "en": "4" } },
+        { "id": "c", "text": { "tr": "0", "en": "0" } },
+        { "id": "d", "text": { "tr": "a.length", "en": "a.length" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "İndeksler 0'dan başlar, bu yüzden geçerli indeksler 0..length-1, yani 0..4 arasıdır. a[5]'e erişmek ArrayIndexOutOfBoundsException fırlatır.", "en": "Indexes start at 0, so valid indexes are 0..length-1, i.e. 0..4. Accessing a[5] would throw ArrayIndexOutOfBoundsException." }
+    },
+    {
+      "id": "l18-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int[] x = {1, 2, 3};\n        int[] y = x;\n        y[0] = 99;\n        System.out.println(x[0] + \" \" + y[0]);\n        System.out.println(x.length);\n    }\n}\n",
+      "expected": "99 99\n3",
+      "hint": { "tr": "y = x diziyi kopyalamaz; iki değişken de aynı diziyi gösterir.", "en": "y = x does not copy the array; both variables point to the same array." },
+      "explanation": { "tr": "Diziler referans tipidir, bu yüzden y ve x aynı nesneyi paylaşır. y[0]'ı değiştirmek x[0]'ı da değiştirir. length 3 olarak kalır.", "en": "Arrays are reference types, so y and x share the same object. Changing y[0] also changes x[0]. The length stays 3." }
+    },
+    {
+      "id": "l18-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu döngü ArrayIndexOutOfBoundsException fırlatıyor. Doğru düzeltme hangisi?", "en": "This loop throws ArrayIndexOutOfBoundsException. Which fix is correct?" },
+      "code": "int[] a = {10, 20, 30};\nfor (int i = 0; i <= a.length; i++) {\n    System.out.println(a[i]);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "for (int i = 0; i < a.length; i++)", "en": "for (int i = 0; i < a.length; i++)" } },
+        { "id": "b", "text": { "tr": "for (int i = 1; i <= a.length; i++)", "en": "for (int i = 1; i <= a.length; i++)" } },
+        { "id": "c", "text": { "tr": "for (int i = 0; i <= a.length(); i++)", "en": "for (int i = 0; i <= a.length(); i++)" } },
+        { "id": "d", "text": { "tr": "for (int i = 0; i < a.size; i++)", "en": "for (int i = 0; i < a.size; i++)" } }
+      ],
+      "correctOptionId": "a",
+      "hint": { "tr": "Son geçerli indeks length - 1'dir, length değil.", "en": "The last valid index is length - 1, not length." },
+      "explanation": { "tr": "Koşul i < a.length olmalı: i, length değerine ulaşmadan durmalı. <= ile i son turda a.length (3) olur ve a[3] sınır dışıdır. Ayrıca dizilerde length bir alandır (length()) değil ve size diye bir üye yoktur.", "en": "The condition must be i < a.length so i stops before reaching length. With <=, i becomes a.length (3) on the last pass and a[3] is out of bounds. Also, on arrays length is a field (not length()), and there is no size member." }
+    },
+    {
+      "id": "l18-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "3 elemanlık bir String dizisi oluştur ve eleman sayısını yazdır.", "en": "Create a String array of 3 elements and print its element count." },
+      "code": "String[] names = {{0}} String[{{1}}];\nSystem.out.println(names.{{2}});",
+      "blanks": [
+        { "accepted": ["new"], "width": 6 },
+        { "accepted": ["3"], "width": 4 },
+        { "accepted": ["length"], "width": 8 }
+      ],
+      "hint": { "tr": "Diziler new anahtar sözcüğüyle oluşturulur ve eleman sayısı length alanından okunur (parantezsiz).", "en": "Arrays are created with the new keyword, and the element count is read from the length field (no parentheses)." },
+      "explanation": { "tr": "new String[3] üç elemanlık (hepsi başlangıçta null) bir dizi oluşturur. names.length alanı 3 değerini verir; parantez yoktur çünkü length bir metot değil alandır.", "en": "new String[3] creates a three-element array (all initially null). The names.length field yields 3; there are no parentheses because length is a field, not a method." }
+    },
+    {
+      "id": "l18-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir dizi oluşturup ilk elemanını ayarlayan ve yazdıran satırları doğru sıraya koy.", "en": "Order the lines that create an array, set its first element, and print it." },
+      "lines": [
+        { "id": "s1", "text": "int[] nums;" },
+        { "id": "s2", "text": "nums = new int[3];" },
+        { "id": "s3", "text": "nums[0] = 42;" },
+        { "id": "s4", "text": "System.out.println(nums[0]);" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce değişkeni bildirirsin, sonra new ile diziyi oluşturursun, ardından bir elemana değer atarsın ve en sonunda onu okursun. Oluşturmadan önce eleman atamak NullPointerException verirdi.", "en": "First you declare the variable, then create the array with new, then assign a value to an element, and finally read it. Assigning an element before creation would cause a NullPointerException." }
+    },
+    {
+      "id": "l18-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sum(int[] arr) metodunu, dizideki tüm elemanların toplamını döndürecek şekilde tamamla. Boş dizi için 0 döndür.", "en": "Complete sum(int[] arr) so it returns the total of all elements. Return 0 for an empty array." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int sum(int[] arr) {\n        // TODO: tüm elemanları topla ve döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int sum(int[] arr) {\n        int total = 0;\n        for (int v : arr) {\n            total += v;\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsValues() {\n        assertEquals(6, Solution.sum(new int[]{1, 2, 3}));\n    }\n\n    @Test\n    void handlesEmpty() {\n        assertEquals(0, Solution.sum(new int[]{}));\n    }\n\n    @Test\n    void handlesNegatives() {\n        assertEquals(-5, Solution.sum(new int[]{-10, 2, 3}));\n    }\n}\n",
+      "hint": { "tr": "Bir toplam değişkenini 0'dan başlat ve for-each döngüsüyle her elemanı ekle.", "en": "Start an accumulator at 0 and add each element using a for-each loop." },
+      "explanation": { "tr": "for-each döngüsü diziyi baştan sona dolaşır; her değeri total'a eklersin. Boş dizide döngü hiç çalışmaz ve total 0 kalır, bu yüzden ek özel durum gerekmez.", "en": "The for-each loop walks the array from start to end, adding each value to total. For an empty array the loop body never runs and total stays 0, so no special case is needed." }
+    }
+  ]
+}

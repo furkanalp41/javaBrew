@@ -1,0 +1,116 @@
+{
+  "id": 151,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Throwable hiyerarşisini ve Error ile Exception ayrımını açıklayabilmek", "en": "Explain the Throwable hierarchy and the split between Error and Exception" },
+    { "tr": "RuntimeException ile diğer Exception'ları (checked) ayırt edebilmek", "en": "Distinguish RuntimeException from other (checked) Exceptions" },
+    { "tr": "Hangi Throwable'ları yakalamanın doğru olduğunu bilmek", "en": "Know which Throwables it is appropriate to catch" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Her Şeyin Kökü: Throwable", "en": "The Root of It All: Throwable" },
+      "body": {
+        "tr": "Java'da `throw` ile fırlatılabilen ve `catch` ile yakalanabilen her nesne, `java.lang.Throwable` sınıfından türer. `Throwable` tüm hata ve istisna hiyerarşisinin köküdür; bir mesaj, bir yığın izi (stack trace) ve isteğe bağlı bir **neden** (cause) taşır.\n\n`Throwable` altında iki ana dal vardır:\n\n```\nThrowable\n├── Error           (kurtarılması beklenmeyen sistem hataları)\n└── Exception       (programın baş edebileceği durumlar)\n    └── RuntimeException  (denetlenmeyen / unchecked)\n```\n\nSadece `Throwable` (ya da bir alt tipi) `throw` edilebilir. Bu yüzden `throw \"hata\";` derlenmez — bir `String` `Throwable` değildir.\n\n```java\nThrowable t = new RuntimeException(\"bir şeyler ters gitti\");\nSystem.out.println(t.getMessage());        // bir şeyler ters gitti\nSystem.out.println(t instanceof Exception); // true\n```\n\n> [!note] `getMessage()`, `printStackTrace()` ve `getCause()` gibi metotlar `Throwable` üzerinde tanımlıdır; bu yüzden her istisna türünde bulunurlar.",
+        "en": "In Java, every object you can `throw` and `catch` derives from `java.lang.Throwable`. `Throwable` is the root of the entire error and exception hierarchy; it carries a message, a stack trace, and an optional **cause**.\n\nUnder `Throwable` there are two main branches:\n\n```\nThrowable\n├── Error           (system failures you are not expected to recover from)\n└── Exception       (conditions a program can deal with)\n    └── RuntimeException  (unchecked)\n```\n\nOnly a `Throwable` (or a subtype) can be `throw`n. That is why `throw \"oops\";` does not compile — a `String` is not a `Throwable`.\n\n```java\nThrowable t = new RuntimeException(\"something went wrong\");\nSystem.out.println(t.getMessage());        // something went wrong\nSystem.out.println(t instanceof Exception); // true\n```\n\n> [!note] Methods like `getMessage()`, `printStackTrace()` and `getCause()` are defined on `Throwable`, which is why they exist on every kind of exception."
+      }
+    },
+    {
+      "heading": { "tr": "Error vs Exception", "en": "Error vs Exception" },
+      "body": {
+        "tr": "İki dal aynı görünse de farklı niyetlere hizmet eder.\n\n| Dal | Örnekler | Kim fırlatır | Yakalanmalı mı |\n|---|---|---|---|\n| **Error** | `OutOfMemoryError`, `StackOverflowError`, `AssertionError` | JVM / sistem | Hayır (genelde) |\n| **Exception** | `IOException`, `IllegalArgumentException`, `NullPointerException` | Uygulama kodu | Evet (uygun yerde) |\n\n**Error**, JVM'in ciddi bir sorunla karşılaştığını bildirir: bellek bitti, yığın taştı. Bu durumları yakalayıp \"devam etmek\" neredeyse hiçbir zaman doğru değildir; çünkü programın temel varsayımları çökmüştür.\n\n**Exception**, programının öngörebileceği ve ele alabileceği durumları temsil eder: dosya bulunamadı, geçersiz argüman, ağ koptu. Bunları yakalayıp anlamlı bir şekilde tepki verebilirsin.\n\n```java\ntry {\n    riskyOperation();\n} catch (Exception e) {        // Error'ı YAKALAMAZ\n    log(\"Beklenen bir hata: \" + e.getMessage());\n}\n```\n\n> [!warn] `catch (Throwable t)` yazmak `Error`'ları da yutar. `OutOfMemoryError`'ı yakalayıp görmezden gelmek, programın sessizce bozuk bir durumda çalışmaya devam etmesine yol açar. Bundan kaçın.\n\n> [!tip] Pratik kural: `Error` ve onun alt sınıflarını **asla** yakalama. Onlar JVM'in işi; senin kodunun başa çıkamayacağı durumlardır.",
+        "en": "Though the two branches look similar, they serve different intents.\n\n| Branch | Examples | Who throws it | Should you catch it |\n|---|---|---|---|\n| **Error** | `OutOfMemoryError`, `StackOverflowError`, `AssertionError` | JVM / system | No (usually) |\n| **Exception** | `IOException`, `IllegalArgumentException`, `NullPointerException` | Application code | Yes (where appropriate) |\n\nAn **Error** signals that the JVM hit a serious problem: out of memory, stack overflow. Catching these and \"carrying on\" is almost never correct, because the program's basic assumptions have collapsed.\n\nAn **Exception** represents conditions your program can anticipate and handle: file not found, invalid argument, network dropped. You can catch these and respond meaningfully.\n\n```java\ntry {\n    riskyOperation();\n} catch (Exception e) {        // does NOT catch Error\n    log(\"An expected failure: \" + e.getMessage());\n}\n```\n\n> [!warn] Writing `catch (Throwable t)` also swallows `Error`s. Catching `OutOfMemoryError` and ignoring it lets the program keep running silently in a broken state. Avoid it.\n\n> [!tip] Practical rule: **never** catch `Error` or its subclasses. They are the JVM's job and represent situations your code cannot recover from."
+      }
+    },
+    {
+      "heading": { "tr": "RuntimeException ve checked/unchecked Ayrımı", "en": "RuntimeException and the checked/unchecked Split" },
+      "body": {
+        "tr": "`Exception` dalının kendisi de ikiye ayrılır:\n\n- **`RuntimeException` ve alt sınıfları** → **unchecked** (denetlenmeyen). Derleyici bunları yakalamanı veya bildirmeni zorunlu tutmaz. Genelde programlama hatalarını gösterirler: `NullPointerException`, `ArrayIndexOutOfBoundsException`, `IllegalArgumentException`.\n- **`Exception`'ın diğer alt sınıfları** (yani `RuntimeException` olmayanlar) → **checked** (denetlenen). Derleyici ya `try/catch` ile yakalamanı ya da `throws` ile bildirmeni ister: `IOException`, `SQLException`.\n\nÖnemli bir nokta: **`Error` de uncheckeddır.** \"Unchecked\" demek `RuntimeException` *veya* `Error` (ya da alt tipleri) demektir.\n\n```java\nclass MyChecked extends Exception {}        // checked\nclass MyUnchecked extends RuntimeException {} // unchecked\n```\n\nBir alt tip-üst tip ilişkisini hızlıca doğrulamak için `instanceof` kullanabilirsin:\n\n```java\nException npe = new NullPointerException();\nSystem.out.println(npe instanceof RuntimeException); // true\nSystem.out.println(npe instanceof Exception);        // true\n```\n\n> [!note] checked vs unchecked ayrımının ne zaman hangisini tercih edeceğini sonraki seviyede (153) derinlemesine inceleyeceğiz. Şimdilik hiyerarşideki yerlerini bilmen yeterli.",
+        "en": "The `Exception` branch itself splits in two:\n\n- **`RuntimeException` and its subclasses** → **unchecked**. The compiler does not force you to catch or declare them. They usually indicate programming bugs: `NullPointerException`, `ArrayIndexOutOfBoundsException`, `IllegalArgumentException`.\n- **The other subclasses of `Exception`** (those that are *not* `RuntimeException`) → **checked**. The compiler requires you to either catch them with `try/catch` or declare them with `throws`: `IOException`, `SQLException`.\n\nAn important point: **`Error` is also unchecked.** \"Unchecked\" means `RuntimeException` *or* `Error` (or their subtypes).\n\n```java\nclass MyChecked extends Exception {}        // checked\nclass MyUnchecked extends RuntimeException {} // unchecked\n```\n\nTo quickly confirm a subtype/supertype relationship you can use `instanceof`:\n\n```java\nException npe = new NullPointerException();\nSystem.out.println(npe instanceof RuntimeException); // true\nSystem.out.println(npe instanceof Exception);        // true\n```\n\n> [!note] We will dive deep into when to prefer checked vs unchecked in the next level (153). For now it is enough to know where each one sits in the hierarchy."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l151-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Java'da bir nesnenin `throw` edilebilmesi için hangi sınıftan türemesi gerekir?", "en": "What class must an object derive from to be `throw`n in Java?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Object", "en": "Object" } },
+        { "id": "b", "text": { "tr": "Throwable", "en": "Throwable" } },
+        { "id": "c", "text": { "tr": "Exception", "en": "Exception" } },
+        { "id": "d", "text": { "tr": "RuntimeException", "en": "RuntimeException" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yalnızca `Throwable` ve alt tipleri fırlatılıp yakalanabilir. `Exception` ve `Error` zaten `Throwable`'dan türer; ama `Object` gibi rastgele bir tip fırlatılamaz.", "en": "Only `Throwable` and its subtypes can be thrown and caught. `Exception` and `Error` already derive from `Throwable`, but an arbitrary type like `Object` cannot be thrown." }
+    },
+    {
+      "id": "l151-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi bir `Error`'dur (yani uygulama kodunun yakalamaması beklenir)?", "en": "Which of the following is an `Error` (i.e. something application code is not expected to catch)?" },
+      "options": [
+        { "id": "a", "text": { "tr": "IOException", "en": "IOException" } },
+        { "id": "b", "text": { "tr": "IllegalArgumentException", "en": "IllegalArgumentException" } },
+        { "id": "c", "text": { "tr": "OutOfMemoryError", "en": "OutOfMemoryError" } },
+        { "id": "d", "text": { "tr": "NullPointerException", "en": "NullPointerException" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "`OutOfMemoryError`, `Error` dalındadır ve JVM tarafından ciddi bir sistem sorununda fırlatılır. Diğer üçü `Exception` dalındadır (`IOException` checked, ötekiler unchecked).", "en": "`OutOfMemoryError` is in the `Error` branch and is thrown by the JVM on a serious system problem. The other three are in the `Exception` branch (`IOException` is checked, the others unchecked)." }
+    },
+    {
+      "id": "l151-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        Throwable t = new IllegalArgumentException(\"bad\");\n        System.out.println(t instanceof Exception);\n        System.out.println(t instanceof RuntimeException);\n        System.out.println(t instanceof Error);\n    }\n}\n",
+      "expected": "true\ntrue\nfalse",
+      "hint": { "tr": "`IllegalArgumentException`'ın hiyerarşideki yerini düşün: Exception ⊃ RuntimeException ⊃ IllegalArgumentException. Error tamamen ayrı bir daldır.", "en": "Think about where `IllegalArgumentException` sits: Exception ⊃ RuntimeException ⊃ IllegalArgumentException. Error is a completely separate branch." },
+      "explanation": { "tr": "`IllegalArgumentException` bir `RuntimeException`'dır, o da bir `Exception`'dır — yani ilk iki satır `true`. Ancak `Error`, `Exception`'dan ayrı bir daldır, bu yüzden üçüncü satır `false`.", "en": "`IllegalArgumentException` is a `RuntimeException`, which is an `Exception`, so the first two lines are `true`. But `Error` is a separate branch from `Exception`, so the third line is `false`." }
+    },
+    {
+      "id": "l151-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: checked bir istisna için `Exception`'dan, unchecked bir istisna için `RuntimeException`'dan türet.", "en": "Fill in the blanks: extend `Exception` for a checked exception and `RuntimeException` for an unchecked one." },
+      "code": "class ConfigError extends {{0}} {}      // checked\nclass BadStateError extends {{1}} {} // unchecked",
+      "blanks": [
+        { "accepted": ["Exception"], "width": 18 },
+        { "accepted": ["RuntimeException"], "width": 18 }
+      ],
+      "hint": { "tr": "checked olan, doğrudan `Exception`'dan türer ama `RuntimeException`'dan türemez; unchecked olan `RuntimeException`'dan türer.", "en": "A checked one extends `Exception` directly but not `RuntimeException`; an unchecked one extends `RuntimeException`." },
+      "explanation": { "tr": "Doğrudan `Exception`'dan (ama `RuntimeException`'dan değil) türeyen bir sınıf checked olur. `RuntimeException`'dan türeyen sınıf unchecked olur ve derleyici onu bildirmeni zorunlu kılmaz.", "en": "A class that extends `Exception` directly (but not `RuntimeException`) is checked. A class that extends `RuntimeException` is unchecked, and the compiler does not force you to declare it." }
+    },
+    {
+      "id": "l151-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu catch bloğu `OutOfMemoryError` gibi ciddi sistem hatalarını da yutuyor. Sadece programın baş edebileceği durumları yakalayacak şekilde düzelt.", "en": "This catch block also swallows serious system failures like `OutOfMemoryError`. Fix it so it only catches conditions the program can handle." },
+      "code": "try {\n    process();\n} catch (Throwable t) {\n    log(t.getMessage());\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "} catch (Exception e) {\n    log(e.getMessage());\n}", "en": "} catch (Exception e) {\n    log(e.getMessage());\n}" } },
+        { "id": "b", "text": { "tr": "} catch (Error e) {\n    log(e.getMessage());\n}", "en": "} catch (Error e) {\n    log(e.getMessage());\n}" } },
+        { "id": "c", "text": { "tr": "} catch (Object o) {\n    log(o.toString());\n}", "en": "} catch (Object o) {\n    log(o.toString());\n}" } },
+        { "id": "d", "text": { "tr": "Hiçbir şey değiştirme; `Throwable` doğru seçimdir.", "en": "Change nothing; `Throwable` is the right choice." } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "`Exception` yakalamak, `Error` dalını dışarıda bırakır; böylece `OutOfMemoryError` gibi kurtarılamaz sistem hataları yutulmaz. `catch (Object o)` zaten derlenmez çünkü yalnızca `Throwable` ve alt tipleri yakalanabilir.", "en": "Catching `Exception` leaves out the `Error` branch, so unrecoverable system failures like `OutOfMemoryError` are not swallowed. `catch (Object o)` would not even compile, since only `Throwable` and its subtypes can be caught." }
+    },
+    {
+      "id": "l151-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`classify(Throwable t)` metodunu tamamla: girdi bir `Error` ise \"error\", bir `RuntimeException` ise \"unchecked\", diğer bir `Exception` ise \"checked\" döndürsün.", "en": "Complete `classify(Throwable t)`: return \"error\" if the input is an `Error`, \"unchecked\" if it is a `RuntimeException`, and \"checked\" for any other `Exception`." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String classify(Throwable t) {\n        // TODO: t'nin hiyerarşideki yerine göre sınıflandır\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String classify(Throwable t) {\n        if (t instanceof Error) {\n            return \"error\";\n        } else if (t instanceof RuntimeException) {\n            return \"unchecked\";\n        } else {\n            return \"checked\";\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.io.IOException;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void detectsError() {\n        assertEquals(\"error\", Solution.classify(new OutOfMemoryError()));\n        assertEquals(\"error\", Solution.classify(new StackOverflowError()));\n    }\n\n    @Test\n    void detectsUnchecked() {\n        assertEquals(\"unchecked\", Solution.classify(new NullPointerException()));\n        assertEquals(\"unchecked\", Solution.classify(new IllegalArgumentException()));\n    }\n\n    @Test\n    void detectsChecked() {\n        assertEquals(\"checked\", Solution.classify(new IOException()));\n        assertEquals(\"checked\", Solution.classify(new Exception()));\n    }\n}\n",
+      "hint": { "tr": "Sıralama önemli: önce `Error`, sonra `RuntimeException`, en son genel `Exception`/diğer. `instanceof` kullan.", "en": "Order matters: check `Error` first, then `RuntimeException`, then fall through to the general `Exception`/other case. Use `instanceof`." },
+      "explanation": { "tr": "`Error` ve `RuntimeException` ayrı dallardır, bu yüzden önce ikisini ayrı ayrı kontrol ederiz. Geriye kalan tek durum (RuntimeException olmayan bir Exception) checked'tir. Kontrol sırası önemlidir çünkü `RuntimeException` da bir `Exception`'dır.", "en": "`Error` and `RuntimeException` are separate branches, so we test each one first. The only remaining case (an Exception that is not a RuntimeException) is checked. Order matters because a `RuntimeException` is also an `Exception`." }
+    }
+  ]
+}

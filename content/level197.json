@@ -1,0 +1,113 @@
+{
+  "id": 197,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "CountDownLatch ile bir veya daha fazla thread'in bir olay kümesini beklemesini sağlamak", "en": "Use CountDownLatch to make one or more threads wait for a set of events" },
+    { "tr": "CyclicBarrier ile sabit sayıda thread'i ortak bir noktada buluşturmak", "en": "Use CyclicBarrier to rendezvous a fixed number of threads at a common point" },
+    { "tr": "Tek seferlik latch ile yeniden kullanılabilir barrier arasındaki farkı seçmek", "en": "Choose between a one-shot latch and a reusable barrier" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "CountDownLatch: Tek Seferlik Geri Sayım", "en": "CountDownLatch: A One-Shot Countdown" },
+      "body": {
+        "tr": "`CountDownLatch`, bir veya birden fazla thread'in belirli sayıda olay tamamlanana kadar beklemesini sağlayan tek seferlik bir senkronizasyon yardımcısıdır. Bir sayaçla (count) başlatılır:\n\n- `countDown()` sayacı bir azaltır.\n- `await()` sayaç **sıfıra ulaşana kadar** çağıran thread'i bloklar; sıfırdaysa hemen geçer.\n\nSayaç bir kez sıfıra indikten sonra **sıfırlanamaz** — bu yüzden latch tek kullanımlıktır. Klasik kullanım: birden fazla worker thread'in işini bitirmesini ana thread'in beklemesi.\n\n```java\nimport java.util.concurrent.CountDownLatch;\n\nint workers = 3;\nCountDownLatch done = new CountDownLatch(workers);\n\nfor (int i = 0; i < workers; i++) {\n    int id = i;\n    new Thread(() -> {\n        // ... işi yap ...\n        done.countDown();           // bittiğini bildir\n    }).start();\n}\n\ndone.await();                       // 3 countDown gelene kadar bekle\nSystem.out.println(\"All workers finished\");\n```\n\nDiğer yön de mümkündür: `1` ile başlatılan bir latch, birçok worker'ı tek bir **başlangıç sinyaline** kadar bekletmek için kullanılabilir (bir başlangıç kapısı gibi).\n\n> [!tip] `await(long, TimeUnit)` aşırı yüklemesi zaman aşımıyla bekler ve sayaç zamanında sıfıra inerse `true`, aksi halde `false` döndürür. Sonsuza dek asılı kalmamak için üretimde genellikle bunu tercih edersin.\n> [!warn] `countDown()` çağrısını mutlaka `try/finally` içine koy. Worker bir exception fırlatırsa ve countDown çalışmazsa, `await()` çağıran thread sonsuza kadar bloklanır."
+      ,
+        "en": "`CountDownLatch` is a one-shot synchronization aid that lets one or more threads wait until a given number of events complete. It is created with a count:\n\n- `countDown()` decrements the count by one.\n- `await()` blocks the calling thread **until the count reaches zero**; if it is already zero, it passes immediately.\n\nOnce the count hits zero it **cannot be reset** — that is why the latch is single-use. The classic use: the main thread waiting for several worker threads to finish.\n\n```java\nimport java.util.concurrent.CountDownLatch;\n\nint workers = 3;\nCountDownLatch done = new CountDownLatch(workers);\n\nfor (int i = 0; i < workers; i++) {\n    int id = i;\n    new Thread(() -> {\n        // ... do the work ...\n        done.countDown();           // signal completion\n    }).start();\n}\n\ndone.await();                       // wait for 3 countDowns\nSystem.out.println(\"All workers finished\");\n```\n\nThe other direction also works: a latch created with `1` can hold many workers until a single **start signal** (like a starting gate).\n\n> [!tip] The `await(long, TimeUnit)` overload waits with a timeout and returns `true` if the count reached zero in time, `false` otherwise. In production you usually prefer it so you never hang forever.\n> [!warn] Always put `countDown()` in a `try/finally`. If a worker throws and never counts down, the thread calling `await()` blocks forever."
+      }
+    },
+    {
+      "heading": { "tr": "CyclicBarrier: Yeniden Kullanılabilir Buluşma Noktası", "en": "CyclicBarrier: A Reusable Rendezvous" },
+      "body": {
+        "tr": "`CyclicBarrier`, **sabit sayıda** thread'in (parties) ortak bir noktaya ulaşmasını bekler. Her thread `await()` çağırır; son thread de barrier'a ulaştığı an **hepsi birden** serbest bırakılır. Adındaki \"cyclic\" (döngüsel) kelimesi, barrier'ın açıldıktan sonra **otomatik olarak sıfırlanıp tekrar kullanılabilmesini** ifade eder — latch'ten en büyük farkı budur.\n\nİsteğe bağlı bir **barrier action** (bariyer eylemi) verebilirsin: tüm party'ler ulaştığında, onlar serbest bırakılmadan **hemen önce** bu Runnable, son ulaşan thread tarafından bir kez çalıştırılır. Bu, aşamalar arasında sonuçları birleştirmek için idealdir.\n\n```java\nimport java.util.concurrent.CyclicBarrier;\n\nint parties = 3;\nCyclicBarrier barrier = new CyclicBarrier(parties,\n        () -> System.out.println(\"-- phase complete --\"));\n\nRunnable worker = () -> {\n    try {\n        for (int phase = 0; phase < 2; phase++) {\n            // ... bu aşamanın işini yap ...\n            barrier.await();        // diğerlerini bekle, sonra devam\n        }\n    } catch (Exception e) { Thread.currentThread().interrupt(); }\n};\n```\n\n`await()`, o thread'in **gelen sırası**ndaki indeksi döndürür: son ulaşan `0` alır, ilk ulaşan `parties - 1` alır.\n\n> [!warn] Bir thread `await()` sırasında interrupt edilir, zaman aşımına uğrar veya beklerken çıkarsa, barrier **kırılır (broken)**: o anda bekleyen tüm thread'ler `BrokenBarrierException` alır. Sonraki turlar için barrier'ı `reset()` ile temizlemen gerekir.\n> [!note] Parça sayısını yanlış seçersen kilitlenirsin: barrier 3 party beklerken yalnızca 2 thread `await()` çağırırsa, ikisi de sonsuza kadar bekler."
+      ,
+        "en": "`CyclicBarrier` waits for a **fixed number** of threads (parties) to reach a common point. Each thread calls `await()`; the moment the last thread reaches the barrier, **all of them** are released together. The word \"cyclic\" means the barrier **resets automatically after it opens and can be reused** — that is the biggest difference from a latch.\n\nYou can supply an optional **barrier action**: when all parties arrive, this Runnable runs once, executed by the last arriving thread, **right before** they are released. This is ideal for merging results between phases.\n\n```java\nimport java.util.concurrent.CyclicBarrier;\n\nint parties = 3;\nCyclicBarrier barrier = new CyclicBarrier(parties,\n        () -> System.out.println(\"-- phase complete --\"));\n\nRunnable worker = () -> {\n    try {\n        for (int phase = 0; phase < 2; phase++) {\n            // ... do this phase's work ...\n            barrier.await();        // wait for the others, then continue\n        }\n    } catch (Exception e) { Thread.currentThread().interrupt(); }\n};\n```\n\n`await()` returns this thread's **arrival index**: the last to arrive gets `0`, the first to arrive gets `parties - 1`.\n\n> [!warn] If a thread is interrupted, times out, or leaves while waiting at `await()`, the barrier is **broken**: every thread currently waiting receives a `BrokenBarrierException`. You must `reset()` the barrier to clear it for the next round.\n> [!note] Choose the party count carefully or you deadlock: if a barrier expects 3 parties but only 2 threads call `await()`, both wait forever."
+      }
+    },
+    {
+      "heading": { "tr": "Latch mi, Barrier mı? Doğru Aracı Seçmek", "en": "Latch or Barrier? Choosing the Right Tool" },
+      "body": {
+        "tr": "İkisi de senkronizasyon noktalarıdır ama farklı problemleri çözerler:\n\n| Özellik | CountDownLatch | CyclicBarrier |\n|---|---|---|\n| Yeniden kullanılabilir mi? | Hayır (tek seferlik) | Evet (otomatik sıfırlanır) |\n| Kim bekler? | Bir/çok thread, **diğerlerini** bekler | Tüm party'ler **birbirini** bekler |\n| İlerlemeyi sağlayan | `countDown()` (kim olursa olsun) | son `await()` çağrısı |\n| Eylem (action) | Yok | İsteğe bağlı barrier action |\n| Bekleyeni serbest bırakan | sayaç sıfıra inince | tüm party'ler gelince |\n\nPratik bir kural:\n\n- **CountDownLatch:** \"N olay tamamlanana kadar bekle\" (worker'lar farklı thread'ler olabilir; bekleyen onlardan biri değildir). Çoğunlukla başlatma/kapanış koordinasyonunda kullanılır.\n- **CyclicBarrier:** \"Hepimiz şu noktaya gelene kadar bekleyelim, sonra birlikte devam edelim\" (aynı worker'lar tekrar tekrar buluşur). Aşamalı (iterative) hesaplamalarda kullanılır.\n\n> [!tip] Daha modern senaryolar için `java.util.concurrent.Phaser` her ikisinin de esnek bir genellemesidir; party sayısı dinamik olarak değişebilir. Ama önce latch ve barrier'ı kavraman gerekir.\n> [!note] Java 21'de **virtual thread**'lerle bu sınıflar sorunsuz çalışır: `await()` bir virtual thread'i bloklarsa, taşıyıcı platform thread'i serbest kalır; yine de mantık aynıdır."
+      ,
+        "en": "Both are synchronization points, but they solve different problems:\n\n| Feature | CountDownLatch | CyclicBarrier |\n|---|---|---|\n| Reusable? | No (one-shot) | Yes (resets automatically) |\n| Who waits? | One/many threads wait for **others** | All parties wait for **each other** |\n| What advances it | `countDown()` (by anyone) | the last `await()` call |\n| Action | None | optional barrier action |\n| What releases waiters | count reaching zero | all parties arriving |\n\nA practical rule of thumb:\n\n- **CountDownLatch:** \"wait until N events complete\" (the workers can be different threads; the waiter is not one of them). Often used for startup/shutdown coordination.\n- **CyclicBarrier:** \"let us all wait until we reach this point, then continue together\" (the same workers rendezvous again and again). Used in iterative, phased computations.\n\n> [!tip] For more modern scenarios `java.util.concurrent.Phaser` is a flexible generalization of both, where the number of parties can change dynamically. But learn the latch and barrier first.\n> [!note] In Java 21 these classes work seamlessly with **virtual threads**: when `await()` blocks a virtual thread, its carrier platform thread is freed; the logic is otherwise identical."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l197-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "CountDownLatch ile CyclicBarrier arasındaki en temel fark hangisidir?", "en": "What is the most fundamental difference between CountDownLatch and CyclicBarrier?" },
+      "options": [
+        { "id": "a", "text": { "tr": "CountDownLatch yeniden kullanılabilir, CyclicBarrier tek seferliktir", "en": "CountDownLatch is reusable, CyclicBarrier is one-shot" } },
+        { "id": "b", "text": { "tr": "CyclicBarrier açıldıktan sonra sıfırlanıp tekrar kullanılabilir, CountDownLatch ise tek seferliktir", "en": "CyclicBarrier resets and can be reused after it opens, while CountDownLatch is one-shot" } },
+        { "id": "c", "text": { "tr": "İkisi de yalnızca tek bir thread tarafından kullanılabilir", "en": "Both can only be used by a single thread" } },
+        { "id": "d", "text": { "tr": "CyclicBarrier sadece I/O işlemleri için, CountDownLatch sadece CPU işlemleri içindir", "en": "CyclicBarrier is only for I/O work and CountDownLatch only for CPU work" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "CyclicBarrier'daki \"cyclic\" kelimesi, tüm party'ler buluştuktan sonra barrier'ın otomatik sıfırlanıp tekrar kullanılabilmesini ifade eder. CountDownLatch'in sayacı bir kez sıfıra indikten sonra sıfırlanamaz; bu yüzden tek seferliktir.", "en": "The \"cyclic\" in CyclicBarrier means the barrier resets automatically after all parties meet, so it can be reused. A CountDownLatch's count cannot be reset once it reaches zero, making it one-shot." }
+    },
+    {
+      "id": "l197-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Ana thread, üç worker da countDown çağırana kadar bekler.", "en": "What does this program print? The main thread waits until all three workers call countDown." },
+      "code": "import java.util.concurrent.CountDownLatch;\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        CountDownLatch latch = new CountDownLatch(3);\n        for (int i = 1; i <= 3; i++) {\n            new Thread(latch::countDown).start();\n        }\n        latch.await();\n        System.out.println(\"count=\" + latch.getCount());\n        System.out.println(\"go\");\n    }\n}",
+      "expected": "count=0\ngo",
+      "hint": { "tr": "Worker'lar hiçbir şey yazdırmaz; sadece countDown çağırır. await() döndükten sonra ne kesin olarak yazdırılır?", "en": "The workers print nothing; they only call countDown. What is printed deterministically after await() returns?" },
+      "explanation": { "tr": "Üç worker thread'i yalnızca countDown() çağırır, hiçbir şey yazdırmaz; bu yüzden çalışma sıraları çıktıyı etkilemez. await() yalnızca sayaç sıfıra ulaştığında döner; o noktada getCount() kesinlikle 0'dır ve ardından 'go' yazdırılır. Çıktı her zaman 'count=0' ve 'go' olur.", "en": "The three worker threads only call countDown() and print nothing, so their running order does not affect the output. await() only returns once the count reaches zero; at that point getCount() is definitely 0, and then 'go' is printed. The output is always 'count=0' followed by 'go'." }
+    },
+    {
+      "id": "l197-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Tek thread bir CyclicBarrier'ı iki aşama boyunca kullanır.", "en": "What does this program print? A single thread reuses a CyclicBarrier across two phases." },
+      "code": "import java.util.concurrent.CyclicBarrier;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        CyclicBarrier barrier = new CyclicBarrier(1,\n                () -> System.out.println(\"action\"));\n        System.out.println(\"start parties=\" + barrier.getParties());\n        int a = barrier.await();\n        System.out.println(\"index=\" + a);\n        int b = barrier.await();\n        System.out.println(\"index=\" + b);\n    }\n}",
+      "expected": "start parties=1\naction\nindex=0\naction\nindex=0",
+      "hint": { "tr": "Party sayısı 1 olduğundan, await() çağıran thread aynı zamanda son thread'dir. Barrier 'cyclic' olduğu için ikinci await() de çalışır.", "en": "With one party, the awaiting thread is also the last thread. Because the barrier is cyclic, the second await() works too." },
+      "explanation": { "tr": "Barrier 1 party ile kurulduğundan, tek await() çağrısı barrier'ı doldurur: önce barrier action ('action') son gelen thread tarafından çalıştırılır, sonra await() o thread'in gelen indeksini döndürür — son gelen olduğu için 0. Barrier döngüsel (cyclic) olduğundan otomatik sıfırlanır ve ikinci await() aynı şekilde 'action' yazdırıp tekrar 0 döndürür.", "en": "Because the barrier is built with 1 party, a single await() call fills it: first the barrier action ('action') runs, executed by the last arriving thread, then await() returns this thread's arrival index — 0, since it is the last to arrive. Being cyclic, the barrier resets automatically, so the second await() likewise prints 'action' and returns 0 again." }
+    },
+    {
+      "id": "l197-fix-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu worker bazen exception fırlatıyor ve o zaman await() sonsuza kadar bloklanıyor. countDown'ın her durumda çalışmasını sağlayan düzeltmeyi seç.", "en": "This worker sometimes throws, and then await() blocks forever. Pick the fix that guarantees countDown always runs." },
+      "code": "Runnable worker = () -> {\n    doRiskyWork();        // bazen exception fırlatır\n    latch.countDown();    // exception olursa buraya hiç gelinmez!\n};",
+      "options": [
+        { "id": "a", "text": { "tr": "Runnable worker = () -> {\n    try {\n        doRiskyWork();\n    } finally {\n        latch.countDown();\n    }\n};", "en": "Runnable worker = () -> {\n    try {\n        doRiskyWork();\n    } finally {\n        latch.countDown();\n    }\n};" } },
+        { "id": "b", "text": { "tr": "Runnable worker = () -> {\n    latch.countDown();\n    doRiskyWork();\n};", "en": "Runnable worker = () -> {\n    latch.countDown();\n    doRiskyWork();\n};" } },
+        { "id": "c", "text": { "tr": "Runnable worker = () -> {\n    doRiskyWork();\n    doRiskyWork();\n    latch.countDown();\n};", "en": "Runnable worker = () -> {\n    doRiskyWork();\n    doRiskyWork();\n    latch.countDown();\n};" } },
+        { "id": "d", "text": { "tr": "Runnable worker = () -> {\n    if (latch.getCount() > 0) doRiskyWork();\n};", "en": "Runnable worker = () -> {\n    if (latch.getCount() > 0) doRiskyWork();\n};" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "countDown()'ı bir finally bloğuna koymak, doRiskyWork() exception fırlatsa bile sayacın azaltılmasını garanti eder; böylece await() çağıran thread asılı kalmaz. (b) işi başlamadan sayar (yanlış semantik), (c) hata olasılığını artırır, (d) ise hiç countDown çağırmaz.", "en": "Putting countDown() in a finally block guarantees the count is decremented even if doRiskyWork() throws, so the thread calling await() never hangs. (b) counts before the work even starts (wrong semantics), (c) increases the chance of failure, and (d) never calls countDown at all." }
+    },
+    {
+      "id": "l197-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İki senkronizasyon yardımcısının davranışını tamamla.", "en": "Complete the behavior of the two synchronization aids." },
+      "code": "CountDownLatch için: count sıfıra ulaşana kadar bekleyen metot {{0}}();\nve sayacı bir azaltan metot {{1}}().\nCyclicBarrier 3 party gelene kadar her thread'i bekletmek için {{2}}() çağrılır.",
+      "blanks": [
+        { "accepted": ["await"], "width": 8 },
+        { "accepted": ["countDown"], "width": 12 },
+        { "accepted": ["await"], "width": 8 }
+      ],
+      "hint": { "tr": "Beklemek için kullanılan metot her iki sınıfta da aynı addır; latch'i ilerleten metot 'count' ile başlar.", "en": "The waiting method has the same name on both classes; the method that advances the latch starts with 'count'." },
+      "explanation": { "tr": "CountDownLatch'te await() sayaç sıfıra inene kadar bloklar, countDown() ise sayacı bir azaltır. CyclicBarrier'da da bekleme metodu await()'tir; son party await() çağırınca herkes serbest kalır.", "en": "On CountDownLatch, await() blocks until the count reaches zero and countDown() decrements it by one. On CyclicBarrier the waiting method is also await(); when the last party calls await(), everyone is released." }
+    },
+    {
+      "id": "l197-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "runAndWait(tasks) metodunu tamamla: verilen her Runnable'ı kendi thread'inde çalıştır ve TÜM görevler bitene kadar bekle, sonra tamamlanan görev sayısını döndür. Bir CountDownLatch kullan.", "en": "Complete runAndWait(tasks): run each given Runnable on its own thread and wait until ALL tasks finish, then return the number of completed tasks. Use a CountDownLatch." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.concurrent.CountDownLatch;\n\npublic class Solution {\n    // Run every task on its own thread, wait for all of them to\n    // finish using a CountDownLatch, then return how many ran.\n    public static int runAndWait(List<Runnable> tasks) throws InterruptedException {\n        // TODO: create a latch counted to tasks.size(),\n        //       start a thread per task that runs it then counts down,\n        //       await the latch, and return the count.\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.concurrent.CountDownLatch;\n\npublic class Solution {\n    public static int runAndWait(List<Runnable> tasks) throws InterruptedException {\n        CountDownLatch latch = new CountDownLatch(tasks.size());\n        for (Runnable task : tasks) {\n            new Thread(() -> {\n                try {\n                    task.run();\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n        return tasks.size();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.atomic.AtomicInteger;\n\nclass SolutionTest {\n    @Test\n    void runsEveryTaskAndWaitsForAll() throws InterruptedException {\n        AtomicInteger counter = new AtomicInteger(0);\n        List<Runnable> tasks = new ArrayList<>();\n        for (int i = 0; i < 5; i++) {\n            tasks.add(counter::incrementAndGet);\n        }\n        int ran = Solution.runAndWait(tasks);\n        assertEquals(5, ran);\n        // If runAndWait truly waited for all tasks, the counter is fully updated.\n        assertEquals(5, counter.get());\n    }\n\n    @Test\n    void emptyListReturnsZero() throws InterruptedException {\n        assertEquals(0, Solution.runAndWait(new ArrayList<>()));\n    }\n\n    @Test\n    void stillCountsDownWhenTaskThrows() throws InterruptedException {\n        List<Runnable> tasks = new ArrayList<>();\n        tasks.add(() -> { throw new RuntimeException(\"boom\"); });\n        // Must not hang: countDown should run via finally even though the task throws.\n        assertEquals(1, Solution.runAndWait(tasks));\n    }\n}\n",
+      "hint": { "tr": "new CountDownLatch(tasks.size()) ile başla; her thread görevi try/finally içinde çalıştırıp countDown() yapsın; sonra latch.await() çağır.", "en": "Start with new CountDownLatch(tasks.size()); each thread runs the task in try/finally then calls countDown(); finally call latch.await()." },
+      "explanation": { "tr": "Sayacı görev sayısı kadar başlatır, her görevi ayrı bir thread'de çalıştırırsın. countDown()'ı finally'e koymak, görev exception fırlatsa bile sayacın inmesini ve await()'in asılı kalmamasını garanti eder. Tüm countDown'lar gelince await() döner ve görev sayısını döndürürsün.", "en": "You initialize the count to the number of tasks and run each task on its own thread. Putting countDown() in finally guarantees the count drops even if a task throws, so await() never hangs. Once all countDowns arrive, await() returns and you return the task count." }
+    }
+  ]
+}

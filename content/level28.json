@@ -1,0 +1,115 @@
+{
+  "id": 28,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Üç yorum türünü (satır, blok, Javadoc) ayırt edebilmek", "en": "Distinguish the three comment kinds (line, block, Javadoc)" },
+    { "tr": "Metot ve sınıflar için doğru Javadoc yazabilmek", "en": "Write correct Javadoc for methods and classes" },
+    { "tr": "@param, @return, @throws etiketlerini yerinde kullanmak", "en": "Use the @param, @return and @throws tags appropriately" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Üç Tür Yorum", "en": "Three Kinds of Comments" },
+      "body": {
+        "tr": "Java'da yorumlar derleyici tarafından yok sayılır; tamamen insanlar içindir. Üç biçimi vardır:\n\n```java\n// Tek satırlık yorum — satır sonuna kadar geçerli\n\n/* Blok yorum\n   birden fazla satıra yayılabilir */\n\n/**\n * Javadoc yorumu — public API'yi belgeler.\n * javadoc aracı bunlardan HTML üretebilir.\n */\n```\n\n- `//` satır yorumu: kısa açıklamalar ve geçici notlar için.\n- `/* ... */` blok yorumu: birkaç satırlık açıklamalar için (iç içe **geçmez**).\n- `/** ... */` Javadoc: sınıf, metot ve alanların **resmi belgesi**.\n\nİyi kod kendini anlatır. Bu yüzden yorumlar **ne** yapıldığını değil, çoğunlukla **neden** yapıldığını anlatmalıdır. Açık olan bir satırı tekrar eden yorum gürültüdür.\n\n```java\ni++; // i'yi bir artır   <-- işe yaramaz, gürültü\n```\n\n> [!tip] Yorum yazmadan önce sor: \"Daha iyi bir isim veya daha küçük bir metot bu yorumu gereksiz kılar mı?\" Genelde evet.",
+        "en": "In Java, comments are ignored by the compiler; they exist purely for humans. There are three forms:\n\n```java\n// Single-line comment — runs to the end of the line\n\n/* Block comment\n   can span multiple lines */\n\n/**\n * Javadoc comment — documents the public API.\n * The javadoc tool can generate HTML from these.\n */\n```\n\n- `//` line comment: for short notes and temporary remarks.\n- `/* ... */` block comment: for a few lines of explanation (they do **not** nest).\n- `/** ... */` Javadoc: the **official documentation** for classes, methods and fields.\n\nGood code explains itself. So comments should usually say **why** something is done, not **what** is done. A comment that merely repeats an obvious line is noise.\n\n```java\ni++; // increment i by one   <-- useless, just noise\n```\n\n> [!tip] Before writing a comment, ask: \"Would a better name or a smaller method make this comment unnecessary?\" Usually it would."
+      }
+    },
+    {
+      "heading": { "tr": "Javadoc Anatomisi", "en": "Anatomy of a Javadoc Comment" },
+      "body": {
+        "tr": "Bir Javadoc bloğu `/**` ile başlar, `*/` ile biter ve **belgelediği öğenin hemen üstünde** yer alır. İlk cümle, kısa bir **özet açıklamadır** ve bir noktayla biter.\n\n```java\n/**\n * İki tamsayıyı toplar ve sonucu döndürür.\n *\n * @param a ilk toplanan\n * @param b ikinci toplanan\n * @return a ile b'nin toplamı\n * @throws ArithmeticException sonuç int aralığını taşarsa\n */\npublic static int add(int a, int b) { ... }\n```\n\nEn sık kullanılan etiketler:\n\n| Etiket | Ne için |\n|---|---|\n| `@param` | Her parametreyi açıklar (her parametre için bir tane) |\n| `@return` | Dönüş değerini açıklar (`void` metotlarda yazılmaz) |\n| `@throws` | Atılabilecek istisnayı ve koşulunu açıklar |\n| `@deprecated` | Öğenin kullanımdan kaldırıldığını ve alternatifini belirtir |\n| `{@code ...}` | Metni kod yazı tipiyle gösterir, HTML kaçışı yapar |\n| `{@link ...}` | Başka bir öğeye köprü oluşturur |\n\n> [!note] `@param`, `@return` ve `@throws` açıklamaları geleneksel olarak bir isim cümlesi/ifadesidir ve sonuna nokta konmaz; özet cümle ise tam bir cümledir ve noktayla biter.\n\n> [!tip] `{@code List<String>}` gibi generic tipleri her zaman `{@code ...}` içine al; aksi halde `<String>` bir HTML etiketi sanılıp kaybolur.",
+        "en": "A Javadoc block starts with `/**`, ends with `*/`, and sits **immediately above the element it documents**. The first sentence is a short **summary description** that ends with a period.\n\n```java\n/**\n * Adds two integers and returns the result.\n *\n * @param a the first addend\n * @param b the second addend\n * @return the sum of a and b\n * @throws ArithmeticException if the result overflows int range\n */\npublic static int add(int a, int b) { ... }\n```\n\nThe most common tags:\n\n| Tag | Used for |\n|---|---|\n| `@param` | Describes each parameter (one per parameter) |\n| `@return` | Describes the return value (omit on `void` methods) |\n| `@throws` | Describes a thrown exception and its condition |\n| `@deprecated` | Marks the element as obsolete and names the replacement |\n| `{@code ...}` | Renders text in code font and escapes HTML |\n| `{@link ...}` | Creates a hyperlink to another element |\n\n> [!note] By convention, `@param`, `@return` and `@throws` descriptions are noun phrases without a closing period; the summary sentence, however, is a complete sentence ending with a period.\n\n> [!tip] Always wrap generic types like `{@code List<String>}` in `{@code ...}`; otherwise `<String>` is mistaken for an HTML tag and disappears."
+      }
+    },
+    {
+      "heading": { "tr": "Neyi Belgele, Nasıl Belgele", "en": "What to Document, and How" },
+      "body": {
+        "tr": "**Açığa çıkardığın her public API öğesini belgele**: her public sınıf, arayüz, yapıcı, metot ve alan. Belgelemezsen, kullanıcılar metodunu çalıştırmak için tahmin etmek veya kaynak kodu okumak zorunda kalır.\n\nİyi bir metot doc'u, metodun **sözleşmesini** anlatır: ne yaptığını, ön koşullarını (`@param` ile dolaylı) ve son koşullarını. Metodun nasıl çalıştığını değil, **ne yaptığını** yazarsın — kullanıcı uygulama detayını bilmek zorunda değildir.\n\n```java\n/**\n * Bu listedeki belirtilen konumdaki elemanı döndürür.\n *\n * @param index döndürülecek elemanın konumu\n * @return belirtilen konumdaki eleman\n * @throws IndexOutOfBoundsException index aralık dışındaysa\n *         ({@code index < 0 || index >= size()})\n */\nE get(int index);\n```\n\n> [!ej 56] Açığa çıkardığın TÜM API öğeleri için doküman yorumları yaz. Bir API kullanılabilir olacaksa belgelenmelidir; her metot için ne yaptığını, parametrelerini (`@param`), dönüş değerini (`@return`) ve attığı istisnaları (`@throws`) eksiksiz belirt. Özet açıklama tek bir tam cümle olmalı ve API'yi okuyan için yeterli sözleşmeyi tanımlamalıdır.\n\n> [!warn] Hiç belge olmaması kötüdür; ama **yanlış** belge daha da kötüdür. Kodu değiştirdiğinde Javadoc'u da güncelle, yoksa kullanıcıları yanıltırsın.",
+        "en": "**Document every public API element you expose**: every public class, interface, constructor, method and field. If you do not, users must guess or read your source code to call your method.\n\nA good method doc states the method's **contract**: what it does, its preconditions (implied by `@param`) and its postconditions. You describe **what** the method does, not how it does it — the user need not know the implementation detail.\n\n```java\n/**\n * Returns the element at the specified position in this list.\n *\n * @param index position of the element to return\n * @return the element at the specified position\n * @throws IndexOutOfBoundsException if the index is out of range\n *         ({@code index < 0 || index >= size()})\n */\nE get(int index);\n```\n\n> [!ej 56] Write doc comments for ALL exposed API elements. If an API is to be usable, it must be documented; for each method, fully state what it does, its parameters (`@param`), its return value (`@return`) and the exceptions it throws (`@throws`). The summary description should be a single complete sentence and define enough of the contract for a reader of the API.\n\n> [!warn] No documentation is bad; but **wrong** documentation is worse. When you change the code, update the Javadoc too, or you will mislead your users."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l28-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Hangi yorum türü javadoc aracı tarafından işlenip HTML belgeye dönüştürülür?", "en": "Which comment kind is processed by the javadoc tool to produce HTML documentation?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "// böyle bir yorum", "en": "// a comment like this" } },
+        { "id": "b", "text": { "tr": "/* böyle bir yorum */", "en": "/* a comment like this */" } },
+        { "id": "c", "text": { "tr": "/** böyle bir yorum */", "en": "/** a comment like this */" } },
+        { "id": "d", "text": { "tr": "# böyle bir yorum", "en": "# a comment like this" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Yalnızca /** ... */ ile başlayan Javadoc yorumları javadoc aracı tarafından okunur. // ve /* */ sıradan yorumlardır; # ise Java'da geçerli bir yorum bile değildir.", "en": "Only Javadoc comments that start with /** ... */ are read by the javadoc tool. // and /* */ are ordinary comments; # is not even a valid comment in Java." }
+    },
+    {
+      "id": "l28-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir metodun parametrelerini, dönüş değerini ve attığı istisnayı belgelemek için sırasıyla hangi etiketler kullanılır?", "en": "Which tags document a method's parameters, return value and thrown exception, respectively?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "@arg, @result, @error", "en": "@arg, @result, @error" } },
+        { "id": "b", "text": { "tr": "@param, @return, @throws", "en": "@param, @return, @throws" } },
+        { "id": "c", "text": { "tr": "@input, @output, @exception-list", "en": "@input, @output, @exception-list" } },
+        { "id": "d", "text": { "tr": "@parameter, @returns, @throw", "en": "@parameter, @returns, @throw" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Standart Javadoc etiketleri @param (her parametre için biri), @return (void olmayan metotlar için) ve @throws'tur. @exception, @throws ile eş anlamlıdır ama @throws tercih edilir.", "en": "The standard Javadoc tags are @param (one per parameter), @return (for non-void methods) and @throws. @exception is a synonym for @throws, but @throws is preferred." }
+    },
+    {
+      "id": "l28-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazar? Yorumların çıktıya etkisine dikkat et.", "en": "What does this program print? Watch how comments affect the output." },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        int x = 10; // x = 20\n        /* x = 30; */\n        int y = 5; /* yorum */ y = y + 1;\n        System.out.println(x);\n        System.out.println(y);\n    }\n}\n",
+      "expected": "10\n6",
+      "explanation": { "tr": "Yorumlar derleyici tarafından yok sayılır. // x = 20 sadece bir nottur, x'i değiştirmez (10 kalır). /* x = 30; */ tamamen yorumdur. y satırındaki blok yorum koddan çıkarılır, ama gerçek y = y + 1 ifadesi çalışır, böylece y 6 olur.", "en": "Comments are ignored by the compiler. // x = 20 is just a note and does not change x (it stays 10). /* x = 30; */ is entirely a comment. The block comment on the y line is removed, but the real y = y + 1 statement runs, so y becomes 6." }
+    },
+    {
+      "id": "l28-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu Javadoc, javadoc çalıştırıldığında hata veriyor: ikinci parametre belgelenmemiş ve generic tip kayboluyor. Sözleşmeyi doğru belgeleyen sürümü seç.", "en": "This Javadoc errors when javadoc runs: the second parameter is undocumented and the generic type disappears. Pick the version that documents the contract correctly." },
+      "code": "/**\n * Adds an item to the list.\n *\n * @param item the item to add\n * @return the new size\n */\nint addTo(List<String> list, String item) { ... }",
+      "options": [
+        { "id": "a", "text": { "tr": "/**\n * Adds an item to a {@code List<String>}.\n *\n * @param list the list to add to\n * @param item the item to add\n * @return the new size of the list\n */", "en": "/**\n * Adds an item to a {@code List<String>}.\n *\n * @param list the list to add to\n * @param item the item to add\n * @return the new size of the list\n */" } },
+        { "id": "b", "text": { "tr": "/**\n * Adds an item to the list.\n *\n * @param item the item to add\n * @returns the new size\n */", "en": "/**\n * Adds an item to the list.\n *\n * @param item the item to add\n * @returns the new size\n */" } },
+        { "id": "c", "text": { "tr": "/*\n * Adds an item to a List<String>.\n * @param list, item\n */", "en": "/*\n * Adds an item to a List<String>.\n * @param list, item\n */" } },
+        { "id": "d", "text": { "tr": "// Adds an item to the list and returns the new size", "en": "// Adds an item to the list and returns the new size" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru sürümde HER parametrenin (list ve item) kendi @param satırı vardır, dönüş @return ile belgelenir ve generic tip {@code List<String>} içine alınarak HTML olarak yorumlanması engellenir. b'de list eksik ve @returns geçersiz bir etikettir. c bir blok yorumdur (/*), Javadoc değildir. d ise etiketsiz bir satır yorumudur.", "en": "The correct version gives EVERY parameter (list and item) its own @param line, documents the return with @return, and wraps the generic type in {@code List<String>} so it is not parsed as HTML. b is missing list and @returns is not a valid tag. c is a block comment (/*), not Javadoc. d is an untagged line comment." }
+    },
+    {
+      "id": "l28-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bu Javadoc'taki etiketleri tamamla: parametre, dönüş değeri ve istisna.", "en": "Complete the tags in this Javadoc: parameter, return value and exception." },
+      "code": "/**\n * Returns the square root of a number.\n *\n * {{0}} n the number to take the root of\n * {{1}} the square root of n\n * {{2}} IllegalArgumentException if n is negative\n */\npublic static double sqrt(double n) { ... }",
+      "blanks": [
+        { "accepted": ["@param"], "width": 8 },
+        { "accepted": ["@return"], "width": 9 },
+        { "accepted": ["@throws", "@exception"], "width": 11 }
+      ],
+      "hint": { "tr": "Üçü de @ ile başlar. Parametre için biri, dönüş için biri, istisna için biri.", "en": "All three start with @. One for the parameter, one for the return, one for the exception." },
+      "explanation": { "tr": "@param parametreyi, @return dönüş değerini, @throws (eş anlamlısı @exception) atılan istisnayı belgeler. Bunlar bir metodun tam sözleşmesini oluşturur.", "en": "@param documents the parameter, @return the return value, and @throws (synonym @exception) the thrown exception. Together they form a method's full contract." }
+    },
+    {
+      "id": "l28-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "max(int, int) metodunu yaz: iki sayıdan büyük olanı döndürsün. Üstüne, özet cümle ve @param/@return etiketleri içeren doğru bir Javadoc bloğu ekle. (Test sadece davranışı kontrol eder.)", "en": "Write a max(int, int) method that returns the larger of two numbers. Above it, add a correct Javadoc block with a summary sentence and @param/@return tags. (The test only checks behavior.)" },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    /**\n     * TODO: özet cümle yaz\n     *\n     * TODO: @param a ...\n     * TODO: @param b ...\n     * TODO: @return ...\n     */\n    public static int max(int a, int b) {\n        // TODO: büyük olanı döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    /**\n     * Returns the larger of two integers.\n     *\n     * @param a the first value\n     * @param b the second value\n     * @return the greater of a and b\n     */\n    public static int max(int a, int b) {\n        return a >= b ? a : b;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void firstIsLarger() {\n        assertEquals(9, Solution.max(9, 4));\n    }\n\n    @Test\n    void secondIsLarger() {\n        assertEquals(7, Solution.max(2, 7));\n    }\n\n    @Test\n    void equalValues() {\n        assertEquals(5, Solution.max(5, 5));\n    }\n\n    @Test\n    void negatives() {\n        assertEquals(-2, Solution.max(-2, -8));\n    }\n}\n",
+      "hint": { "tr": "Büyük olanı seçmek için ternary kullanabilirsin: a >= b ? a : b. Javadoc'ta her parametre için bir @param ve dönüş için bir @return olmalı.", "en": "Use a ternary to pick the larger: a >= b ? a : b. The Javadoc needs one @param per parameter and a @return for the result." },
+      "explanation": { "tr": "max, ternary operatörüyle büyük değeri döndürür. İyi bir Javadoc: özet cümleyle başlar (nokta ile biter), her parametreyi @param ile, dönüş değerini @return ile belgeler. Bu, EJ Item 56'nın istediği eksiksiz sözleşmedir.", "en": "max returns the larger value via the ternary operator. Good Javadoc starts with a summary sentence (ending in a period), documents each parameter with @param, and the return value with @return. This is the complete contract EJ Item 56 asks for." }
+    }
+  ]
+}

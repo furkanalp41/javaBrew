@@ -1,0 +1,115 @@
+{
+  "id": 158,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Ne zaman özel (custom) bir istisna tipi yazmanın değerli olduğuna karar vermek", "en": "Decide when writing a custom exception type is worthwhile" },
+    { "tr": "Doğru üst sınıfı seçerek checked veya unchecked bir özel istisna tanımlamak", "en": "Define a checked or unchecked custom exception by choosing the right superclass" },
+    { "tr": "Anlamlı yapıcılar, mesajlar ve ek alanlarla zengin bir istisna tasarlamak", "en": "Design a rich exception with meaningful constructors, messages and extra fields" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Özel İstisna?", "en": "Why a Custom Exception?" },
+      "body": {
+        "tr": "Java zaten `IllegalArgumentException`, `IllegalStateException`, `IOException` gibi onlarca hazır istisna sunar. O zaman neden kendi tipini yazasın?\n\nÖzel bir istisna, çağıran koda **anlamlı bir sınıflandırma** verir. Bir bankacılık uygulamasında \"yetersiz bakiye\" durumunu genel bir `RuntimeException` yerine `InsufficientFundsException` ile bildirirsen, çağıran kişi tam olarak bu durumu `catch` edip ona özel davranabilir:\n\n```java\ntry {\n    account.withdraw(amount);\n} catch (InsufficientFundsException e) {\n    // tam olarak bu hatayı ele al: kullanıcıya bakiye yetersiz de\n    showError(\"Bakiye yetersiz. Eksik: \" + e.getShortfall());\n}\n```\n\nKendi tipini yazmanın kazandırdıkları:\n\n- **Hassas yakalama** — çağıran, ilgili istisnayı tipine göre seçebilir.\n- **Taşınan bağlam** — istisnaya `getShortfall()` gibi ek alanlar koyabilirsin.\n- **Okunabilirlik** — adı zaten ne olduğunu anlatır.\n\n> [!tip] Önce dur ve düşün: standart bir istisna yeterli mi? `null` argüman için `NullPointerException`, geçersiz argüman için `IllegalArgumentException`, yanlış nesne durumu için `IllegalStateException` zaten vardır. Özel tip, **çağıranın gerçekten ayrı ele almak isteyeceği** bir hata kategorisi olduğunda değerlidir.\n\n> [!note] Effective Java'nın öğüdü nettir: mevcut standart istisnaları **tercih et**; yalnızca onların ifade edemediği bir kavram olduğunda kendi tipini yarat. Sırf isim güzel görünsün diye yeni bir istisna sınıfı eklemek, API'yi gereksiz yere şişirir.",
+        "en": "Java already ships dozens of ready-made exceptions like `IllegalArgumentException`, `IllegalStateException` and `IOException`. So why write your own type?\n\nA custom exception gives calling code a **meaningful classification**. In a banking app, if you report an \"insufficient funds\" situation with `InsufficientFundsException` instead of a generic `RuntimeException`, the caller can `catch` exactly that case and react specifically to it:\n\n```java\ntry {\n    account.withdraw(amount);\n} catch (InsufficientFundsException e) {\n    // handle exactly this error: tell the user the balance is too low\n    showError(\"Insufficient balance. Short by: \" + e.getShortfall());\n}\n```\n\nWhat writing your own type buys you:\n\n- **Precise catching** — the caller can select the relevant exception by its type.\n- **Carried context** — you can attach extra fields like `getShortfall()` to the exception.\n- **Readability** — the name itself explains what went wrong.\n\n> [!tip] Stop and think first: is a standard exception enough? `NullPointerException` for a `null` argument, `IllegalArgumentException` for an invalid argument, and `IllegalStateException` for a wrong object state already exist. A custom type is worthwhile when there is a category of error the **caller genuinely wants to handle separately**.\n\n> [!note] Effective Java's advice is clear: **favor** the existing standard exceptions; only invent your own type when there is a concept they cannot express. Adding a new exception class just because the name looks nice needlessly bloats your API."
+      }
+    },
+    {
+      "heading": { "tr": "Checked mı, Unchecked mı? Üst Sınıfı Seçmek", "en": "Checked or Unchecked? Choosing the Superclass" },
+      "body": {
+        "tr": "Özel bir istisna, **hangi sınıftan türediğine** göre checked veya unchecked olur:\n\n| Üst sınıf | Tür | Çağıran zorunda mı? | Ne zaman? |\n|---|---|---|---|\n| `extends Exception` | **checked** | Evet — `try/catch` ya da `throws` | Çağıranın **anlamlıca düzeltebileceği** kurtarılabilir durumlar |\n| `extends RuntimeException` | **unchecked** | Hayır | Programlama hataları / önlenebilir durumlar |\n\nEn küçük checked istisna:\n\n```java\npublic class InsufficientFundsException extends Exception {\n    public InsufficientFundsException(String message) {\n        super(message); // mesajı üst sınıfa ilet\n    }\n}\n```\n\nVe unchecked sürümü, tek farkı üst sınıfı:\n\n```java\npublic class InvalidAccountException extends RuntimeException {\n    public InvalidAccountException(String message) {\n        super(message);\n    }\n}\n```\n\nÇoğunlukla **adın sonuna `Exception`** eklenir (yaygın kural). Tüm istisnalar er ya da geç `Throwable`'a uzanır; sen pratikte `Exception` veya `RuntimeException`'ı temel alırsın. `Error`'dan **asla** türeme — o JVM'in kendi ölümcül hataları içindir.\n\n> [!warn] `Throwable`'dan veya doğrudan üst düzey `Exception` yerine yanlış bir yerden türemek karışıklık yaratır. Pratik kural: **kurtarılabilir** ise `Exception`, **programlama hatası / önlenebilir** ise `RuntimeException`.\n\n> [!tip] Kararsızsan, kütüphane kodunda checked istisnaları aşırı kullanmak çağıranı boğar. Modern eğilim, gerçekten kurtarılabilir durumlar dışında unchecked tercih etmektir.",
+        "en": "A custom exception becomes checked or unchecked depending on **which class it extends**:\n\n| Superclass | Kind | Caller forced? | When? |\n|---|---|---|---|\n| `extends Exception` | **checked** | Yes — `try/catch` or `throws` | Recoverable situations the caller can **meaningfully fix** |\n| `extends RuntimeException` | **unchecked** | No | Programming errors / avoidable conditions |\n\nThe smallest checked exception:\n\n```java\npublic class InsufficientFundsException extends Exception {\n    public InsufficientFundsException(String message) {\n        super(message); // pass the message up to the superclass\n    }\n}\n```\n\nAnd the unchecked version, the only difference being its superclass:\n\n```java\npublic class InvalidAccountException extends RuntimeException {\n    public InvalidAccountException(String message) {\n        super(message);\n    }\n}\n```\n\nBy convention the name usually ends with **`Exception`**. Every exception eventually traces back to `Throwable`; in practice you build on `Exception` or `RuntimeException`. **Never** extend `Error` — that is reserved for the JVM's own fatal failures.\n\n> [!warn] Extending `Throwable` directly, or extending the wrong level, causes confusion. Practical rule: use `Exception` if it is **recoverable**, `RuntimeException` if it is a **programming error / avoidable**.\n\n> [!tip] When unsure, remember that overusing checked exceptions in library code overwhelms the caller. The modern tendency is to prefer unchecked unless the situation is genuinely recoverable."
+      }
+    },
+    {
+      "heading": { "tr": "Zengin İstisna: Yapıcılar, Mesaj, Sebep ve Alanlar", "en": "A Rich Exception: Constructors, Message, Cause and Fields" },
+      "body": {
+        "tr": "İyi bir istisna sınıfı, `Exception`'ın sunduğu **dört standart yapıcıyı** taklit eder ve gerektiğinde ek alanlar taşır. En önemlileri mesaj ve **sebep (cause)** alan yapıcılardır:\n\n```java\npublic class OrderException extends Exception {\n    public OrderException() { super(); }\n    public OrderException(String message) { super(message); }\n    public OrderException(String message, Throwable cause) { super(message, cause); }\n    public OrderException(Throwable cause) { super(cause); }\n}\n```\n\n`super(message, cause)` ile **istisna zincirlemesi (exception chaining)** yaparsın: alttaki gerçek hatayı (`cause`) kaybetmeden daha anlamlı bir istisnaya sararsın. Bunu bir sonraki seviyede derinleştireceğiz.\n\nİstisnaya **bağlam taşıyan alanlar** eklemek çok güçlüdür. Mesajın içine gizlemek yerine, programatik olarak okunabilir bir alan koy:\n\n```java\npublic class InsufficientFundsException extends Exception {\n    private final long shortfall; // ne kadar eksik\n\n    public InsufficientFundsException(long shortfall) {\n        super(\"Short by \" + shortfall + \" cents\");\n        this.shortfall = shortfall;\n    }\n\n    public long getShortfall() { return shortfall; }\n}\n```\n\nBöylece çağıran, hatayı yalnızca yakalamakla kalmaz, `e.getShortfall()` ile **kurtarmaya yarayacak veriyi** de okuyabilir.\n\n> [!tip] Hata mesajını yararlı kıl: arızaya katkıda bulunan tüm değerleri içersin (örn. eksik tutar, geçersiz değer). Ama hassas bilgileri (parola gibi) mesaja koyma. Bu bilgileri ayrıca **erişimci alanlarla** sun ki programlar da onları okuyabilsin.\n\n> [!note] İyi bir istisna, ait olduğu **soyutlama düzeyine** uygun olmalı: düşük seviyeli bir `SQLException`'ı doğrudan dışarı sızdırmak yerine, onu alana özgü bir istisnaya (`OrderException`) sarıp `cause` olarak sakla.",
+        "en": "A good exception class mirrors the **four standard constructors** that `Exception` offers and carries extra fields when needed. The most important are the constructors that take a message and a **cause**:\n\n```java\npublic class OrderException extends Exception {\n    public OrderException() { super(); }\n    public OrderException(String message) { super(message); }\n    public OrderException(String message, Throwable cause) { super(message, cause); }\n    public OrderException(Throwable cause) { super(cause); }\n}\n```\n\nWith `super(message, cause)` you perform **exception chaining**: you wrap a more meaningful exception around the real underlying error (`cause`) without losing it. We will go deeper into this in the next level.\n\nAdding **context-carrying fields** to an exception is very powerful. Instead of hiding the data inside the message, expose a programmatically readable field:\n\n```java\npublic class InsufficientFundsException extends Exception {\n    private final long shortfall; // how much is missing\n\n    public InsufficientFundsException(long shortfall) {\n        super(\"Short by \" + shortfall + \" cents\");\n        this.shortfall = shortfall;\n    }\n\n    public long getShortfall() { return shortfall; }\n}\n```\n\nNow the caller does not just catch the error — it can also read the **data needed to recover** via `e.getShortfall()`.\n\n> [!tip] Make the failure message useful: include all values that contributed to the failure (e.g. the shortfall amount, the invalid value). But never put sensitive data (such as a password) in the message. Also expose this information through **accessor fields** so that programs can read it too.\n\n> [!note] A good exception should match the **abstraction level** it belongs to: rather than leaking a low-level `SQLException` straight out, wrap it in a domain-specific exception (`OrderException`) and keep it as the `cause`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l158-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Çağıranın yakalama zorunda OLMADIĞI (unchecked) bir özel istisna istiyorsan hangi sınıftan türemelisin?", "en": "If you want a custom exception that the caller is NOT forced to catch (unchecked), which class should you extend?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "extends Exception", "en": "extends Exception" } },
+        { "id": "b", "text": { "tr": "extends RuntimeException", "en": "extends RuntimeException" } },
+        { "id": "c", "text": { "tr": "extends Error", "en": "extends Error" } },
+        { "id": "d", "text": { "tr": "extends Throwable", "en": "extends Throwable" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "RuntimeException ve alt sınıfları unchecked'tir; derleyici çağırana try/catch ya da throws zorunluluğu getirmez. Doğrudan Exception checked olur, Error JVM hataları içindir, Throwable'dan türemek ise kötü bir uygulamadır.", "en": "RuntimeException and its subclasses are unchecked; the compiler does not force the caller to use try/catch or throws. Extending Exception directly is checked, Error is for JVM failures, and extending Throwable directly is bad practice." }
+    },
+    {
+      "id": "l158-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class InsufficientFundsException extends RuntimeException {\n        private final long shortfall;\n        InsufficientFundsException(long shortfall) {\n            super(\"Short by \" + shortfall);\n            this.shortfall = shortfall;\n        }\n        long getShortfall() { return shortfall; }\n    }\n\n    static void withdraw(long balance, long amount) {\n        if (amount > balance) {\n            throw new InsufficientFundsException(amount - balance);\n        }\n        System.out.println(\"OK\");\n    }\n\n    public static void main(String[] args) {\n        try {\n            withdraw(100, 130);\n        } catch (InsufficientFundsException e) {\n            System.out.println(e.getMessage());\n            System.out.println(\"shortfall=\" + e.getShortfall());\n        }\n    }\n}",
+      "expected": "Short by 30\nshortfall=30",
+      "hint": { "tr": "amount (130) > balance (100), bu yüzden istisna 130 - 100 = 30 ile fırlatılır. Yapıcı mesajı oluşturur ve alanı saklar.", "en": "amount (130) > balance (100), so the exception is thrown with 130 - 100 = 30. The constructor builds the message and stores the field." },
+      "explanation": { "tr": "withdraw, amount fazla olduğu için 30 değeriyle istisna fırlatır. Yapıcı super(\"Short by 30\") ile mesajı kurar ve shortfall=30'u saklar; catch hem getMessage() hem getShortfall() ile bunları okur.", "en": "withdraw throws the exception with 30 because amount is too large. The constructor sets the message via super(\"Short by 30\") and stores shortfall=30; the catch reads both with getMessage() and getShortfall()." }
+    },
+    {
+      "id": "l158-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu özel istisna, kendisine verilen mesajı KAYBEDİYOR: yakalandığında getMessage() null döner. Hatayı düzelt.", "en": "This custom exception LOSES the message passed to it: getMessage() returns null when caught. Fix the bug." },
+      "code": "public class ConfigException extends Exception {\n    public ConfigException(String message) {\n        super();\n    }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "super(message);", "en": "super(message);" } },
+        { "id": "b", "text": { "tr": "this.message = message;", "en": "this.message = message;" } },
+        { "id": "c", "text": { "tr": "return message;", "en": "return message;" } },
+        { "id": "d", "text": { "tr": "throw message;", "en": "throw message;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Mesajı saklayan tek doğru yol onu üst sınıfa iletmektir: super(message). super() argümansız çağrılırsa mesaj null olur. message diye bir alan tutman gerekmez; Throwable mesajı kendisi saklar ve getMessage() onu döndürür.", "en": "The only correct way to store the message is to pass it to the superclass: super(message). Calling super() with no argument leaves the message null. You do not need your own message field; Throwable stores the message itself and getMessage() returns it." }
+    },
+    {
+      "id": "l158-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Mesaj VE sebep (cause) taşıyan checked bir özel istisna tamamla.", "en": "Complete a checked custom exception that carries a message AND a cause." },
+      "code": "public class OrderException {{0}} Exception {\n    public OrderException(String message, Throwable cause) {\n        {{1}}(message, cause);\n    }\n}",
+      "blanks": [
+        { "accepted": ["extends"], "width": 9 },
+        { "accepted": ["super"], "width": 7 }
+      ],
+      "hint": { "tr": "Bir sınıf başka bir sınıftan türemek için bir anahtar sözcük kullanır; üst yapıcıyı çağırmak için başka bir anahtar sözcük.", "en": "A class uses one keyword to derive from another class; another keyword calls the parent constructor." },
+      "explanation": { "tr": "extends Exception sınıfı checked yapar. super(message, cause) hem mesajı hem de alttaki sebebi Throwable'a iletir; böylece istisna zincirlemesi (chaining) korunur.", "en": "extends Exception makes the class checked. super(message, cause) passes both the message and the underlying cause to Throwable, preserving exception chaining." }
+    },
+    {
+      "id": "l158-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi özel bir istisna yazmak için EN ZAYIF gerekçedir?", "en": "Which of the following is the WEAKEST reason to write a custom exception?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çağıranın bu hata kategorisini ayrı bir catch ile ele alması gerekiyor", "en": "The caller needs to handle this category of error with a separate catch" } },
+        { "id": "b", "text": { "tr": "Hataya getShortfall() gibi programatik bağlam eklemek istiyorsun", "en": "You want to attach programmatic context like getShortfall() to the error" } },
+        { "id": "c", "text": { "tr": "Standart bir istisna (örn. IllegalArgumentException) durumu zaten tam karşılıyor", "en": "A standard exception (e.g. IllegalArgumentException) already fits the situation exactly" } },
+        { "id": "d", "text": { "tr": "Alana özgü, anlamlı bir hata kavramını adlandırmak istiyorsun", "en": "You want to name a meaningful, domain-specific error concept" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Standart bir istisna durumu zaten tam karşılıyorsa, yeni bir tip eklemek API'yi gereksiz şişirir. Effective Java standart istisnaları tercih etmeni söyler; özel tip ancak hassas yakalama, taşınan bağlam veya alana özgü anlam gibi gerçek bir değer kattığında yazılır.", "en": "If a standard exception already fits exactly, adding a new type needlessly bloats the API. Effective Java says to favor standard exceptions; a custom type is justified only when it adds real value such as precise catching, carried context, or domain-specific meaning." }
+    },
+    {
+      "id": "l158-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir checked istisna olan InvalidAgeException yaz (extends Exception, mesaj alan yapıcı). Solution.parseAge(String) metodu, metni int'e çevirsin; sonuç negatifse \"age must not be negative\" mesajıyla InvalidAgeException fırlatsın.", "en": "Write a checked exception InvalidAgeException (extends Exception, with a message constructor). Solution.parseAge(String) should parse the text to an int; if the result is negative, throw InvalidAgeException with the message \"age must not be negative\"." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // TODO: InvalidAgeException tipini tanımla (extends Exception)\n\n    public static int parseAge(String text) throws InvalidAgeException {\n        // TODO: text'i int'e çevir; negatifse InvalidAgeException fırlat\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static class InvalidAgeException extends Exception {\n        public InvalidAgeException(String message) {\n            super(message);\n        }\n    }\n\n    public static int parseAge(String text) throws InvalidAgeException {\n        int age = Integer.parseInt(text);\n        if (age < 0) {\n            throw new InvalidAgeException(\"age must not be negative\");\n        }\n        return age;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void parsesValidAge() throws Exception {\n        assertEquals(30, Solution.parseAge(\"30\"));\n    }\n\n    @Test\n    void parsesZero() throws Exception {\n        assertEquals(0, Solution.parseAge(\"0\"));\n    }\n\n    @Test\n    void throwsOnNegative() {\n        Solution.InvalidAgeException ex = assertThrows(\n            Solution.InvalidAgeException.class,\n            () -> Solution.parseAge(\"-5\"));\n        assertEquals(\"age must not be negative\", ex.getMessage());\n    }\n}\n",
+      "hint": { "tr": "İç içe sınıf olarak public static class InvalidAgeException extends Exception tanımla ve super(message) ile mesajı ilet. parseAge içinde Integer.parseInt kullan, sonra if (age < 0) throw new InvalidAgeException(...).", "en": "Define a nested public static class InvalidAgeException extends Exception and pass the message with super(message). In parseAge, use Integer.parseInt, then if (age < 0) throw new InvalidAgeException(...)." },
+      "explanation": { "tr": "InvalidAgeException, Exception'dan türeyerek checked olur ve mesajı super(message) ile saklar. parseAge metnini çevirir; negatifse istisnayı verilen mesajla fırlatır. Metot checked istisnayı fırlattığı için imzasında throws InvalidAgeException yer alır.", "en": "InvalidAgeException is checked by extending Exception and stores the message via super(message). parseAge converts the text; if negative, it throws the exception with the given message. Because the method throws a checked exception, its signature declares throws InvalidAgeException." }
+    }
+  ]
+}

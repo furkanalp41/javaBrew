@@ -1,0 +1,120 @@
+{
+  "id": 87,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Map arayüzünü ve HashMap'in anahtar-değer modelini açıklayabilmek", "en": "Explain the Map interface and HashMap's key-value model" },
+    { "tr": "put, get, getOrDefault, containsKey ve remove gibi temel işlemleri doğru kullanmak", "en": "Use core operations like put, get, getOrDefault, containsKey and remove correctly" },
+    { "tr": "HashMap'in iterasyon sırasını garanti etmediğini ve null davranışını bilmek", "en": "Know that HashMap does not guarantee iteration order and how it handles null" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Map Nedir?", "en": "What Is a Map?" },
+      "body": {
+        "tr": "Bir **`Map<K, V>`**, **anahtar** (key) tipi `K` olan değerleri, **değer** (value) tipi `V` ile eşleştiren bir koleksiyondur. Bir sözlük gibi düşün: kelime (anahtar) → anlam (değer). Her anahtar **benzersizdir**; aynı anahtara ikinci kez `put` yaparsan eski değer üzerine yazılır.\n\n`Map`, `Collection` arayüzünü **uygulamaz** — ayrı bir hiyerarşidir. En yaygın gerçeklemesi **`HashMap`**'tir: ortalama **O(1)** ekleme, arama ve silme sağlar.\n\n```java\nimport java.util.HashMap;\nimport java.util.Map;\n\nMap<String, Integer> ages = new HashMap<>();\nages.put(\"Ada\", 36);\nages.put(\"Linus\", 54);\nages.put(\"Ada\", 37);      // var olan anahtarı günceller\n\nSystem.out.println(ages.get(\"Ada\"));   // 37\nSystem.out.println(ages.size());        // 2\n```\n\n> [!tip] Değişkeni somut tip yerine arayüz tipiyle (`Map<String, Integer>`) bildir; ileride gerçeklemeyi değiştirmek tek satırlık bir iş olur."
+        ,
+        "en": "A **`Map<K, V>`** is a collection that associates **keys** of type `K` with **values** of type `V`. Think of it like a dictionary: word (key) → meaning (value). Every key is **unique**; calling `put` again with the same key overwrites the old value.\n\nA `Map` does **not** implement the `Collection` interface — it is a separate hierarchy. Its most common implementation is **`HashMap`**, which gives average **O(1)** insertion, lookup and removal.\n\n```java\nimport java.util.HashMap;\nimport java.util.Map;\n\nMap<String, Integer> ages = new HashMap<>();\nages.put(\"Ada\", 36);\nages.put(\"Linus\", 54);\nages.put(\"Ada\", 37);      // updates the existing key\n\nSystem.out.println(ages.get(\"Ada\"));   // 37\nSystem.out.println(ages.size());        // 2\n```\n\n> [!tip] Declare the variable with the interface type (`Map<String, Integer>`) rather than the concrete one; swapping the implementation later becomes a one-line change."
+      }
+    },
+    {
+      "heading": { "tr": "Temel İşlemler", "en": "Core Operations" },
+      "body": {
+        "tr": "`HashMap`'in günlük hayatta en çok kullandığın metotları:\n\n| Metot | Ne yapar |\n|---|---|\n| `put(k, v)` | Eşleme ekler/günceller; **eski değeri** (yoksa `null`) döndürür |\n| `get(k)` | Değeri döndürür; anahtar yoksa `null` |\n| `getOrDefault(k, d)` | Anahtar yoksa `d` döndürür (null kontrolünden kurtarır) |\n| `containsKey(k)` | Anahtar var mı? `boolean` |\n| `containsValue(v)` | Değer var mı? (O(n)) |\n| `remove(k)` | Eşlemeyi siler; silinen değeri döndürür |\n| `putIfAbsent(k, v)` | Yalnızca anahtar yoksa ekler |\n| `size()` / `isEmpty()` | Eleman sayısı / boş mu |\n\n```java\nMap<String, Integer> stock = new HashMap<>();\nstock.put(\"apple\", 5);\n\nint apples = stock.getOrDefault(\"apple\", 0);   // 5\nint pears  = stock.getOrDefault(\"pear\", 0);    // 0  (anahtar yok)\n\nstock.putIfAbsent(\"apple\", 99);   // hiçbir şey olmaz, zaten var\nSystem.out.println(stock.get(\"apple\")); // 5\n```\n\n> [!warn] `get` anahtar bulunmadığında `null` döndürür. Sonucu doğrudan `int`'e atarsan `NullPointerException` alabilirsin; `getOrDefault` ile bu tuzaktan kaçın."
+        ,
+        "en": "The `HashMap` methods you will reach for every day:\n\n| Method | What it does |\n|---|---|\n| `put(k, v)` | Inserts/updates a mapping; returns the **old value** (or `null`) |\n| `get(k)` | Returns the value; `null` if the key is absent |\n| `getOrDefault(k, d)` | Returns `d` when the key is absent (saves a null check) |\n| `containsKey(k)` | Is the key present? `boolean` |\n| `containsValue(v)` | Is the value present? (O(n)) |\n| `remove(k)` | Removes the mapping; returns the removed value |\n| `putIfAbsent(k, v)` | Inserts only if the key is absent |\n| `size()` / `isEmpty()` | Number of entries / emptiness |\n\n```java\nMap<String, Integer> stock = new HashMap<>();\nstock.put(\"apple\", 5);\n\nint apples = stock.getOrDefault(\"apple\", 0);   // 5\nint pears  = stock.getOrDefault(\"pear\", 0);    // 0  (key absent)\n\nstock.putIfAbsent(\"apple\", 99);   // does nothing, already present\nSystem.out.println(stock.get(\"apple\")); // 5\n```\n\n> [!warn] `get` returns `null` when the key is missing. Assigning that result straight into an `int` can throw `NullPointerException`; avoid the trap with `getOrDefault`."
+      }
+    },
+    {
+      "heading": { "tr": "Dolaşma, Sıra ve null", "en": "Iteration, Ordering and null" },
+      "body": {
+        "tr": "Bir `Map` üzerinde gezmenin en temiz yolu **`entrySet()`** ile her girişi (anahtar + değer) birlikte almaktır:\n\n```java\nMap<String, Integer> scores = new HashMap<>();\nscores.put(\"a\", 1);\nscores.put(\"b\", 2);\n\nfor (Map.Entry<String, Integer> e : scores.entrySet()) {\n    System.out.println(e.getKey() + \"=\" + e.getValue());\n}\n\n// Yalnızca anahtarlar veya değerler de alınabilir:\nscores.keySet();    // {a, b}\nscores.values();    // [1, 2]\n```\n\n**Önemli kurallar:**\n\n- `HashMap` **iterasyon sırasını garanti etmez** ve zamanla değişebilir. Eklenme sırası gerekiyorsa `LinkedHashMap`, sıralı anahtarlar gerekiyorsa `TreeMap` kullan.\n- `HashMap` **bir** `null` anahtara ve istediğin kadar `null` değere izin verir.\n- Anahtarlar `equals` ve `hashCode` ile karşılaştırılır; bu yüzden anahtar olarak değişmez (immutable) tipler (`String`, `Integer`, kayıtlar) idealdir.\n\n> [!note] Bir nesneyi anahtar olarak kullandıktan sonra onu değiştirip `hashCode`'unu bozarsan, o girişi bir daha `get` ile bulamayabilirsin. Anahtarları değişmez tut."
+        ,
+        "en": "The cleanest way to traverse a `Map` is **`entrySet()`**, which hands you each entry (key + value) together:\n\n```java\nMap<String, Integer> scores = new HashMap<>();\nscores.put(\"a\", 1);\nscores.put(\"b\", 2);\n\nfor (Map.Entry<String, Integer> e : scores.entrySet()) {\n    System.out.println(e.getKey() + \"=\" + e.getValue());\n}\n\n// You can also grab just the keys or values:\nscores.keySet();    // {a, b}\nscores.values();    // [1, 2]\n```\n\n**Key rules:**\n\n- `HashMap` makes **no guarantee about iteration order**, and it can change over time. If you need insertion order use `LinkedHashMap`; if you need sorted keys use `TreeMap`.\n- `HashMap` allows **one** `null` key and any number of `null` values.\n- Keys are compared with `equals` and `hashCode`, so immutable types (`String`, `Integer`, records) make ideal keys.\n\n> [!note] If you use an object as a key and later mutate it so its `hashCode` changes, you may never `get` that entry back. Keep keys immutable."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l87-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Var olan bir anahtara tekrar put yapıldığında ne olur?", "en": "What happens when you put again with an existing key?" },
+      "code": "Map<String, Integer> m = new HashMap<>();\nm.put(\"x\", 1);\nm.put(\"x\", 2);",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "İkinci put yok sayılır, değer 1 kalır", "en": "The second put is ignored, the value stays 1" } },
+        { "id": "b", "text": { "tr": "Eski değer üzerine yazılır, değer 2 olur ve size 1'dir", "en": "The old value is overwritten, value becomes 2 and size is 1" } },
+        { "id": "c", "text": { "tr": "İki ayrı giriş oluşur, size 2 olur", "en": "Two separate entries are created, size becomes 2" } },
+        { "id": "d", "text": { "tr": "IllegalStateException fırlatılır", "en": "An IllegalStateException is thrown" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Anahtarlar benzersizdir. Aynı anahtara put yapmak değeri günceller ve eski değeri döndürür; eleman sayısı artmaz.", "en": "Keys are unique. Putting with the same key updates the value and returns the old one; the entry count does not grow." }
+    },
+    {
+      "id": "l87-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Integer> stock = new HashMap<>();\n        stock.put(\"apple\", 3);\n        stock.put(\"pear\", 7);\n        stock.put(\"apple\", 5);\n\n        System.out.println(stock.get(\"apple\"));\n        System.out.println(stock.getOrDefault(\"banana\", 0));\n        System.out.println(stock.containsKey(\"pear\"));\n        System.out.println(stock.size());\n    }\n}\n",
+      "expected": "5\n0\ntrue\n2",
+      "hint": { "tr": "apple iki kez eklendi; getOrDefault eksik anahtar için varsayılanı verir.", "en": "apple was added twice; getOrDefault yields the default for a missing key." },
+      "explanation": { "tr": "apple güncellenince 5 olur; banana yok olduğu için getOrDefault 0 verir; pear vardır (true); benzersiz anahtarlar apple ve pear olduğu için size 2'dir.", "en": "apple updates to 5; banana is absent so getOrDefault returns 0; pear is present (true); the unique keys are apple and pear so size is 2." }
+    },
+    {
+      "id": "l87-fillblank-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir HashMap oluşturup bir değer eklemek için boşlukları doldur.", "en": "Fill in the blanks to create a HashMap and add a value." },
+      "code": "Map<String, Integer> m = new {{0}}<>();\nm.{{1}}(\"key\", 42);\nint v = m.{{2}}(\"key\");",
+      "blanks": [
+        { "accepted": ["HashMap"], "width": 9 },
+        { "accepted": ["put"], "width": 5 },
+        { "accepted": ["get"], "width": 5 }
+      ],
+      "hint": { "tr": "En yaygın Map gerçeklemesini kullan; ekleme put, okuma get ile yapılır.", "en": "Use the most common Map implementation; insert with put, read with get." },
+      "explanation": { "tr": "new HashMap<>() en yaygın Map'tir; put eşleme ekler, get değeri döndürür.", "en": "new HashMap<>() is the most common Map; put adds a mapping, get returns the value." }
+    },
+    {
+      "id": "l87-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Eksik anahtar için NullPointerException riskini gideren düzeltmeyi seç.", "en": "Pick the fix that removes the NullPointerException risk for a missing key." },
+      "code": "Map<String, Integer> m = new HashMap<>();\nint count = m.get(\"missing\");   // NPE: get returns null",
+      "options": [
+        { "id": "a", "text": { "tr": "int count = m.getOrDefault(\"missing\", 0);", "en": "int count = m.getOrDefault(\"missing\", 0);" } },
+        { "id": "b", "text": { "tr": "int count = m.get(\"missing\").intValue();", "en": "int count = m.get(\"missing\").intValue();" } },
+        { "id": "c", "text": { "tr": "int count = (int) m.get(\"missing\");", "en": "int count = (int) m.get(\"missing\");" } },
+        { "id": "d", "text": { "tr": "Integer count = m.get(\"missing\") + 0;", "en": "Integer count = m.get(\"missing\") + 0;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "get eksik anahtarda null döndürür ve int'e unboxing NPE atar. getOrDefault, anahtar yoksa güvenli bir varsayılan (0) verir.", "en": "get returns null for a missing key and unboxing to int throws an NPE. getOrDefault supplies a safe default (0) when the key is absent." }
+    },
+    {
+      "id": "l87-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "HashMap ile ilgili hangi ifade DOĞRUDUR?", "en": "Which statement about HashMap is TRUE?" },
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Eklenme sırasını her zaman korur", "en": "It always preserves insertion order" } },
+        { "id": "b", "text": { "tr": "Anahtarları doğal olarak sıralı tutar", "en": "It keeps keys in sorted order" } },
+        { "id": "c", "text": { "tr": "İterasyon sırasını garanti etmez ve bir null anahtara izin verir", "en": "It does not guarantee iteration order and allows one null key" } },
+        { "id": "d", "text": { "tr": "null anahtara ve null değere asla izin vermez", "en": "It never allows a null key or a null value" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "HashMap sırasız çalışır; sırayı önemsiyorsan LinkedHashMap veya TreeMap kullan. Bir null anahtara ve birden çok null değere izin verir.", "en": "HashMap is unordered; use LinkedHashMap or TreeMap if order matters. It permits one null key and multiple null values." }
+    },
+    {
+      "id": "l87-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "wordCount(String[] words) metodunu yaz: her kelimenin kaç kez geçtiğini bir Map<String, Integer> olarak döndürsün.", "en": "Write wordCount(String[] words): return a Map<String, Integer> of how many times each word occurs." },
+      "entryClass": "Solution",
+      "starter": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class Solution {\n    public static Map<String, Integer> wordCount(String[] words) {\n        Map<String, Integer> counts = new HashMap<>();\n        // TODO: her kelimeyi say\n        return counts;\n    }\n}\n",
+      "solution": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class Solution {\n    public static Map<String, Integer> wordCount(String[] words) {\n        Map<String, Integer> counts = new HashMap<>();\n        for (String w : words) {\n            counts.put(w, counts.getOrDefault(w, 0) + 1);\n        }\n        return counts;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.Map;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsRepeats() {\n        Map<String, Integer> m = Solution.wordCount(new String[]{\"a\", \"b\", \"a\", \"a\", \"b\"});\n        assertEquals(3, m.get(\"a\"));\n        assertEquals(2, m.get(\"b\"));\n        assertEquals(2, m.size());\n    }\n\n    @Test\n    void emptyInput() {\n        Map<String, Integer> m = Solution.wordCount(new String[]{});\n        assertTrue(m.isEmpty());\n    }\n\n    @Test\n    void singleWord() {\n        Map<String, Integer> m = Solution.wordCount(new String[]{\"hello\"});\n        assertEquals(1, m.get(\"hello\"));\n    }\n}\n",
+      "hint": { "tr": "Her kelime için mevcut sayıyı getOrDefault(w, 0) ile al, 1 ekle ve geri put yap.", "en": "For each word, read the current count with getOrDefault(w, 0), add 1, and put it back." },
+      "explanation": { "tr": "getOrDefault(w, 0) + 1 deseni klasik bir sayaç tekniğidir: anahtar yoksa 0'dan başlar, varsa mevcut sayıyı artırır.", "en": "The getOrDefault(w, 0) + 1 pattern is the classic counting idiom: it starts at 0 for a new key and increments an existing count." }
+    }
+  ]
+}

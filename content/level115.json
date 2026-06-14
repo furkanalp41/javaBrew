@@ -1,0 +1,98 @@
+{
+  "id": 115,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Predicate<T> ve test metodunu kullanarak bool döndüren mantık yazmak", "en": "Write boolean-returning logic with Predicate<T> and its test method" },
+    { "tr": "and, or ve negate ile predicate'leri birleştirip yeniden kullanmak", "en": "Combine and reuse predicates with and, or, and negate" },
+    { "tr": "Predicate.not ve isEqual yardımcılarını ve int/long/double çeşitlerini tanımak", "en": "Recognize the Predicate.not and isEqual helpers and the int/long/double variants" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Predicate Nedir?", "en": "What Is a Predicate?" },
+      "body": {
+        "tr": "`Predicate<T>`, `java.util.function` paketindeki bir **fonksiyonel arayüzdür**. Tek soyut metodu, bir `T` alıp `boolean` döndüren `test`'tir. Bir başka deyişle: bir *evet/hayır sorusu*nu kodlar.\n\n```java\nimport java.util.function.Predicate;\n\nPredicate<String> isEmpty = s -> s.isEmpty();\nPredicate<Integer> isEven = n -> n % 2 == 0;\n\nboolean a = isEmpty.test(\"\");   // true\nboolean b = isEven.test(7);     // false\n```\n\nPredicate'leri çoğunlukla `Stream.filter`, `Collection.removeIf`, `Optional.filter` gibi metotlara argüman olarak verirsin. Asıl güçleri, **isimlendirilebilir ve birleştirilebilir** olmalarıdır: bir koşulu bir kez yazıp her yerde yeniden kullanabilirsin.\n\n> [!tip] Bir lambda'yı `Predicate<T>` tipli bir değişkene atadığında, ona bir isim verirsin. İyi isimler (`isActive`, `isOverdue`) koşulu kendi kendini belgeler hale getirir."
+      , "en": "`Predicate<T>` is a **functional interface** in the `java.util.function` package. Its single abstract method is `test`, which takes a `T` and returns a `boolean`. In other words: it encodes a *yes/no question*.\n\n```java\nimport java.util.function.Predicate;\n\nPredicate<String> isEmpty = s -> s.isEmpty();\nPredicate<Integer> isEven = n -> n % 2 == 0;\n\nboolean a = isEmpty.test(\"\");   // true\nboolean b = isEven.test(7);     // false\n```\n\nYou usually pass predicates as arguments to methods like `Stream.filter`, `Collection.removeIf`, and `Optional.filter`. Their real power is that they are **nameable and composable**: write a condition once and reuse it everywhere.\n\n> [!tip] When you assign a lambda to a `Predicate<T>` variable, you give it a name. Good names (`isActive`, `isOverdue`) make the condition self-documenting." }
+    },
+    {
+      "heading": { "tr": "Birleştirme: and, or, negate", "en": "Combining: and, or, negate" },
+      "body": {
+        "tr": "`Predicate` üç **default metot** sunar; bunlar yeni bir predicate döndürür ve orijinalleri değiştirmez:\n\n| Metot | Anlamı | `&&` / `||` / `!` karşılığı |\n|---|---|---|\n| `a.and(b)` | her ikisi de doğru | `a && b` |\n| `a.or(b)` | en az biri doğru | `a \\|\\| b` |\n| `a.negate()` | tersini al | `!a` |\n\n```java\nPredicate<String> nonNull  = s -> s != null;\nPredicate<String> nonEmpty = s -> !s.isEmpty();\n\nPredicate<String> usable = nonNull.and(nonEmpty);\nusable.test(\"\");     // false\nusable.test(\"hi\");   // true\n\nPredicate<String> blank = usable.negate();\n```\n\n`and` ve `or`, tıpkı `&&` ve `||` gibi **kısa devre** yapar: `and` ilk yanlışta durur, `or` ilk doğruda durur. Bu yüzden `nonNull.and(nonEmpty)` güvenlidir; `nonNull` yanlışsa `nonEmpty` hiç çalışmaz ve `NullPointerException` oluşmaz.\n\n> [!warn] `negate()`, `and()`, `or()` çağrı sırasına dikkat: `p.or(q).negate()` ile `p.or(q.negate())` farklı şeylerdir. Birleştirmeler **soldan sağa** zincirlenir, öncelik yoktur."
+      , "en": "`Predicate` offers three **default methods**; each returns a new predicate and leaves the originals unchanged:\n\n| Method | Meaning | `&&` / `||` / `!` equivalent |\n|---|---|---|\n| `a.and(b)` | both are true | `a && b` |\n| `a.or(b)` | at least one is true | `a \\|\\| b` |\n| `a.negate()` | the opposite | `!a` |\n\n```java\nPredicate<String> nonNull  = s -> s != null;\nPredicate<String> nonEmpty = s -> !s.isEmpty();\n\nPredicate<String> usable = nonNull.and(nonEmpty);\nusable.test(\"\");     // false\nusable.test(\"hi\");   // true\n\nPredicate<String> blank = usable.negate();\n```\n\nLike `&&` and `||`, `and` and `or` **short-circuit**: `and` stops at the first false, `or` stops at the first true. That is why `nonNull.and(nonEmpty)` is safe; if `nonNull` is false, `nonEmpty` never runs and no `NullPointerException` occurs.\n\n> [!warn] Mind the call order of `negate()`, `and()`, `or()`: `p.or(q).negate()` is different from `p.or(q.negate())`. Combinators chain **left to right**, with no precedence." }
+    },
+    {
+      "heading": { "tr": "Statik Yardımcılar ve İlkel Çeşitler", "en": "Static Helpers and Primitive Variants" },
+      "body": {
+        "tr": "`Predicate` iki kullanışlı **statik metot** içerir:\n\n- `Predicate.isEqual(target)` — `target.equals(x)` ile test eden bir predicate üretir (`target` null ise `x == null` kontrolü yapar).\n- `Predicate.not(p)` — Java 11+ ile gelir; `p.negate()` ile aynıdır ama **metot referansları** ile çok daha okunur olur.\n\n```java\nimport java.util.List;\nimport java.util.function.Predicate;\n\nvar words = List.of(\"  \", \"java\", \"\", \"go\");\n// String::isBlank bir metot referansı; .negate() çağıramayız,\n// ama Predicate.not(...) ile sarmalayabiliriz:\nlong nonBlank = words.stream()\n    .filter(Predicate.not(String::isBlank))\n    .count();   // 2\n```\n\nKutulamayı (boxing) önlemek için ilkel çeşitler de vardır: `IntPredicate`, `LongPredicate`, `DoublePredicate`. Bunların metodu `test(int)`, `test(long)`, `test(double)` şeklindedir ve aynı `and/or/negate` birleştiricilerini sunar.\n\n```java\nimport java.util.function.IntPredicate;\nIntPredicate positive = n -> n > 0;   // Integer kutulaması yok\n```\n\n> [!note] `Predicate.not` bir lambda'yı değil, var olan bir **metot referansını** olumsuzlamak istediğinde parlar; `(String::isBlank).negate()` derlenmez, ama `Predicate.not(String::isBlank)` çalışır."
+      , "en": "`Predicate` includes two handy **static methods**:\n\n- `Predicate.isEqual(target)` — builds a predicate that tests with `target.equals(x)` (or checks `x == null` when `target` is null).\n- `Predicate.not(p)` — added in Java 11+; it is the same as `p.negate()` but reads far better with **method references**.\n\n```java\nimport java.util.List;\nimport java.util.function.Predicate;\n\nvar words = List.of(\"  \", \"java\", \"\", \"go\");\n// String::isBlank is a method reference; we can't call .negate() on it,\n// but we can wrap it with Predicate.not(...):\nlong nonBlank = words.stream()\n    .filter(Predicate.not(String::isBlank))\n    .count();   // 2\n```\n\nTo avoid boxing there are primitive variants: `IntPredicate`, `LongPredicate`, `DoublePredicate`. Their method is `test(int)`, `test(long)`, `test(double)`, and they offer the same `and/or/negate` combinators.\n\n```java\nimport java.util.function.IntPredicate;\nIntPredicate positive = n -> n > 0;   // no Integer boxing\n```\n\n> [!note] `Predicate.not` shines when you want to negate an existing **method reference** rather than a lambda; `(String::isBlank).negate()` does not compile, but `Predicate.not(String::isBlank)` works." }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l115-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Predicate<T> arayüzünün tek soyut metodu hangisidir?", "en": "Which is the single abstract method of the Predicate<T> interface?" },
+      "options": [
+        { "id": "a", "text": { "tr": "boolean test(T t)", "en": "boolean test(T t)" } },
+        { "id": "b", "text": { "tr": "T apply(T t)", "en": "T apply(T t)" } },
+        { "id": "c", "text": { "tr": "void accept(T t)", "en": "void accept(T t)" } },
+        { "id": "d", "text": { "tr": "T get()", "en": "T get()" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Predicate bir T alıp boolean döndürür: boolean test(T t). apply Function'a, accept Consumer'a, get ise Supplier'a aittir.", "en": "A Predicate takes a T and returns a boolean: boolean test(T t). apply belongs to Function, accept to Consumer, and get to Supplier." }
+    },
+    {
+      "id": "l115-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.Predicate;\n\npublic class Main {\n    public static void main(String[] args) {\n        Predicate<Integer> isEven = n -> n % 2 == 0;\n        Predicate<Integer> isPositive = n -> n > 0;\n\n        Predicate<Integer> both = isEven.and(isPositive);\n        Predicate<Integer> either = isEven.or(isPositive);\n        Predicate<Integer> notEven = isEven.negate();\n\n        System.out.println(both.test(4));\n        System.out.println(both.test(-2));\n        System.out.println(either.test(3));\n        System.out.println(notEven.test(3));\n    }\n}\n",
+      "expected": "true\nfalse\ntrue\ntrue",
+      "hint": { "tr": "and ikisinin de doğru olmasını ister; or en az birini; negate tersini alır.", "en": "and needs both true; or needs at least one; negate flips it." },
+      "explanation": { "tr": "4 hem çift hem pozitif → true. -2 çift ama pozitif değil → false. 3 pozitif olduğundan or → true. 3 çift olmadığından negate → true.", "en": "4 is both even and positive → true. -2 is even but not positive → false. 3 is positive so or → true. 3 is not even so negate → true." }
+    },
+    {
+      "id": "l115-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "nonNull VE nonEmpty olan, sonra bunun tersi olan bir predicate kur. Boşlukları doldur.", "en": "Build a predicate that is nonNull AND nonEmpty, then its opposite. Fill the blanks." },
+      "code": "Predicate<String> nonNull  = s -> s != null;\nPredicate<String> nonEmpty = s -> !s.isEmpty();\n\nPredicate<String> usable = nonNull.{{0}}(nonEmpty);\nPredicate<String> blank  = usable.{{1}}();",
+      "blanks": [
+        { "accepted": ["and"], "width": 6 },
+        { "accepted": ["negate"], "width": 8 }
+      ],
+      "hint": { "tr": "İki koşulu birleştiren default metot ve koşulu tersine çeviren default metot.", "en": "The default method that joins two conditions, and the one that flips a condition." },
+      "explanation": { "tr": "and(...) iki predicate'i mantıksal VE ile birleştirir; negate() sonucu olumsuzlar. İkisi de yeni bir Predicate döndürür.", "en": "and(...) joins two predicates with logical AND; negate() inverts the result. Both return a new Predicate." }
+    },
+    {
+      "id": "l115-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, boş OLMAYAN stringleri saymak istiyor ama derlenmiyor. Hangi düzeltme doğru?", "en": "This code wants to count NON-blank strings but does not compile. Which fix is correct?" },
+      "code": "long n = words.stream()\n    .filter(String::isBlank.negate())\n    .count();",
+      "options": [
+        { "id": "a", "text": { "tr": ".filter(Predicate.not(String::isBlank))", "en": ".filter(Predicate.not(String::isBlank))" } },
+        { "id": "b", "text": { "tr": ".filter(!String::isBlank)", "en": ".filter(!String::isBlank)" } },
+        { "id": "c", "text": { "tr": ".filter(String::isBlank).negate()", "en": ".filter(String::isBlank).negate()" } },
+        { "id": "d", "text": { "tr": ".filterNot(String::isBlank)", "en": ".filterNot(String::isBlank)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "Bir metot referansının üzerinde doğrudan .negate() çağıramazsın; derleyici onu önce Predicate'e dönüştüremez. Predicate.not(String::isBlank) bu sarmalamayı yapar. Stream'de filterNot yoktur ve ! bir Predicate'e uygulanamaz.", "en": "You cannot call .negate() directly on a method reference; the compiler cannot convert it to a Predicate first. Predicate.not(String::isBlank) performs that wrapping. Stream has no filterNot, and ! cannot be applied to a Predicate." }
+    },
+    {
+      "id": "l115-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "İki Predicate<String> alıp, ikisini de geçen elemanları orijinal sıralarıyla döndüren filterBoth metodunu yaz. Birleştirme için and kullan.", "en": "Write filterBoth that takes two Predicate<String> and returns the elements passing both, in original order. Use and to combine." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.function.Predicate;\n\npublic class Solution {\n    public static List<String> filterBoth(List<String> items,\n                                          Predicate<String> a,\n                                          Predicate<String> b) {\n        // TODO: a ve b'nin ikisini de geçen elemanları döndür\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.function.Predicate;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static List<String> filterBoth(List<String> items,\n                                          Predicate<String> a,\n                                          Predicate<String> b) {\n        return items.stream()\n            .filter(a.and(b))\n            .collect(Collectors.toList());\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport java.util.function.Predicate;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void keepsOnlyItemsPassingBoth() {\n        Predicate<String> startsWithJ = s -> s.startsWith(\"j\");\n        Predicate<String> longEnough = s -> s.length() >= 4;\n        List<String> in = List.of(\"java\", \"js\", \"jdk\", \"json\", \"go\");\n        assertEquals(List.of(\"java\", \"json\"), Solution.filterBoth(in, startsWithJ, longEnough));\n    }\n\n    @Test\n    void emptyWhenNoneMatch() {\n        Predicate<String> never = s -> false;\n        Predicate<String> always = s -> true;\n        assertEquals(List.of(), Solution.filterBoth(List.of(\"a\", \"b\"), never, always));\n    }\n}\n",
+      "hint": { "tr": "items.stream().filter(a.and(b)) ile süzüp toList'e topla. a.and(b) yeni bir Predicate üretir.", "en": "Filter with items.stream().filter(a.and(b)) and collect to a list. a.and(b) yields a new Predicate." },
+      "explanation": { "tr": "a.and(b), her iki koşulu da mantıksal VE ile birleştiren tek bir Predicate döndürür; bunu filter'a verip toList ile toplamak yeterlidir.", "en": "a.and(b) returns a single Predicate combining both conditions with logical AND; pass it to filter and collect to a list." }
+    }
+  ]
+}

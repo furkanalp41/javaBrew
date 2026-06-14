@@ -1,0 +1,123 @@
+{
+  "id": 123,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "filter ile bir Stream'i bir Predicate'e göre süzmek", "en": "Filter a Stream by a Predicate using filter" },
+    { "tr": "map ile her elemanı yeni bir değere dönüştürmek", "en": "Transform each element into a new value with map" },
+    { "tr": "distinct ile yinelenen elemanları kaldırmak ve ara işlemlerin tembel olduğunu kavramak", "en": "Remove duplicate elements with distinct and grasp that intermediate operations are lazy" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Ara İşlemler: Tembel ve Zincirlenebilir", "en": "Intermediate Operations: Lazy and Chainable" },
+      "body": {
+        "tr": "Bir Stream pipeline'ı üç parçadan oluşur: bir **kaynak** (örneğin bir `List`), sıfır veya daha fazla **ara işlem** (intermediate operation) ve bir **sonlandırıcı işlem** (terminal operation). `filter`, `map` ve `distinct` ara işlemlerdir.\n\nİki temel özelliği vardır:\n\n- **Yeni bir Stream döndürürler** — bu sayede `.filter(...).map(...)` gibi zincirleyebilirsin. Kaynak koleksiyonu **değiştirmezler**.\n- **Tembeldirler (lazy)** — sen bir sonlandırıcı işlem (`forEach`, `collect`, `count`, ...) çağırana kadar hiçbir eleman işlenmez.\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nList<String> result = names.stream()   // kaynak\n    .filter(n -> n.length() <= 4)       // ara işlem\n    .map(String::toUpperCase)           // ara işlem\n    .toList();                           // sonlandırıcı\n// result = [ADA]\n```\n\n> [!tip] Sonlandırıcı işlem olmadan ara işlemler **hiç çalışmaz**. Sadece `stream().filter(...)` yazarsan ve sonucu kullanmazsan, lambda hiç çağrılmaz.",
+        "en": "A Stream pipeline has three parts: a **source** (for example a `List`), zero or more **intermediate operations**, and one **terminal operation**. `filter`, `map`, and `distinct` are intermediate operations.\n\nThey share two key properties:\n\n- **They return a new Stream** — that is why you can chain `.filter(...).map(...)`. They never **mutate** the source collection.\n- **They are lazy** — no element is processed until you call a terminal operation (`forEach`, `collect`, `count`, ...).\n\n```java\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\nList<String> result = names.stream()   // source\n    .filter(n -> n.length() <= 4)       // intermediate\n    .map(String::toUpperCase)           // intermediate\n    .toList();                           // terminal\n// result = [ADA]\n```\n\n> [!tip] Without a terminal operation the intermediate operations **never run**. If you only write `stream().filter(...)` and discard the result, the lambda is never called."
+      }
+    },
+    {
+      "heading": { "tr": "filter: Süzgeç", "en": "filter: The Sieve" },
+      "body": {
+        "tr": "`filter`, bir `Predicate<T>` (yani `boolean test(T t)`) alır ve **yalnızca koşulu `true` döndüren** elemanları geçirir. Eleman sayısını azaltabilir ama tipi değiştirmez: `Stream<T>` içeri girer, `Stream<T>` çıkar.\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\nList<Integer> evens = nums.stream()\n    .filter(n -> n % 2 == 0)\n    .toList();\n// evens = [2, 4, 6]\n```\n\nBirden çok `filter`'ı zincirleyebilirsin; bu, koşulları `&&` ile birleştirmekle eşdeğerdir ama daha okunabilir olabilir:\n\n```java\nList<String> words = List.of(\"sky\", \"sea\", \"sun\", \"moon\");\nlong count = words.stream()\n    .filter(w -> w.length() == 3)\n    .filter(w -> w.startsWith(\"s\"))\n    .count();\n// count = 3  (sky, sea, sun)\n```\n\n> [!warn] `filter`'a verdiğin lambda **yan etkisiz** olmalı: yalnızca eleman hakkında bir karar vermeli, dışarıdaki bir değişkeni değiştirmemeli. Yan etkiler paralel akışlarda ve okunabilirlikte sorun yaratır.",
+        "en": "`filter` takes a `Predicate<T>` (i.e. `boolean test(T t)`) and lets through **only the elements for which it returns `true`**. It can reduce the element count but never changes the type: a `Stream<T>` goes in, a `Stream<T>` comes out.\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\nList<Integer> evens = nums.stream()\n    .filter(n -> n % 2 == 0)\n    .toList();\n// evens = [2, 4, 6]\n```\n\nYou can chain several `filter`s; this is equivalent to combining the conditions with `&&`, but can be more readable:\n\n```java\nList<String> words = List.of(\"sky\", \"sea\", \"sun\", \"moon\");\nlong count = words.stream()\n    .filter(w -> w.length() == 3)\n    .filter(w -> w.startsWith(\"s\"))\n    .count();\n// count = 3  (sky, sea, sun)\n```\n\n> [!warn] The lambda you pass to `filter` must be **side-effect-free**: it should only decide something about the element, never mutate an outside variable. Side effects break parallel streams and hurt readability."
+      }
+    },
+    {
+      "heading": { "tr": "map: Dönüştürücü", "en": "map: The Transformer" },
+      "body": {
+        "tr": "`map`, bir `Function<T, R>` alır ve **her elemanı** yeni bir değere dönüştürür. Eleman sayısını korur (girişte 5 eleman varsa çıkışta da 5 olur) ama **tipi değiştirebilir**: `Stream<T>` içeri, `Stream<R>` dışarı.\n\n```java\nList<String> names = List.of(\"ada\", \"linus\", \"grace\");\nList<Integer> lengths = names.stream()\n    .map(String::length)        // Stream<String> -> Stream<Integer>\n    .toList();\n// lengths = [3, 5, 5]\n```\n\n`filter` ve `map`'i birlikte kullanmak çok yaygındır. Genel kural: **önce süz, sonra dönüştür** — böylece atılacak elemanlar için gereksiz dönüşüm yapmazsın:\n\n```java\nList<String> result = names.stream()\n    .filter(n -> n.length() > 3)   // [linus, grace]\n    .map(String::toUpperCase)      // [LINUS, GRACE]\n    .toList();\n```\n\n| İşlem | Aldığı | Tipi değiştirir mi? | Sayıyı değiştirir mi? |\n|---|---|---|---|\n| `filter` | `Predicate<T>` | Hayır | Azaltabilir |\n| `map` | `Function<T,R>` | Evet (T→R) | Hayır |\n| `distinct` | — | Hayır | Azaltabilir |\n\n> [!note] İlkel tiplerde gereksiz kutulamadan (boxing) kaçınmak için `mapToInt`, `mapToLong`, `mapToDouble` gibi özelleşmiş sürümler vardır; bunları ileride göreceğiz.",
+        "en": "`map` takes a `Function<T, R>` and transforms **each element** into a new value. It preserves the element count (5 in means 5 out) but **can change the type**: `Stream<T>` in, `Stream<R>` out.\n\n```java\nList<String> names = List.of(\"ada\", \"linus\", \"grace\");\nList<Integer> lengths = names.stream()\n    .map(String::length)        // Stream<String> -> Stream<Integer>\n    .toList();\n// lengths = [3, 5, 5]\n```\n\nUsing `filter` and `map` together is very common. Rule of thumb: **filter first, then map** — so you do not waste work transforming elements that get discarded:\n\n```java\nList<String> result = names.stream()\n    .filter(n -> n.length() > 3)   // [linus, grace]\n    .map(String::toUpperCase)      // [LINUS, GRACE]\n    .toList();\n```\n\n| Operation | Takes | Changes type? | Changes count? |\n|---|---|---|---|\n| `filter` | `Predicate<T>` | No | May reduce |\n| `map` | `Function<T,R>` | Yes (T→R) | No |\n| `distinct` | — | No | May reduce |\n\n> [!note] To avoid needless boxing with primitives there are specialized variants like `mapToInt`, `mapToLong`, and `mapToDouble`; we will meet them later."
+      }
+    },
+    {
+      "heading": { "tr": "distinct: Yinelenenleri Kaldır", "en": "distinct: Drop the Duplicates" },
+      "body": {
+        "tr": "`distinct`, akıştaki **yinelenen elemanları** kaldırır ve her değerin yalnızca **ilk görüldüğü** kopyasını tutar. Eşitliği `equals` ile belirler — bu yüzden kendi sınıflarında doğru çalışması için `equals`/`hashCode`'u düzgün uygulamış olman gerekir.\n\n```java\nList<Integer> nums = List.of(1, 2, 2, 3, 3, 3, 1);\nList<Integer> unique = nums.stream()\n    .distinct()\n    .toList();\n// unique = [1, 2, 3]   (ilk görülme sırası korunur)\n```\n\n`map`'ten sonra `distinct` kullanmak, dönüştürülmüş değerler üzerinde benzersizlik sağlamak için güçlü bir desendir:\n\n```java\nList<String> words = List.of(\"Ada\", \"ADA\", \"linus\", \"Linus\");\nList<String> lower = words.stream()\n    .map(String::toLowerCase)   // [ada, ada, linus, linus]\n    .distinct()                  // [ada, linus]\n    .toList();\n```\n\n> [!tip] `distinct`, sırayı koruyan (ordered) bir akışta gördüğü ilk eşsiz elemanları tutar. `String` ve `Integer` için bu davranış değişmez ve güvenle öngörülebilir; `equals`/`hashCode` sözleşmesine güvenir.",
+        "en": "`distinct` removes **duplicate elements** from the stream, keeping only the **first** copy of each value seen. It decides equality with `equals` — so for your own classes to work correctly you must have implemented `equals`/`hashCode` properly.\n\n```java\nList<Integer> nums = List.of(1, 2, 2, 3, 3, 3, 1);\nList<Integer> unique = nums.stream()\n    .distinct()\n    .toList();\n// unique = [1, 2, 3]   (first-seen order preserved)\n```\n\nUsing `distinct` after `map` is a powerful pattern for getting uniqueness over transformed values:\n\n```java\nList<String> words = List.of(\"Ada\", \"ADA\", \"linus\", \"Linus\");\nList<String> lower = words.stream()\n    .map(String::toLowerCase)   // [ada, ada, linus, linus]\n    .distinct()                  // [ada, linus]\n    .toList();\n```\n\n> [!tip] On an ordered stream, `distinct` keeps the first unique elements it encounters. For `String` and `Integer` this behavior is stable and safely predictable; it relies on the `equals`/`hashCode` contract."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l123-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "filter işleminin imzası ne alır ve eleman sayısı/tipi nasıl etkilenir?", "en": "What does filter take, and how are element count/type affected?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Bir Function<T,R> alır; tipi değiştirebilir, sayıyı korur", "en": "Takes a Function<T,R>; can change the type, keeps the count" } },
+        { "id": "b", "text": { "tr": "Bir Predicate<T> alır; tipi korur, sayıyı azaltabilir", "en": "Takes a Predicate<T>; keeps the type, may reduce the count" } },
+        { "id": "c", "text": { "tr": "Argüman almaz; yinelenenleri kaldırır", "en": "Takes no argument; removes duplicates" } },
+        { "id": "d", "text": { "tr": "Bir Consumer<T> alır ve akışı sonlandırır", "en": "Takes a Consumer<T> and terminates the stream" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "filter bir Predicate<T> alır: true döndüren elemanlar geçer. Tip aynı kalır (Stream<T> -> Stream<T>), sayı azalabilir. Tipi değiştiren map'tir; argümansız olan distinct'tir.", "en": "filter takes a Predicate<T>: elements for which it returns true pass through. The type stays the same (Stream<T> -> Stream<T>) and the count may shrink. The one that changes the type is map; the argument-less one is distinct." }
+    },
+    {
+      "id": "l123-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(1, 2, 2, 3, 4, 4, 5);\n        List<Integer> result = nums.stream()\n            .filter(n -> n % 2 == 1)\n            .distinct()\n            .map(n -> n * 10)\n            .toList();\n        System.out.println(result);\n    }\n}\n",
+      "expected": "[10, 30, 50]",
+      "hint": { "tr": "Önce tekleri süz, sonra yinelenenleri at, sonra her birini 10 ile çarp. Sıra korunur.", "en": "Filter odds first, then drop duplicates, then multiply each by 10. Order is preserved." },
+      "explanation": { "tr": "filter tekleri tutar: [1, 3, 5] (yinelenen 2 ve 4 zaten süzülür). distinct burada bir şey değiştirmez. map her elemanı 10 ile çarpar: [10, 30, 50]. List.toString köşeli parantez ve virgül-boşluk ile basar.", "en": "filter keeps the odds: [1, 3, 5] (the duplicate 2s and 4s are filtered out anyway). distinct changes nothing here. map multiplies each by 10: [10, 30, 50]. List.toString prints with brackets and comma-space." }
+    },
+    {
+      "id": "l123-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu pipeline her ismin uzunluğunu (Integer) içeren bir liste üretmeli ama derlenmiyor. Hangi düzeltme doğru?", "en": "This pipeline should produce a list of each name's length (Integer) but it does not compile. Which fix is correct?" },
+      "code": "List<String> names = List.of(\"ada\", \"linus\", \"grace\");\nList<Integer> lengths = names.stream()\n    .filter(s -> s.length())\n    .toList();",
+      "options": [
+        { "id": "a", "text": { "tr": "List<Integer> lengths = names.stream()\n    .map(s -> s.length())\n    .toList();", "en": "List<Integer> lengths = names.stream()\n    .map(s -> s.length())\n    .toList();" } },
+        { "id": "b", "text": { "tr": "List<Integer> lengths = names.stream()\n    .filter(s -> s.length() > 0)\n    .toList();", "en": "List<Integer> lengths = names.stream()\n    .filter(s -> s.length() > 0)\n    .toList();" } },
+        { "id": "c", "text": { "tr": "List<Integer> lengths = names.stream()\n    .distinct(s -> s.length())\n    .toList();", "en": "List<Integer> lengths = names.stream()\n    .distinct(s -> s.length())\n    .toList();" } },
+        { "id": "d", "text": { "tr": "List<Integer> lengths = names.filter(s -> s.length()).toList();", "en": "List<Integer> lengths = names.filter(s -> s.length()).toList();" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "Amaç String'i Integer'a dönüştürmek; bu bir dönüşümdür, dolayısıyla map gerekir. filter bir Predicate (boolean) bekler, int dönen s.length() uymaz ve zaten süzme yapar (String'i Integer'a çevirmez). distinct argüman almaz; ayrıca filter doğrudan List üzerinde değil, stream() üzerinde çağrılır.", "en": "The goal is to transform String into Integer; that is a mapping, so map is needed. filter expects a Predicate (boolean), so an int-returning s.length() does not fit, and it filters rather than transforms (it would not turn String into Integer). distinct takes no argument; also filter is called on stream(), not directly on the List." }
+    },
+    {
+      "id": "l123-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Çift sayıları tutup karelerini alan ve yinelenenleri kaldıran pipeline'ı tamamla.", "en": "Complete the pipeline that keeps even numbers, squares them, and removes duplicates." },
+      "code": "List<Integer> out = nums.stream()\n    .{{0}}(n -> n % 2 == 0)\n    .{{1}}(n -> n * n)\n    .{{2}}()\n    .toList();",
+      "blanks": [
+        { "accepted": ["filter"], "width": 8 },
+        { "accepted": ["map"], "width": 8 },
+        { "accepted": ["distinct"], "width": 10 }
+      ],
+      "hint": { "tr": "Koşula göre süz, sonra dönüştür, sonra benzersizleştir.", "en": "Filter by a condition, then transform, then deduplicate." },
+      "explanation": { "tr": "filter bir Predicate ile çiftleri tutar; map her birini karesine dönüştürür; distinct (argümansız) yinelenen kareleri kaldırır.", "en": "filter keeps evens via a Predicate; map transforms each into its square; distinct (no argument) removes duplicate squares." }
+    },
+    {
+      "id": "l123-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir Stream pipeline'ının parçalarını kaynaktan sonlandırıcıya doğru sıraya koy.", "en": "Order the parts of a Stream pipeline from source to terminal." },
+      "lines": [
+        { "id": "p1", "text": "names.stream()           // source" },
+        { "id": "p2", "text": ".filter(n -> n.length() > 3)   // intermediate: keep long names" },
+        { "id": "p3", "text": ".map(String::toUpperCase)      // intermediate: transform" },
+        { "id": "p4", "text": ".distinct()                    // intermediate: drop duplicates" },
+        { "id": "p5", "text": ".toList();               // terminal" }
+      ],
+      "correctOrder": ["p1", "p2", "p3", "p4", "p5"],
+      "explanation": { "tr": "Pipeline kaynakla başlar (stream()), ara işlemler zincirlenir (filter, map, distinct) ve bir sonlandırıcı (toList) onu yürütür. Ara işlemler tembeldir; akış ancak sonlandırıcıda çalışır.", "en": "A pipeline starts with a source (stream()), chains intermediate operations (filter, map, distinct), and a terminal (toList) drives it. Intermediate operations are lazy; the stream runs only at the terminal." }
+    },
+    {
+      "id": "l123-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "distinctLengths metodunu tamamla: verilen kelime listesinden, uzunluğu en az 3 olan kelimelerin BENZERSIZ uzunluklarını, ilk görülme sırasında bir List<Integer> olarak döndür. Stream API kullan (filter, map, distinct).", "en": "Complete distinctLengths: from the given list of words, return the UNIQUE lengths of words whose length is at least 3, in first-seen order, as a List<Integer>. Use the Stream API (filter, map, distinct)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static List<Integer> distinctLengths(List<String> words) {\n        // TODO: uzunluğu >= 3 olanları süz, uzunluğa map'le, distinct uygula\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.List;\n\npublic class Solution {\n    public static List<Integer> distinctLengths(List<String> words) {\n        return words.stream()\n            .filter(w -> w.length() >= 3)\n            .map(String::length)\n            .distinct()\n            .toList();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import java.util.List;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void filtersMapsAndDedupes() {\n        List<String> words = List.of(\"hi\", \"sky\", \"sea\", \"moon\", \"tree\", \"a\");\n        assertEquals(List.of(3, 4), Solution.distinctLengths(words));\n    }\n\n    @Test\n    void emptyWhenNoneQualify() {\n        assertEquals(List.of(), Solution.distinctLengths(List.of(\"a\", \"bb\")));\n    }\n\n    @Test\n    void preservesFirstSeenOrder() {\n        List<String> words = List.of(\"abcde\", \"abc\", \"wxyz\", \"def\");\n        assertEquals(List.of(5, 3, 4), Solution.distinctLengths(words));\n    }\n}\n",
+      "hint": { "tr": "Zincir: stream().filter(...).map(String::length).distinct().toList(). filter bir boolean koşul, map bir dönüşüm döndürmeli.", "en": "Chain: stream().filter(...).map(String::length).distinct().toList(). filter returns a boolean condition, map returns a transformation." },
+      "explanation": { "tr": "filter uzunluğu 3'ten küçük kelimeleri eler; map her kelimeyi uzunluğuna (Integer) dönüştürür; distinct yinelenen uzunlukları ilk görülme sırasını koruyarak kaldırır; toList sonucu toplar.", "en": "filter drops words shorter than 3; map transforms each word into its length (Integer); distinct removes duplicate lengths while preserving first-seen order; toList collects the result." }
+    }
+  ]
+}

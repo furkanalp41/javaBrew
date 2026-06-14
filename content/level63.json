@@ -1,0 +1,112 @@
+{
+  "id": 63,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Bir record bildirmek ve onun otomatik ürettiği üyeleri tanımak", "en": "Declare a record and recognize the members it generates automatically" },
+    { "tr": "Kompakt yapıcı ile doğrulama ve normalleştirme yapmak", "en": "Validate and normalize data using a compact constructor" },
+    { "tr": "Record'ların ne zaman uygun olduğunu ve sınırlarını bilmek", "en": "Know when records fit and what their limits are" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Record Nedir?", "en": "What Is a Record?" },
+      "body": {
+        "tr": "Bir **record**, yalnızca veri taşımak için var olan, değişmez (immutable) bir sınıf türüdür. Java 16'da kalıcı hale gelen record'lar, klasik bir \"data class\" yazarken tekrarladığın onlarca satır kalıp kodu (boilerplate) tek satıra indirir.\n\nGeleneksel bir veri sınıfı düşün: private final alanlar, bir yapıcı, her alan için getter, `equals`, `hashCode` ve `toString`. Bunların hepsini elle yazmak hem yorucu hem de hataya açıktır.\n\n```java\n// Geleneksel yol: ~30 satır\nfinal class PointOld {\n    private final int x;\n    private final int y;\n    PointOld(int x, int y) { this.x = x; this.y = y; }\n    int x() { return x; }\n    int y() { return y; }\n    // equals, hashCode, toString elle yazılır...\n}\n```\n\nAynı şeyi bir record ile tek satırda ifade edebilirsin:\n\n```java\nrecord Point(int x, int y) {}\n```\n\nParantez içindeki `(int x, int y)` listesine **record bileşenleri** (record components) denir. Derleyici bu bileşenlerden yola çıkarak çok şey üretir.\n\n> [!note] Record bir `class` değildir; ayrı bir tür bildirimidir. Ama arka planda örtük olarak `final` bir sınıfa derlenir ve `java.lang.Record` sınıfını genişletir.",
+        "en": "A **record** is an immutable kind of class that exists purely to carry data. Made permanent in Java 16, records collapse the dozens of lines of boilerplate you'd repeat in a classic \"data class\" down to a single line.\n\nThink of a traditional data class: private final fields, a constructor, a getter per field, plus `equals`, `hashCode` and `toString`. Writing all of that by hand is both tedious and error-prone.\n\n```java\n// The traditional way: ~30 lines\nfinal class PointOld {\n    private final int x;\n    private final int y;\n    PointOld(int x, int y) { this.x = x; this.y = y; }\n    int x() { return x; }\n    int y() { return y; }\n    // equals, hashCode, toString written by hand...\n}\n```\n\nYou can express the same thing in a single line with a record:\n\n```java\nrecord Point(int x, int y) {}\n```\n\nThe `(int x, int y)` list in parentheses is called the **record components**. From those components the compiler generates a lot for you.\n\n> [!note] A record is not a `class`; it is a separate kind of declaration. But under the hood it compiles to an implicitly `final` class that extends `java.lang.Record`."
+      }
+    },
+    {
+      "heading": { "tr": "Derleyici Senin İçin Ne Üretir?", "en": "What the Compiler Generates for You" },
+      "body": {
+        "tr": "`record Point(int x, int y) {}` yazdığında derleyici sana şunları otomatik verir:\n\n| Üretilen üye | Açıklama |\n|---|---|\n| `private final int x;` ve `int y;` | Her bileşen için `private final` alan |\n| **Canonical constructor** | Tüm bileşenleri sırasıyla alan yapıcı: `Point(int x, int y)` |\n| **Erişimci metotlar** | Her alan için bir okuyucu: `x()` ve `y()` (NOT: `getX()` değil!) |\n| `equals(Object)` | Tüm bileşenleri karşılaştıran değer-temelli eşitlik |\n| `hashCode()` | `equals` ile tutarlı |\n| `toString()` | `Point[x=1, y=2]` biçiminde okunabilir çıktı |\n\nDikkat: erişimciler `getX()` değil **`x()`** olarak adlandırılır; bileşenin adıyla birebir aynıdır.\n\n```java\nPoint p = new Point(3, 4);\nSystem.out.println(p.x());      // 3\nSystem.out.println(p);          // Point[x=3, y=4]\n\nPoint q = new Point(3, 4);\nSystem.out.println(p.equals(q)); // true — değer eşitliği\n```\n\nİki record örneği, **tüm bileşenleri eşitse** birbirine eşittir. Bu, `HashMap` anahtarı ya da `Set` elemanı olarak kullanmayı güvenli kılar.\n\n> [!tip] Record bileşenlerine doğrudan, alan olarak erişemezsin (dışarıdan `p.x` yazamazsın); her zaman `p.x()` erişimcisini kullanırsın.",
+        "en": "When you write `record Point(int x, int y) {}` the compiler gives you the following automatically:\n\n| Generated member | Description |\n|---|---|\n| `private final int x;` and `int y;` | A `private final` field per component |\n| **Canonical constructor** | A constructor taking all components in order: `Point(int x, int y)` |\n| **Accessor methods** | A reader per field: `x()` and `y()` (note: not `getX()`!) |\n| `equals(Object)` | Value-based equality comparing all components |\n| `hashCode()` | Consistent with `equals` |\n| `toString()` | Readable output of the form `Point[x=1, y=2]` |\n\nNotice: accessors are named **`x()`**, not `getX()`; they match the component name exactly.\n\n```java\nPoint p = new Point(3, 4);\nSystem.out.println(p.x());      // 3\nSystem.out.println(p);          // Point[x=3, y=4]\n\nPoint q = new Point(3, 4);\nSystem.out.println(p.equals(q)); // true — value equality\n```\n\nTwo record instances are equal if **all of their components are equal**. That makes them safe to use as a `HashMap` key or a `Set` element.\n\n> [!tip] You cannot access record components as raw fields from outside (you can't write `p.x`); you always use the accessor `p.x()`."
+      }
+    },
+    {
+      "heading": { "tr": "Kompakt Yapıcı ile Doğrulama", "en": "Validation with the Compact Constructor" },
+      "body": {
+        "tr": "Çoğu zaman gelen verinin geçerli olduğundan emin olmak istersin. Record'lar bunun için **kompakt yapıcı** (compact constructor) sunar: parametre listesi yazmazsın, çünkü derleyici bileşenleri zaten bilir. Gövdeden sonra her alana atama da otomatik yapılır.\n\n```java\nrecord Range(int low, int high) {\n    Range {                         // kompakt yapıcı — parametre yok\n        if (low > high) {\n            throw new IllegalArgumentException(\"low > high\");\n        }\n        // low = low; high = high;  ← otomatik, yazmana gerek yok\n    }\n}\n```\n\nKompakt yapıcıda parametreleri **normalleştirebilirsin** de; atadığın değer alana yazılır:\n\n```java\nrecord Name(String first, String last) {\n    Name {\n        first = first.strip();      // normalleştirme\n        last = last.strip();\n    }\n}\n```\n\nRecord'lara ek metotlar, statik fabrika metotları ve statik alanlar da ekleyebilirsin:\n\n```java\nrecord Point(int x, int y) {\n    static Point origin() { return new Point(0, 0); }\n    double distanceTo(Point o) {\n        return Math.hypot(x - o.x, y - o.y);\n    }\n}\n```\n\nAncak record'ların katı kuralları vardır: başka bir sınıfı **extends edemezler** (zaten `Record`'u genişletirler), **örtük olarak final**'dırlar (alt sınıf yapılamaz) ve **ek örnek alanı** ekleyemezsin — tüm durum bileşenlerden gelmelidir.\n\n> [!warn] Record \"değişmez\" olsa da, bir bileşen değiştirilebilir bir nesneye (örneğin bir `List`) işaret ediyorsa, o nesnenin içeriği yine de değişebilir. Gerçek değişmezlik için kompakt yapıcıda savunmacı kopya almalısın: `items = List.copyOf(items);`",
+        "en": "Often you want to make sure incoming data is valid. Records offer the **compact constructor** for this: you write no parameter list, because the compiler already knows the components. Assignment to each field after the body is also automatic.\n\n```java\nrecord Range(int low, int high) {\n    Range {                         // compact constructor — no parameters\n        if (low > high) {\n            throw new IllegalArgumentException(\"low > high\");\n        }\n        // low = low; high = high;  ← automatic, no need to write it\n    }\n}\n```\n\nIn a compact constructor you can also **normalize** the parameters; the value you assign is what gets written to the field:\n\n```java\nrecord Name(String first, String last) {\n    Name {\n        first = first.strip();      // normalization\n        last = last.strip();\n    }\n}\n```\n\nYou can add extra methods, static factory methods, and static fields to records too:\n\n```java\nrecord Point(int x, int y) {\n    static Point origin() { return new Point(0, 0); }\n    double distanceTo(Point o) {\n        return Math.hypot(x - o.x, y - o.y);\n    }\n}\n```\n\nBut records have strict rules: they **cannot extend** another class (they already extend `Record`), they are **implicitly final** (you cannot subclass them), and you **cannot add extra instance fields** — all state must come from the components.\n\n> [!warn] Even though a record is \"immutable\", if a component points to a mutable object (e.g. a `List`), the contents of that object can still change. For true immutability, take a defensive copy in the compact constructor: `items = List.copyOf(items);`"
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l63-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir record'ın `int age` bileşeni için derleyicinin ürettiği erişimci metodun adı nedir?", "en": "What is the name of the accessor method the compiler generates for a record component `int age`?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "getAge()", "en": "getAge()" } },
+        { "id": "b", "text": { "tr": "age()", "en": "age()" } },
+        { "id": "c", "text": { "tr": "getage()", "en": "getage()" } },
+        { "id": "d", "text": { "tr": "age", "en": "age" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Record erişimcileri JavaBean stilini (getX) izlemez; bileşenle birebir aynı ada sahiptir: age(). Bu yüzden p.age() yazarsın, p.getAge() değil.", "en": "Record accessors do not follow the JavaBean style (getX); they share the exact name of the component: age(). So you write p.age(), not p.getAge()." }
+    },
+    {
+      "id": "l63-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    record Point(int x, int y) {}\n\n    public static void main(String[] args) {\n        Point p = new Point(3, 4);\n        Point q = new Point(3, 4);\n        System.out.println(p);\n        System.out.println(p.equals(q));\n        System.out.println(p.x() + p.y());\n    }\n}",
+      "expected": "Point[x=3, y=4]\ntrue\n7",
+      "explanation": { "tr": "toString() 'Point[x=3, y=4]' biçimini üretir. Tüm bileşenler eşit olduğundan equals true döner (değer eşitliği). x()+y() = 3+4 = 7.", "en": "toString() produces the form 'Point[x=3, y=4]'. Since all components are equal, equals returns true (value equality). x()+y() = 3+4 = 7." }
+    },
+    {
+      "id": "l63-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi record'lar için DOĞRU bir ifadedir?", "en": "Which of the following is a TRUE statement about records?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Bir record başka bir sınıfı extends edebilir.", "en": "A record can extend another class." } },
+        { "id": "b", "text": { "tr": "Bir record'a istediğin kadar ek örnek alanı (instance field) ekleyebilirsin.", "en": "You can add as many extra instance fields to a record as you like." } },
+        { "id": "c", "text": { "tr": "Record örtük olarak final'dır ve alt sınıfı oluşturulamaz.", "en": "A record is implicitly final and cannot be subclassed." } },
+        { "id": "d", "text": { "tr": "Record'lar mutable'dır; bileşenleri setter ile değiştirebilirsin.", "en": "Records are mutable; you can change components with setters." } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Record'lar örtük olarak final'dır (alt sınıf yapılamaz) ve zaten java.lang.Record'u genişlettiklerinden başka bir sınıfı extends edemezler. Ek örnek alanı eklenemez ve bileşenler final olduğundan setter yoktur.", "en": "Records are implicitly final (cannot be subclassed) and since they already extend java.lang.Record they cannot extend another class. No extra instance fields are allowed, and since components are final there are no setters." }
+    },
+    {
+      "id": "l63-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kompakt yapıcı, geçersiz veride bile alanları doğru atamıyor gibi görünüyor; ama asıl hata sözdiziminde. Hangi düzeltme doğrudur?", "en": "This compact constructor looks like it mishandles the fields; but the real bug is the syntax. Which fix is correct?" },
+      "code": "record User(String name, int age) {\n    User(String name, int age) {\n        if (age < 0) throw new IllegalArgumentException(\"age < 0\");\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "User(String name, int age) { if (age < 0) throw new IllegalArgumentException(\"age < 0\"); this.name = name; this.age = age; }", "en": "User(String name, int age) { if (age < 0) throw new IllegalArgumentException(\"age < 0\"); this.name = name; this.age = age; }" } },
+        { "id": "b", "text": { "tr": "User { if (age < 0) throw new IllegalArgumentException(\"age < 0\"); }", "en": "User { if (age < 0) throw new IllegalArgumentException(\"age < 0\"); }" } },
+        { "id": "c", "text": { "tr": "void User() { if (age < 0) throw new IllegalArgumentException(\"age < 0\"); }", "en": "void User() { if (age < 0) throw new IllegalArgumentException(\"age < 0\"); }" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Orijinal kod CANONICAL yapıcıyı parametreli yazmış ama alanlara atama yapmamış — bu derlenmez. En temiz çözüm KOMPAKT yapıcıdır: parametre listesi yoktur (User { ... }), doğrulamadan sonra atamalar otomatik yapılır. (a) de derlenir ama gereksiz kalıp koddur; b) idiomatik olandır.", "en": "The original wrote the CANONICAL constructor with parameters but never assigned the fields — that does not compile. The cleanest fix is the COMPACT constructor: no parameter list (User { ... }), with assignments done automatically after validation. (a) also compiles but is needless boilerplate; b) is the idiomatic answer." }
+    },
+    {
+      "id": "l63-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir record bildirimini tamamla: bir kompakt yapıcı ile amount'ın negatif olmadığını doğrula.", "en": "Complete a record declaration: validate that amount is non-negative using a compact constructor." },
+      "code": "{{0}} Money(String currency, long amount) {\n    Money {{1}}\n        if (amount < 0) throw new IllegalArgumentException(\"negative\");\n    }\n}",
+      "blanks": [
+        { "accepted": ["record"], "width": 8 },
+        { "accepted": ["{"], "width": 3 }
+      ],
+      "hint": { "tr": "İlk boşluk tür anahtar sözcüğüdür. İkinci boşluk kompakt yapıcının gövdesini açar — parametre parantezi YOKTUR.", "en": "The first blank is the kind keyword. The second blank opens the compact constructor body — there is NO parameter parenthesis." },
+      "explanation": { "tr": "Tür 'record' ile bildirilir. Kompakt yapıcı ad ve doğrudan '{' ile yazılır (Money { ... }); parametre listesi yazılmaz çünkü derleyici bileşenleri zaten bilir.", "en": "The kind is declared with 'record'. The compact constructor is written with the name and a direct '{' (Money { ... }); no parameter list, because the compiler already knows the components." }
+    },
+    {
+      "id": "l63-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`Temperature` adında bir record yaz: tek bileşeni `double celsius` olsun. Mutlak sıfırın altındaki değerleri (-273.15'ten küçük) kompakt yapıcıda IllegalArgumentException ile reddet. Ayrıca celsius'u Fahrenheit'a çeviren `double toFahrenheit()` örnek metodunu ekle (formül: c * 9 / 5 + 32).", "en": "Write a record named `Temperature` with a single component `double celsius`. In the compact constructor reject values below absolute zero (less than -273.15) with an IllegalArgumentException. Also add an instance method `double toFahrenheit()` that converts celsius to Fahrenheit (formula: c * 9 / 5 + 32)." },
+      "entryClass": "Temperature",
+      "starter": "public record Temperature(double celsius) {\n    // TODO: kompakt yapıcıda -273.15'ten küçük değerleri reddet\n    // TODO: double toFahrenheit() metodunu ekle\n}\n",
+      "solution": "public record Temperature(double celsius) {\n    public Temperature {\n        if (celsius < -273.15) {\n            throw new IllegalArgumentException(\"below absolute zero\");\n        }\n    }\n\n    public double toFahrenheit() {\n        return celsius * 9 / 5 + 32;\n    }\n}\n",
+      "testClass": "TemperatureTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass TemperatureTest {\n    @Test\n    void accessorReturnsValue() {\n        Temperature t = new Temperature(25.0);\n        assertEquals(25.0, t.celsius(), 1e-9);\n    }\n\n    @Test\n    void convertsToFahrenheit() {\n        assertEquals(32.0, new Temperature(0.0).toFahrenheit(), 1e-9);\n        assertEquals(212.0, new Temperature(100.0).toFahrenheit(), 1e-9);\n    }\n\n    @Test\n    void rejectsBelowAbsoluteZero() {\n        assertThrows(IllegalArgumentException.class, () -> new Temperature(-300.0));\n    }\n\n    @Test\n    void valueEquality() {\n        assertEquals(new Temperature(10.0), new Temperature(10.0));\n    }\n}\n",
+      "hint": { "tr": "Kompakt yapıcı 'public Temperature { ... }' biçimindedir; parametre parantezi yoktur. Erişimci otomatik olarak celsius() adıyla üretilir.", "en": "The compact constructor has the form 'public Temperature { ... }'; no parameter parentheses. The accessor is generated automatically as celsius()." },
+      "explanation": { "tr": "Kompakt yapıcı doğrulamayı yapar ve atamalar otomatiktir. toFahrenheit() bileşene doğrudan 'celsius' adıyla erişebilir çünkü gövde içinde erişimci çağrısına gerek yoktur. equals/hashCode/toString ve celsius() erişimcisi derleyici tarafından sağlanır.", "en": "The compact constructor validates and assignments are automatic. toFahrenheit() can reference the component directly by the name 'celsius' since no accessor call is needed inside the body. equals/hashCode/toString and the celsius() accessor are provided by the compiler." }
+    }
+  ]
+}

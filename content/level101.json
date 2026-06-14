@@ -1,0 +1,116 @@
+{
+  "id": 101,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "PriorityQueue'nun bir min-heap olarak nasıl çalıştığını anlamak", "en": "Understand how a PriorityQueue works as a min-heap" },
+    { "tr": "Özel sıralama için bir Comparator ile PriorityQueue oluşturmak", "en": "Build a PriorityQueue with a Comparator for custom ordering" },
+    { "tr": "peek/poll/offer maliyetlerini ve dolaşma sırasının neden sıralı olmadığını bilmek", "en": "Know peek/poll/offer costs and why iteration order is not sorted" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Heap ve PriorityQueue", "en": "Heaps and PriorityQueue" },
+      "body": {
+        "tr": "Sıradan bir kuyruk **FIFO**'dur (ilk giren ilk çıkar). Bir **öncelik kuyruğu** (priority queue) ise elemanları geliş sırasına göre değil, **önceliğine** göre verir: her zaman \"en küçük\" (varsayılan) eleman önce çıkar.\n\nJava'da `java.util.PriorityQueue`, perde arkasında bir **binary heap** (ikili yığın) ile bir dizi üzerinde gerçeklenir. Bu yapı, en küçük elemanı tepede tutar ama tüm koleksiyonu sıralı tutmaz — bu yüzden çok ucuzdur.\n\n```java\nimport java.util.PriorityQueue;\n\nPriorityQueue<Integer> pq = new PriorityQueue<>();\npq.offer(5);\npq.offer(1);\npq.offer(3);\n\nSystem.out.println(pq.peek()); // 1  (en küçük, çıkarmadan bakar)\nSystem.out.println(pq.poll()); // 1  (en küçüğü çıkarır)\nSystem.out.println(pq.poll()); // 3\n```\n\nVarsayılan olarak elemanlar **doğal sıralamaya** (`Comparable`) göre karşılaştırılır; bu yüzden `Integer`, `String` gibi tipler kutudan çıktığı gibi çalışır. `Comparable` olmayan bir tip eklersen `ClassCastException` alırsın.\n\n> [!note] PriorityQueue `null` eleman kabul etmez ve sabit boyutlu değildir — gerektikçe büyür.",
+        "en": "An ordinary queue is **FIFO** (first in, first out). A **priority queue** hands out elements not by arrival order but by **priority**: the \"smallest\" element (by default) always comes out first.\n\nIn Java, `java.util.PriorityQueue` is implemented as a **binary heap** over an array. This structure keeps the smallest element at the top but does *not* keep the whole collection sorted — which is exactly why it is cheap.\n\n```java\nimport java.util.PriorityQueue;\n\nPriorityQueue<Integer> pq = new PriorityQueue<>();\npq.offer(5);\npq.offer(1);\npq.offer(3);\n\nSystem.out.println(pq.peek()); // 1  (smallest, peeks without removing)\nSystem.out.println(pq.poll()); // 1  (removes the smallest)\nSystem.out.println(pq.poll()); // 3\n```\n\nBy default elements are compared using their **natural ordering** (`Comparable`), so types like `Integer` and `String` work out of the box. Add a non-`Comparable` type and you get a `ClassCastException`.\n\n> [!note] PriorityQueue rejects `null` elements and is not fixed-size — it grows as needed."
+      }
+    },
+    {
+      "heading": { "tr": "Comparator ile Özel Sıralama", "en": "Custom Ordering with a Comparator" },
+      "body": {
+        "tr": "Varsayılan davranış bir **min-heap**'tir. **Max-heap** (en büyük önce) istersen ya da nesneleri bir alana göre sıralamak istersen yapıcıya bir `Comparator` verirsin.\n\n```java\nimport java.util.PriorityQueue;\nimport java.util.Comparator;\n\n// Max-heap: en büyük eleman önce çıkar\nPriorityQueue<Integer> maxHeap =\n    new PriorityQueue<>(Comparator.reverseOrder());\nmaxHeap.offer(5);\nmaxHeap.offer(1);\nmaxHeap.offer(3);\nSystem.out.println(maxHeap.poll()); // 5\n```\n\nNesneleri bir alana göre sıralamak için `Comparator.comparing` çok kullanışlıdır:\n\n```java\nrecord Task(String name, int priority) {}\n\nPriorityQueue<Task> tasks =\n    new PriorityQueue<>(Comparator.comparingInt(Task::priority));\ntasks.offer(new Task(\"deploy\", 2));\ntasks.offer(new Task(\"hotfix\", 1));\nSystem.out.println(tasks.poll().name()); // hotfix (priority 1)\n```\n\nKararlı, çok anahtarlı sıralama için `thenComparing` zincirleyebilirsin: `comparingInt(...).thenComparing(...)`.\n\n> [!tip] Bir min-heap'i max-heap'e çevirmenin en temiz yolu `Comparator.reverseOrder()` vermektir; sayıları negatiflemek gibi hilelere gerek yoktur.",
+        "en": "The default behavior is a **min-heap**. If you want a **max-heap** (largest first) or want to order objects by a field, pass a `Comparator` to the constructor.\n\n```java\nimport java.util.PriorityQueue;\nimport java.util.Comparator;\n\n// Max-heap: the largest element comes out first\nPriorityQueue<Integer> maxHeap =\n    new PriorityQueue<>(Comparator.reverseOrder());\nmaxHeap.offer(5);\nmaxHeap.offer(1);\nmaxHeap.offer(3);\nSystem.out.println(maxHeap.poll()); // 5\n```\n\nTo order objects by a field, `Comparator.comparing` is very handy:\n\n```java\nrecord Task(String name, int priority) {}\n\nPriorityQueue<Task> tasks =\n    new PriorityQueue<>(Comparator.comparingInt(Task::priority));\ntasks.offer(new Task(\"deploy\", 2));\ntasks.offer(new Task(\"hotfix\", 1));\nSystem.out.println(tasks.poll().name()); // hotfix (priority 1)\n```\n\nFor stable, multi-key ordering you can chain `thenComparing`: `comparingInt(...).thenComparing(...)`.\n\n> [!tip] The cleanest way to turn a min-heap into a max-heap is to pass `Comparator.reverseOrder()` — no tricks like negating numbers needed."
+      }
+    },
+    {
+      "heading": { "tr": "Maliyetler ve Sık Yapılan Hatalar", "en": "Costs and Common Mistakes" },
+      "body": {
+        "tr": "Heap işlemlerinin Big-O maliyetlerini bilmek, doğru aracı seçmeni sağlar:\n\n| İşlem | Maliyet | Açıklama |\n|---|---|---|\n| `peek()` | O(1) | Tepedeki (en öncelikli) elemana bakar |\n| `offer(e)` / `add(e)` | O(log n) | Ekler ve yığını düzeltir |\n| `poll()` / `remove()` | O(log n) | Tepeyi çıkarır ve yığını düzeltir |\n| `remove(obj)` / `contains(obj)` | O(n) | Rastgele elemanı doğrusal arar |\n\nEn büyük tuzak **dolaşma sırasıdır**: `for-each`, `iterator()` ve `toString()` elemanları **sıralı** vermez — heap'in iç dizi düzenini verir. Yalnızca tepe garanti edilir.\n\n```java\nPriorityQueue<Integer> pq = new PriorityQueue<>();\npq.offer(5); pq.offer(1); pq.offer(3);\n\nfor (int x : pq) System.out.print(x + \" \"); // 1 5 3 gibi — sıralı DEĞİL\n```\n\nSıralı çıktı istiyorsan elemanları **poll ile** boşaltmalısın:\n\n```java\nwhile (!pq.isEmpty()) System.out.print(pq.poll() + \" \"); // 1 3 5\n```\n\n> [!warn] Bir PriorityQueue'yu `for-each` ile gezip sıralı sandığın çıktı beklemek klasik bir hatadır. Sıralı sonuç için `poll()` döngüsü kullan ya da bir `TreeSet`/sıralı `List` düşün.\n\nPriorityQueue, en büyük/en küçük k elemanı bulma, olay zamanlayıcıları (event scheduler) ve Dijkstra gibi açgözlü algoritmalar için idealdir.",
+        "en": "Knowing the Big-O costs of heap operations helps you pick the right tool:\n\n| Operation | Cost | Notes |\n|---|---|---|\n| `peek()` | O(1) | Looks at the top (highest-priority) element |\n| `offer(e)` / `add(e)` | O(log n) | Inserts and fixes up the heap |\n| `poll()` / `remove()` | O(log n) | Removes the top and fixes up the heap |\n| `remove(obj)` / `contains(obj)` | O(n) | Linear search for an arbitrary element |\n\nThe biggest pitfall is **iteration order**: `for-each`, `iterator()` and `toString()` do *not* yield elements in sorted order — they expose the heap's internal array layout. Only the top is guaranteed.\n\n```java\nPriorityQueue<Integer> pq = new PriorityQueue<>();\npq.offer(5); pq.offer(1); pq.offer(3);\n\nfor (int x : pq) System.out.print(x + \" \"); // something like 1 5 3 — NOT sorted\n```\n\nIf you want sorted output you must drain it **with poll**:\n\n```java\nwhile (!pq.isEmpty()) System.out.print(pq.poll() + \" \"); // 1 3 5\n```\n\n> [!warn] Iterating a PriorityQueue with `for-each` and expecting sorted output is a classic bug. For sorted results use a `poll()` loop, or consider a `TreeSet` / sorted `List`.\n\nPriorityQueue is ideal for top-k / bottom-k problems, event schedulers, and greedy algorithms like Dijkstra's."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l101-mcq-default",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Argümansız `new PriorityQueue<Integer>()` ile poll() çağrısı hangi elemanı döndürür?", "en": "With `new PriorityQueue<Integer>()` (no arguments), which element does poll() return?" },
+      "options": [
+        { "id": "a", "text": { "tr": "En son eklenen eleman", "en": "The most recently added element" } },
+        { "id": "b", "text": { "tr": "Doğal sıralamaya göre en küçük eleman", "en": "The smallest element by natural ordering" } },
+        { "id": "c", "text": { "tr": "Doğal sıralamaya göre en büyük eleman", "en": "The largest element by natural ordering" } },
+        { "id": "d", "text": { "tr": "İlk eklenen eleman (FIFO)", "en": "The first element added (FIFO)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Varsayılan PriorityQueue bir min-heap'tir: Comparator verilmezse elemanlar doğal sıralamaya göre karşılaştırılır ve poll() her zaman en küçüğü çıkarır.", "en": "A default PriorityQueue is a min-heap: with no Comparator, elements are compared by natural ordering and poll() always removes the smallest." }
+    },
+    {
+      "id": "l101-predict-maxheap",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.PriorityQueue;\nimport java.util.Comparator;\n\npublic class Main {\n    public static void main(String[] args) {\n        PriorityQueue<Integer> pq =\n            new PriorityQueue<>(Comparator.reverseOrder());\n        pq.offer(4);\n        pq.offer(9);\n        pq.offer(1);\n        pq.offer(7);\n        StringBuilder sb = new StringBuilder();\n        while (!pq.isEmpty()) {\n            sb.append(pq.poll());\n            if (!pq.isEmpty()) sb.append(' ');\n        }\n        System.out.println(sb);\n    }\n}\n",
+      "expected": "9 7 4 1",
+      "hint": { "tr": "Comparator.reverseOrder() bir max-heap kurar; poll() en büyüğü çıkarır.", "en": "Comparator.reverseOrder() builds a max-heap; poll() removes the largest." },
+      "explanation": { "tr": "reverseOrder() ile kuyruk bir max-heap olur. poll() döngüsü elemanları büyükten küçüğe boşaltır: 9, 7, 4, 1.", "en": "With reverseOrder() the queue becomes a max-heap. The poll() loop drains elements from largest to smallest: 9, 7, 4, 1." }
+    },
+    {
+      "id": "l101-mcq-iteration",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir PriorityQueue'yu `for (int x : pq)` ile gezmek hakkında ne doğrudur?", "en": "What is true about iterating a PriorityQueue with `for (int x : pq)`?" },
+      "code": "PriorityQueue<Integer> pq = new PriorityQueue<>();\npq.offer(5); pq.offer(1); pq.offer(3);\nfor (int x : pq) System.out.print(x + \" \");",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Elemanlar her zaman artan sırada gelir", "en": "Elements always come out in ascending order" } },
+        { "id": "b", "text": { "tr": "Elemanlar ekleme sırasında (FIFO) gelir", "en": "Elements come out in insertion (FIFO) order" } },
+        { "id": "c", "text": { "tr": "Sıra heap'in iç dizi düzenini yansıtır; sıralı değildir", "en": "The order reflects the heap's internal array layout and is not sorted" } },
+        { "id": "d", "text": { "tr": "Dolaşma derleme hatası verir", "en": "Iteration causes a compile error" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "PriorityQueue yalnızca tepedeki elemanı garanti eder. iterator()/for-each/toString iç dizi düzenini verir, sıralı değildir. Sıralı çıktı için poll() döngüsü kullan.", "en": "A PriorityQueue only guarantees the top element. iterator()/for-each/toString expose the internal array layout, which is not sorted. Use a poll() loop for sorted output." }
+    },
+    {
+      "id": "l101-fix-maxheap",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod bir max-heap kurmaya çalışıyor ama min-heap davranıyor. Hangi düzeltme onu max-heap yapar?", "en": "This code tries to build a max-heap but behaves like a min-heap. Which fix makes it a max-heap?" },
+      "code": "PriorityQueue<Integer> pq = new PriorityQueue<>();\npq.offer(2);\npq.offer(8);\npq.offer(5);\nSystem.out.println(pq.poll()); // istenen / want: 8",
+      "options": [
+        { "id": "a", "text": { "tr": "new PriorityQueue<>(Comparator.reverseOrder());", "en": "new PriorityQueue<>(Comparator.reverseOrder());" } },
+        { "id": "b", "text": { "tr": "new PriorityQueue<>(Comparator.naturalOrder());", "en": "new PriorityQueue<>(Comparator.naturalOrder());" } },
+        { "id": "c", "text": { "tr": "pq.poll(); yerine pq.peek(); kullan", "en": "use pq.peek(); instead of pq.poll();" } },
+        { "id": "d", "text": { "tr": "new PriorityQueue<>(3); (kapasite ver)", "en": "new PriorityQueue<>(3); (pass a capacity)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Varsayılan yapıcı doğal sıralama (min-heap) kullanır. Max-heap için Comparator.reverseOrder() vermelisin; o zaman poll() en büyüğü (8) döndürür. Sadece bir int kapasite vermek sıralamayı değiştirmez.", "en": "The default constructor uses natural ordering (a min-heap). For a max-heap you must pass Comparator.reverseOrder(); then poll() returns the largest (8). Passing just an int capacity does not change the ordering." }
+    },
+    {
+      "id": "l101-fill-build",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir min-heap'e eleman eklemek ve en küçüğünü çıkarmak için boşlukları doldur.", "en": "Fill in the blanks to add to a min-heap and remove its smallest element." },
+      "code": "PriorityQueue<Integer> pq = new PriorityQueue<>();\npq.{{0}}(10);\npq.{{1}}(4);\nint smallest = pq.{{2}}(); // 4",
+      "blanks": [
+        { "accepted": ["offer", "add"], "width": 7 },
+        { "accepted": ["offer", "add"], "width": 7 },
+        { "accepted": ["poll"], "width": 7 }
+      ],
+      "hint": { "tr": "Ekleme için offer (veya add), en küçüğü çıkarıp döndürmek için poll.", "en": "Use offer (or add) to insert, and poll to remove and return the smallest." },
+      "explanation": { "tr": "offer/add elemanı O(log n)'de ekler; poll en küçüğü çıkarıp döndürür. (peek çıkarmadan bakar, bu yüzden burada yanlış olurdu.)", "en": "offer/add insert in O(log n); poll removes and returns the smallest. (peek looks without removing, so it would be wrong here.)" }
+    },
+    {
+      "id": "l101-code-topk",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir int dizisindeki en küçük k elemanı, ARTAN sırada bir List<Integer> olarak döndüren kthSmallest(nums, k) metodunu yaz. Bir PriorityQueue kullan. k, dizi uzunluğundan büyük olamaz.", "en": "Write kthSmallest(nums, k) that returns the k smallest elements of an int array as a List<Integer> in ASCENDING order. Use a PriorityQueue. Assume k is at most the array length." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static List<Integer> kthSmallest(int[] nums, int k) {\n        // TODO: bir min-heap kullanarak en küçük k elemanı artan sırada döndür\n        return new ArrayList<>();\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static List<Integer> kthSmallest(int[] nums, int k) {\n        PriorityQueue<Integer> pq = new PriorityQueue<>();\n        for (int n : nums) {\n            pq.offer(n);\n        }\n        List<Integer> result = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            result.add(pq.poll());\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void returnsSmallestThree() {\n        assertEquals(List.of(1, 2, 3),\n            Solution.kthSmallest(new int[]{5, 1, 3, 2, 9, 4}, 3));\n    }\n\n    @Test\n    void handlesDuplicates() {\n        assertEquals(List.of(2, 2, 3),\n            Solution.kthSmallest(new int[]{3, 2, 2, 7}, 3));\n    }\n\n    @Test\n    void kEqualsLengthSortsAll() {\n        assertEquals(List.of(-1, 0, 4, 8),\n            Solution.kthSmallest(new int[]{8, -1, 4, 0}, 4));\n    }\n}\n",
+      "hint": { "tr": "Tüm elemanları bir min-heap'e offer et, sonra k kez poll çağır. poll zaten en küçükten başlar, bu yüzden sonuç doğal olarak artan sırada gelir.", "en": "offer all elements into a min-heap, then poll k times. poll already starts from the smallest, so the result naturally comes out ascending." },
+      "explanation": { "tr": "Bir min-heap her poll'da kalan en küçük elemanı verir. k kez poll edersek en küçük k elemanı artan sırada elde ederiz. Heap kurmak O(n log n), poll'lar O(k log n)'dir.", "en": "A min-heap returns the current smallest element on each poll. Polling k times yields the k smallest elements in ascending order. Building the heap is O(n log n) and the polls are O(k log n)." }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "id": 66,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Dört iç içe sınıf türünü ve statik üye sınıfların yerini ayırt etmek", "en": "Distinguish the four nested class kinds and where static member classes fit" },
+    { "tr": "Nonstatic üye sınıfın gizli dış-örnek referansını ve maliyetlerini anlamak", "en": "Understand a nonstatic member class's hidden enclosing-instance reference and its costs" },
+    { "tr": "Dış örneğe ihtiyaç olmadığında üye sınıfı static yapmayı alışkanlık hâline getirmek", "en": "Make it a habit to mark a member class static when it needs no enclosing instance" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Dört Tür İç İçe Sınıf", "en": "The Four Kinds of Nested Class" },
+      "body": {
+        "tr": "Bir **iç içe sınıf** (nested class), başka bir sınıfın içinde tanımlanan sınıftır ve yalnızca dış sınıfına hizmet etmek için vardır. Java'da dört türü vardır:\n\n| Tür | static? | Dış örneğe bağlı mı? |\n|---|---|---|\n| **Statik üye sınıf** | evet | hayır |\n| **Nonstatik üye sınıf** | hayır | evet (gizli referans) |\n| **Anonim sınıf** | — | bağlama göre |\n| **Yerel sınıf** | — | bağlama göre |\n\nBu seviyede ilk ikisine, yani **üye sınıflara** odaklanıyoruz. Tek fark `static` anahtar sözcüğü gibi görünse de, etkisi büyüktür: `static` olmayan bir üye sınıf, kendisini çevreleyen **dış örneğe gizli bir referans** taşır.\n\n```java\npublic class Outer {\n    static class StaticMember { }   // dış örneğe bağlı DEĞİL\n    class NonstaticMember { }       // dış örneğe gizlice bağlı\n}\n```\n\n> [!note] Bir üye sınıfın dış örneğe erişmesine gerek yoksa, onu **her zaman** `static` yap. Aksi hâlde gereksiz bir bağ ve maliyet eklersin.",
+        "en": "A **nested class** is a class defined inside another class, existing only to serve its enclosing class. Java has four kinds:\n\n| Kind | static? | Bound to an enclosing instance? |\n|---|---|---|\n| **Static member class** | yes | no |\n| **Nonstatic member class** | no | yes (hidden reference) |\n| **Anonymous class** | — | depends |\n| **Local class** | — | depends |\n\nIn this level we focus on the first two, the **member classes**. The only visible difference may look like the `static` keyword, but its impact is large: a non-`static` member class carries a **hidden reference to its enclosing instance**.\n\n```java\npublic class Outer {\n    static class StaticMember { }   // NOT bound to an enclosing instance\n    class NonstaticMember { }       // implicitly bound to an enclosing instance\n}\n```\n\n> [!note] If a member class does not need access to an enclosing instance, **always** make it `static`. Otherwise you add a needless link and cost."
+      }
+    },
+    {
+      "heading": { "tr": "Gizli Dış Referansın Maliyeti", "en": "The Cost of the Hidden Enclosing Reference" },
+      "body": {
+        "tr": "Nonstatik üye sınıfın her örneği, çevreleyen örneğiyle ilişkilendirilir. Bu ilişki örnek oluştururken kurulur ve sonradan değiştirilemez. İçeriden dış üyelere `Outer.this` ile erişebilirsin:\n\n```java\npublic class Outer {\n    private int value = 42;\n    class Inner {\n        int read() { return Outer.this.value; }  // dış örneğe erişim\n    }\n}\n```\n\nBu gizli bağın iki gerçek maliyeti vardır:\n\n1. **Bellek**: Her iç örnek, dışa bir referans saklamak için fazladan yer tutar.\n2. **Sızıntı**: İç örnek yaşadığı sürece dış örnek çöp toplanamaz — bu, fark edilmesi zor bir **bellek sızıntısına** yol açabilir.\n\n```java\npublic class Calculator {\n    private final int[] data = new int[1_000_000];\n    // YANLIŞ: dış örneği canlı tutar\n    class Counter { int n; }\n}\n```\n\nYukarıda küçücük bir `Counter` örneği, devasa `data` dizisini taşıyan `Calculator` örneğini hayatta tutar. `Counter`'ı `static` yapmak bu bağı koparır.\n\n> [!ej 24] Üye sınıfı, dış örneğe erişmesi gerekmiyorsa daima `static` üye sınıf olarak tanımla. Gizli dış referans hem yer harcar hem de dış örneğin çöp toplanmasını engelleyerek bellek sızıntısına yol açabilir.\n\n> [!warn] Eğer üye sınıfın gövdesinde dış sınıfın bir alanına veya metoduna erişmiyorsan, o sınıf `static` olmalıdır — `static` unutmak yaygın ve sessiz bir hatadır.",
+        "en": "Each instance of a nonstatic member class is associated with an enclosing instance. That association is established at creation time and cannot be changed afterward. From inside, you reach enclosing members with `Outer.this`:\n\n```java\npublic class Outer {\n    private int value = 42;\n    class Inner {\n        int read() { return Outer.this.value; }  // access the enclosing instance\n    }\n}\n```\n\nThis hidden link has two real costs:\n\n1. **Memory**: Each inner instance takes extra space to store the reference to the enclosing one.\n2. **Leaks**: As long as an inner instance lives, the enclosing instance cannot be garbage-collected — a subtle **memory leak**.\n\n```java\npublic class Calculator {\n    private final int[] data = new int[1_000_000];\n    // WRONG: keeps the enclosing instance alive\n    class Counter { int n; }\n}\n```\n\nAbove, a tiny `Counter` instance keeps alive the `Calculator` instance that drags along the huge `data` array. Making `Counter` `static` severs that link.\n\n> [!ej 24] If a member class does not need access to an enclosing instance, always declare it as a `static` member class. The hidden enclosing reference wastes space and can cause a memory leak by preventing the enclosing instance from being garbage-collected.\n\n> [!warn] If the member class body does not reference any field or method of the enclosing class, it should be `static` — forgetting `static` is a common, silent mistake."
+      }
+    },
+    {
+      "heading": { "tr": "Statik Üye Sınıflar Ne İçin İyidir", "en": "What Static Member Classes Are Good For" },
+      "body": {
+        "tr": "Statik üye sınıfların yaygın iki kullanımı vardır:\n\n**1) Yardımcı (helper) sınıf.** Yalnızca dış sınıfla birlikte anlamlı olan bir tür. Örneğin bir `Calculator` için işlem türü:\n\n```java\npublic class Calculator {\n    public static enum Operation { PLUS, MINUS }   // public yardımcı tür\n}\n```\n\n**2) Özel yardımcı bileşen.** Yalnızca dış sınıfın iç kullanımına ait bir veri yapısı. Örneğin bir `Map` gerçekleştiriminin `Entry` sınıfı:\n\n```java\npublic class MyMap<K, V> {\n    private static class Entry<K, V> {   // dış örneğe ihtiyaç yok → static\n        K key; V value; Entry<K, V> next;\n    }\n}\n```\n\n`Entry`, bir `getKey`/`getValue` sözleşmesi sağlamak için dış `MyMap` örneğine erişmek zorunda değildir; bu yüzden `static`'tir. (Nonstatik olsaydı her giriş, içinde yaşadığı haritaya gereksiz bir referans taşırdı.)\n\n> [!tip] Bir üye sınıf bir arayüzü gerçekleştiriyor ve dış örneğe ihtiyacı yoksa, neredeyse her zaman doğru seçim **özel statik üye sınıftır**.\n\nÖnemli: Eğer iç içe sınıfı dış örnekten bağımsız da kullanmak istiyorsan (örneğin `new Outer.StaticMember()`), `static` zorunludur. Nonstatik bir sınıf yalnızca bir dış örnek üzerinden oluşturulabilir: `outer.new Inner()`.",
+        "en": "Static member classes have two common uses:\n\n**1) A public helper class.** A type that only makes sense together with its enclosing class. For example, an operation kind for a `Calculator`:\n\n```java\npublic class Calculator {\n    public static enum Operation { PLUS, MINUS }   // public helper type\n}\n```\n\n**2) A private helper component.** A data structure used only internally by the enclosing class. For example, the `Entry` class of a `Map` implementation:\n\n```java\npublic class MyMap<K, V> {\n    private static class Entry<K, V> {   // no need for an enclosing instance → static\n        K key; V value; Entry<K, V> next;\n    }\n}\n```\n\n`Entry` does not need to reach the enclosing `MyMap` instance to provide a `getKey`/`getValue` contract, so it is `static`. (If it were nonstatic, every entry would carry a needless reference to the map it lives in.)\n\n> [!tip] When a member class implements an interface and needs no enclosing instance, the right choice is almost always a **private static member class**.\n\nImportant: if you want to use the nested class independently of an enclosing instance (e.g. `new Outer.StaticMember()`), `static` is required. A nonstatic class can only be created via an enclosing instance: `outer.new Inner()`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l66-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir nonstatik üye sınıfın her örneği gizlice neyi taşır?", "en": "What does each instance of a nonstatic member class implicitly carry?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Dış sınıfın Class nesnesine bir referans", "en": "A reference to the enclosing class's Class object" } },
+        { "id": "b", "text": { "tr": "Çevreleyen dış örneğe gizli bir referans", "en": "A hidden reference to the enclosing instance" } },
+        { "id": "c", "text": { "tr": "Tüm static alanların bir kopyası", "en": "A copy of all static fields" } },
+        { "id": "d", "text": { "tr": "Hiçbir şey; static ile aynıdır", "en": "Nothing; it is identical to a static one" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Nonstatik üye sınıfın her örneği, çevreleyen dış örneğine gizli bir referans tutar. Bu referans hem yer harcar hem de dış örneğin çöp toplanmasını engelleyebilir.", "en": "Every instance of a nonstatic member class holds a hidden reference to its enclosing instance. That reference wastes space and can prevent the enclosing instance from being garbage-collected." }
+    },
+    {
+      "id": "l66-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki Entry sınıfı için doğru ifade hangisidir?", "en": "Which statement is correct for the Entry class below?" },
+      "code": "public class MyMap<K, V> {\n    private static class Entry<K, V> {\n        K key; V value; Entry<K, V> next;\n    }\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "static gereksiz; nonstatik olsa da davranış aynıdır", "en": "static is needless; behavior is the same if nonstatic" } },
+        { "id": "b", "text": { "tr": "Entry dış örneğe erişmediği için static doğru seçimdir", "en": "static is the right choice because Entry needs no enclosing instance" } },
+        { "id": "c", "text": { "tr": "Entry private olamaz, çünkü generic'tir", "en": "Entry cannot be private because it is generic" } },
+        { "id": "d", "text": { "tr": "static, Entry'yi singleton yapar", "en": "static makes Entry a singleton" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Entry, dış MyMap örneğine erişmek zorunda değildir; bu yüzden static olmalıdır. Nonstatik olsaydı her giriş, içinde bulunduğu haritaya gereksiz bir referans taşır ve yer harcardı.", "en": "Entry never needs to reach the enclosing MyMap instance, so it should be static. If it were nonstatic, every entry would carry a needless reference to its map, wasting space." }
+    },
+    {
+      "id": "l66-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Point {\n        final int x, y;\n        Point(int x, int y) { this.x = x; this.y = y; }\n        int sum() { return x + y; }\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(3, 4);\n        System.out.println(p.sum());\n    }\n}",
+      "expected": "7",
+      "explanation": { "tr": "Point bir statik üye sınıftır; dış örnek olmadan new Point(3, 4) ile doğrudan oluşturulabilir. sum() 3 + 4 = 7 döndürür.", "en": "Point is a static member class; it can be created directly with new Point(3, 4) without an enclosing instance. sum() returns 3 + 4 = 7." }
+    },
+    {
+      "id": "l66-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu üye sınıf dış örneğe hiç erişmiyor ama gereksiz bir bağ taşıyor. En iyi düzeltme hangisidir?", "en": "This member class never touches the enclosing instance yet carries a needless link. What is the best fix?" },
+      "code": "public class Tree<E> {\n    private E root;\n    // Node, Tree örneğine hiç erişmiyor\n    private class Node {\n        E item;\n        Node left, right;\n    }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "private static class Node { E item; Node left, right; }", "en": "private static class Node { E item; Node left, right; }" } },
+        { "id": "b", "text": { "tr": "public class Node { E item; Node left, right; }", "en": "public class Node { E item; Node left, right; }" } },
+        { "id": "c", "text": { "tr": "Node'u final yapmak yeterli", "en": "Making Node final is enough" } },
+        { "id": "d", "text": { "tr": "root alanını static yapmak", "en": "Making the root field static" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Node, Tree örneğine erişmediği için static olmalıdır (EJ 24). static, gizli dış referansı kaldırır; böylece yer kazanılır ve dış örneğin çöp toplanması engellenmez. final veya alanları static yapmak sorunu çözmez.", "en": "Since Node never accesses the Tree instance, it should be static (EJ 24). static removes the hidden enclosing reference, saving space and not blocking GC of the enclosing instance. Making it final or making fields static does not address the issue." }
+    },
+    {
+      "id": "l66-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: üye sınıf dış örneğe ihtiyaç duymuyorsa hangi anahtar sözcükle bildirilmeli ve içeriden dış örneğe nasıl erişilir?", "en": "Fill in: which keyword declares a member class that needs no enclosing instance, and how do you access the enclosing instance from inside?" },
+      "code": "public class Outer {\n    private int v = 1;\n    {{0}} class Helper { }      // dış örneğe ihtiyaç yok\n    class Inner {\n        int read() { return {{1}}.v; }   // dış örneğe eriş\n    }\n}",
+      "blanks": [
+        { "accepted": ["static"], "width": 8 },
+        { "accepted": ["Outer.this"], "width": 12 }
+      ],
+      "hint": { "tr": "Birincisi gizli dış referansı kaldıran anahtar sözcük; ikincisi 'DışSınıf.this' kalıbı.", "en": "The first is the keyword that removes the hidden enclosing reference; the second is the 'OuterClass.this' pattern." },
+      "explanation": { "tr": "Dış örneğe ihtiyaç duymayan Helper, static olmalıdır. Inner ise dış örneğe Outer.this ile erişir; bu da onun neden nonstatik olduğunu gösterir.", "en": "Helper, which needs no enclosing instance, should be static. Inner accesses the enclosing instance via Outer.this, which is exactly why it is nonstatic." }
+    },
+    {
+      "id": "l66-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Solution içinde, dış örneğe ihtiyaç duymayan bir statik üye sınıf Pair<A, B> yaz. Bir A first ve B second tutsun; getFirst() ve getSecond() döndürsün. makePair fabrika metodunu tamamla.", "en": "Inside Solution, write a static member class Pair<A, B> that needs no enclosing instance. It holds an A first and a B second; provide getFirst() and getSecond(). Complete the makePair factory method." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    // TODO: dış örneğe ihtiyaç duymayan statik üye sınıf Pair<A, B>\n    //   private final A first; private final B second;\n    //   yapıcı + getFirst() + getSecond()\n\n    public static <A, B> Pair<A, B> makePair(A a, B b) {\n        // TODO: yeni bir Pair döndür\n        return null;\n    }\n}\n",
+      "solution": "public class Solution {\n    static class Pair<A, B> {\n        private final A first;\n        private final B second;\n        Pair(A first, B second) {\n            this.first = first;\n            this.second = second;\n        }\n        A getFirst() { return first; }\n        B getSecond() { return second; }\n    }\n\n    public static <A, B> Pair<A, B> makePair(A a, B b) {\n        return new Pair<>(a, b);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void buildsPair() {\n        Solution.Pair<String, Integer> p = Solution.makePair(\"age\", 30);\n        assertEquals(\"age\", p.getFirst());\n        assertEquals(30, p.getSecond());\n    }\n\n    @Test\n    void worksWithoutEnclosingInstance() {\n        Solution.Pair<Integer, Integer> p = new Solution.Pair<>(1, 2);\n        assertEquals(1, p.getFirst());\n        assertEquals(2, p.getSecond());\n    }\n}\n",
+      "hint": { "tr": "Sınıfı static yap ki dış örnek olmadan new Solution.Pair<>(...) ile oluşturulabilsin. Alanları final tut ve yapıcıda ata.", "en": "Make the class static so it can be created without an enclosing instance via new Solution.Pair<>(...). Keep the fields final and assign them in the constructor." },
+      "explanation": { "tr": "Pair, dış Solution örneğine hiç erişmediği için statik üye sınıf olmalıdır (EJ 24). static sayesinde Pair, herhangi bir dış örnek olmadan doğrudan oluşturulabilir ve gizli dış referans taşımaz.", "en": "Pair never accesses the enclosing Solution instance, so it should be a static member class (EJ 24). Being static lets Pair be created directly without any enclosing instance and carry no hidden enclosing reference." }
+    }
+  ]
+}

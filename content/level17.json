@@ -1,0 +1,111 @@
+{
+  "id": 17,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "break ve continue'nun bir döngüde nasıl davrandığını anlamak", "en": "Understand how break and continue behave inside a loop" },
+    { "tr": "İç içe döngülerde etiketli break/continue kullanmak", "en": "Use labeled break/continue in nested loops" },
+    { "tr": "break/continue ile akış kontrolünün okunabilirliğe etkisini değerlendirmek", "en": "Judge how break/continue affect readability of flow control" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "break ve continue", "en": "break and continue" },
+      "body": {
+        "tr": "İki anahtar kelime bir döngünün normal akışını değiştirir:\n\n- **`break`** — döngüyü tamamen sonlandırır; kontrol döngüden hemen sonraki satıra geçer.\n- **`continue`** — yalnızca **mevcut yinelemeyi** atlar; döngü bir sonraki yinelemeyle devam eder.\n\n```java\nfor (int i = 1; i <= 5; i++) {\n    if (i == 3) continue;  // 3'ü atla\n    if (i == 5) break;     // 5'te dur\n    System.out.print(i + \" \");\n}\n// Çıktı: 1 2 4\n```\n\n`i == 3` olduğunda `continue` gövdenin geri kalanını atlar ama `i++` yine de çalışır. `i == 5` olduğunda `break` döngüyü tümden bitirir.\n\n> [!note] `for` döngüsünde `continue`, güncelleme ifadesini (`i++`) **atlamaz** — güncelleme her zaman çalışır. `while` döngüsünde ise sayaç artışını gövdede yaptığın için `continue` onu atlayabilir ve sonsuz döngüye yol açabilir.",
+        "en": "Two keywords change the normal flow of a loop:\n\n- **`break`** — terminates the loop entirely; control jumps to the line right after the loop.\n- **`continue`** — skips only the **current iteration**; the loop continues with the next iteration.\n\n```java\nfor (int i = 1; i <= 5; i++) {\n    if (i == 3) continue;  // skip 3\n    if (i == 5) break;     // stop at 5\n    System.out.print(i + \" \");\n}\n// Output: 1 2 4\n```\n\nWhen `i == 3`, `continue` skips the rest of the body but `i++` still runs. When `i == 5`, `break` ends the loop completely.\n\n> [!note] In a `for` loop, `continue` does **not** skip the update expression (`i++`) — the update always runs. In a `while` loop, where you increment the counter in the body, `continue` can skip that increment and cause an infinite loop."
+      }
+    },
+    {
+      "heading": { "tr": "Etiketler: İç İçe Döngülerden Çıkmak", "en": "Labels: Escaping Nested Loops" },
+      "body": {
+        "tr": "Düz bir `break` yalnızca **en içteki** döngüyü kırar. İç içe döngülerde dıştaki döngüden de çıkmak istersen bir **etiket** (label) kullanırsın. Etiket, bir döngünün önüne yazılan `isim:` biçiminde bir tanımlayıcıdır.\n\n```java\nouter:\nfor (int i = 0; i < 3; i++) {\n    for (int j = 0; j < 3; j++) {\n        if (i + j == 3) break outer;  // her iki döngüden de çık\n        System.out.println(i + \",\" + j);\n    }\n}\n```\n\n- **`break outer;`** — etiketli döngüyü (dıştaki) tamamen sonlandırır.\n- **`continue outer;`** — etiketli döngünün bir sonraki yinelemesine atlar (içteki döngünün geri kalanını terk eder).\n\nYukarıdaki kod `0,0  0,1  0,2  1,0  1,1` yazar; `i+j == 3` olduğunda (`i=1, j=2`) her iki döngü de biter.\n\n> [!tip] Etiketler yalnızca döngülerle (ve nadiren bloklarla) kullanılır; metot çağrısı gibi rastgele yerlere `break label` yazamazsın.",
+        "en": "A plain `break` only breaks the **innermost** loop. When you have nested loops and want to exit an outer loop too, you use a **label**. A label is an identifier of the form `name:` written in front of a loop.\n\n```java\nouter:\nfor (int i = 0; i < 3; i++) {\n    for (int j = 0; j < 3; j++) {\n        if (i + j == 3) break outer;  // exit both loops\n        System.out.println(i + \",\" + j);\n    }\n}\n```\n\n- **`break outer;`** — terminates the labeled (outer) loop entirely.\n- **`continue outer;`** — jumps to the next iteration of the labeled loop (abandoning the rest of the inner loop).\n\nThe code above prints `0,0  0,1  0,2  1,0  1,1`; when `i+j == 3` (`i=1, j=2`) both loops end.\n\n> [!tip] Labels are used only with loops (and rarely with blocks); you cannot write `break label` at arbitrary places like a method call."
+      }
+    },
+    {
+      "heading": { "tr": "Okunabilirlik ve Tuzaklar", "en": "Readability and Pitfalls" },
+      "body": {
+        "tr": "Akış kontrolü güçlüdür ama aşırı kullanımı kodu izlemeyi zorlaştırır. Birkaç pratik kural:\n\n- Tek bir koşullu çıkış için `break` net ve okunaklıdır.\n- İç içe döngüden çıkmak için etiket, `boolean found` bayrağı çözümünden genellikle daha okunaklıdır.\n- `break`/`continue` sonrası gelen ölü kod (ulaşılamayan kod) derleme hatasına yol açar.\n\n```java\nfor (int i = 0; i < 5; i++) {\n    break;\n    System.out.println(i); // DERLENMEZ: ulaşılamayan kod\n}\n```\n\nAlternatif olarak, bir aramayı ayrı bir metoda taşıyıp `return` ile erken çıkmak, etiketlerden bile daha temiz olabilir.\n\n> [!warn] `switch` içindeki `break`, döngüden değil `switch`'ten çıkar. Bir `switch` döngünün içindeyse, döngüyü kırmak için etiketli `break` gerekebilir.",
+        "en": "Flow control is powerful, but overusing it makes code hard to follow. A few practical rules:\n\n- For a single conditional exit, `break` is clear and readable.\n- To exit a nested loop, a label is usually more readable than a `boolean found` flag.\n- Dead code (unreachable code) after `break`/`continue` is a compile error.\n\n```java\nfor (int i = 0; i < 5; i++) {\n    break;\n    System.out.println(i); // DOES NOT COMPILE: unreachable code\n}\n```\n\nAlternatively, moving a search into its own method and exiting early with `return` can be even cleaner than labels.\n\n> [!warn] A `break` inside a `switch` exits the `switch`, not the loop. If a `switch` sits inside a loop, you may need a labeled `break` to break the loop."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l17-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir `for` döngüsünde `continue` çalıştığında ne olur?", "en": "What happens when `continue` runs in a `for` loop?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Döngü tamamen sonlanır", "en": "The loop terminates entirely" } },
+        { "id": "b", "text": { "tr": "Mevcut yineleme atlanır ve güncelleme ifadesi yine çalışır", "en": "The current iteration is skipped and the update expression still runs" } },
+        { "id": "c", "text": { "tr": "Güncelleme ifadesi de atlanır", "en": "The update expression is also skipped" } },
+        { "id": "d", "text": { "tr": "Program sonlanır", "en": "The program ends" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`continue` gövdenin kalanını atlar, ardından `for`'un güncelleme ifadesi (örn. `i++`) çalışır ve koşul yeniden değerlendirilir.", "en": "`continue` skips the rest of the body, then the `for` update expression (e.g. `i++`) runs and the condition is re-evaluated." }
+    },
+    {
+      "id": "l17-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        for (int i = 1; i <= 5; i++) {\n            if (i == 3) continue;\n            if (i == 5) break;\n            System.out.print(i + \" \");\n        }\n    }\n}\n",
+      "expected": "1 2 4",
+      "hint": { "tr": "3 atlanır, 5'te durulur ama 5 yazılmaz.", "en": "3 is skipped, 5 stops the loop but 5 is never printed." },
+      "explanation": { "tr": "i=1,2 yazılır; i=3 `continue` ile atlanır; i=4 yazılır; i=5'te `break` döngüyü `print`'ten önce bitirir. Sonuç: `1 2 4` (sondaki boşlukla).", "en": "i=1,2 print; i=3 is skipped via `continue`; i=4 prints; at i=5 `break` ends the loop before `print`. Result: `1 2 4` (with a trailing space)." }
+    },
+    {
+      "id": "l17-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Etiketli break ile bu program ne yazar?", "en": "With a labeled break, what does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        outer:\n        for (int i = 0; i < 3; i++) {\n            for (int j = 0; j < 3; j++) {\n                if (i + j == 3) break outer;\n                System.out.println(i + \",\" + j);\n            }\n        }\n    }\n}\n",
+      "expected": "0,0\n0,1\n0,2\n1,0\n1,1",
+      "hint": { "tr": "i+j == 3 ilk kez ne zaman olur? (i=1, j=2)", "en": "When does i+j == 3 first happen? (i=1, j=2)" },
+      "explanation": { "tr": "i=0 için j=0,1,2 yazılır (0,3'e ulaşmaz). i=1 için j=0 (1,0) ve j=1 (1,1) yazılır; j=2'de i+j=3 olur ve `break outer` her iki döngüyü de bitirir.", "en": "For i=0, j=0,1,2 print (sum never reaches 3). For i=1, j=0 (1,0) and j=1 (1,1) print; at j=2 the sum is 3 and `break outer` ends both loops." }
+    },
+    {
+      "id": "l17-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu `while` döngüsü, `i == 2` olduğunda sonsuz döngüye giriyor çünkü `continue` artışı atlıyor. Hangi düzeltme bunu çözer?", "en": "This `while` loop spins forever when `i == 2` because `continue` skips the increment. Which fix solves it?" },
+      "code": "int i = 0;\nwhile (i < 5) {\n    if (i == 2) continue;\n    System.out.println(i);\n    i++;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "int i = 0;\nwhile (i < 5) {\n    if (i == 2) { i++; continue; }\n    System.out.println(i);\n    i++;\n}", "en": "int i = 0;\nwhile (i < 5) {\n    if (i == 2) { i++; continue; }\n    System.out.println(i);\n    i++;\n}" } },
+        { "id": "b", "text": { "tr": "int i = 0;\nwhile (i < 5) {\n    if (i == 2) break;\n    System.out.println(i);\n    i++;\n}", "en": "int i = 0;\nwhile (i < 5) {\n    if (i == 2) break;\n    System.out.println(i);\n    i++;\n}" } },
+        { "id": "c", "text": { "tr": "int i = 0;\nwhile (i < 5) {\n    System.out.println(i);\n    if (i == 2) continue;\n    i++;\n}", "en": "int i = 0;\nwhile (i < 5) {\n    System.out.println(i);\n    if (i == 2) continue;\n    i++;\n}" } },
+        { "id": "d", "text": { "tr": "int i = 0;\nwhile (i < 5) {\n    if (i == 2) continue;\n    i++;\n    System.out.println(i);\n}", "en": "int i = 0;\nwhile (i < 5) {\n    if (i == 2) continue;\n    i++;\n    System.out.println(i);\n}" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "Amaç 2'yi atlamak ama döngüyü sürdürmek; o yüzden artışı `continue`'dan önce yapmalısın.", "en": "The goal is to skip 2 but keep looping; so the increment must happen before `continue`." },
+      "explanation": { "tr": "Sorun, `continue`'nun `i++` satırını atlamasıydı; bu yüzden `i` sonsuza dek 2'de kalıyordu. (a) seçeneği `continue`'dan önce `i++` yaparak sayacı ilerletir. (b) ise 2'de döngüyü tamamen keser — bu davranış değişikliğidir, atlama değil.", "en": "The problem was that `continue` skipped the `i++` line, so `i` stayed at 2 forever. Option (a) increments `i` before `continue`, advancing the counter. Option (b) stops the loop entirely at 2 — that changes the behavior to break, not skip." }
+    },
+    {
+      "id": "l17-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "İç içe döngülerde `i+j == 3` olunca her iki döngüden de çıkacak şekilde boşlukları doldur.", "en": "Fill the blanks so that the code exits both loops when `i+j == 3`." },
+      "code": "{{0}}\nfor (int i = 0; i < 3; i++) {\n    for (int j = 0; j < 3; j++) {\n        if (i + j == 3) {{1}} outer;\n    }\n}",
+      "blanks": [
+        { "accepted": ["outer:"], "width": 8 },
+        { "accepted": ["break"], "width": 8 }
+      ],
+      "hint": { "tr": "Önce döngüye bir etiket ver (sonunda iki nokta üst üste), sonra o etiketi kırarak çık.", "en": "First label the loop (ends with a colon), then break out of that label." },
+      "explanation": { "tr": "Dış döngünün önüne `outer:` etiketini yazarız; `break outer;` ise yalnızca içteki değil etiketli dış döngüyü de sonlandırır.", "en": "We label the outer loop `outer:`; then `break outer;` terminates the labeled outer loop, not just the inner one." }
+    },
+    {
+      "id": "l17-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Verilen int dizisindeki ilk negatif sayının indeksini döndüren `firstNegativeIndex` metodunu yaz. Negatif sayı yoksa -1 döndür. Bulduğun anda `break` veya `return` ile döngüden çık.", "en": "Write `firstNegativeIndex` that returns the index of the first negative number in the given int array. If there is none, return -1. Exit the loop with `break` or `return` as soon as you find it." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int firstNegativeIndex(int[] nums) {\n        // TODO: ilk negatif sayının indeksini döndür, yoksa -1\n        return -1;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int firstNegativeIndex(int[] nums) {\n        int result = -1;\n        for (int i = 0; i < nums.length; i++) {\n            if (nums[i] < 0) {\n                result = i;\n                break;\n            }\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void findsFirstNegative() {\n        assertEquals(2, Solution.firstNegativeIndex(new int[]{4, 7, -1, -9, 3}));\n    }\n\n    @Test\n    void noneNegative() {\n        assertEquals(-1, Solution.firstNegativeIndex(new int[]{1, 2, 3}));\n    }\n\n    @Test\n    void firstElementNegative() {\n        assertEquals(0, Solution.firstNegativeIndex(new int[]{-5, 8, -2}));\n    }\n\n    @Test\n    void emptyArray() {\n        assertEquals(-1, Solution.firstNegativeIndex(new int[]{}));\n    }\n}\n",
+      "hint": { "tr": "Diziyi `for` ile gez; `nums[i] < 0` ise indeksi kaydedip `break` ile çık. Hiç bulunmazsa -1 kalır.", "en": "Loop with `for`; when `nums[i] < 0`, record the index and `break`. If never found, -1 remains." },
+      "explanation": { "tr": "İlk eşleşmede `break` (veya doğrudan `return i`) döngüyü erken bitirir; bu, gereksiz yinelemeleri önler. Hiç negatif yoksa başlangıç değeri -1 döner.", "en": "On the first match, `break` (or a direct `return i`) ends the loop early, avoiding needless iterations. If no negative exists, the initial -1 is returned." }
+    }
+  ]
+}

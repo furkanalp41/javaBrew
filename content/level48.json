@@ -1,0 +1,113 @@
+{
+  "id": 48,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Object'in tüm Java sınıflarının ortak atası olduğunu kavramak", "en": "Grasp that Object is the common ancestor of every Java class" },
+    { "tr": "Object'in miras alınan metotlarını (equals, hashCode, toString, getClass) tanımak", "en": "Recognize the inherited methods of Object (equals, hashCode, toString, getClass)" },
+    { "tr": "Object referansının çok biçimli bir kap olarak nasıl davrandığını anlamak", "en": "Understand how an Object reference behaves as a polymorphic container" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Her Şeyin Kökü: Object", "en": "The Root of Everything: Object" },
+      "body": {
+        "tr": "Java'da yazdığın **her sınıf**, doğrudan veya dolaylı olarak `java.lang.Object` sınıfından türer. Bir sınıfa `extends` yazmasan bile, derleyici onu sessizce `Object`'ten miras alır.\n\n```java\npublic class Dog { }\n// derleyici için şu anlama gelir:\npublic class Dog extends Object { }\n```\n\nBu, sınıf hiyerarşisinin tek bir ağaç oluşturduğu anlamına gelir: en tepede `Object` vardır ve tüm sınıflar onun altında dallanır. Bu yüzden `Object`, herhangi bir nesneye işaret edebilen evrensel bir tiptir:\n\n```java\nObject o1 = new Dog();\nObject o2 = \"merhaba\";   // String de bir Object'tir\nObject o3 = 42;          // Integer'a kutulanır, o da Object'tir\n```\n\n> [!note] İlkel tipler (`int`, `double`, `boolean` ...) `Object`'in alt sınıfı **değildir**. Ancak sarmalayıcıları (`Integer`, `Double`, `Boolean` ...) öyledir; otomatik kutulama (autoboxing) ile köprü kurulur.",
+        "en": "In Java, **every class** you write derives, directly or indirectly, from `java.lang.Object`. Even if you do not write `extends`, the compiler silently makes it inherit from `Object`.\n\n```java\npublic class Dog { }\n// to the compiler this means:\npublic class Dog extends Object { }\n```\n\nThis means the class hierarchy forms a single tree: `Object` sits at the very top and all classes branch beneath it. That is why `Object` is a universal type that can point at any object:\n\n```java\nObject o1 = new Dog();\nObject o2 = \"hello\";     // a String is an Object too\nObject o3 = 42;          // boxed to Integer, which is an Object\n```\n\n> [!note] Primitive types (`int`, `double`, `boolean` ...) are **not** subclasses of `Object`. But their wrappers (`Integer`, `Double`, `Boolean` ...) are; autoboxing bridges the gap."
+      }
+    },
+    {
+      "heading": { "tr": "Miras Alınan Metotlar", "en": "The Inherited Methods" },
+      "body": {
+        "tr": "Her nesne, `Object`'ten gelen bir avuç metodu otomatik olarak edinir. İşte en sık kullanılanlar:\n\n| Metot | İmza | Görevi |\n|---|---|---|\n| `equals` | `boolean equals(Object o)` | Mantıksal eşitlik (varsayılan: `==`) |\n| `hashCode` | `int hashCode()` | Karma kodu üretir |\n| `toString` | `String toString()` | Metinsel gösterim |\n| `getClass` | `Class<?> getClass()` | Çalışma anı tipini verir |\n| `clone` | `protected Object clone()` | Sığ kopya (dikkatli kullan) |\n\nVarsayılan `toString`, `getName() + \"@\" + Integer.toHexString(hashCode())` biçiminde bir dize döndürür:\n\n```java\nDog d = new Dog();\nSystem.out.println(d);        // örn: Dog@1b6d3586\nSystem.out.println(d.getClass().getName()); // Dog\n```\n\nBu metotları **geçersiz kılarak (override)** sınıfına anlamlı davranış kazandırırsın. Sonraki seviyelerde `equals`, `hashCode` ve `toString`'i doğru biçimde geçersiz kılmayı ayrıntılı işleyeceğiz.\n\n> [!tip] `getClass()` çalışma anındaki gerçek tipi verir; bu yüzden çok biçimli (polymorphic) bir referansta bile alt sınıfın adını görürsün.",
+        "en": "Every object automatically inherits a handful of methods from `Object`. Here are the most-used ones:\n\n| Method | Signature | Purpose |\n|---|---|---|\n| `equals` | `boolean equals(Object o)` | Logical equality (default: `==`) |\n| `hashCode` | `int hashCode()` | Produces a hash code |\n| `toString` | `String toString()` | Textual representation |\n| `getClass` | `Class<?> getClass()` | Returns the runtime type |\n| `clone` | `protected Object clone()` | Shallow copy (use with care) |\n\nThe default `toString` returns a string of the form `getName() + \"@\" + Integer.toHexString(hashCode())`:\n\n```java\nDog d = new Dog();\nSystem.out.println(d);        // e.g. Dog@1b6d3586\nSystem.out.println(d.getClass().getName()); // Dog\n```\n\nYou give your class meaningful behavior by **overriding** these methods. In later levels we cover overriding `equals`, `hashCode` and `toString` correctly in depth.\n\n> [!tip] `getClass()` returns the actual runtime type, so even through a polymorphic reference you see the subclass name."
+      }
+    },
+    {
+      "heading": { "tr": "Object Referansı ve Geri Dönüştürme", "en": "Object References and Casting" },
+      "body": {
+        "tr": "`Object` her şeyi tutabildiği için, eski API'lerde (generics öncesi) genel kaplar olarak kullanılırdı. Bir nesneyi `Object` olarak tuttuğunda, üzerinde yalnızca `Object`'in metotlarını çağırabilirsin. Alt sınıfa özel davranışa erişmek için **aşağı dönüştürme (downcast)** gerekir:\n\n```java\nObject o = \"JavaBrew\";\n// o.length();          // DERLENMEZ: Object'te length yok\nString s = (String) o;  // güvenli downcast\nint n = s.length();     // 8\n```\n\nYanlış tipe dönüştürmek `ClassCastException` fırlatır. Java 16+ ile `instanceof` desen eşleme (pattern matching) bunu güvenli ve kısa hale getirir:\n\n```java\nObject o = 123;\nif (o instanceof Integer i) {\n    System.out.println(i + 1);   // 124\n}\n```\n\n> [!warn] Dönüştürmeden önce `instanceof` ile kontrol et. Kör bir `(String) o` çağrısı, `o` farklı bir tipse çalışma anında `ClassCastException` ile çöker.\n\n> [!tip] Modern Java'da elle yazılmış `Object` kapları yerine **generics** kullan. Ancak `equals(Object o)`'yi geçersiz kılarken hâlâ `Object` parametresiyle ve `instanceof` ile karşılaşırsın.",
+        "en": "Because `Object` can hold anything, older APIs (before generics) used it as a general container. When you hold an object as `Object`, you can only call `Object`'s methods on it. To reach subclass-specific behavior you need a **downcast**:\n\n```java\nObject o = \"JavaBrew\";\n// o.length();          // DOES NOT COMPILE: Object has no length\nString s = (String) o;  // safe downcast\nint n = s.length();     // 8\n```\n\nCasting to the wrong type throws `ClassCastException`. Java 16+ `instanceof` pattern matching makes this safe and concise:\n\n```java\nObject o = 123;\nif (o instanceof Integer i) {\n    System.out.println(i + 1);   // 124\n}\n```\n\n> [!warn] Check with `instanceof` before casting. A blind `(String) o` will crash at runtime with `ClassCastException` if `o` is a different type.\n\n> [!tip] In modern Java prefer **generics** over hand-rolled `Object` containers. But you will still meet the `Object` parameter and `instanceof` when overriding `equals(Object o)`."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l48-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Hiç `extends` yazmadan tanımlanan bir sınıf hangi sınıftan miras alır?", "en": "A class declared without any `extends` inherits from which class?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hiçbirinden; kök sınıftır", "en": "None; it is a root class" } },
+        { "id": "b", "text": { "tr": "java.lang.Object", "en": "java.lang.Object" } },
+        { "id": "c", "text": { "tr": "java.lang.Class", "en": "java.lang.Class" } },
+        { "id": "d", "text": { "tr": "java.lang.System", "en": "java.lang.System" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`extends` belirtilmezse derleyici sınıfı örtük olarak `java.lang.Object`'ten türetir; bu yüzden tüm sınıflar tek bir ağaçta birleşir.", "en": "Without an `extends` clause the compiler implicitly derives the class from `java.lang.Object`, which is why all classes form a single tree." }
+    },
+    {
+      "id": "l48-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "optionsMono": true,
+      "prompt": { "tr": "Aşağıdakilerden hangisi `Object` sınıfının bir metodu DEĞİLDİR?", "en": "Which of the following is NOT a method of the `Object` class?" },
+      "options": [
+        { "id": "a", "text": { "tr": "hashCode()", "en": "hashCode()" } },
+        { "id": "b", "text": { "tr": "getClass()", "en": "getClass()" } },
+        { "id": "c", "text": { "tr": "length()", "en": "length()" } },
+        { "id": "d", "text": { "tr": "toString()", "en": "toString()" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "`length()` `String` ve `Array`'e özgüdür, `Object`'te yoktur. `hashCode`, `getClass` ve `toString` ise her nesnenin miras aldığı `Object` metotlarıdır.", "en": "`length()` is specific to `String` and arrays; it is not on `Object`. `hashCode`, `getClass` and `toString` are `Object` methods that every object inherits." }
+    },
+    {
+      "id": "l48-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    static class Animal {}\n    static class Cat extends Animal {}\n    public static void main(String[] args) {\n        Object o = new Cat();\n        System.out.println(o instanceof Animal);\n        System.out.println(o instanceof Cat);\n        System.out.println(o.getClass().getSimpleName());\n    }\n}",
+      "expected": "true\ntrue\nCat",
+      "hint": { "tr": "`getClass()` çalışma anındaki gerçek tipi verir; `instanceof` ise tüm üst tipler için doğrudur.", "en": "`getClass()` returns the actual runtime type; `instanceof` is true for every supertype." },
+      "explanation": { "tr": "`Cat` hem `Animal` hem `Cat` örneğidir, bu yüzden iki `instanceof` da `true`. `getClass()` çok biçimli referansa rağmen gerçek tipi (`Cat`) döndürür.", "en": "A `Cat` is an instance of both `Animal` and `Cat`, so both `instanceof` checks are `true`. `getClass()` returns the real type (`Cat`) despite the polymorphic reference." }
+    },
+    {
+      "id": "l48-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor. `Object` referansındaki String'in uzunluğunu güvenli şekilde almak için doğru düzeltmeyi seç.", "en": "This code does not compile. Pick the correct fix to safely get the length of the String held in the `Object` reference." },
+      "code": "Object o = \"hello\";\nint n = o.length();   // error: Object has no length()",
+      "options": [
+        { "id": "a", "text": { "tr": "int n = ((String) o).length();", "en": "int n = ((String) o).length();" } },
+        { "id": "b", "text": { "tr": "int n = (String) o.length();", "en": "int n = (String) o.length();" } },
+        { "id": "c", "text": { "tr": "int n = o.toString().size();", "en": "int n = o.toString().size();" } },
+        { "id": "d", "text": { "tr": "int n = String.length(o);", "en": "int n = String.length(o);" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`Object`'te `length()` yoktur; önce `String`'e dönüştürmelisin. Parantezler önemli: `((String) o).length()` önce dönüştürür, sonra çağırır. Seçenek b yanlış çünkü dönüştürme `o.length()`'in sonucuna uygulanmaya çalışılır.", "en": "`Object` has no `length()`; you must cast to `String` first. The parentheses matter: `((String) o).length()` casts, then calls. Option b is wrong because the cast would apply to the result of `o.length()`." }
+    },
+    {
+      "id": "l48-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir nesnenin çalışma anındaki tipini güvenli şekilde kontrol edip dönüştüren satırı tamamla (Java 16+ desen eşleme).", "en": "Complete the line that safely checks and binds an object's runtime type (Java 16+ pattern matching)." },
+      "code": "Object o = 42;\nif (o {{0}} Integer i) {\n    System.out.println(i + 1);\n}",
+      "blanks": [
+        { "accepted": ["instanceof"], "width": 12 }
+      ],
+      "hint": { "tr": "Bir nesnenin belirli bir tipte olup olmadığını sınayan operatör.", "en": "The operator that tests whether an object is of a given type." },
+      "explanation": { "tr": "`instanceof` desen eşleme hem tipi kontrol eder hem de eşleşirse değişkeni (`i`) otomatik bağlar; böylece ayrı bir dönüştürmeye gerek kalmaz.", "en": "`instanceof` pattern matching both checks the type and, on a match, binds the variable (`i`) automatically, so no separate cast is needed." }
+    },
+    {
+      "id": "l48-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "`describe(Object o)` metodunu yaz: parametre bir `String` ise uzunluğunu, değilse o.getClass().getSimpleName() değerini döndürsün (her ikisi de String olarak).", "en": "Write `describe(Object o)`: if the argument is a `String`, return its length; otherwise return o.getClass().getSimpleName() (both as a String)." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String describe(Object o) {\n        // TODO: String ise uzunluğunu, değilse basit sınıf adını döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String describe(Object o) {\n        if (o instanceof String s) {\n            return String.valueOf(s.length());\n        }\n        return o.getClass().getSimpleName();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void stringReturnsLength() {\n        assertEquals(\"5\", Solution.describe(\"hello\"));\n    }\n    @Test\n    void emptyStringReturnsZero() {\n        assertEquals(\"0\", Solution.describe(\"\"));\n    }\n    @Test\n    void integerReturnsClassName() {\n        assertEquals(\"Integer\", Solution.describe(42));\n    }\n    @Test\n    void otherTypeReturnsClassName() {\n        assertEquals(\"Double\", Solution.describe(3.14));\n    }\n}\n",
+      "hint": { "tr": "`o instanceof String s` ile hem kontrol et hem bağla; sayıyı String'e çevirmek için String.valueOf(...) kullan.", "en": "Use `o instanceof String s` to check and bind; turn the number into a String with String.valueOf(...)." },
+      "explanation": { "tr": "`instanceof` desen eşleme `String` durumunu yakalar ve `s`'yi bağlar; `s.length()` bir `int` döndürdüğü için `String.valueOf` ile metne çeviririz. Diğer tüm tipler için `getClass().getSimpleName()` çalışma anı tipinin adını verir.", "en": "Pattern matching `instanceof` captures the `String` case and binds `s`; since `s.length()` returns an `int`, we convert it with `String.valueOf`. For every other type, `getClass().getSimpleName()` yields the runtime type's name." }
+    }
+  ]
+}

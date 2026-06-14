@@ -1,0 +1,100 @@
+{
+  "id": 131,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Collectors.joining() ile bir Stream<String>'i tek bir String'e birleştirmek", "en": "Concatenate a Stream<String> into a single String with Collectors.joining()" },
+    { "tr": "joining'in üç biçimini (ayraç, önek, sonek) doğru kullanmak", "en": "Use all three forms of joining (delimiter, prefix, suffix) correctly" },
+    { "tr": "String olmayan elemanlar için önce map ile String'e dönüştürmeyi öğrenmek", "en": "Learn to map non-String elements to String before joining" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "joining Nedir?", "en": "What Is joining?" },
+      "body": {
+        "tr": "`Collectors.joining()`, bir `Stream<String>`'in tüm elemanlarını sırayla **tek bir String** halinde birleştiren bir collector'dır. `collect()` terminal işlemiyle birlikte kullanılır.\n\nÜç aşırı yüklenmiş biçimi vardır:\n\n| Biçim | Davranış | Örnek sonuç |\n|---|---|---|\n| `joining()` | Ayraç yok, doğrudan yapıştırır | `\"abc\"` |\n| `joining(\", \")` | Elemanlar arasına ayraç koyar | `\"a, b, c\"` |\n| `joining(\", \", \"[\", \"]\")` | Ayraç + önek + sonek | `\"[a, b, c]\"` |\n\n```java\nimport java.util.List;\nimport java.util.stream.Collectors;\n\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\n\nString csv = names.stream()\n                  .collect(Collectors.joining(\", \"));\n// \"Ada, Linus, Grace\"\n```\n\n> [!tip] Ayraç yalnızca elemanların **arasına** konur; baştaki veya sondaki fazladan ayraç sorununu kendiliğinden çözer. Yani elle `if (i > 0) sb.append(\", \")` yazmana gerek kalmaz.",
+        "en": "`Collectors.joining()` is a collector that concatenates all elements of a `Stream<String>`, in order, into **a single String**. You use it with the `collect()` terminal operation.\n\nIt has three overloaded forms:\n\n| Form | Behavior | Example result |\n|---|---|---|\n| `joining()` | No delimiter, glues directly | `\"abc\"` |\n| `joining(\", \")` | Places a delimiter between elements | `\"a, b, c\"` |\n| `joining(\", \", \"[\", \"]\")` | Delimiter + prefix + suffix | `\"[a, b, c]\"` |\n\n```java\nimport java.util.List;\nimport java.util.stream.Collectors;\n\nList<String> names = List.of(\"Ada\", \"Linus\", \"Grace\");\n\nString csv = names.stream()\n                  .collect(Collectors.joining(\", \"));\n// \"Ada, Linus, Grace\"\n```\n\n> [!tip] The delimiter is placed only **between** elements; it automatically avoids a leading or trailing extra delimiter. So you never need to hand-write `if (i > 0) sb.append(\", \")`."
+      }
+    },
+    {
+      "heading": { "tr": "Önek ve Sonek ile", "en": "With Prefix and Suffix" },
+      "body": {
+        "tr": "Üç argümanlı biçim, sonucu bir önek ve sonekle sarmalamak için harikadır. Sıralama her zaman **önek + (ayraçla birleştirilmiş elemanlar) + sonek** şeklindedir.\n\n```java\nString json = Stream.of(\"1\", \"2\", \"3\")\n                    .collect(Collectors.joining(\", \", \"[\", \"]\"));\n// \"[1, 2, 3]\"\n```\n\nBoş bir akışta bile önek ve sonek yine eklenir; arada hiç eleman olmaz:\n\n```java\nString empty = Stream.<String>of()\n                     .collect(Collectors.joining(\", \", \"[\", \"]\"));\n// \"[]\"\n```\n\nTek elemanlı bir akışta hiç ayraç görünmez:\n\n```java\nString one = Stream.of(\"solo\")\n                   .collect(Collectors.joining(\", \", \"[\", \"]\"));\n// \"[solo]\"\n```\n\n> [!note] joining içeride bir `StringBuilder` kullanır, bu yüzden tek geçişte ve verimli çalışır. Aynı işi elle `StringBuilder` ile yazmak hem daha uzun hem hataya açıktır.",
+        "en": "The three-argument form is excellent for wrapping the result with a prefix and a suffix. The order is always **prefix + (elements joined by delimiter) + suffix**.\n\n```java\nString json = Stream.of(\"1\", \"2\", \"3\")\n                    .collect(Collectors.joining(\", \", \"[\", \"]\"));\n// \"[1, 2, 3]\"\n```\n\nEven on an empty stream the prefix and suffix are still added, with nothing in between:\n\n```java\nString empty = Stream.<String>of()\n                     .collect(Collectors.joining(\", \", \"[\", \"]\"));\n// \"[]\"\n```\n\nWith a single element no delimiter appears:\n\n```java\nString one = Stream.of(\"solo\")\n                   .collect(Collectors.joining(\", \", \"[\", \"]\"));\n// \"[solo]\"\n```\n\n> [!note] joining uses a `StringBuilder` internally, so it works in a single pass and efficiently. Writing the same thing by hand with a `StringBuilder` is both longer and more error-prone."
+      }
+    },
+    {
+      "heading": { "tr": "String Olmayan Elemanları Birleştirmek", "en": "Joining Non-String Elements" },
+      "body": {
+        "tr": "`joining()` yalnızca `CharSequence` (yani `String`) elemanları üzerinde çalışır. Sayılar veya nesnelerin akışın varsa, **önce `map` ile String'e dönüştürmen** gerekir; aksi halde derlenmez.\n\n```java\nList<Integer> nums = List.of(10, 20, 30);\n\nString joined = nums.stream()\n                    .map(String::valueOf)   // Stream<Integer> -> Stream<String>\n                    .collect(Collectors.joining(\"-\"));\n// \"10-20-30\"\n```\n\nNesnelerde belirli bir alanı seçip birleştirebilirsin:\n\n```java\nrecord User(String name, int age) {}\n\nList<User> users = List.of(new User(\"Ada\", 36), new User(\"Linus\", 54));\n\nString names = users.stream()\n                    .map(User::name)\n                    .collect(Collectors.joining(\" & \"));\n// \"Ada & Linus\"\n```\n\n> [!warn] Doğrudan `nums.stream().collect(Collectors.joining(\"-\"))` yazarsan **derleme hatası** alırsın: `Integer`, `CharSequence` değildir. Her zaman önce `map(String::valueOf)` (veya benzeri) uygula.",
+        "en": "`joining()` only works on `CharSequence` (i.e. `String`) elements. If you have a stream of numbers or objects, you must **first convert to String with `map`**; otherwise it will not compile.\n\n```java\nList<Integer> nums = List.of(10, 20, 30);\n\nString joined = nums.stream()\n                    .map(String::valueOf)   // Stream<Integer> -> Stream<String>\n                    .collect(Collectors.joining(\"-\"));\n// \"10-20-30\"\n```\n\nFor objects you can pick a specific field and join it:\n\n```java\nrecord User(String name, int age) {}\n\nList<User> users = List.of(new User(\"Ada\", 36), new User(\"Linus\", 54));\n\nString names = users.stream()\n                    .map(User::name)\n                    .collect(Collectors.joining(\" & \"));\n// \"Ada & Linus\"\n```\n\n> [!warn] If you write `nums.stream().collect(Collectors.joining(\"-\"))` directly you get a **compile error**: `Integer` is not a `CharSequence`. Always apply `map(String::valueOf)` (or similar) first."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l131-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod ne üretir?", "en": "What does the following code produce?" },
+      "code": "List.of(\"a\", \"b\", \"c\").stream()\n    .collect(Collectors.joining(\"-\", \"<\", \">\"))",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "\"<a-b-c>\"", "en": "\"<a-b-c>\"" } },
+        { "id": "b", "text": { "tr": "\"<a>-<b>-<c>\"", "en": "\"<a>-<b>-<c>\"" } },
+        { "id": "c", "text": { "tr": "\"a-b-c\"", "en": "\"a-b-c\"" } },
+        { "id": "d", "text": { "tr": "\"-a-b-c-\"", "en": "\"-a-b-c-\"" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Üç argümanlı biçim: önek + (ayraçla birleştirilmiş elemanlar) + sonek. Önek ve sonek tüm sonucu bir kez sarar, her elemanı değil: \"<\" + \"a-b-c\" + \">\".", "en": "The three-argument form: prefix + (elements joined by delimiter) + suffix. The prefix and suffix wrap the whole result once, not each element: \"<\" + \"a-b-c\" + \">\"." }
+    },
+    {
+      "id": "l131-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.stream.Collectors;\n\npublic class Main {\n    public static void main(String[] args) {\n        String s = List.of(1, 2, 3, 4).stream()\n                .filter(n -> n % 2 == 0)\n                .map(String::valueOf)\n                .collect(Collectors.joining(\", \", \"[\", \"]\"));\n        System.out.println(s);\n    }\n}\n",
+      "expected": "[2, 4]",
+      "explanation": { "tr": "Önce filter yalnızca çift sayıları (2 ve 4) bırakır, sonra map onları String'e çevirir, ardından joining \", \" ayracıyla birleştirip \"[\" ve \"]\" ile sarar: \"[2, 4]\".", "en": "First filter keeps only the even numbers (2 and 4), then map turns them into Strings, then joining concatenates them with the \", \" delimiter and wraps with \"[\" and \"]\": \"[2, 4]\"." }
+    },
+    {
+      "id": "l131-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor. Hangi düzeltme doğru?", "en": "This code does not compile. Which fix is correct?" },
+      "code": "List<Integer> nums = List.of(1, 2, 3);\nString out = nums.stream()\n                 .collect(Collectors.joining(\"-\"));",
+      "options": [
+        { "id": "a", "text": { "tr": "nums.stream().map(String::valueOf).collect(Collectors.joining(\"-\"))", "en": "nums.stream().map(String::valueOf).collect(Collectors.joining(\"-\"))" } },
+        { "id": "b", "text": { "tr": "nums.stream().collect(Collectors.joining(\"-\", \"\", \"\"))", "en": "nums.stream().collect(Collectors.joining(\"-\", \"\", \"\"))" } },
+        { "id": "c", "text": { "tr": "nums.stream().collect(Collectors.joining(String.valueOf(\"-\")))", "en": "nums.stream().collect(Collectors.joining(String.valueOf(\"-\")))" } },
+        { "id": "d", "text": { "tr": "nums.collect(Collectors.joining(\"-\"))", "en": "nums.collect(Collectors.joining(\"-\"))" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "joining yalnızca CharSequence (String) elemanları kabul eder; Integer akışı doğrudan birleştirilemez. Çözüm, joining'den önce map(String::valueOf) ile her sayıyı String'e çevirmektir.", "en": "joining only accepts CharSequence (String) elements; a stream of Integer cannot be joined directly. The fix is to convert each number to String with map(String::valueOf) before joining." }
+    },
+    {
+      "id": "l131-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Çıktının \"a|b|c\" olması için boşlukları doldur.", "en": "Fill in the blanks so the output is \"a|b|c\"." },
+      "code": "String s = Stream.of(\"a\", \"b\", \"c\")\n    .{{0}}(Collectors.{{1}}(\"|\"));",
+      "blanks": [
+        { "accepted": ["collect"], "width": 8 },
+        { "accepted": ["joining"], "width": 8 }
+      ],
+      "hint": { "tr": "Terminal işlem collect'tir; collector ise joining'dir.", "en": "The terminal operation is collect; the collector is joining." },
+      "explanation": { "tr": "collect terminal işlemi bir collector alır; Collectors.joining(\"|\") elemanları \"|\" ayracıyla birleştirir, sonuç \"a|b|c\" olur.", "en": "The collect terminal operation takes a collector; Collectors.joining(\"|\") joins the elements with the \"|\" delimiter, giving \"a|b|c\"." }
+    },
+    {
+      "id": "l131-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "csv(List<String> items) metodunu yaz: elemanları virgül + boşluk (\", \") ile birleştirip parantez içinde döndürsün. Örn. [\"a\",\"b\"] -> \"(a, b)\". Boş liste -> \"()\".", "en": "Write csv(List<String> items): join the elements with a comma + space (\", \") and wrap them in parentheses. E.g. [\"a\",\"b\"] -> \"(a, b)\". Empty list -> \"()\"." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static String csv(List<String> items) {\n        // TODO: join with \", \" and wrap in ( )\n        return \"\";\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static String csv(List<String> items) {\n        return items.stream()\n                    .collect(Collectors.joining(\", \", \"(\", \")\"));\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import java.util.List;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void joinsMany() {\n        assertEquals(\"(a, b, c)\", Solution.csv(List.of(\"a\", \"b\", \"c\")));\n    }\n\n    @Test\n    void joinsOne() {\n        assertEquals(\"(solo)\", Solution.csv(List.of(\"solo\")));\n    }\n\n    @Test\n    void joinsEmpty() {\n        assertEquals(\"()\", Solution.csv(List.of()));\n    }\n}\n",
+      "hint": { "tr": "Üç argümanlı joining(ayraç, önek, sonek) biçimini kullan: joining(\", \", \"(\", \")\").", "en": "Use the three-argument joining(delimiter, prefix, suffix) form: joining(\", \", \"(\", \")\")." },
+      "explanation": { "tr": "Collectors.joining(\", \", \"(\", \")\") elemanları \", \" ile birleştirip baştaki \"(\" ve sondaki \")\" ile sarar. Boş listede bile önek ve sonek eklendiği için sonuç \"()\" olur.", "en": "Collectors.joining(\", \", \"(\", \")\") joins the elements with \", \" and wraps them with a leading \"(\" and trailing \")\". Because the prefix and suffix are added even for an empty list, the result is \"()\"." }
+    }
+  ]
+}

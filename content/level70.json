@@ -1,0 +1,116 @@
+{
+  "id": 70,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Etiketli sınıf (tagged class) anti-desenini ve neden kötü olduğunu tanımak", "en": "Recognize the tagged-class anti-pattern and why it is harmful" },
+    { "tr": "Etiketli bir sınıfı soyut bir kök ve alt sınıf hiyerarşisine dönüştürmek", "en": "Refactor a tagged class into an abstract root plus a subclass hierarchy" },
+    { "tr": "Hiyerarşilerin tip güvenliği, genişletilebilirlik ve temizlik avantajlarını açıklamak", "en": "Explain how hierarchies improve type safety, extensibility and cleanliness" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Etiketli Sınıf Nedir?", "en": "What Is a Tagged Class?" },
+      "body": {
+        "tr": "Bazen tek bir sınıf, içinde tuttuğu bir **etiket alanı (tag field)** ile birden fazla \"tür\" temsil eder. Bu etikete bakıp `switch` veya `if` ile davranışı değiştiririz. Buna **etiketli sınıf** denir ve klasik bir tasarım kokusudur.\n\nAşağıdaki `Figure` sınıfı ya bir daire ya da bir dikdörtgendir; hangisi olduğunu `shape` alanı söyler:\n\n```java\nclass Figure {\n    enum Shape { RECTANGLE, CIRCLE }\n\n    final Shape shape;          // etiket alanı\n\n    // sadece RECTANGLE için kullanılır\n    double length;\n    double width;\n\n    // sadece CIRCLE için kullanılır\n    double radius;\n\n    Figure(double radius) {            // daire kurucusu\n        shape = Shape.CIRCLE;\n        this.radius = radius;\n    }\n    Figure(double length, double width) { // dikdörtgen kurucusu\n        shape = Shape.RECTANGLE;\n        this.length = length;\n        this.width = width;\n    }\n\n    double area() {\n        switch (shape) {\n            case RECTANGLE: return length * width;\n            case CIRCLE:    return Math.PI * (radius * radius);\n            default:        throw new AssertionError(shape);\n        }\n    }\n}\n```\n\n> [!warn] Tek bir nesne aynı anda hem `radius` hem de `length`/`width` alanlarını taşır; bunlardan yalnızca biri anlamlıdır, diğeri boşa yer kaplar ve kafa karıştırır.",
+        "en": "Sometimes a single class represents several \"flavours\" through a **tag field** it carries. We inspect the tag and switch behaviour with a `switch` or `if`. This is a **tagged class**, and it is a classic design smell.\n\nThe `Figure` class below is either a circle or a rectangle; the `shape` field tells you which:\n\n```java\nclass Figure {\n    enum Shape { RECTANGLE, CIRCLE }\n\n    final Shape shape;          // the tag field\n\n    // used only for RECTANGLE\n    double length;\n    double width;\n\n    // used only for CIRCLE\n    double radius;\n\n    Figure(double radius) {            // circle constructor\n        shape = Shape.CIRCLE;\n        this.radius = radius;\n    }\n    Figure(double length, double width) { // rectangle constructor\n        shape = Shape.RECTANGLE;\n        this.length = length;\n        this.width = width;\n    }\n\n    double area() {\n        switch (shape) {\n            case RECTANGLE: return length * width;\n            case CIRCLE:    return Math.PI * (radius * radius);\n            default:        throw new AssertionError(shape);\n        }\n    }\n}\n```\n\n> [!warn] A single object carries both `radius` and `length`/`width` fields at once; only one of them is meaningful, the other just wastes space and breeds confusion."
+      }
+    },
+    {
+      "heading": { "tr": "Etiketli Sınıfların Bedeli", "en": "The Cost of Tagged Classes" },
+      "body": {
+        "tr": "Etiketli sınıflar pek çok dezavantaj biriktirir:\n\n- **Şişkin boilerplate**: `enum` bildirimi, etiket alanı ve her metotta `switch` zorunlu hale gelir.\n- **Bellek israfı**: Her örnek, ait olmadığı türlerin alanlarını da taşır.\n- **Zayıf okunabilirlik**: Birbiriyle alakasız alanlar tek gövdede toplanır.\n- **`final` yapılamaz**: Alanlar yalnızca ilgili türde kullanıldığı için çoğu `final` olamaz; derleyici başlatma kontrolü yapamaz.\n- **Kırılgan genişletme**: Yeni bir tür eklemek için her `switch`'i bulup `case` eklemen gerekir; birini unutursan çalışma anında hata alırsın.\n- **Tip güvenliği yok**: Bir örneğin gerçek türünü tip sisteminden öğrenemezsin.\n\n> [!ej 23] **Etiketli sınıflar yerine sınıf hiyerarşilerini tercih et.** Etiketli bir sınıf, bir sınıf hiyerarşisinin ayrıntılı, hataya açık ve verimsiz bir taklidinden başka bir şey değildir. Bir tane görürsen, onu hiyerarşiye dönüştürmeyi düşün.\n\n> [!tip] Pratik bir ipucu: bir sınıfta tür anlatan bir `enum` etiketi ve o etikete bakan `switch`'ler görüyorsan, neredeyse her zaman bir hiyerarşi gizlenmiştir.",
+        "en": "Tagged classes accumulate many drawbacks:\n\n- **Bloated boilerplate**: an `enum` declaration, a tag field, and a `switch` in every method become mandatory.\n- **Wasted memory**: every instance carries fields belonging to flavours it isn't.\n- **Poor readability**: unrelated fields are crammed into one body.\n- **Can't be `final`**: because fields are only used for one flavour, most cannot be `final`, so the compiler can't check initialization.\n- **Fragile extension**: adding a new flavour means finding and patching every `switch`; miss one and you get a runtime failure.\n- **No type safety**: you can't learn an instance's real flavour from the type system.\n\n> [!ej 23] **Prefer class hierarchies to tagged classes.** A tagged class is just a verbose, error-prone and inefficient imitation of a class hierarchy. When you see one, think about transforming it into a hierarchy.\n\n> [!tip] A practical heuristic: if a class has an `enum` tag describing its kind and `switch`es that branch on that tag, a hierarchy is almost always hiding inside it."
+      }
+    },
+    {
+      "heading": { "tr": "Hiyerarşiye Dönüştürme", "en": "Refactoring into a Hierarchy" },
+      "body": {
+        "tr": "Dönüşüm mekaniği nettir:\n\n1. Etikete bağlı davranışı barındıran metotları içeren **soyut bir kök sınıf** tanımla. `Figure` için bu, soyut `area()` metodudur.\n2. Her tür için kökü genişleten bir **alt sınıf** yaz; o türe özgü alanları kendi içine koy.\n3. Soyut metodu her alt sınıfta **somut** olarak uygula.\n\n```java\nabstract class Figure {\n    abstract double area();\n}\n\nclass Circle extends Figure {\n    final double radius;\n    Circle(double radius) { this.radius = radius; }\n\n    @Override double area() { return Math.PI * (radius * radius); }\n}\n\nclass Rectangle extends Figure {\n    final double length;\n    final double width;\n    Rectangle(double length, double width) {\n        this.length = length;\n        this.width = width;\n    }\n    @Override double area() { return length * width; }\n}\n```\n\nKazançlar hemen göze çarpar:\n\n- Her alan artık **`final`** olabilir; her kurucu yalnızca kendi alanlarını başlatır.\n- `switch` yok; davranış polimorfizmle gelir.\n- Yeni bir tür eklemek (`Square`) sadece yeni bir alt sınıf yazmak demektir — mevcut kodu hiç ellemezsin.\n- Tip sistemi türleri tanır: `Circle c = ...` yazabilir, derleme zamanı güvencesi alabilirsin.\n\n> [!note] Hiyerarşi türler arasındaki doğal ilişkileri de yansıtabilir. Örneğin kare bir dikdörtgen olduğundan `class Square extends Rectangle` yazıp `super(side, side)` çağırmak mantıklıdır.\n\n> [!tip] Java 21 ile, kapalı bir tür kümesini ifade etmek istiyorsan kökü `sealed` yapıp `permits` ile alt sınıfları sabitleyebilir; ardından `switch` desen eşlemesini **exhaustive** (eksiksiz) biçimde kullanabilirsin. Bu, tip güvenliğini bir adım öteye taşır.",
+        "en": "The mechanics of the transformation are clear:\n\n1. Define an **abstract root class** holding the methods whose behaviour depends on the tag. For `Figure` this is the abstract `area()` method.\n2. Write a **subclass** for each flavour that extends the root, placing the flavour-specific fields inside it.\n3. Implement the abstract method **concretely** in each subclass.\n\n```java\nabstract class Figure {\n    abstract double area();\n}\n\nclass Circle extends Figure {\n    final double radius;\n    Circle(double radius) { this.radius = radius; }\n\n    @Override double area() { return Math.PI * (radius * radius); }\n}\n\nclass Rectangle extends Figure {\n    final double length;\n    final double width;\n    Rectangle(double length, double width) {\n        this.length = length;\n        this.width = width;\n    }\n    @Override double area() { return length * width; }\n}\n```\n\nThe gains are immediate:\n\n- Every field can now be **`final`**; each constructor initializes only its own fields.\n- No `switch`; behaviour comes through polymorphism.\n- Adding a new flavour (`Square`) just means writing a new subclass — you never touch existing code.\n- The type system knows the flavours: you can write `Circle c = ...` and get compile-time guarantees.\n\n> [!note] A hierarchy can also reflect natural relationships between flavours. Since a square is a rectangle, it makes sense to write `class Square extends Rectangle` and call `super(side, side)`.\n\n> [!tip] In Java 21, if you want to express a closed set of flavours you can make the root `sealed` and fix the subclasses with `permits`; you can then use `switch` pattern matching **exhaustively**. This takes type safety one step further."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l70-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Etiketli sınıflar yerine sınıf hiyerarşileri tercih edilmesinin temel nedeni hangisidir?", "en": "What is the core reason to prefer class hierarchies over tagged classes?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hiyerarşiler her zaman daha az satır kod gerektirir", "en": "Hierarchies always require fewer lines of code" } },
+        { "id": "b", "text": { "tr": "Etiketli sınıf, bir hiyerarşinin ayrıntılı, hataya açık ve verimsiz bir taklididir", "en": "A tagged class is a verbose, error-prone and inefficient imitation of a hierarchy" } },
+        { "id": "c", "text": { "tr": "Hiyerarşiler kalıtımı tamamen ortadan kaldırır", "en": "Hierarchies remove inheritance entirely" } },
+        { "id": "d", "text": { "tr": "switch ifadeleri Java 21'de yasaklanmıştır", "en": "switch statements are forbidden in Java 21" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Effective Java Item 23'ün özü budur: etiketli sınıf, hiyerarşinin sağladığı tip güvenliği ve genişletilebilirliği elle, kırılgan biçimde taklit eder.", "en": "This is the essence of Effective Java Item 23: a tagged class manually and fragilely imitates the type safety and extensibility a hierarchy gives for free." }
+    },
+    {
+      "id": "l70-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Bu etiketli sınıfla ilgili hangi ifade DOĞRUDUR?", "en": "Which statement about this tagged class is TRUE?" },
+      "code": "class Event {\n    enum Kind { ONLINE, IN_PERSON }\n    final Kind kind;\n    String url;       // only ONLINE\n    String address;   // only IN_PERSON\n    Event(Kind k) { this.kind = k; }\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Her Event örneği hem url hem address alanını taşır, ama yalnızca biri anlamlıdır", "en": "Every Event instance carries both url and address fields, yet only one is meaningful" } },
+        { "id": "b", "text": { "tr": "url ve address alanları otomatik olarak final olur", "en": "The url and address fields automatically become final" } },
+        { "id": "c", "text": { "tr": "Derleyici, ONLINE bir olayda address kullanmayı engeller", "en": "The compiler prevents using address on an ONLINE event" } },
+        { "id": "d", "text": { "tr": "kind alanı gereksizdir ve kaldırılabilir", "en": "The kind field is redundant and can be removed" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Etiketli sınıfın klasik kusuru: her örnek tüm türlerin alanlarını taşır. Bu alanlar final yapılamaz ve derleyici yanlış kullanımı yakalayamaz.", "en": "The classic flaw of a tagged class: every instance carries the fields of all flavours. Those fields can't be final and the compiler can't catch misuse." }
+    },
+    {
+      "id": "l70-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Etiketli bir sınıfı hiyerarşiye dönüştürme adımlarını doğru sıraya koy.", "en": "Order the steps to refactor a tagged class into a hierarchy." },
+      "lines": [
+        { "id": "s1", "text": "Etikete bağlı davranışı soyut metot(lar) olarak içeren soyut kök sınıfı tanımla" },
+        { "id": "s2", "text": "Her tür için kökü genişleten bir alt sınıf oluştur" },
+        { "id": "s3", "text": "Türe özgü alanları ilgili alt sınıfa taşı ve final yap" },
+        { "id": "s4", "text": "Soyut metodu her alt sınıfta @Override ile somut olarak uygula" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce soyut kök ve soyut metotları tasarlarsın, sonra her tür için alt sınıf açar, alanları taşır ve davranışı override edersin.", "en": "First design the abstract root and abstract methods, then create a subclass per flavour, move the fields in, and override the behaviour." }
+    },
+    {
+      "id": "l70-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki etiketli sınıfı en iyi şekilde düzelten seçeneği bul. Amaç: Item 23'e uygun bir hiyerarşi.", "en": "Pick the option that best fixes the tagged class below. Goal: an Item 23 style hierarchy." },
+      "code": "class Payment {\n    enum Type { CARD, CASH }\n    final Type type;\n    String cardNumber; // only CARD\n    Payment(Type type) { this.type = type; }\n    double fee() {\n        switch (type) {\n            case CARD: return 2.0;\n            case CASH: return 0.0;\n            default:   throw new AssertionError(type);\n        }\n    }\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "abstract class Payment { abstract double fee(); }\nclass CardPayment extends Payment {\n    final String cardNumber;\n    CardPayment(String cardNumber) { this.cardNumber = cardNumber; }\n    @Override double fee() { return 2.0; }\n}\nclass CashPayment extends Payment {\n    @Override double fee() { return 0.0; }\n}", "en": "abstract class Payment { abstract double fee(); }\nclass CardPayment extends Payment {\n    final String cardNumber;\n    CardPayment(String cardNumber) { this.cardNumber = cardNumber; }\n    @Override double fee() { return 2.0; }\n}\nclass CashPayment extends Payment {\n    @Override double fee() { return 0.0; }\n}" } },
+        { "id": "b", "text": { "tr": "class Payment {\n    String type; // \"CARD\" veya \"CASH\"\n    String cardNumber;\n    double fee() {\n        if (type.equals(\"CARD\")) return 2.0;\n        return 0.0;\n    }\n}", "en": "class Payment {\n    String type; // \"CARD\" or \"CASH\"\n    String cardNumber;\n    double fee() {\n        if (type.equals(\"CARD\")) return 2.0;\n        return 0.0;\n    }\n}" } },
+        { "id": "c", "text": { "tr": "class Payment {\n    enum Type { CARD, CASH }\n    Type type;\n    String cardNumber;\n    double fee() { return type == Type.CARD ? 2.0 : 0.0; }\n}", "en": "class Payment {\n    enum Type { CARD, CASH }\n    Type type;\n    String cardNumber;\n    double fee() { return type == Type.CARD ? 2.0 : 0.0; }\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru düzeltme soyut bir kök ve tür başına alt sınıf üretir; alanlar final ve ilgili alt sınıfa ait olur, switch ortadan kalkar. Diğer seçenekler etiketi (enum ya da String) ve switch/if mantığını koruyarak hâlâ etiketli sınıftır.", "en": "The correct fix produces an abstract root and one subclass per flavour; fields become final and live in the right subclass, and the switch disappears. The others keep a tag (enum or String) and switch/if logic, so they remain tagged classes." }
+    },
+    {
+      "id": "l70-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu hiyerarşi temelli program ne yazdırır?", "en": "What does this hierarchy-based program print?" },
+      "code": "public class Main {\n    abstract static class Figure {\n        abstract double area();\n    }\n    static class Circle extends Figure {\n        final double radius;\n        Circle(double radius) { this.radius = radius; }\n        @Override double area() { return 3.0 * radius * radius; }\n    }\n    static class Rectangle extends Figure {\n        final double length, width;\n        Rectangle(double length, double width) { this.length = length; this.width = width; }\n        @Override double area() { return length * width; }\n    }\n    static class Square extends Rectangle {\n        Square(double side) { super(side, side); }\n    }\n    public static void main(String[] args) {\n        Figure[] figures = { new Circle(2), new Rectangle(3, 4), new Square(5) };\n        double total = 0;\n        for (Figure f : figures) total += f.area();\n        System.out.println(total);\n    }\n}",
+      "expected": "49.0",
+      "hint": { "tr": "Circle.area() = 3.0 * 2 * 2; Rectangle = 3 * 4; Square 5x5 dikdörtgendir.", "en": "Circle.area() = 3.0 * 2 * 2; Rectangle = 3 * 4; Square is a 5x5 rectangle." },
+      "explanation": { "tr": "Polimorfizm sayesinde her f.area() çağrısı doğru alt sınıf metoduna gider: Circle 12.0, Rectangle 12.0, Square (5x5 dikdörtgen) 25.0. Toplam 49.0 olarak double yazdırılır.", "en": "Thanks to polymorphism, each f.area() call dispatches to the right subclass method: Circle 12.0, Rectangle 12.0, Square (a 5x5 rectangle) 25.0. The total prints as the double 49.0." }
+    },
+    {
+      "id": "l70-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "Etiketli Shape sınıfı yerine bir hiyerarşi kur. Soyut Shape kökünü, Circle ve Rectangle alt sınıflarını yaz; her biri area() metodunu doğru uygulasın. PI yerine 3.14 kullan.", "en": "Replace the tagged Shape class with a hierarchy. Write the abstract Shape root and the Circle and Rectangle subclasses, each implementing area() correctly. Use 3.14 instead of PI." },
+      "entryClass": "Solution",
+      "starter": "abstract class Shape {\n    // TODO: declare the abstract method: double area()\n}\n\nclass Circle extends Shape {\n    final double radius;\n    Circle(double radius) { this.radius = radius; }\n    // TODO: override area() -> 3.14 * radius * radius\n}\n\nclass Rectangle extends Shape {\n    final double length;\n    final double width;\n    Rectangle(double length, double width) {\n        this.length = length;\n        this.width = width;\n    }\n    // TODO: override area() -> length * width\n}\n\npublic class Solution {\n    // total of every shape's area\n    public static double totalArea(Shape[] shapes) {\n        double total = 0;\n        for (Shape s : shapes) {\n            total += s.area();\n        }\n        return total;\n    }\n}\n",
+      "solution": "abstract class Shape {\n    abstract double area();\n}\n\nclass Circle extends Shape {\n    final double radius;\n    Circle(double radius) { this.radius = radius; }\n    @Override double area() { return 3.14 * radius * radius; }\n}\n\nclass Rectangle extends Shape {\n    final double length;\n    final double width;\n    Rectangle(double length, double width) {\n        this.length = length;\n        this.width = width;\n    }\n    @Override double area() { return length * width; }\n}\n\npublic class Solution {\n    public static double totalArea(Shape[] shapes) {\n        double total = 0;\n        for (Shape s : shapes) {\n            total += s.area();\n        }\n        return total;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void circleArea() {\n        assertEquals(3.14 * 2 * 2, new Circle(2).area(), 1e-9);\n    }\n    @Test\n    void rectangleArea() {\n        assertEquals(12.0, new Rectangle(3, 4).area(), 1e-9);\n    }\n    @Test\n    void total() {\n        Shape[] shapes = { new Circle(1), new Rectangle(2, 5) };\n        assertEquals(3.14 + 10.0, Solution.totalArea(shapes), 1e-9);\n    }\n}\n",
+      "hint": { "tr": "Kökte gövdesiz 'abstract double area();' bildir; her alt sınıfta @Override double area() { ... } yaz.", "en": "Declare a bodyless 'abstract double area();' in the root; write @Override double area() { ... } in each subclass." },
+      "explanation": { "tr": "Soyut kök ortak sözleşmeyi (area()) tanımlar; her alt sınıf kendi alanlarını (final) tutar ve metodu uygular. totalArea polimorfizmle her şekle doğru hesabı yaptırır — hiçbir yerde switch yoktur.", "en": "The abstract root defines the shared contract (area()); each subclass keeps its own (final) fields and implements the method. totalArea relies on polymorphism so each shape computes correctly — there is no switch anywhere." }
+    }
+  ]
+}

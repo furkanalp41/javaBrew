@@ -1,0 +1,115 @@
+{
+  "id": 286,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "JDBC mimarisini ve temel arayüzlerini (Connection, Statement, ResultSet) açıklayabilmek", "en": "Explain the JDBC architecture and its core interfaces (Connection, Statement, ResultSet)" },
+    { "tr": "try-with-resources ile bağlantı ve sonuç kümelerini güvenle kapatabilmek", "en": "Close connections and result sets safely with try-with-resources" },
+    { "tr": "PreparedStatement kullanarak SQL injection saldırılarını önlemek", "en": "Prevent SQL injection attacks by using PreparedStatement" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "JDBC Nedir? Mimari ve Arayüzler", "en": "What Is JDBC? Architecture and Interfaces" },
+      "body": {
+        "tr": "**JDBC (Java Database Connectivity)**, Java programlarının ilişkisel veritabanlarıyla (PostgreSQL, MySQL, SQLite, Oracle...) konuşmasını sağlayan standart API'dir. `java.sql` paketinde yaşar ve büyük ölçüde **arayüzlerden** oluşur; somut uygulamaları her veritabanı kendi **sürücüsü (driver)** ile sağlar.\n\nKatmanlar şöyledir:\n\n```text\n  Senin kodun\n      │  (java.sql arayüzleri)\n      ▼\n  JDBC API  ──►  Veritabanı Sürücüsü (JAR)  ──►  Veritabanı\n```\n\nDört temel arayüz:\n\n| Arayüz | Görevi |\n|---|---|\n| `Connection` | Veritabanına açık bir oturum |\n| `Statement` | Sabit SQL çalıştırır (parametresiz) |\n| `PreparedStatement` | Parametreli, ön derlenmiş SQL |\n| `ResultSet` | Bir `SELECT` sorgusunun döndürdüğü satırlar |\n\nBağlantıyı **`DriverManager.getConnection(url, user, pass)`** ile alırsın. URL formatı sürücüye özeldir, ör. `jdbc:postgresql://localhost:5432/shop`.\n\n```java\nString url = \"jdbc:postgresql://localhost:5432/shop\";\ntry (Connection conn = DriverManager.getConnection(url, \"app\", \"secret\")) {\n    // conn üzerinde sorgular çalıştır\n}\n```\n\n> [!note] Modern sürücüler (JDBC 4.0+) classpath'te bulunduklarında **kendiliğinden kaydolur** (`ServiceLoader` ile). Artık `Class.forName(\"...Driver\")` yazmana gerek yoktur.\n\n> [!tip] Üretimde her sorgu için yeni bağlantı açmak pahalıdır. Gerçek uygulamalarda **HikariCP** gibi bir **bağlantı havuzu (connection pool)** kullanılır; havuz, hazır bağlantıları yeniden kullanır.",
+        "en": "**JDBC (Java Database Connectivity)** is the standard API that lets Java programs talk to relational databases (PostgreSQL, MySQL, SQLite, Oracle...). It lives in the `java.sql` package and consists mostly of **interfaces**; each database provides the concrete implementations through its own **driver**.\n\nThe layers look like this:\n\n```text\n  Your code\n      │  (java.sql interfaces)\n      ▼\n  JDBC API  ──►  Database Driver (JAR)  ──►  Database\n```\n\nFour core interfaces:\n\n| Interface | Job |\n|---|---|\n| `Connection` | An open session to the database |\n| `Statement` | Runs fixed SQL (no parameters) |\n| `PreparedStatement` | Parameterized, pre-compiled SQL |\n| `ResultSet` | The rows returned by a `SELECT` query |\n\nYou obtain a connection with **`DriverManager.getConnection(url, user, pass)`**. The URL format is driver-specific, e.g. `jdbc:postgresql://localhost:5432/shop`.\n\n```java\nString url = \"jdbc:postgresql://localhost:5432/shop\";\ntry (Connection conn = DriverManager.getConnection(url, \"app\", \"secret\")) {\n    // run queries on conn\n}\n```\n\n> [!note] Modern drivers (JDBC 4.0+) **register themselves automatically** when present on the classpath (via `ServiceLoader`). You no longer need to write `Class.forName(\"...Driver\")`.\n\n> [!tip] In production, opening a new connection per query is expensive. Real apps use a **connection pool** like **HikariCP**; the pool reuses ready-made connections."
+      }
+    },
+    {
+      "heading": { "tr": "Kaynakları Kapatmak: try-with-resources", "en": "Closing Resources: try-with-resources" },
+      "body": {
+        "tr": "`Connection`, `Statement`, `PreparedStatement` ve `ResultSet` hepsi `AutoCloseable`'dır ve **mutlaka kapatılmalıdır**. Kapatılmayan bağlantılar sızar; havuz tükenir ve uygulama kilitlenir.\n\nDoğru yol **try-with-resources**'tir: parantez içinde açtığın kaynaklar, blok bittiğinde (hata olsa bile) **açılış sırasının tersine** otomatik kapatılır.\n\n```java\nString sql = \"SELECT id, name FROM users WHERE active = true\";\ntry (Connection conn = DriverManager.getConnection(url, user, pass);\n     Statement stmt = conn.createStatement();\n     ResultSet rs = stmt.executeQuery(sql)) {\n\n    while (rs.next()) {                 // satır satır ilerle\n        int id = rs.getInt(\"id\");       // sütuna ada göre eriş\n        String name = rs.getString(\"name\");\n        System.out.println(id + \": \" + name);\n    }\n} // rs, sonra stmt, sonra conn otomatik kapanır\n```\n\nÖnemli `ResultSet` kuralları:\n\n- İmleç başta **ilk satırdan öncedir**; ilk satıra geçmek için `rs.next()` çağrılır.\n- `rs.next()` satır varsa `true`, satır bittiğinde `false` döner.\n- Sütunlara **ad** (`getString(\"name\")`) veya **1'den başlayan indeks** (`getString(1)`) ile erişilir — indeksler 0'dan değil **1'den** başlar.\n\nYazma işlemleri için `executeUpdate()` kullanılır ve **etkilenen satır sayısını** döndürür:\n\n```java\nint rows = stmt.executeUpdate(\"DELETE FROM users WHERE active = false\");\nSystem.out.println(rows + \" satır silindi\");\n```\n\n> [!warn] `ResultSet` sütun indeksleri **1-tabanlıdır**, dizilerin aksine 0'dan başlamaz. `rs.getString(0)` çalışma anında hata fırlatır.\n\n> [!warn] try-with-resources kullanmadan `finally` içinde elle kapatmak hataya çok açıktır; iç içe null kontrolleri gerekir. Her zaman try-with-resources'i tercih et.",
+        "en": "`Connection`, `Statement`, `PreparedStatement` and `ResultSet` are all `AutoCloseable` and **must be closed**. Unclosed connections leak; the pool is exhausted and the app hangs.\n\nThe right way is **try-with-resources**: the resources you open inside the parentheses are closed automatically when the block ends (even on error), in the **reverse order** of opening.\n\n```java\nString sql = \"SELECT id, name FROM users WHERE active = true\";\ntry (Connection conn = DriverManager.getConnection(url, user, pass);\n     Statement stmt = conn.createStatement();\n     ResultSet rs = stmt.executeQuery(sql)) {\n\n    while (rs.next()) {                 // advance row by row\n        int id = rs.getInt(\"id\");       // access a column by name\n        String name = rs.getString(\"name\");\n        System.out.println(id + \": \" + name);\n    }\n} // rs, then stmt, then conn close automatically\n```\n\nKey `ResultSet` rules:\n\n- The cursor starts **before the first row**; you call `rs.next()` to move to the first row.\n- `rs.next()` returns `true` if there is a row, `false` when rows run out.\n- Columns are accessed by **name** (`getString(\"name\")`) or by **1-based index** (`getString(1)`) — indexes start at **1**, not 0.\n\nFor writes you use `executeUpdate()`, which returns the **number of affected rows**:\n\n```java\nint rows = stmt.executeUpdate(\"DELETE FROM users WHERE active = false\");\nSystem.out.println(rows + \" rows deleted\");\n```\n\n> [!warn] `ResultSet` column indexes are **1-based**, unlike arrays they do not start at 0. `rs.getString(0)` throws at runtime.\n\n> [!warn] Closing manually in a `finally` block without try-with-resources is very error-prone; it needs nested null checks. Always prefer try-with-resources."
+      }
+    },
+    {
+      "heading": { "tr": "PreparedStatement & SQL Injection", "en": "PreparedStatement & SQL Injection" },
+      "body": {
+        "tr": "Kullanıcı girdisini doğrudan SQL metnine **birleştirmek (string concatenation)** ölümcül bir güvenlik açığıdır: **SQL injection**.\n\n```java\n// ASLA BÖYLE YAPMA\nString name = request.get(\"name\");           // ör. \"x'; DROP TABLE users; --\"\nString sql = \"SELECT * FROM users WHERE name = '\" + name + \"'\";\nstmt.executeQuery(sql);                       // saldırgan SQL'i ele geçirir\n```\n\nÇözüm **`PreparedStatement`**'tir. SQL'i sabit tutar; değişken değerleri `?` **yer tutucusu (placeholder)** ile işaretler ve değerleri tip güvenli `setXxx` metotlarıyla bağlarsın. Sürücü değeri **veri** olarak ele alır, asla SQL kodu olarak yorumlamaz.\n\n```java\nString sql = \"SELECT id FROM users WHERE name = ? AND age > ?\";\ntry (PreparedStatement ps = conn.prepareStatement(sql)) {\n    ps.setString(1, name);   // 1. ? (1-tabanlı!)\n    ps.setInt(2, 18);        // 2. ?\n    try (ResultSet rs = ps.executeQuery()) {\n        while (rs.next()) {\n            System.out.println(rs.getInt(\"id\"));\n        }\n    }\n}\n```\n\nPreparedStatement'in üç büyük faydası:\n\n1. **Güvenlik** — injection'ı kökten engeller (parametreler asla SQL'e karışmaz).\n2. **Performans** — sorgu bir kez derlenir, farklı değerlerle defalarca çalıştırılabilir.\n3. **Doğruluk** — tarih, tırnak, `NULL` gibi değerleri kaçış/biçim derdi olmadan doğru gönderir.\n\n> [!warn] `?` yer tutucu indeksleri de **1'den başlar**: ilk `?` için `setString(1, ...)`. Ayrıca `?` yalnızca **değerlerin** yerini tutar; tablo/sütun adlarını veya `ORDER BY` yönünü `?` ile parametreleştiremezsin.\n\n> [!tip] Birden çok satırı tek seferde yazmak için `addBatch()` / `executeBatch()` kullan; her satır için ayrı gidiş-dönüş yapmaktan çok daha hızlıdır.",
+        "en": "**Concatenating** user input straight into SQL text is a lethal security hole: **SQL injection**.\n\n```java\n// NEVER DO THIS\nString name = request.get(\"name\");           // e.g. \"x'; DROP TABLE users; --\"\nString sql = \"SELECT * FROM users WHERE name = '\" + name + \"'\";\nstmt.executeQuery(sql);                       // the attacker hijacks your SQL\n```\n\nThe fix is **`PreparedStatement`**. You keep the SQL fixed, mark variable values with the `?` **placeholder**, and bind the values with type-safe `setXxx` methods. The driver treats the value as **data**, never as SQL code.\n\n```java\nString sql = \"SELECT id FROM users WHERE name = ? AND age > ?\";\ntry (PreparedStatement ps = conn.prepareStatement(sql)) {\n    ps.setString(1, name);   // first ? (1-based!)\n    ps.setInt(2, 18);        // second ?\n    try (ResultSet rs = ps.executeQuery()) {\n        while (rs.next()) {\n            System.out.println(rs.getInt(\"id\"));\n        }\n    }\n}\n```\n\nThree big benefits of PreparedStatement:\n\n1. **Security** — kills injection at the root (parameters never mix into the SQL).\n2. **Performance** — the query is compiled once and can be run many times with different values.\n3. **Correctness** — sends values like dates, quotes and `NULL` correctly, with no escaping/formatting hassle.\n\n> [!warn] `?` placeholder indexes also **start at 1**: `setString(1, ...)` for the first `?`. Also, `?` only stands in for **values**; you cannot parameterize table/column names or the `ORDER BY` direction with `?`.\n\n> [!tip] To write many rows at once, use `addBatch()` / `executeBatch()`; it is far faster than a separate round-trip per row."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l286-mcq-interfaces",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir SELECT sorgusunun döndürdüğü satırlar üzerinde gezinmek için hangi JDBC arayüzü kullanılır?", "en": "Which JDBC interface is used to iterate over the rows returned by a SELECT query?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Connection", "en": "Connection" } },
+        { "id": "b", "text": { "tr": "DriverManager", "en": "DriverManager" } },
+        { "id": "c", "text": { "tr": "ResultSet", "en": "ResultSet" } },
+        { "id": "d", "text": { "tr": "DataSource", "en": "DataSource" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "ResultSet, bir sorgunun sonuç satırlarını temsil eder; rs.next() ile satır satır ilerlenir. Connection bir oturumdur, DriverManager bağlantı üretir, DataSource ise (genelde havuzlu) bağlantı kaynağıdır.", "en": "ResultSet represents a query's result rows; you advance row by row with rs.next(). Connection is a session, DriverManager produces connections, and DataSource is a (often pooled) source of connections." }
+    },
+    {
+      "id": "l286-mcq-injection",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Aşağıdaki kodun en büyük sorunu nedir?", "en": "What is the biggest problem with the code below?" },
+      "code": "String name = userInput;\nString sql = \"SELECT * FROM users WHERE name = '\" + name + \"'\";\nResultSet rs = stmt.executeQuery(sql);",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "SQL injection'a açıktır; PreparedStatement ile ? parametresi kullanılmalı", "en": "It is vulnerable to SQL injection; a PreparedStatement with a ? parameter should be used" } },
+        { "id": "b", "text": { "tr": "executeQuery yerine executeUpdate kullanılmalı", "en": "executeUpdate should be used instead of executeQuery" } },
+        { "id": "c", "text": { "tr": "ResultSet bir SELECT için yanlış tiptir", "en": "ResultSet is the wrong type for a SELECT" } },
+        { "id": "d", "text": { "tr": "SQL anahtar kelimeleri küçük harf olmalı", "en": "SQL keywords must be lowercase" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Kullanıcı girdisini doğrudan SQL metnine birleştirmek SQL injection'a yol açar; saldırgan tırnak kaçırıp kendi SQL'ini çalıştırabilir. Çözüm, değeri ? yer tutucusu ve ps.setString(1, name) ile bağlamaktır; o zaman değer veri olarak ele alınır.", "en": "Concatenating user input directly into SQL text causes SQL injection; an attacker can escape the quote and run their own SQL. The fix is to bind the value with a ? placeholder and ps.setString(1, name); then the value is treated as data." }
+    },
+    {
+      "id": "l286-order-query",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir SELECT sorgusunu try-with-resources ile çalıştırıp ilk satırı okuma adımlarını doğru sıraya koy.", "en": "Put the steps of running a SELECT query with try-with-resources and reading the first row in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "Connection conn = DriverManager.getConnection(url, user, pass);" },
+        { "id": "s2", "text": "PreparedStatement ps = conn.prepareStatement(\"SELECT name FROM users WHERE id = ?\");" },
+        { "id": "s3", "text": "ps.setInt(1, 42);" },
+        { "id": "s4", "text": "ResultSet rs = ps.executeQuery();" },
+        { "id": "s5", "text": "if (rs.next()) name = rs.getString(\"name\");" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4", "s5"],
+      "explanation": { "tr": "Önce bağlantı açılır, sonra parametreli sorgu hazırlanır, ? değeri bağlanır (executeQuery'den ÖNCE), sorgu çalıştırılır ve son olarak rs.next() ile imleç ilk satıra geçilip değer okunur. setInt çağrısını executeQuery'den önce yapmak zorunludur.", "en": "First open the connection, then prepare the parameterized query, bind the ? value (BEFORE executeQuery), run the query, and finally move the cursor to the first row with rs.next() and read the value. setInt must be called before executeQuery." }
+    },
+    {
+      "id": "l286-fill-prepared",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Parametreli sorguyu tamamla: değişken değer için yer tutucuyu koy ve birinci parametreye String değeri bağla.", "en": "Complete the parameterized query: place the placeholder for the variable value and bind the String to the first parameter." },
+      "code": "String sql = \"SELECT id FROM users WHERE email = {{0}}\";\nPreparedStatement ps = conn.prepareStatement(sql);\nps.{{1}}(1, email);",
+      "blanks": [
+        { "accepted": ["?"], "width": 3 },
+        { "accepted": ["setString"], "width": 12 }
+      ],
+      "hint": { "tr": "Yer tutucu tek bir soru işaretidir. String bağlamak için setString kullanılır ve indeks 1'den başlar.", "en": "The placeholder is a single question mark. To bind a String you use setString, and the index starts at 1." },
+      "explanation": { "tr": "? yer tutucusu değeri SQL'den ayırır ve injection'ı önler. ps.setString(1, email) ilk ? yerine email değerini güvenle bağlar; parametre indeksleri 1'den başlar.", "en": "The ? placeholder separates the value from the SQL and prevents injection. ps.setString(1, email) safely binds email into the first ?; parameter indexes start at 1." }
+    },
+    {
+      "id": "l286-predict-resultset",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program, bir ResultSet'in imleç davranışını saplama (stub) sınıflarla taklit ediyor. Ne yazar?", "en": "This program mimics a ResultSet's cursor behavior with stub classes. What does it print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    // A tiny in-memory stand-in for a JDBC ResultSet\n    static class FakeResultSet {\n        private final List<String> rows;\n        private int cursor = -1; // before the first row, like JDBC\n        FakeResultSet(List<String> rows) { this.rows = rows; }\n        boolean next() { cursor++; return cursor < rows.size(); }\n        String getString() { return rows.get(cursor); }\n    }\n\n    public static void main(String[] args) {\n        FakeResultSet rs = new FakeResultSet(List.of(\"Ada\", \"Linus\"));\n        int count = 0;\n        while (rs.next()) {\n            count++;\n            System.out.println(count + \": \" + rs.getString());\n        }\n        System.out.println(\"rows=\" + count);\n    }\n}\n",
+      "expected": "1: Ada\n2: Linus\nrows=2",
+      "explanation": { "tr": "Gerçek JDBC'de olduğu gibi imleç -1'de (ilk satırdan önce) başlar. İlk next() çağrısı imleci 0'a taşır ve true döner (\"Ada\"), ikincisi 1'e taşır (\"Linus\"), üçüncüsü ise listenin sonuna gelir ve false döner; döngü biter. Toplam 2 satır işlenir.", "en": "Just like real JDBC, the cursor starts at -1 (before the first row). The first next() moves it to 0 and returns true (\"Ada\"), the second to 1 (\"Linus\"), and the third runs past the end, returns false and the loop stops. Two rows are processed." }
+    },
+    {
+      "id": "l286-code-insertsql",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Parametreli bir INSERT cümlesi üreten buildInsert(table, columns) metodunu tamamla. Sonuç tam olarak şu biçimde olmalı: INSERT INTO <table> (c1, c2, ...) VALUES (?, ?, ...) — her sütun için bir ? yer tutucusu (string birleştirmeyle değer GÖMME, SQL injection'ı önlemek için). Boş sütun dizisi için IllegalArgumentException fırlat.", "en": "Complete buildInsert(table, columns), which produces a parameterized INSERT statement. The result must be exactly: INSERT INTO <table> (c1, c2, ...) VALUES (?, ?, ...) — one ? placeholder per column (we never inline values via concatenation, to prevent SQL injection). Throw IllegalArgumentException for an empty column array." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String buildInsert(String table, String[] columns) {\n        // TODO: \"INSERT INTO <table> (c1, c2) VALUES (?, ?)\" üret\n        // Boş columns dizisi için IllegalArgumentException fırlat\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String buildInsert(String table, String[] columns) {\n        if (columns == null || columns.length == 0) {\n            throw new IllegalArgumentException(\"columns must not be empty\");\n        }\n        StringBuilder cols = new StringBuilder();\n        StringBuilder marks = new StringBuilder();\n        for (int i = 0; i < columns.length; i++) {\n            if (i > 0) {\n                cols.append(\", \");\n                marks.append(\", \");\n            }\n            cols.append(columns[i]);\n            marks.append(\"?\");\n        }\n        return \"INSERT INTO \" + table + \" (\" + cols + \") VALUES (\" + marks + \")\";\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void singleColumn() {\n        assertEquals(\"INSERT INTO users (name) VALUES (?)\",\n            Solution.buildInsert(\"users\", new String[]{\"name\"}));\n    }\n\n    @Test\n    void multipleColumns() {\n        assertEquals(\"INSERT INTO users (name, email, age) VALUES (?, ?, ?)\",\n            Solution.buildInsert(\"users\", new String[]{\"name\", \"email\", \"age\"}));\n    }\n\n    @Test\n    void emptyColumnsThrows() {\n        assertThrows(IllegalArgumentException.class,\n            () -> Solution.buildInsert(\"users\", new String[]{}));\n    }\n}\n",
+      "hint": { "tr": "Sütun adlarını ve aynı sayıda ? işaretini iki ayrı StringBuilder'da virgülle ayırarak biriktir. Değerleri ASLA string'e gömme; her sütun için bir ? koy.", "en": "Accumulate the column names and an equal number of ? marks in two separate StringBuilders, comma-separated. Never inline values into the string; put one ? per column." },
+      "explanation": { "tr": "Parametreli INSERT'te değerler değil yer tutucular yazılır: her sütuna karşılık bir ?. Değerler daha sonra ps.setXxx(i, value) ile bağlanır, böylece injection imkânsız olur. Boş sütun listesi geçersiz bir sorgu üretirdi, bu yüzden IllegalArgumentException uygundur.", "en": "A parameterized INSERT writes placeholders, not values: one ? per column. The values are bound later via ps.setXxx(i, value), making injection impossible. An empty column list would produce invalid SQL, so IllegalArgumentException is appropriate." }
+    }
+  ]
+}

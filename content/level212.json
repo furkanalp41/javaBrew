@@ -1,0 +1,114 @@
+{
+  "id": 212,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Program doğruluğunun thread zamanlayıcısına bağlı olmamasını sağlamak", "en": "Ensure program correctness never depends on the thread scheduler" },
+    { "tr": "Çalışabilir thread sayısını işlemci sayısına yakın tutmayı öğrenmek", "en": "Learn to keep the number of runnable threads close to the processor count" },
+    { "tr": "Thread.yield() ve thread önceliklerinin neden çözüm olmadığını anlamak", "en": "Understand why Thread.yield() and thread priorities are not real fixes" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Zamanlayıcı Bir Kara Kutudur", "en": "The Scheduler Is a Black Box" },
+      "body": {
+        "tr": "Birden fazla thread çalışabilir durumdayken (runnable), hangisinin ne kadar süre çalışacağına **thread zamanlayıcısı** (thread scheduler) karar verir. Bu karar her işletim sistemi ve her JVM uygulamasında farklı olabilir. Mantıklı her işletim sistemi adil olmaya çalışır ama hiçbir kesin garanti vermez.\n\nBu yüzden altın kural şudur: **doğru yazılmış bir programın doğruluğu, zamanlayıcının cömertliğine veya kaprislerine bağlı olmamalıdır.** Aksi halde program senin makinende çalışır, müşterinin sunucusunda bozulur.\n\nBunu sağlamanın en sağlam yolu, **çalışabilir thread sayısının ortalamada işlemci (core) sayısından çok fazla olmamasıdır.** Böylece zamanlayıcının yapacak pek bir \"seçimi\" kalmaz; her thread'i çalıştırır ve sonuç platformlar arası benzer olur.\n\n> [!ej 84] Thread zamanlayıcısına bağımlı kalma. Bir programın doğruluğu veya performansı zamanlayıcının thread'leri seçme ve çalıştırma sırasına bağlıysa, o program büyük olasılıkla taşınabilir değildir.",
+        "en": "When several threads are runnable at the same time, the **thread scheduler** decides which one runs and for how long. That decision can differ on every operating system and every JVM implementation. Any reasonable OS tries to be fair, but none gives hard guarantees.\n\nHence the golden rule: **the correctness of a well-written program must not depend on the generosity or whims of the scheduler.** Otherwise the program works on your laptop and breaks on the customer's server.\n\nThe most robust way to achieve this is to **keep the average number of runnable threads not significantly greater than the number of processors (cores).** Then the scheduler has little \"choice\" to make: it runs every thread, and the result is similar across platforms.\n\n> [!ej 84] Don't depend on the thread scheduler. If the correctness or performance of a program depends on the order in which the scheduler chooses and runs threads, that program is most likely not portable."
+      }
+    },
+    {
+      "heading": { "tr": "Runnable Thread'leri Az Tut: Busy-Wait Yapma", "en": "Keep Runnable Threads Few: Don't Busy-Wait" },
+      "body": {
+        "tr": "Çalışabilir thread sayısını düşük tutmanın temel tekniği şudur: bir thread'in yapacak yararlı bir işi yoksa **çalışabilir durumda kalmamalıdır.** Thread havuzlarında (executor) havuzun çok büyük olmaması ve her görevin kısa olması bu yüzden önemlidir.\n\nEn büyük günah **busy-wait** (meşgul bekleme): bir thread'in bir koşulu döngüyle sürekli kontrol etmesidir. Bu, zamanlayıcıyı boğar, işlemciyi yakar ve performansı platforma bağımlı kılar.\n\n```java\n// KÖTÜ: busy-wait — CPU'yu boşa harcar, zamanlayıcıya bağımlıdır\npublic class SlowCountDownLatch {\n    private int count;\n    public SlowCountDownLatch(int count) { this.count = count; }\n    public void await() {\n        while (true) {\n            synchronized (this) {\n                if (count == 0) return;   // koşulu sürekli yokluyor\n            }\n        }\n    }\n    public synchronized void countDown() {\n        if (count != 0) count--;\n    }\n}\n```\n\nDoğru çözüm: meşgul beklemek yerine **bloklayan** (blocking) bir araç kullan. Thread bir koşulu beklerken çalışabilir olmaktan çıkar; koşul gerçekleşince uyandırılır.\n\n```java\n// İYİ: hazır, bloklayan bir senkronizasyon aracı kullan\nimport java.util.concurrent.CountDownLatch;\n\nCountDownLatch latch = new CountDownLatch(3);\n// bekleyen thread bloke olur, CPU yakmaz:\nlatch.await();\n// başka thread'ler işini bitirince:\nlatch.countDown();\n```\n\n> [!warn] Tek bir busy-wait döngüsü bile bir uygulamanın CPU kullanımını gözle görülür biçimde artırabilir ve diğer thread'leri açlığa sürükleyebilir.\n\n> [!tip] `java.util.concurrent` paketindeki `CountDownLatch`, `Semaphore`, `BlockingQueue` gibi sınıflar zaten doğru, bloklayan bekleme yapar — bunları yeniden icat etme.",
+        "en": "The core technique for keeping the runnable thread count low: a thread that has no useful work to do **should not be runnable.** That is why, with thread pools (executors), the pool should not be too large and each task should be short.\n\nThe cardinal sin is **busy-waiting**: a thread repeatedly checking a condition in a loop. It overwhelms the scheduler, burns the CPU, and makes performance platform-dependent.\n\n```java\n// BAD: busy-wait — wastes CPU, depends on the scheduler\npublic class SlowCountDownLatch {\n    private int count;\n    public SlowCountDownLatch(int count) { this.count = count; }\n    public void await() {\n        while (true) {\n            synchronized (this) {\n                if (count == 0) return;   // polls the condition forever\n            }\n        }\n    }\n    public synchronized void countDown() {\n        if (count != 0) count--;\n    }\n}\n```\n\nThe right fix: instead of busy-waiting, use a **blocking** tool. While a thread waits for a condition it stops being runnable; it is woken up when the condition is met.\n\n```java\n// GOOD: use a ready-made, blocking synchronization tool\nimport java.util.concurrent.CountDownLatch;\n\nCountDownLatch latch = new CountDownLatch(3);\n// the waiting thread blocks and burns no CPU:\nlatch.await();\n// when other threads finish their work:\nlatch.countDown();\n```\n\n> [!warn] Even a single busy-wait loop can noticeably raise an application's CPU usage and starve other threads.\n\n> [!tip] Classes in `java.util.concurrent` such as `CountDownLatch`, `Semaphore`, and `BlockingQueue` already block correctly while waiting — don't reinvent them."
+      }
+    },
+    {
+      "heading": { "tr": "yield() ve Öncelikler: Sahte Çareler", "en": "yield() and Priorities: False Remedies" },
+      "body": {
+        "tr": "Bir program zar zor çalışıyor ve bazı thread'ler diğerlerine göre çok az CPU alıyorsa, ilk akla gelen kötü çözümler `Thread.yield()` çağırmak veya thread önceliklerini değiştirmektir. **İkisi de güvenilmez:**\n\n- **`Thread.yield()`** JVM'e \"şu an çalışmaya devam etmem gerekmiyor\" der; ama bu yalnızca bir *ipucudur*. Bir JVM bunu tamamen yok sayabilir. Davranışı sürümler ve platformlar arasında değişir, dolayısıyla test edilemez ve taşınabilir değildir.\n- **Thread öncelikleri** (`Thread.setPriority`) de bir ipucudur ve farklı işletim sistemlerine farklı eşlenir. Bir programın \"doğruluğunu\" düzeltmek için önceliklere dokunmak en taşınabilir-olmayan tekniklerden biridir.\n\nUnutma: `Thread.yield()` veya öncelikler bir programı *bozuk* durumdan *çalışır* duruma getiriyorsa, program zaten kırılgandır — başka bir makinede yine bozulur. Doğru çözüm, **uygulamayı yeniden yapılandırıp çalışabilir thread sayısını azaltmaktır.**\n\n```java\n// KÖTÜ: yield ile \"düzeltme\" denemesi — taşınabilir değil\nwhile (!ready) {\n    Thread.yield();   // sadece bir ipucu; JVM yok sayabilir\n}\n\n// İYİ: bloklayan koordinasyon kullan\nlatch.await();        // ready olana kadar gerçekten bloke ol\n```\n\n> [!note] `Thread.sleep(1)` ile \"düzeltme\" yapmak da yanlıştır; hatta `Thread.sleep(0)` hiç beklememe anlamına gelebilir. Asıl sorunu (çok fazla çalışabilir thread) gizlerler.\n\n> [!ej 84] `Thread.yield`'ı programları düzeltmek için kullanma; testlerle ölçülemez ve taşınabilir değildir. Aynı şekilde thread önceliklerine de güvenme — bunlar yalnızca zaten çalışan bir programa ince ayar yapmak için, hassas olmayan ipuçları olarak kullanılabilir.",
+        "en": "If a program barely works and some threads get far less CPU than others, the first bad ideas that come to mind are calling `Thread.yield()` or tweaking thread priorities. **Both are unreliable:**\n\n- **`Thread.yield()`** tells the JVM \"I don't need to keep running right now\"; but that is only a *hint*. A JVM is free to ignore it entirely. Its behavior varies across releases and platforms, so it cannot be tested and is not portable.\n- **Thread priorities** (`Thread.setPriority`) are also a hint, and they map differently to different operating systems. Touching priorities to fix a program's \"correctness\" is one of the least portable techniques there is.\n\nRemember: if `Thread.yield()` or priorities turn a program from *broken* to *working*, the program is already fragile — it will break again on another machine. The correct fix is to **restructure the application to reduce the number of runnable threads.**\n\n```java\n// BAD: trying to \"fix\" things with yield — not portable\nwhile (!ready) {\n    Thread.yield();   // just a hint; the JVM may ignore it\n}\n\n// GOOD: use blocking coordination\nlatch.await();        // actually block until ready\n```\n\n> [!note] \"Fixing\" things with `Thread.sleep(1)` is also wrong; `Thread.sleep(0)` may even mean no wait at all. They only hide the real problem (too many runnable threads).\n\n> [!ej 84] Don't use `Thread.yield` to fix programs; it is not testable and not portable. Likewise, don't rely on thread priorities — they can only be used as imprecise hints to tune an already-working program."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l212-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir programın taşınabilir kalması için en güvenilir teknik hangisidir?", "en": "Which technique most reliably keeps a program portable?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Kritik thread'lere yüksek öncelik vermek", "en": "Giving critical threads a high priority" } },
+        { "id": "b", "text": { "tr": "Beklerken Thread.yield() çağırmak", "en": "Calling Thread.yield() while waiting" } },
+        { "id": "c", "text": { "tr": "Çalışabilir thread sayısını işlemci sayısına yakın tutmak", "en": "Keeping runnable threads close to the processor count" } },
+        { "id": "d", "text": { "tr": "Busy-wait döngüsünü daha sıkı yapmak", "en": "Making the busy-wait loop tighter" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Çalışabilir thread sayısı işlemci sayısına yakın olduğunda zamanlayıcının yapacak fazla seçimi kalmaz; her thread çalışır ve davranış platformlar arasında tutarlı olur. yield ve öncelikler yalnızca taşınabilir-olmayan ipuçlarıdır.", "en": "When the number of runnable threads is close to the processor count, the scheduler has little choice; every thread runs and behavior is consistent across platforms. yield and priorities are only non-portable hints." }
+    },
+    {
+      "id": "l212-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdaki kod parçasındaki temel sorun nedir?", "en": "What is the fundamental problem with the code below?" },
+      "code": "while (!ready) {\n    // koşul gerçekleşene kadar tekrar tekrar kontrol et\n}",
+      "optionsMono": false,
+      "options": [
+        { "id": "a", "text": { "tr": "Busy-wait yapıyor: CPU'yu yakar ve diğer thread'leri açlığa sürükler", "en": "It busy-waits: it burns CPU and starves other threads" } },
+        { "id": "b", "text": { "tr": "ready değişkeni final olmalı", "en": "The ready variable must be final" } },
+        { "id": "c", "text": { "tr": "Döngü gövdesi boş olamaz", "en": "A loop body cannot be empty" } },
+        { "id": "d", "text": { "tr": "while yerine for kullanılmalı", "en": "for should be used instead of while" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Boş gövdeli koşul yoklama bir busy-wait'tir: thread sürekli çalışabilir durumda kalır, işlemciyi boşa harcar ve performansı zamanlayıcıya bağımlı kılar. Doğru çözüm CountDownLatch gibi bloklayan bir araç kullanmaktır.", "en": "Polling a condition with an empty body is a busy-wait: the thread stays runnable, wastes the CPU, and makes performance depend on the scheduler. The right fix is a blocking tool such as CountDownLatch." }
+    },
+    {
+      "id": "l212-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu metot, başka bir thread done() çağırana kadar beklemeli ama taşınabilir değil. Hangi düzeltme doğru?", "en": "This method should wait until another thread calls done(), but it isn't portable. Which fix is correct?" },
+      "code": "private volatile boolean done = false;\n\nvoid awaitDone() {\n    while (!done) {\n        Thread.yield();   // zamanlayıcıya güveniyor — taşınabilir değil\n    }\n}\n\nvoid done() { done = true; }",
+      "options": [
+        { "id": "a", "text": { "tr": "while (!done) { Thread.yield(); } yerine while (!done) { Thread.sleep(1); }", "en": "Replace Thread.yield() with Thread.sleep(1) inside the same loop" } },
+        { "id": "b", "text": { "tr": "Bekleyen thread'in önceliğini Thread.MAX_PRIORITY yapmak", "en": "Set the waiting thread's priority to Thread.MAX_PRIORITY" } },
+        { "id": "c", "text": { "tr": "CountDownLatch latch = new CountDownLatch(1); kullanıp awaitDone()'da latch.await(), done()'da latch.countDown() çağırmak", "en": "Use CountDownLatch latch = new CountDownLatch(1); call latch.await() in awaitDone() and latch.countDown() in done()" } },
+        { "id": "d", "text": { "tr": "done değişkenini static yapmak", "en": "Make the done field static" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Tek doğru çözüm meşgul beklemeyi tamamen kaldırıp bloklayan bir araç kullanmaktır. CountDownLatch.await() thread'i CPU yakmadan bloke eder; countDown() onu uyandırır. sleep ve öncelik değişiklikleri yalnızca asıl sorunu (zamanlayıcıya bağımlı busy-wait) gizler.", "en": "The only correct fix is to remove busy-waiting and use a blocking tool. CountDownLatch.await() blocks the thread without burning CPU; countDown() wakes it. sleep and priority changes only hide the real problem (a scheduler-dependent busy-wait)." }
+    },
+    {
+      "id": "l212-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir thread'in N olayı CPU yakmadan beklemesi için CountDownLatch'i tamamla.", "en": "Complete the CountDownLatch so a thread waits for N events without burning CPU." },
+      "code": "CountDownLatch latch = new CountDownLatch(N);\n// bekleyen thread bloke olur:\nlatch.{{0}}();\n// her olay tamamlandığında:\nlatch.{{1}}();",
+      "blanks": [
+        { "accepted": ["await"], "width": 10 },
+        { "accepted": ["countDown"], "width": 12 }
+      ],
+      "hint": { "tr": "Biri beklemeyi (await) sağlar, diğeri sayacı bir azaltır (countDown).", "en": "One waits (await), the other decrements the counter by one (countDown)." },
+      "explanation": { "tr": "await() çağıran thread sayaç 0 olana kadar bloke olur (CPU yakmaz); her countDown() sayacı bir azaltır. Sayaç sıfırlanınca bekleyen thread'ler serbest kalır.", "en": "A thread calling await() blocks until the counter reaches 0 (no CPU burn); each countDown() decrements the counter by one. When it hits zero, waiting threads are released." }
+    },
+    {
+      "id": "l212-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? CountDownLatch ile bloklayan bekleme kullanılıyor.", "en": "What does this program print? It uses CountDownLatch for blocking waits." },
+      "code": "import java.util.concurrent.CountDownLatch;\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        CountDownLatch ready = new CountDownLatch(3);\n        CountDownLatch start = new CountDownLatch(1);\n        StringBuilder log = new StringBuilder();\n\n        for (int i = 0; i < 3; i++) {\n            new Thread(() -> {\n                ready.countDown();\n                try {\n                    start.await();\n                } catch (InterruptedException e) {\n                    Thread.currentThread().interrupt();\n                }\n            }).start();\n        }\n\n        ready.await();\n        log.append(\"all-ready\");\n        start.countDown();\n        log.append(\"-go\");\n        System.out.println(log);\n    }\n}",
+      "expected": "all-ready-go",
+      "explanation": { "tr": "Ana thread ready.await() üzerinde, üç çalışan thread'in hepsi ready.countDown() çağırana kadar bloke olur; bu yüzden \"all-ready\" garanti olarak start.countDown()'dan önce eklenir. Ardından \"-go\" eklenir ve \"all-ready-go\" yazılır. Bloklayan koordinasyon sayesinde sonuç deterministiktir ve zamanlayıcıya bağlı değildir.", "en": "The main thread blocks on ready.await() until all three worker threads have called ready.countDown(); so \"all-ready\" is guaranteed to be appended before start.countDown(). Then \"-go\" is appended, printing \"all-ready-go\". Thanks to blocking coordination the result is deterministic and does not depend on the scheduler." }
+    },
+    {
+      "id": "l212-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "WorkGate'i bloklayan bir CountDownLatch ile yaz: open() çağrılana kadar awaitOpen() bloke olmalı, busy-wait veya Thread.yield KULLANMA.", "en": "Implement WorkGate with a blocking CountDownLatch: awaitOpen() must block until open() is called — do NOT busy-wait or use Thread.yield." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.CountDownLatch;\n\npublic class Solution {\n    private final CountDownLatch latch = new CountDownLatch(1);\n\n    // open() çağrılana kadar bloke ol (busy-wait yok!)\n    public void awaitOpen() throws InterruptedException {\n        // TODO\n    }\n\n    // kapıyı aç ve bekleyen tüm thread'leri serbest bırak\n    public void open() {\n        // TODO\n    }\n}\n",
+      "solution": "import java.util.concurrent.CountDownLatch;\n\npublic class Solution {\n    private final CountDownLatch latch = new CountDownLatch(1);\n\n    public void awaitOpen() throws InterruptedException {\n        latch.await();\n    }\n\n    public void open() {\n        latch.countDown();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport org.junit.jupiter.api.Timeout;\nimport java.util.concurrent.TimeUnit;\nimport java.util.concurrent.atomic.AtomicBoolean;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    @Timeout(value = 5, unit = TimeUnit.SECONDS)\n    void awaitBlocksUntilOpen() throws InterruptedException {\n        Solution gate = new Solution();\n        AtomicBoolean passed = new AtomicBoolean(false);\n        Thread waiter = new Thread(() -> {\n            try {\n                gate.awaitOpen();\n                passed.set(true);\n            } catch (InterruptedException e) {\n                Thread.currentThread().interrupt();\n            }\n        });\n        waiter.start();\n        Thread.sleep(100);\n        assertFalse(passed.get(), \"awaitOpen should still be blocking before open()\");\n        gate.open();\n        waiter.join(2000);\n        assertFalse(waiter.isAlive(), \"waiter should have finished after open()\");\n        assertTrue(passed.get(), \"awaitOpen should return after open()\");\n    }\n\n    @Test\n    @Timeout(value = 5, unit = TimeUnit.SECONDS)\n    void openBeforeAwaitDoesNotBlock() throws InterruptedException {\n        Solution gate = new Solution();\n        gate.open();\n        gate.awaitOpen();\n        assertTrue(true);\n    }\n}\n",
+      "hint": { "tr": "CountDownLatch sayacı 1'den başlıyor. await() sayaç 0 olana kadar bloke eder; countDown() sayacı 0 yapıp bekleyenleri serbest bırakır.", "en": "The CountDownLatch starts at 1. await() blocks until the counter is 0; countDown() drops it to 0 and releases waiters." },
+      "explanation": { "tr": "awaitOpen() içinde latch.await() çağrılır; bu thread'i CPU yakmadan bloke eder. open() içinde latch.countDown() sayacı 0 yapar ve bekleyen tüm thread'leri uyandırır. Hiçbir busy-wait, yield veya öncelik ayarı gerekmez — bu yüzden taşınabilir ve deterministiktir.", "en": "awaitOpen() calls latch.await(), which blocks the thread without burning CPU. open() calls latch.countDown(), dropping the counter to 0 and waking every waiter. No busy-wait, yield, or priority tuning is needed — that is why it is portable and deterministic." }
+    }
+  ]
+}

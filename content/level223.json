@@ -1,0 +1,109 @@
+{
+  "id": 223,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Dört çağrı bytecode'unu (invokestatic, invokespecial, invokevirtual, invokeinterface) ve hangi metot türünde üretildiklerini ayırt etmek", "en": "Distinguish the four invocation bytecodes (invokestatic, invokespecial, invokevirtual, invokeinterface) and which kind of method each one is emitted for" },
+    { "tr": "Statik bağlama ile sanal (dinamik) gönderim arasındaki çalışma zamanı farkını açıklamak", "en": "Explain the runtime difference between static binding and virtual (dynamic) dispatch" },
+    { "tr": "invokespecial'in kurucular, super çağrıları ve özel metotlardaki rolünü ve Java 11+ nestmate değişikliğini kavramak", "en": "Grasp invokespecial's role for constructors, super calls and private methods, plus the Java 11+ nestmate change" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Dört Çağrı Bytecode'u", "en": "The Four Invocation Bytecodes" },
+      "body": {
+        "tr": "Java'da bir metot çağrısı kaynakta tek satırdır (`obj.foo()`), ama JVM bunu **beş ayrı `invoke*` komutundan** biriyle ifade eder. Derleyici hangisini seçeceğine **çağrılan metodun türüne** bakarak karar verir.\n\n| Bytecode | Ne zaman üretilir | Gönderim |\n|---|---|---|\n| `invokestatic` | `static` metotlar | Yok (alıcı yok) |\n| `invokespecial` | kurucular (`<init>`), `super.m()`, özel metotlar (geçmişte) | Statik (sabit hedef) |\n| `invokevirtual` | sınıf örneği (instance) metotları | Dinamik (sanal) |\n| `invokeinterface` | bir **arayüz** referansı üzerinden çağrı | Dinamik (sanal) |\n| `invokedynamic` | lambda, metot referansı, string birleştirme | Çalışma zamanında bağlanır |\n\n`invokestatic` dışındaki hepsi yığından bir **alıcı (receiver)** nesnesi tüketir; `invokestatic`'in alıcısı yoktur, çünkü statik metot bir nesneye bağlı değildir.\n\n> [!note] Bu seviye klasik dört bytecode'a odaklanır. `invokedynamic` ve lambda'lar bir sonraki seviyenin (224) konusudur.",
+        "en": "In Java a method call is a single line in source (`obj.foo()`), yet the JVM expresses it with one of **five distinct `invoke*` instructions**. The compiler decides which one by looking at the **kind of method** being called.\n\n| Bytecode | When it is emitted | Dispatch |\n|---|---|---|\n| `invokestatic` | `static` methods | None (no receiver) |\n| `invokespecial` | constructors (`<init>`), `super.m()`, private methods (historically) | Static (fixed target) |\n| `invokevirtual` | class instance methods | Dynamic (virtual) |\n| `invokeinterface` | a call through an **interface** reference | Dynamic (virtual) |\n| `invokedynamic` | lambdas, method references, string concatenation | Bound at runtime |\n\nEvery one except `invokestatic` consumes a **receiver** object from the operand stack; `invokestatic` has no receiver because a static method is not tied to any instance.\n\n> [!note] This level focuses on the classic four. `invokedynamic` and lambdas are the topic of the next level (224)."
+      }
+    },
+    {
+      "heading": { "tr": "Statik Bağlama vs Sanal Gönderim", "en": "Static Binding vs Virtual Dispatch" },
+      "body": {
+        "tr": "En önemli ayrım, hedef metodun **ne zaman** belirlendiğidir.\n\n- **Statik bağlama** (`invokestatic`, `invokespecial`): hedef metot derleme/bağlama anında sabittir. Alt sınıf onu *override* etmiş olsa bile çağrı tam olarak bytecode'da yazan metoda gider.\n- **Sanal gönderim** (`invokevirtual`, `invokeinterface`): JVM **çalışma zamanında alıcının gerçek (runtime) sınıfına** bakar ve override eden metodu seçer. Polimorfizmin motoru budur.\n\nAşağıda fark çalışma zamanında gözlemlenebilir:\n\n```java\nclass Animal {\n    static String kind()  { return \"Animal\"; }   // invokestatic\n    String         sound() { return \"...\"; }       // invokevirtual\n}\nclass Dog extends Animal {\n    static String kind()  { return \"Dog\"; }       // gizler (hides)\n    @Override String sound() { return \"Woof\"; }    // override eder\n}\n\nAnimal a = new Dog();\nSystem.out.println(a.sound()); // \"Woof\"  -> sanal: Dog.sound\nSystem.out.println(Animal.kind()); // \"Animal\" -> statik: derleme tipi\n```\n\n> [!tip] `static` metotlar override **edilmez**, *gizlenir* (hiding). Çağrı, alıcının çalışma zamanı tipine göre değil, referansın derleme zamanı tipine göre çözülür.\n\n> [!warn] `static` bir metodu bir nesne referansı üzerinden çağırmak (`a.kind()`) derlenir ama yanıltıcıdır: derleyici onu `Animal.kind()`'e çevirir ve `invokestatic` üretir. Alıcı değerlendirilir ama yok sayılır.",
+        "en": "The crucial distinction is **when** the target method is chosen.\n\n- **Static binding** (`invokestatic`, `invokespecial`): the target method is fixed at compile/link time. Even if a subclass *overrides* it, the call goes to exactly the method written in the bytecode.\n- **Virtual dispatch** (`invokevirtual`, `invokeinterface`): the JVM looks at the **actual (runtime) class of the receiver** and picks the overriding method. This is the engine of polymorphism.\n\nBelow the difference is observable at runtime:\n\n```java\nclass Animal {\n    static String kind()  { return \"Animal\"; }   // invokestatic\n    String         sound() { return \"...\"; }       // invokevirtual\n}\nclass Dog extends Animal {\n    static String kind()  { return \"Dog\"; }       // hides\n    @Override String sound() { return \"Woof\"; }    // overrides\n}\n\nAnimal a = new Dog();\nSystem.out.println(a.sound()); // \"Woof\"  -> virtual: Dog.sound\nSystem.out.println(Animal.kind()); // \"Animal\" -> static: compile-time type\n```\n\n> [!tip] `static` methods are **not** overridden, they are *hidden*. The call resolves by the compile-time type of the reference, not the runtime type of the receiver.\n\n> [!warn] Calling a `static` method through an instance reference (`a.kind()`) compiles but is misleading: the compiler rewrites it to `Animal.kind()` and emits `invokestatic`. The receiver is evaluated but ignored."
+      }
+    },
+    {
+      "heading": { "tr": "invokespecial, super ve invokeinterface", "en": "invokespecial, super and invokeinterface" },
+      "body": {
+        "tr": "`invokespecial` adındaki \"special\", **sanal gönderim istemediğimiz örnek metot çağrıları** için kullanılır. Üç durum:\n\n1. **Kurucular** — `new Foo()` önce `new` ile nesneyi ayırır, sonra `invokespecial Foo.<init>` ile kurucuyu çağırır. Kurucular override edilemez, bu yüzden dinamik gönderime gerek yoktur.\n2. **`super.m()`** — geçerli sınıfta override edilmiş olsa bile *üst sınıfın* sürümünü çağırmak istersin. Sanal gönderim Dog.m()'i seçerdi; `invokespecial` tam olarak Animal.m()'e gider.\n3. **Özel (`private`) metotlar** — alt sınıf görmediği için override söz konusu değildir.\n\n```java\nclass Dog extends Animal {\n    @Override String sound() {\n        return super.sound() + \" Woof\"; // invokespecial Animal.sound\n    }\n}\n```\n\n`invokeinterface`, alıcının tipi bir **arayüz** olduğunda kullanılır. Çalışma zamanında JVM yine gerçek sınıfa bakar; `invokevirtual`'dan tek farkı, hedefin somut bir sınıf tablosunda değil arayüz üzerinden çözülmesidir.\n\n```java\nList<String> list = new ArrayList<>();\nlist.size(); // invokeinterface List.size — referans tipi List olduğu için\n```\n\n> [!warn] **Java 11+ nestmate değişikliği:** Önceleri özel örnek metotları `invokespecial` ile çağrılırdı. Java 11'den (JEP 181, nestmates) itibaren `javac` bunlar için çoğunlukla `invokevirtual` (arayüzdeki özel metotlar için `invokeinterface`) üretir; nestmate erişim kuralları artık doğru hedefe gitmeyi garanti eder. Yani modern bytecode'da özel metot = `invokevirtual` görmen normaldir.",
+        "en": "The \"special\" in `invokespecial` is for **instance method calls where we do NOT want virtual dispatch**. Three cases:\n\n1. **Constructors** — `new Foo()` first allocates with `new`, then calls the constructor with `invokespecial Foo.<init>`. Constructors cannot be overridden, so no dynamic dispatch is needed.\n2. **`super.m()`** — you want the *superclass* version even though the current class overrides it. Virtual dispatch would pick Dog.m(); `invokespecial` goes to exactly Animal.m().\n3. **private methods** — there is no overriding because subclasses cannot see them.\n\n```java\nclass Dog extends Animal {\n    @Override String sound() {\n        return super.sound() + \" Woof\"; // invokespecial Animal.sound\n    }\n}\n```\n\n`invokeinterface` is used when the receiver's static type is an **interface**. At runtime the JVM still looks at the actual class; its only difference from `invokevirtual` is that the target is resolved via the interface rather than a concrete class table.\n\n```java\nList<String> list = new ArrayList<>();\nlist.size(); // invokeinterface List.size — because the reference type is List\n```\n\n> [!warn] **Java 11+ nestmate change:** Private instance methods used to be called with `invokespecial`. Since Java 11 (JEP 181, nestmates) `javac` mostly emits `invokevirtual` for them (and `invokeinterface` for private interface methods); nestmate access rules now guarantee the call reaches the correct target. So seeing `invokevirtual` for a private method in modern bytecode is normal."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l223-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir `List<String> list` referansı üzerinden `list.add(\"x\")` çağrısı için `javac` hangi bytecode'u üretir?", "en": "For the call `list.add(\"x\")` on a `List<String> list` reference, which bytecode does `javac` emit?" },
+      "code": "List<String> list = new ArrayList<>();\nlist.add(\"x\");",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "invokevirtual", "en": "invokevirtual" } },
+        { "id": "b", "text": { "tr": "invokeinterface", "en": "invokeinterface" } },
+        { "id": "c", "text": { "tr": "invokestatic", "en": "invokestatic" } },
+        { "id": "d", "text": { "tr": "invokespecial", "en": "invokespecial" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Çağrının üretildiği bytecode, alıcının **derleme zamanı (statik) tipine** bağlıdır. Burada referans tipi `List` (bir arayüz) olduğu için `invokeinterface` üretilir — nesne çalışma zamanında bir `ArrayList` olsa bile. Referans `ArrayList<String>` olsaydı `invokevirtual` üretilirdi.", "en": "The emitted bytecode depends on the **compile-time (static) type** of the receiver. Here the reference type is `List` (an interface), so `invokeinterface` is emitted — even though the object is an `ArrayList` at runtime. Had the reference been `ArrayList<String>`, `invokevirtual` would be emitted." }
+    },
+    {
+      "id": "l223-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazar? `kind()` statik, `sound()` ise override edilmiş örnek metottur.", "en": "What does this program print? `kind()` is static, while `sound()` is an overridden instance method." },
+      "code": "public class Main {\n    static class Animal {\n        static String kind() { return \"Animal\"; }\n        String sound() { return \"...\"; }\n    }\n    static class Dog extends Animal {\n        static String kind() { return \"Dog\"; }\n        @Override String sound() { return \"Woof\"; }\n    }\n    static String kindOf(Animal a) { return Animal.kind(); }\n    public static void main(String[] args) {\n        Animal a = new Dog();\n        System.out.println(a.sound());\n        System.out.println(kindOf(a));\n    }\n}",
+      "expected": "Woof\nAnimal",
+      "explanation": { "tr": "`a.sound()` `invokevirtual` ile çağrılır; çalışma zamanı tipi `Dog` olduğu için `Dog.sound()` seçilir → `Woof`. `Animal.kind()` ise statik bir çağrıdır (`invokestatic`): derleme zamanı tipine göre çözülür ve `Animal.kind()` döner → `Animal`. Statik metotlar override edilmez, gizlenir.", "en": "`a.sound()` is called with `invokevirtual`; since the runtime type is `Dog`, `Dog.sound()` is chosen → `Woof`. `Animal.kind()` is a static call (`invokestatic`): resolved by compile-time type, returning `Animal.kind()` → `Animal`. Static methods are not overridden, they are hidden." }
+    },
+    {
+      "id": "l223-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "`super.sound()` hangi sürümü çağırır? Çıktıyı tahmin et.", "en": "Which version does `super.sound()` call? Predict the output." },
+      "code": "public class Main {\n    static class Animal {\n        String sound() { return \"base\"; }\n    }\n    static class Dog extends Animal {\n        @Override String sound() { return super.sound() + \"+Woof\"; }\n    }\n    public static void main(String[] args) {\n        Animal a = new Dog();\n        System.out.println(a.sound());\n    }\n}",
+      "expected": "base+Woof",
+      "explanation": { "tr": "`a.sound()` `invokevirtual` ile `Dog.sound()`'a gider (sanal gönderim). `Dog.sound()` içindeki `super.sound()` ise `invokespecial Animal.sound` üretir: bu statik bağlamadır ve sanal gönderimi atlayarak doğrudan `Animal.sound()`'u çağırır — aksi halde sonsuz özyineleme olurdu. Sonuç: `base+Woof`.", "en": "`a.sound()` reaches `Dog.sound()` via `invokevirtual` (virtual dispatch). Inside it, `super.sound()` emits `invokespecial Animal.sound`: this is static binding and skips virtual dispatch, calling `Animal.sound()` directly — otherwise it would recurse forever. Result: `base+Woof`." }
+    },
+    {
+      "id": "l223-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "`new Dog()` ifadesinin alttaki bytecode adımlarını doğru sıraya koy (kurucunun argümanı olmadığını varsay).", "en": "Order the bytecode steps that the expression `new Dog()` produces (assume the constructor takes no arguments)." },
+      "lines": [
+        { "id": "n", "text": "new Dog            // boş Dog nesnesi ayrılır (henüz başlatılmamış)" },
+        { "id": "dup", "text": "dup                // referansı yığında çoğalt" },
+        { "id": "inv", "text": "invokespecial Dog.<init>   // kurucuyu çağır" },
+        { "id": "store", "text": "astore_1           // başlatılmış referansı yerel değişkene yaz" }
+      ],
+      "correctOrder": ["n", "dup", "inv", "store"],
+      "explanation": { "tr": "`new` yalnızca belleği ayırır; nesne henüz başlatılmamıştır. `dup` referansı çoğaltır çünkü `invokespecial Dog.<init>` alıcıyı yığından tüketir — biri kurucu için, biri de değişkende saklamak için gerekir. Kurucu daima `invokespecial` ile çağrılır, hiçbir zaman `invokevirtual` ile değil.", "en": "`new` only allocates memory; the object is not yet initialized. `dup` duplicates the reference because `invokespecial Dog.<init>` consumes the receiver from the stack — one copy for the constructor, one to store in the variable. Constructors are always invoked with `invokespecial`, never `invokevirtual`." }
+    },
+    {
+      "id": "l223-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Her çağrı için `javac`'in (Java 21) üreteceği bytecode'u yaz: statik metot, kurucu, ve bir somut sınıf (`String`) referansı üzerinden örnek metot.", "en": "Write the bytecode `javac` (Java 21) emits for each call: a static method, a constructor, and an instance method on a concrete class (`String`) reference." },
+      "code": "Integer.parseInt(\"7\");   // {{0}}\nnew Object();            // {{1}} Object.<init>\nString s = \"hi\";\ns.length();              // {{2}}",
+      "blanks": [
+        { "accepted": ["invokestatic"], "width": 16 },
+        { "accepted": ["invokespecial"], "width": 16 },
+        { "accepted": ["invokevirtual"], "width": 16 }
+      ],
+      "hint": { "tr": "Statik metot → ...static; kurucu → ...special; somut sınıf örnek metodu → ...virtual.", "en": "Static method → ...static; constructor → ...special; concrete-class instance method → ...virtual." },
+      "explanation": { "tr": "`Integer.parseInt` statiktir → `invokestatic`. Kurucular daima `invokespecial Object.<init>`. `s.length()` somut bir sınıf (`String`) referansı üzerinden örnek metot çağrısıdır → `invokevirtual`. Referans bir arayüz olsaydı `invokeinterface` olurdu.", "en": "`Integer.parseInt` is static → `invokestatic`. Constructors are always `invokespecial Object.<init>`. `s.length()` is an instance call on a concrete class (`String`) reference → `invokevirtual`. If the reference were an interface it would be `invokeinterface`." }
+    },
+    {
+      "id": "l223-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Sanal gönderimi (polimorfizm) göster: `Shape` türünden bir referans üzerinden `area()` çağrısı, çalışma zamanı tipine göre doğru alt sınıf sürümünü seçmeli. `describe(Shape s)` metodunu `s.area()` sonucunu kullanarak `\"area=<deger>\"` biçiminde döndürecek şekilde tamamla.", "en": "Demonstrate virtual dispatch (polymorphism): calling `area()` through a `Shape`-typed reference must pick the correct subclass version by runtime type. Complete `describe(Shape s)` to return `\"area=<value>\"` using the result of `s.area()`." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    interface Shape { int area(); }\n    static class Square implements Shape {\n        final int side;\n        Square(int side) { this.side = side; }\n        @Override public int area() { return side * side; }\n    }\n    static class Rect implements Shape {\n        final int w, h;\n        Rect(int w, int h) { this.w = w; this.h = h; }\n        @Override public int area() { return w * h; }\n    }\n\n    // s.area() bir invokeinterface çağrısıdır; gerçek sınıfa göre çözülür.\n    static String describe(Shape s) {\n        // TODO: \"area=\" + s.area() döndür\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    interface Shape { int area(); }\n    static class Square implements Shape {\n        final int side;\n        Square(int side) { this.side = side; }\n        @Override public int area() { return side * side; }\n    }\n    static class Rect implements Shape {\n        final int w, h;\n        Rect(int w, int h) { this.w = w; this.h = h; }\n        @Override public int area() { return w * h; }\n    }\n\n    static String describe(Shape s) {\n        return \"area=\" + s.area();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void dispatchesToSquare() {\n        Solution.Shape sq = new Solution.Square(4);\n        assertEquals(\"area=16\", Solution.describe(sq));\n    }\n    @Test\n    void dispatchesToRect() {\n        Solution.Shape r = new Solution.Rect(3, 5);\n        assertEquals(\"area=15\", Solution.describe(r));\n    }\n}\n",
+      "hint": { "tr": "Tek satır yeter: `return \"area=\" + s.area();` — `s.area()` arayüz üzerinden invokeinterface ile çağrılır ve çalışma zamanı tipine göre doğru `area()`'yı seçer.", "en": "One line is enough: `return \"area=\" + s.area();` — `s.area()` is called via invokeinterface and selects the correct `area()` by runtime type." },
+      "explanation": { "tr": "`Shape` bir arayüz olduğundan `s.area()` `invokeinterface` üretir. JVM çalışma zamanında alıcının gerçek sınıfına (Square ya da Rect) bakar ve override eden `area()`'yı çağırır. Bu yüzden tek bir `describe` metodu her iki alt sınıfı da doğru ele alır — polimorfizmin özü budur.", "en": "Because `Shape` is an interface, `s.area()` emits `invokeinterface`. At runtime the JVM inspects the receiver's actual class (Square or Rect) and calls the overriding `area()`. That is why a single `describe` method handles both subclasses correctly — the essence of polymorphism." }
+    }
+  ]
+}

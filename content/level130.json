@@ -1,0 +1,115 @@
+{
+  "id": 130,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Collectors.partitioningBy ile bir stream'i bir Predicate'e göre ikiye bölmek", "en": "Split a stream into two groups with Collectors.partitioningBy using a Predicate" },
+    { "tr": "Sonucun her zaman tam olarak iki anahtarlı (true/false) bir Map olduğunu anlamak", "en": "Understand that the result is always a Map with exactly two keys (true/false)" },
+    { "tr": "partitioningBy ile groupingBy arasında doğru seçimi yapabilmek", "en": "Choose correctly between partitioningBy and groupingBy" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "partitioningBy Nedir?", "en": "What Is partitioningBy?" },
+      "body": {
+        "tr": "`Collectors.partitioningBy`, bir stream'in öğelerini bir **`Predicate<T>`** (boolean döndüren bir koşul) kullanarak **tam olarak iki gruba** ayıran bir sonlandırıcı toplayıcıdır (collector). Sonuç her zaman bir `Map<Boolean, List<T>>` olur: koşulu sağlayan öğeler `true` anahtarında, sağlamayanlar `false` anahtarında toplanır.\n\nDiyelim ki sayıları çift ve tek olarak ikiye ayırmak istiyoruz:\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n\nMap<Boolean, List<Integer>> parts =\n    nums.stream()\n        .collect(Collectors.partitioningBy(n -> n % 2 == 0));\n\nList<Integer> evens = parts.get(true);   // [2, 4, 6]\nList<Integer> odds  = parts.get(false);  // [1, 3, 5]\n```\n\nDikkat: `parts.get(true)` ve `parts.get(false)` çağrıları **`Boolean`** anahtarlarıyla yapılır, `String` değil.\n\n> [!note] partitioningBy'in döndürdüğü Map **her zaman iki anahtar içerir**: `true` ve `false`. Hiçbir öğe koşulu sağlamasa bile `true` anahtarı yine vardır ve değeri **boş bir liste**dir — `null` değil.\n\n> [!tip] \"İkiye böl\" diye düşün: kayıt geçti/kaldı, sipariş tamamlandı/bekliyor, kullanıcı yetişkin/değil. Tek bir evet/hayır sorusu varsa partitioningBy tam aradığın şeydir.",
+        "en": "`Collectors.partitioningBy` is a terminal collector that splits a stream's elements into **exactly two groups** using a **`Predicate<T>`** (a condition that returns a boolean). The result is always a `Map<Boolean, List<T>>`: elements that satisfy the condition land under the `true` key, the rest under the `false` key.\n\nSay we want to split numbers into evens and odds:\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n\nMap<Boolean, List<Integer>> parts =\n    nums.stream()\n        .collect(Collectors.partitioningBy(n -> n % 2 == 0));\n\nList<Integer> evens = parts.get(true);   // [2, 4, 6]\nList<Integer> odds  = parts.get(false);  // [1, 3, 5]\n```\n\nNote that `parts.get(true)` and `parts.get(false)` are called with **`Boolean`** keys, not `String`.\n\n> [!note] The Map returned by partitioningBy **always contains both keys**: `true` and `false`. Even if no element satisfies the condition, the `true` key still exists and maps to an **empty list** — never `null`.\n\n> [!tip] Think \"split in two\": passed/failed, order completed/pending, user adult/not. Whenever there is a single yes/no question, partitioningBy is exactly what you want."
+      }
+    },
+    {
+      "heading": { "tr": "partitioningBy vs groupingBy", "en": "partitioningBy vs groupingBy" },
+      "body": {
+        "tr": "İki collector da öğeleri bir Map'e gruplar, ama önemli farkları vardır:\n\n| Özellik | `partitioningBy` | `groupingBy` |\n|---|---|---|\n| Sınıflandırıcı | `Predicate<T>` (boolean) | `Function<T, K>` (herhangi bir anahtar) |\n| Anahtar tipi | `Boolean` (sabit) | `K` (esnek) |\n| Anahtar sayısı | **Her zaman 2** (true, false) | 0..N (verideki kadar) |\n| Boş gruplar | true ve false **garanti** | Yalnızca oluşan anahtarlar |\n\nKabaca kural: cevap **evet/hayır** ise `partitioningBy`, **birden çok kategori** varsa `groupingBy` kullan.\n\n```java\n// İki kova: partitioningBy\nMap<Boolean, List<String>> byLong =\n    words.stream().collect(partitioningBy(w -> w.length() > 4));\n\n// N kova: groupingBy (uzunluğa göre)\nMap<Integer, List<String>> byLen =\n    words.stream().collect(groupingBy(String::length));\n```\n\n> [!warn] `groupingBy(w -> w.length() > 4)` da derlenir ve çalışır, ama döndürdüğü `Map<Boolean, ...>` **boş bir gruba garanti vermez**: tüm kelimeler kısaysa Map'te yalnızca `false` anahtarı bulunur, `true` hiç yer almaz. partitioningBy ise her iki anahtarı da garantiler — bu yüzden ikiye bölmede onu tercih et.\n\n> [!tip] partitioningBy, performans olarak da küçük bir avantaj sağlar: tam olarak iki kovayı yönetmek için optimize edilmiştir, genel bir hash haritası kurmaz.",
+        "en": "Both collectors group elements into a Map, but they differ in important ways:\n\n| Trait | `partitioningBy` | `groupingBy` |\n|---|---|---|\n| Classifier | `Predicate<T>` (boolean) | `Function<T, K>` (any key) |\n| Key type | `Boolean` (fixed) | `K` (flexible) |\n| Number of keys | **Always 2** (true, false) | 0..N (as the data dictates) |\n| Empty groups | true and false **guaranteed** | Only keys that occur |\n\nRule of thumb: if the answer is **yes/no**, use `partitioningBy`; if there are **several categories**, use `groupingBy`.\n\n```java\n// Two buckets: partitioningBy\nMap<Boolean, List<String>> byLong =\n    words.stream().collect(partitioningBy(w -> w.length() > 4));\n\n// N buckets: groupingBy (by length)\nMap<Integer, List<String>> byLen =\n    words.stream().collect(groupingBy(String::length));\n```\n\n> [!warn] `groupingBy(w -> w.length() > 4)` also compiles and runs, but the `Map<Boolean, ...>` it returns **does not guarantee an empty group**: if every word is short, the Map holds only the `false` key and `true` is absent. partitioningBy guarantees both keys — so prefer it for splitting in two.\n\n> [!tip] partitioningBy also gives a small performance edge: it is optimized to manage exactly two buckets rather than building a general hash map."
+      }
+    },
+    {
+      "heading": { "tr": "İki Argümanlı partitioningBy (Downstream)", "en": "Two-Argument partitioningBy (Downstream)" },
+      "body": {
+        "tr": "Tıpkı `groupingBy` gibi, `partitioningBy` de ikinci bir **downstream collector** alabilir. Bu, her bölümdeki öğeleri yalnızca toplamakla kalmayıp daha ileri işlemeni sağlar: saymak, ortalamak, başka bir koleksiyona toplamak, eşlemek...\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n\n// Her bölümdeki öğe SAYISI:\nMap<Boolean, Long> counts =\n    nums.stream()\n        .collect(Collectors.partitioningBy(\n            n -> n % 2 == 0,\n            Collectors.counting()));\n// {false=3, true=3}\n\n// Her bölümün TOPLAMI:\nMap<Boolean, Integer> sums =\n    nums.stream()\n        .collect(Collectors.partitioningBy(\n            n -> n % 2 == 0,\n            Collectors.summingInt(n -> n)));\n// {false=9, true=12}\n```\n\nDownstream collector kullansan bile sonuç hâlâ tam iki anahtarlıdır. Hiç öğe düşmeyen bir bölüm için downstream'in \"boş\" değeri kullanılır: `counting()` için `0L`, `summingInt(...)` için `0`, `toList()` için boş liste.\n\n> [!note] Tek argümanlı `partitioningBy(p)`, aslında `partitioningBy(p, Collectors.toList())` için kısayoldur. Yani varsayılan downstream her zaman `toList()`'tir.\n\n> [!tip] Bir bölümde \"herhangi biri var mı?\" gibi bir özet istiyorsan, downstream olarak `Collectors.counting()` kullanıp sonucu sıfırla karşılaştırmak yerine genellikle `anyMatch`/`partitioningBy` arasında okunabilirliğe göre seçim yap.",
+        "en": "Just like `groupingBy`, `partitioningBy` can take a second **downstream collector**. This lets you do more than merely gather the elements of each partition: count them, average them, collect them into another collection, map them, and so on.\n\n```java\nList<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n\n// COUNT of elements in each partition:\nMap<Boolean, Long> counts =\n    nums.stream()\n        .collect(Collectors.partitioningBy(\n            n -> n % 2 == 0,\n            Collectors.counting()));\n// {false=3, true=3}\n\n// SUM of each partition:\nMap<Boolean, Integer> sums =\n    nums.stream()\n        .collect(Collectors.partitioningBy(\n            n -> n % 2 == 0,\n            Collectors.summingInt(n -> n)));\n// {false=9, true=12}\n```\n\nEven with a downstream collector the result still has exactly two keys. For a partition that receives no elements, the downstream's \"empty\" value is used: `0L` for `counting()`, `0` for `summingInt(...)`, an empty list for `toList()`.\n\n> [!note] The single-argument `partitioningBy(p)` is really a shorthand for `partitioningBy(p, Collectors.toList())`. So the default downstream is always `toList()`.\n\n> [!tip] If you only need a per-partition summary like \"are there any?\", choose between `anyMatch` and `partitioningBy` + `Collectors.counting()` based on readability rather than habit."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l130-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Argümansız (tek Predicate'li) Collectors.partitioningBy'in döndürdüğü tip nedir?", "en": "What type does the single-argument (one Predicate) Collectors.partitioningBy return?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Map<T, Boolean>", "en": "Map<T, Boolean>" } },
+        { "id": "b", "text": { "tr": "Map<Boolean, List<T>>", "en": "Map<Boolean, List<T>>" } },
+        { "id": "c", "text": { "tr": "List<List<T>>", "en": "List<List<T>>" } },
+        { "id": "d", "text": { "tr": "Map<Boolean, T>", "en": "Map<Boolean, T>" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "partitioningBy bir Predicate'e göre öğeleri true/false anahtarlarına böler ve varsayılan downstream toList() olduğu için her anahtar bir List<T> tutar: Map<Boolean, List<T>>.", "en": "partitioningBy splits elements by a Predicate into the true/false keys, and since the default downstream is toList(), each key holds a List<T>: Map<Boolean, List<T>>." }
+    },
+    {
+      "id": "l130-mcq-2",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Bu kodda `result.get(true)` ne döndürür? (Hiçbir kelime 10 karakterden uzun değil.)", "en": "In this code, what does `result.get(true)` return? (No word is longer than 10 characters.)" },
+      "code": "List<String> words = List.of(\"ant\", \"bee\", \"cat\");\nMap<Boolean, List<String>> result = words.stream()\n    .collect(Collectors.partitioningBy(w -> w.length() > 10));",
+      "options": [
+        { "id": "a", "text": { "tr": "null", "en": "null" } },
+        { "id": "b", "text": { "tr": "Boş bir liste []", "en": "An empty list []" } },
+        { "id": "c", "text": { "tr": "Bir NullPointerException fırlatır", "en": "Throws a NullPointerException" } },
+        { "id": "d", "text": { "tr": "[ant, bee, cat]", "en": "[ant, bee, cat]" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "partitioningBy her iki anahtarı (true ve false) garanti eder. Hiçbir öğe koşulu sağlamasa bile true anahtarı vardır ve boş bir listeye eşlenir — null değil. Bu, groupingBy'den önemli bir farktır.", "en": "partitioningBy guarantees both keys (true and false). Even when no element satisfies the condition, the true key exists and maps to an empty list — not null. This is a key difference from groupingBy." }
+    },
+    {
+      "id": "l130-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(1, 2, 3, 4, 5, 6);\n        Map<Boolean, Long> counts = nums.stream()\n            .collect(Collectors.partitioningBy(\n                n -> n % 2 == 0,\n                Collectors.counting()));\n        System.out.println(counts.get(true) + \" \" + counts.get(false));\n    }\n}\n",
+      "expected": "3 3",
+      "hint": { "tr": "Çiftler: 2, 4, 6 (3 tane). Tekler: 1, 3, 5 (3 tane). Downstream counting() sayar.", "en": "Evens: 2, 4, 6 (three). Odds: 1, 3, 5 (three). The counting() downstream counts them." },
+      "explanation": { "tr": "Downstream collector counting(), her bölümdeki öğe sayısını Long olarak verir. true bölümünde 3 çift (2,4,6), false bölümünde 3 tek (1,3,5) vardır, bu yüzden çıktı \"3 3\" olur.", "en": "The counting() downstream collector yields the element count of each partition as a Long. The true partition has 3 evens (2,4,6) and the false partition has 3 odds (1,3,5), so it prints \"3 3\"." }
+    },
+    {
+      "id": "l130-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir kişi listesini yetişkin (yaş >= 18) olup olmamasına göre ikiye bölen pipeline'ı doğru sıraya koy.", "en": "Order the lines of a pipeline that splits a list of people by whether they are adults (age >= 18)." },
+      "lines": [
+        { "id": "s1", "text": "Map<Boolean, List<Person>> byAdult = people.stream()" },
+        { "id": "s2", "text": "    .collect(Collectors.partitioningBy(" },
+        { "id": "s3", "text": "        p -> p.age() >= 18));" },
+        { "id": "s4", "text": "List<Person> adults = byAdult.get(true);" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce stream başlatılır, sonra collect(partitioningBy(...)) çağrılır, Predicate p -> p.age() >= 18 verilir ve son olarak get(true) ile yetişkinler okunur.", "en": "First the stream is started, then collect(partitioningBy(...)) is called, the Predicate p -> p.age() >= 18 is supplied, and finally get(true) reads out the adults." }
+    },
+    {
+      "id": "l130-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Sayıları pozitif olup olmamasına göre ikiye bölen pipeline'ı tamamla.", "en": "Complete the pipeline that splits numbers by whether they are positive." },
+      "code": "Map<Boolean, List<Integer>> parts = nums.stream()\n    .collect(Collectors.{{0}}(n -> n {{1}} 0));\nList<Integer> positives = parts.get({{2}});",
+      "blanks": [
+        { "accepted": ["partitioningBy"], "width": 16 },
+        { "accepted": [">"], "width": 4 },
+        { "accepted": ["true"], "width": 6 }
+      ],
+      "hint": { "tr": "İkiye bölen collector'ın adı, \"sıfırdan büyük\" karşılaştırması ve koşulu sağlayanların anahtarı.", "en": "The name of the two-way collector, the \"greater than zero\" comparison, and the key for elements that satisfy the condition." },
+      "explanation": { "tr": "partitioningBy bir Predicate (n -> n > 0) ile ikiye böler; koşulu sağlayan (pozitif) öğeler true anahtarında toplanır, bu yüzden parts.get(true) pozitifleri verir.", "en": "partitioningBy splits in two with a Predicate (n -> n > 0); elements that satisfy it (positives) collect under the true key, so parts.get(true) yields the positives." }
+    },
+    {
+      "id": "l130-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "passingScores(List<Integer>) metodunu yaz: notları geçer (>= 50) ve kalır (< 50) olarak ikiye böl ve GEÇENLERİN listesini döndür. partitioningBy kullan. Boş girdide boş liste döndür.", "en": "Write passingScores(List<Integer>): partition scores into passing (>= 50) and failing (< 50), and return the list of PASSING scores. Use partitioningBy. Return an empty list for empty input." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static List<Integer> passingScores(List<Integer> scores) {\n        // TODO: partitioningBy ile geçenleri/kalanları ayır, geçenleri döndür\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\npublic class Solution {\n    public static List<Integer> passingScores(List<Integer> scores) {\n        Map<Boolean, List<Integer>> parts = scores.stream()\n            .collect(Collectors.partitioningBy(s -> s >= 50));\n        return parts.get(true);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void mixed() {\n        assertEquals(List.of(50, 90, 75), Solution.passingScores(List.of(50, 30, 90, 10, 75)));\n    }\n\n    @Test\n    void noneFail() {\n        assertEquals(List.of(60, 80), Solution.passingScores(List.of(60, 80)));\n    }\n\n    @Test\n    void allFail() {\n        assertEquals(List.of(), Solution.passingScores(List.of(10, 20, 49)));\n    }\n\n    @Test\n    void empty() {\n        assertEquals(List.of(), Solution.passingScores(List.of()));\n    }\n}\n",
+      "hint": { "tr": "scores.stream().collect(Collectors.partitioningBy(s -> s >= 50)) bir Map<Boolean, List<Integer>> verir; sonra get(true) ile geçenleri al.", "en": "scores.stream().collect(Collectors.partitioningBy(s -> s >= 50)) gives a Map<Boolean, List<Integer>>; then take get(true) for the passing ones." },
+      "explanation": { "tr": "partitioningBy(s -> s >= 50) notları true (geçen) ve false (kalan) anahtarlarına böler. get(true) geçen notların listesini döndürür. Hiç geçen yoksa partitioningBy yine boş bir liste garanti ettiği için allFail ve empty testleri geçer.", "en": "partitioningBy(s -> s >= 50) splits scores into the true (passing) and false (failing) keys. get(true) returns the passing list. When there are no passing scores, partitioningBy still guarantees an empty list, so the allFail and empty tests pass." }
+    }
+  ]
+}

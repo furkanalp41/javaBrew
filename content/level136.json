@@ -1,0 +1,113 @@
+{
+  "id": 136,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "peek operasyonunun bir ara işlem olduğunu ve elemanları değiştirmeden gözlemlediğini anlamak", "en": "Understand that peek is an intermediate operation that observes elements without changing them" },
+    { "tr": "peek'i bir stream pipeline'ında hata ayıklamak için doğru şekilde kullanmak", "en": "Use peek correctly to debug a stream pipeline" },
+    { "tr": "peek'in tembel değerlendirme (lazy evaluation) ile etkileşimini ve neden üretimde kullanılmaması gerektiğini kavramak", "en": "Grasp how peek interacts with lazy evaluation and why it should not be used in production logic" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "peek Nedir?", "en": "What Is peek?" },
+      "body": {
+        "tr": "`peek`, bir stream'in elemanlarını **değiştirmeden** geçerken bir yan etki (genellikle yazdırma) uygulamana izin veren bir **ara işlemdir** (intermediate operation). İmzası şöyledir:\n\n```java\nStream<T> peek(Consumer<? super T> action)\n```\n\nBir `Consumer` aldığına dikkat et: tıpkı `forEach` gibi bir değer döndürmez, sadece elemanı *tüketir*. Ama `forEach`'in aksine `peek` bir **ara** işlemdir, yani aynı elemanları içeren stream'i geri döndürür ve pipeline devam eder.\n\n```java\nList<String> result = Stream.of(\"alpha\", \"beta\", \"gamma\")\n    .filter(s -> s.length() > 4)\n    .peek(s -> System.out.println(\"filtered: \" + s))\n    .map(String::toUpperCase)\n    .peek(s -> System.out.println(\"mapped: \" + s))\n    .toList();\n```\n\nBuradaki iki `peek` çağrısı, pipeline'ın iki farklı aşamasında hangi elemanların aktığını görmeni sağlar. Bu, `peek`'in en yaygın ve önerilen kullanımıdır: **hata ayıklama**.\n\n> [!tip] `peek` adı İngilizcede \"gizlice/hızlıca bakmak\" demektir. Tam da yaptığı şey budur: akışı bozmadan içine bir göz atarsın."
+        ,
+        "en": "`peek` is an **intermediate operation** that lets you apply a side effect (usually printing) to a stream's elements as they pass through, **without modifying them**. Its signature is:\n\n```java\nStream<T> peek(Consumer<? super T> action)\n```\n\nNotice it takes a `Consumer`: like `forEach`, it returns no value and merely *consumes* the element. But unlike `forEach`, `peek` is an **intermediate** operation, so it returns a stream containing the same elements and the pipeline continues.\n\n```java\nList<String> result = Stream.of(\"alpha\", \"beta\", \"gamma\")\n    .filter(s -> s.length() > 4)\n    .peek(s -> System.out.println(\"filtered: \" + s))\n    .map(String::toUpperCase)\n    .peek(s -> System.out.println(\"mapped: \" + s))\n    .toList();\n```\n\nThe two `peek` calls let you see which elements are flowing through at two different stages of the pipeline. This is `peek`'s most common and recommended use: **debugging**.\n\n> [!tip] The word `peek` means to take a quick, sneaky look. That is exactly what it does: you glance inside the flow without disturbing it."
+      }
+    },
+    {
+      "heading": { "tr": "Tembellik: peek Yalnızca Akış Varsa Çalışır", "en": "Laziness: peek Runs Only When Elements Flow" },
+      "body": {
+        "tr": "Ara işlemler **tembeldir** (lazy): bir **sonlandırıcı işlem** (terminal operation) gelene kadar hiçbir şey çalışmaz. `peek` de bir ara işlemdir, dolayısıyla pipeline'ın sonunda `toList`, `forEach`, `count` gibi bir terminal işlem yoksa `peek` içindeki `Consumer` **hiç çağrılmaz**.\n\n```java\nStream.of(\"a\", \"b\", \"c\")\n    .peek(System.out::println);   // HİÇBİR ŞEY yazmaz: terminal işlem yok\n```\n\nDahası, stream'ler eleman eleman (element-by-element) işlenir. Yani `peek` çağrıları, sandığın gibi \"önce tüm filtreler, sonra tüm map'ler\" şeklinde değil, **her eleman pipeline boyunca tek tek aktığı için** iç içe görünen bir sırada yazdırır.\n\n> [!warn] Bazı JDK sürümlerinde, terminal işlem sonucu etkilemeyeceğini ispatlayabilirse (ör. `count()` ile boyut zaten biliniyorsa) JVM `peek`'i **atlayabilir**. Bu yüzden `peek`'e iş mantığı için asla güvenme.\n\n> [!note] `peek`'in tek meşru görevi gözlemdir. Eleman üzerinde gerçek bir işlem yapman gerekiyorsa `map` (dönüştürme) ya da terminal `forEach` (yan etki) kullan."
+        ,
+        "en": "Intermediate operations are **lazy**: nothing runs until a **terminal operation** arrives. `peek` is an intermediate operation, so if the pipeline has no terminal op such as `toList`, `forEach`, or `count` at the end, the `Consumer` inside `peek` is **never called**.\n\n```java\nStream.of(\"a\", \"b\", \"c\")\n    .peek(System.out::println);   // prints NOTHING: no terminal operation\n```\n\nFurthermore, streams are processed element-by-element. So `peek` calls do not print as \"all filters first, then all maps\" the way you might expect; instead, because **each element flows through the whole pipeline one at a time**, the output appears interleaved.\n\n> [!warn] In some JDK versions, if the runtime can prove the terminal op will not be affected (e.g. `count()` where the size is already known), the JVM may **skip** `peek` entirely. Never rely on `peek` for business logic.\n\n> [!note] `peek`'s only legitimate job is observation. If you need to actually act on an element, use `map` (to transform) or the terminal `forEach` (for side effects)."
+      }
+    },
+    {
+      "heading": { "tr": "peek vs forEach vs map", "en": "peek vs forEach vs map" },
+      "body": {
+        "tr": "Bu üçü sık karıştırılır. Aralarındaki ayrım kritiktir:\n\n| İşlem | Tür | Aldığı | Döndürdüğü | Tipik kullanım |\n|---|---|---|---|---|\n| `peek` | ara (intermediate) | `Consumer<T>` | `Stream<T>` | Hata ayıklama / gözlem |\n| `forEach` | sonlandırıcı (terminal) | `Consumer<T>` | `void` | Pipeline sonunda yan etki |\n| `map` | ara (intermediate) | `Function<T,R>` | `Stream<R>` | Dönüştürme |\n\nSık yapılan bir hata, `peek` içinde elemanı *değiştirmeye* çalışmaktır. `Consumer` bir değer döndürmediği için elemanı değiştiremezsin; yapabileceğin tek şey onun referansladığı nesnenin durumunu mutasyona uğratmaktır (ki bu da kötü bir uygulamadır).\n\n```java\n// YANLIŞ niyet: \"map gibi\" kullanmak — peek dönüşü etkilemez\nList<Integer> a = Stream.of(1, 2, 3)\n    .peek(n -> { n = n * 2; })   // anlamsız: yerel kopya değişir, stream değişmez\n    .toList();                   // [1, 2, 3]\n\n// DOĞRU: dönüştürmek için map kullan\nList<Integer> b = Stream.of(1, 2, 3)\n    .map(n -> n * 2)\n    .toList();                   // [2, 4, 6]\n```\n\n> [!tip] Kural: **gözlemlemek için `peek`, dönüştürmek için `map`, en sonda yan etki için `forEach`.**"
+        ,
+        "en": "These three are often confused, and the distinction is critical:\n\n| Operation | Kind | Takes | Returns | Typical use |\n|---|---|---|---|---|\n| `peek` | intermediate | `Consumer<T>` | `Stream<T>` | Debugging / observing |\n| `forEach` | terminal | `Consumer<T>` | `void` | Side effect at the end |\n| `map` | intermediate | `Function<T,R>` | `Stream<R>` | Transforming |\n\nA common mistake is trying to *change* the element inside `peek`. Because a `Consumer` returns nothing, you cannot replace the element; the only thing you could do is mutate the state of the object it references (which is also bad practice).\n\n```java\n// WRONG intent: using it \"like map\" — peek cannot affect the output\nList<Integer> a = Stream.of(1, 2, 3)\n    .peek(n -> { n = n * 2; })   // pointless: a local copy changes, the stream does not\n    .toList();                   // [1, 2, 3]\n\n// RIGHT: use map to transform\nList<Integer> b = Stream.of(1, 2, 3)\n    .map(n -> n * 2)\n    .toList();                   // [2, 4, 6]\n```\n\n> [!tip] The rule: **`peek` to observe, `map` to transform, `forEach` for a side effect at the very end.**"
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l136-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "peek operasyonu hakkında hangisi DOĞRUDUR?", "en": "Which statement about the peek operation is TRUE?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Bir sonlandırıcı (terminal) işlemdir ve pipeline'ı bitirir", "en": "It is a terminal operation that ends the pipeline" } },
+        { "id": "b", "text": { "tr": "Bir ara işlemdir; bir Consumer alır ve aynı stream'i döndürür", "en": "It is an intermediate operation; it takes a Consumer and returns the same stream" } },
+        { "id": "c", "text": { "tr": "Elemanları dönüştürür, tıpkı map gibi", "en": "It transforms elements, just like map" } },
+        { "id": "d", "text": { "tr": "Bir terminal işlem olmadan bile her zaman çalışır", "en": "It always runs even without a terminal operation" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "peek bir ara işlemdir, Consumer<T> alır, elemanları değiştirmeden Stream<T> döndürür. Tembeldir: terminal işlem olmadan çalışmaz ve dönüştürme map'in işidir.", "en": "peek is an intermediate operation; it takes a Consumer<T> and returns Stream<T> without modifying elements. It is lazy: it won't run without a terminal op, and transformation is map's job." }
+    },
+    {
+      "id": "l136-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazar? Tembelliğe dikkat et.", "en": "What does this program print? Watch out for laziness." },
+      "code": "import java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) {\n        Stream.of(\"a\", \"b\", \"c\")\n            .peek(s -> System.out.println(\"peek: \" + s));\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "done",
+      "hint": { "tr": "peek bir ara işlemdir ve burada hiçbir terminal işlem yok.", "en": "peek is an intermediate operation, and there is no terminal operation here." },
+      "explanation": { "tr": "peek tembel bir ara işlemdir. Pipeline'da toList, forEach gibi bir terminal işlem olmadığı için Consumer hiç çağrılmaz; sadece \"done\" yazılır.", "en": "peek is a lazy intermediate operation. With no terminal op such as toList or forEach, the Consumer is never invoked; only \"done\" is printed." }
+    },
+    {
+      "id": "l136-predict-2",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Stream'ler eleman eleman işlenir. Çıktıyı tahmin et.", "en": "Streams are processed element-by-element. Predict the output." },
+      "code": "import java.util.List;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> result = Stream.of(1, 2, 3)\n            .peek(n -> System.out.println(\"before: \" + n))\n            .map(n -> n * 10)\n            .peek(n -> System.out.println(\"after: \" + n))\n            .toList();\n        System.out.println(result);\n    }\n}\n",
+      "expected": "before: 1\nafter: 10\nbefore: 2\nafter: 20\nbefore: 3\nafter: 30\n[10, 20, 30]",
+      "hint": { "tr": "Her eleman pipeline'ın tamamından geçtikten sonra bir sonraki eleman başlar.", "en": "Each element passes through the whole pipeline before the next one starts." },
+      "explanation": { "tr": "Tembel pipeline elemanları teker teker akıtır: 1 önce before sonra after, sonra 2, sonra 3. En son toList sonucu [10, 20, 30] yazılır.", "en": "The lazy pipeline pushes elements one at a time: 1 prints before then after, then 2, then 3. Finally the toList result [10, 20, 30] is printed." }
+    },
+    {
+      "id": "l136-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Amaç her elemanı iki katına çıkarmak. Bu kod [1, 2, 3] döndürüyor. Hangi düzeltme doğru?", "en": "The goal is to double every element. This code returns [1, 2, 3]. Which fix is correct?" },
+      "code": "List<Integer> doubled = Stream.of(1, 2, 3)\n    .peek(n -> n = n * 2)\n    .toList();",
+      "options": [
+        { "id": "a", "text": { "tr": ".map(n -> n * 2)", "en": ".map(n -> n * 2)" } },
+        { "id": "b", "text": { "tr": ".peek(n -> { return n * 2; })", "en": ".peek(n -> { return n * 2; })" } },
+        { "id": "c", "text": { "tr": ".forEach(n -> n = n * 2)", "en": ".forEach(n -> n = n * 2)" } },
+        { "id": "d", "text": { "tr": ".filter(n -> n * 2)", "en": ".filter(n -> n * 2)" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "peek elemanları dönüştüremez (Consumer bir değer döndürmez). Dönüştürmek için map kullanılır: .map(n -> n * 2) sonucu [2, 4, 6] üretir.", "en": "peek cannot transform elements (a Consumer returns no value). To transform, use map: .map(n -> n * 2) yields [2, 4, 6]." }
+    },
+    {
+      "id": "l136-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Pipeline'ı gözlemlemek (hata ayıklamak) için ara işlemi, sonucu toplamak için terminal işlemi doldur.", "en": "Fill in the intermediate op used to observe (debug) the pipeline, and the terminal op to collect the result." },
+      "code": "List<String> out = Stream.of(\"x\", \"y\")\n    .{{0}}(s -> System.out.println(s))\n    .map(String::toUpperCase)\n    .{{1}}();",
+      "blanks": [
+        { "accepted": ["peek"], "width": 6 },
+        { "accepted": ["toList"], "width": 8 }
+      ],
+      "hint": { "tr": "Biri gizlice bakar (gözlem), diğeri stream'i List'e dönüştüren terminal işlemdir.", "en": "One peeks (observes), the other is the terminal op that turns the stream into a List." },
+      "explanation": { "tr": "peek elemanları değiştirmeden gözlemlemeyi sağlar; toList ise Java 16+ ile stream'i değişmez bir List'e toplayan terminal işlemdir.", "en": "peek lets you observe elements without changing them; toList (Java 16+) is the terminal op that collects the stream into an immutable List." }
+    },
+    {
+      "id": "l136-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "logAndSquare metodunu tamamla: stream'deki her int'i peek ile sb'ye yaz (her sayıdan sonra ';'), sonra her sayıyı karesini alıp toplamı döndür. Örn. [2, 3] için sb \"2;3;\" olmalı ve dönüş 13 (4 + 9).", "en": "Complete logAndSquare: use peek to append each int (followed by ';') to sb, then square each number and return their sum. E.g. for [2, 3], sb must be \"2;3;\" and the return is 13 (4 + 9)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\nimport java.util.stream.Stream;\n\npublic class Solution {\n    // Append each value (with a trailing ';') to sb via peek,\n    // then return the sum of squares.\n    public static int logAndSquare(List<Integer> nums, StringBuilder sb) {\n        // TODO: build a stream, peek into sb, map to square, sum\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.stream.Stream;\n\npublic class Solution {\n    public static int logAndSquare(List<Integer> nums, StringBuilder sb) {\n        return nums.stream()\n            .peek(n -> sb.append(n).append(';'))\n            .mapToInt(n -> n * n)\n            .sum();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsSquares() {\n        StringBuilder sb = new StringBuilder();\n        assertEquals(13, Solution.logAndSquare(List.of(2, 3), sb));\n    }\n\n    @Test\n    void logsViaPeek() {\n        StringBuilder sb = new StringBuilder();\n        Solution.logAndSquare(List.of(2, 3), sb);\n        assertEquals(\"2;3;\", sb.toString());\n    }\n\n    @Test\n    void handlesEmpty() {\n        StringBuilder sb = new StringBuilder();\n        assertEquals(0, Solution.logAndSquare(List.of(), sb));\n        assertEquals(\"\", sb.toString());\n    }\n}\n",
+      "hint": { "tr": "nums.stream().peek(...).mapToInt(n -> n * n).sum(); peek'te sb.append(n).append(';') kullan.", "en": "nums.stream().peek(...).mapToInt(n -> n * n).sum(); inside peek use sb.append(n).append(';')." },
+      "explanation": { "tr": "peek her elemanı sb'ye yazarken stream akışını bozmaz; mapToInt elemanları karesine dönüştürür ve sum() terminal işlemi tüm pipeline'ı çalıştırır. Terminal işlem olduğu için peek de gerçekten çağrılır.", "en": "peek logs each element to sb without disturbing the stream; mapToInt squares the elements and the terminal sum() drives the whole pipeline. Because there is a terminal op, peek actually runs." }
+    }
+  ]
+}

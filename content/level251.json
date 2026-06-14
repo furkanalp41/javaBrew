@@ -1,0 +1,117 @@
+{
+  "id": 251,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Byte akışları (InputStream/OutputStream) ile karakter akışları (Reader/Writer) arasındaki farkı ayırt edebilmek", "en": "Distinguish byte streams (InputStream/OutputStream) from character streams (Reader/Writer)" },
+    { "tr": "java.io akış hiyerarşisini ve dekoratör (sarmalama) desenini açıklayabilmek", "en": "Explain the java.io stream hierarchy and the decorator (wrapping) pattern" },
+    { "tr": "Akışları try-with-resources ile güvenli biçimde açıp kapatabilmek", "en": "Open and close streams safely with try-with-resources" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Akış (Stream) Nedir?", "en": "What Is a Stream?" },
+      "body": {
+        "tr": "`java.io` dünyasında bir **akış (stream)**, veriyi sıralı bir biçimde okuduğun ya da yazdığın bir kanaldır. Veri bir dosyadan, ağ bağlantısından, bellekten ya da klavyeden gelebilir; akış soyutlaması sayesinde kaynağın ne olduğuyla ilgilenmeden aynı API'yi kullanırsın.\n\nNot: Buradaki `java.io` akışları, `java.util.stream` paketindeki **Stream** ile karıştırılmamalıdır. Bunlar tamamen farklı kavramlardır: biri G/Ç (girdi/çıktı) için bayt/karakter taşır, diğeri koleksiyonlar üzerinde fonksiyonel veri işleme yapar.\n\nJava'da iki büyük akış ailesi vardır:\n\n| Aile | Birim | Üst sınıflar |\n|---|---|---|\n| **Byte akışları** | 8-bit bayt | `InputStream`, `OutputStream` |\n| **Karakter akışları** | 16-bit `char` | `Reader`, `Writer` |\n\n**Byte akışlarını** ham (binary) veri için kullanırsın: resimler, ses, `.class` dosyaları, sıkıştırılmış arşivler. **Karakter akışlarını** ise metin için kullanırsın; bunlar baytları bir karakter kodlamasına (örneğin UTF-8) göre `char`'lara çevirir.\n\n> [!tip] Basit kural: veri insan tarafından okunabilen metinse `Reader`/`Writer`, ham bayt ise `InputStream`/`OutputStream` kullan.",
+        "en": "In the `java.io` world a **stream** is a channel through which you read or write data sequentially. The data may come from a file, a network connection, memory, or the keyboard; the stream abstraction lets you use the same API without caring what the source is.\n\nNote: these `java.io` streams should not be confused with **Stream** from the `java.util.stream` package. They are completely different concepts: one carries bytes/characters for I/O, the other does functional data processing over collections.\n\nJava has two big stream families:\n\n| Family | Unit | Root classes |\n|---|---|---|\n| **Byte streams** | 8-bit byte | `InputStream`, `OutputStream` |\n| **Character streams** | 16-bit `char` | `Reader`, `Writer` |\n\nUse **byte streams** for raw (binary) data: images, audio, `.class` files, compressed archives. Use **character streams** for text; they convert bytes to `char`s according to a character encoding (for example UTF-8).\n\n> [!tip] Simple rule: if the data is human-readable text use `Reader`/`Writer`; if it is raw bytes use `InputStream`/`OutputStream`."
+      }
+    },
+    {
+      "heading": { "tr": "Byte Akışlarının Temel Sözleşmesi", "en": "The Core Contract of Byte Streams" },
+      "body": {
+        "tr": "Her `InputStream`'in kalbinde tek bir soyut metot vardır: `int read()`. Bu metot bir sonraki baytı **0–255** aralığında bir `int` olarak döndürür; akış bittiğinde ise **-1** döndürür. Bu yüzden bir `int` değişkenine atarsın, doğrudan `byte`'a değil — `-1` değerini bayt değerlerinden ayırt edebilmek için.\n\n```java\nInputStream in = ...;\nint b;\nwhile ((b = in.read()) != -1) {   // -1 = akışın sonu\n    // b, 0..255 arası bir bayt değeri\n}\n```\n\n`OutputStream` tarafında ise `void write(int b)` baytı yazar; `write(byte[])` ve `write(byte[], off, len)` blok yazma için vardır. `flush()` ara belleği boşaltır, `close()` ise akışı kapatıp kaynakları serbest bırakır.\n\nDikkat: `read()` tek tek bayt okurken her çağrı pahalı olabilir. Bu yüzden ya `read(byte[])` ile blok halinde okursun ya da bir sonraki bölümde göreceğin gibi tampon (buffer) eklersin.\n\n> [!warn] `read()` `byte` değil `int` döndürür. Eğer `byte b = (byte) in.read();` yazarsan, 255 değerli bir bayt `-1`'e dönüşür ve döngün yanlışlıkla erken sonlanır.",
+        "en": "At the heart of every `InputStream` is a single abstract method: `int read()`. It returns the next byte as an `int` in the range **0–255**, or **-1** when the stream is exhausted. That is why you assign it to an `int`, not directly to a `byte` — so you can tell `-1` apart from real byte values.\n\n```java\nInputStream in = ...;\nint b;\nwhile ((b = in.read()) != -1) {   // -1 = end of stream\n    // b is a byte value in 0..255\n}\n```\n\nOn the `OutputStream` side, `void write(int b)` writes a byte; `write(byte[])` and `write(byte[], off, len)` exist for block writes. `flush()` empties the internal buffer and `close()` closes the stream and releases its resources.\n\nBeware: reading one byte at a time with `read()` can be expensive per call. So you either read in blocks with `read(byte[])` or, as you will see in a later level, add a buffer.\n\n> [!warn] `read()` returns an `int`, not a `byte`. If you write `byte b = (byte) in.read();`, a byte with value 255 becomes `-1` and your loop ends early by mistake."
+      }
+    },
+    {
+      "heading": { "tr": "Dekoratör Deseni: Akışları Sarmalamak", "en": "The Decorator Pattern: Wrapping Streams" },
+      "body": {
+        "tr": "`java.io` paketinin en güçlü fikri, akışların **birbirini sarmalamasıdır**. Temel bir akışın (örneğin bir dosyaya bağlı `FileInputStream`) etrafına yeni yetenekler ekleyen başka akışlar geçirirsin. Bu, klasik **Decorator** tasarım desenidir.\n\nÖrneğin ham baytlardan tamsayı, `double`, `String` gibi yapısal verileri okumak için bir byte akışını `DataInputStream` ile sarmalarsın:\n\n```java\nByteArrayOutputStream bytes = new ByteArrayOutputStream();\ntry (DataOutputStream out = new DataOutputStream(bytes)) {\n    out.writeInt(42);      // 4 bayt\n    out.writeUTF(\"hi\");    // uzunluk + UTF-8 baytlar\n}\nbyte[] raw = bytes.toByteArray();\n\ntry (DataInputStream in =\n         new DataInputStream(new ByteArrayInputStream(raw))) {\n    int n = in.readInt();      // 42\n    String s = in.readUTF();   // \"hi\"\n}\n```\n\nBurada `DataOutputStream`, alttaki `ByteArrayOutputStream`'e \"tamsayı/String yaz\" yeteneği ekler. Aynı şekilde `BufferedInputStream` tamponlama ekler, `GZIPInputStream` sıkıştırma açar. Katmanlar dıştan içe doğru istifleniyormuş gibi düşün.\n\n> [!note] Bir akışı kapattığında (`close()`), sardığı alttaki akış da otomatik olarak kapanır. Bu yüzden genelde yalnızca en dıştaki akışı kapatman yeterlidir.",
+        "en": "The most powerful idea in the `java.io` package is that streams **wrap one another**. You pass a base stream (for example a `FileInputStream` bound to a file) into another stream that adds new abilities around it. This is the classic **Decorator** design pattern.\n\nFor example, to read structured data such as integers, `double`s, or `String`s from raw bytes, you wrap a byte stream in a `DataInputStream`:\n\n```java\nByteArrayOutputStream bytes = new ByteArrayOutputStream();\ntry (DataOutputStream out = new DataOutputStream(bytes)) {\n    out.writeInt(42);      // 4 bytes\n    out.writeUTF(\"hi\");    // length + UTF-8 bytes\n}\nbyte[] raw = bytes.toByteArray();\n\ntry (DataInputStream in =\n         new DataInputStream(new ByteArrayInputStream(raw))) {\n    int n = in.readInt();      // 42\n    String s = in.readUTF();   // \"hi\"\n}\n```\n\nHere `DataOutputStream` adds \"write an int/String\" abilities on top of the underlying `ByteArrayOutputStream`. In the same way `BufferedInputStream` adds buffering, and `GZIPInputStream` decompresses. Think of the layers as being stacked from the outside in.\n\n> [!note] When you close a stream (`close()`), the underlying stream it wraps is closed automatically too. So you usually only need to close the outermost stream."
+      }
+    },
+    {
+      "heading": { "tr": "Akışları Güvenle Kapatmak: try-with-resources", "en": "Closing Streams Safely: try-with-resources" },
+      "body": {
+        "tr": "Akışlar işletim sistemi kaynaklarına (dosya tanıtıcıları, soketler) tutunur. Kapatmayı unutmak kaynak sızıntısına yol açar. Eski usul `try/finally` hem ayrıntılı hem hata yapmaya açıktır.\n\nTüm akış sınıfları `AutoCloseable` arayüzünü uyguladığı için **try-with-resources** kullanmalısın. Blok normal ya da bir istisnayla sonlansa bile, `close()` otomatik ve doğru sırada (en dıştan içe) çağrılır.\n\n```java\ntry (InputStream in = new FileInputStream(\"data.bin\");\n     OutputStream out = new FileOutputStream(\"copy.bin\")) {\n    byte[] buf = new byte[8192];\n    int n;\n    while ((n = in.read(buf)) != -1) {\n        out.write(buf, 0, n);   // yalnızca okunan n baytı yaz\n    }\n}\n// in ve out burada otomatik kapandı\n```\n\nDikkat edilmesi gereken nokta: `write(buf, 0, n)` — tüm `buf`'u değil, gerçekten okunan `n` baytı yazarsın. Aksi halde son blokta artık eski baytları da yazmış olursun.\n\n> [!tip] Birden fazla kaynağı tek try parantezinde noktalı virgülle ayırarak bildirebilirsin; hepsi ters sırada kapatılır.",
+        "en": "Streams hold on to operating-system resources (file descriptors, sockets). Forgetting to close them causes a resource leak. The old-style `try/finally` is both verbose and error-prone.\n\nBecause every stream class implements the `AutoCloseable` interface, you should use **try-with-resources**. Even if the block ends normally or with an exception, `close()` is called automatically and in the correct order (outermost first).\n\n```java\ntry (InputStream in = new FileInputStream(\"data.bin\");\n     OutputStream out = new FileOutputStream(\"copy.bin\")) {\n    byte[] buf = new byte[8192];\n    int n;\n    while ((n = in.read(buf)) != -1) {\n        out.write(buf, 0, n);   // write only the n bytes read\n    }\n}\n// in and out are closed automatically here\n```\n\nThe key detail: `write(buf, 0, n)` — you write the `n` bytes actually read, not the whole `buf`. Otherwise the last block would also write leftover stale bytes.\n\n> [!tip] You can declare several resources in one try header, separated by semicolons; all of them are closed in reverse order."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l251-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir JPEG resmini bayt bayt diske kopyalamak için hangi akış ailesi en uygundur?", "en": "Which stream family is most appropriate for copying a JPEG image to disk byte by byte?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Reader / Writer (karakter akışları)", "en": "Reader / Writer (character streams)" } },
+        { "id": "b", "text": { "tr": "InputStream / OutputStream (byte akışları)", "en": "InputStream / OutputStream (byte streams)" } },
+        { "id": "c", "text": { "tr": "java.util.stream.Stream", "en": "java.util.stream.Stream" } },
+        { "id": "d", "text": { "tr": "Scanner / PrintWriter", "en": "Scanner / PrintWriter" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "JPEG ham binary veridir; metin değildir. Ham baytları kodlama çevirimi olmadan taşımak için byte akışları (InputStream/OutputStream) kullanılır. Karakter akışları baytları char'a çevirir ve binary veriyi bozar.", "en": "A JPEG is raw binary data, not text. Byte streams (InputStream/OutputStream) carry raw bytes without any encoding conversion. Character streams convert bytes to chars and would corrupt binary data." }
+    },
+    {
+      "id": "l251-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        byte[] data = {72, 105, 33};\n        try (InputStream in = new ByteArrayInputStream(data)) {\n            int b;\n            int count = 0;\n            while ((b = in.read()) != -1) {\n                count++;\n            }\n            System.out.println(\"read \" + count + \" bytes\");\n        }\n    }\n}\n",
+      "expected": "read 3 bytes",
+      "hint": { "tr": "read() her çağrıda bir sonraki baytı döndürür; akış bitince -1 verir. Dizide kaç bayt var?", "en": "read() returns the next byte on each call and -1 when the stream is exhausted. How many bytes are in the array?" },
+      "explanation": { "tr": "Dizide 3 bayt var. read() bunları sırayla döndürür (72, 105, 33), sonra -1 vererek döngüyü bitirir. Yani count 3 olur.", "en": "The array has 3 bytes. read() returns them in turn (72, 105, 33), then returns -1 to end the loop. So count is 3." }
+    },
+    {
+      "id": "l251-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Dekoratör deseniyle yazılıp okunan bu program ne yazdırır?", "en": "Using the decorator pattern to write and read, what does this program print?" },
+      "code": "import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        ByteArrayOutputStream bytes = new ByteArrayOutputStream();\n        try (DataOutputStream out = new DataOutputStream(bytes)) {\n            out.writeInt(42);\n            out.writeUTF(\"hi\");\n        }\n        try (DataInputStream in =\n                 new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {\n            System.out.println(in.readInt());\n            System.out.println(in.readUTF());\n        }\n    }\n}\n",
+      "expected": "42\nhi",
+      "hint": { "tr": "DataInputStream, DataOutputStream'in yazdığını aynı sırada okur: önce int, sonra UTF String.", "en": "DataInputStream reads back exactly what DataOutputStream wrote, in the same order: first the int, then the UTF String." },
+      "explanation": { "tr": "DataOutputStream baytları ByteArrayOutputStream'e yazar: writeInt(42) ve writeUTF(\"hi\"). DataInputStream aynı sırayla readInt() -> 42 ve readUTF() -> \"hi\" okur. Sarmalama (decorator) deseni ham baytlara yapısal okuma/yazma yeteneği ekler.", "en": "DataOutputStream writes the bytes into the ByteArrayOutputStream: writeInt(42) and writeUTF(\"hi\"). DataInputStream reads them back in the same order: readInt() -> 42 and readUTF() -> \"hi\". The decorator pattern adds structured read/write abilities on top of raw bytes." }
+    },
+    {
+      "id": "l251-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu okuma döngüsü, içinde 255 değerli bir bayt geçtiğinde erken sonlanıyor. Hatayı düzelt.", "en": "This read loop ends early when a byte with value 255 appears. Fix the bug." },
+      "code": "InputStream in = ...;\nbyte b;\nwhile ((b = (byte) in.read()) != -1) {\n    process(b);\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "int b;\nwhile ((b = in.read()) != -1) {\n    process((byte) b);\n}", "en": "int b;\nwhile ((b = in.read()) != -1) {\n    process((byte) b);\n}" } },
+        { "id": "b", "text": { "tr": "byte b;\nwhile ((b = (byte) in.read()) != 0) {\n    process(b);\n}", "en": "byte b;\nwhile ((b = (byte) in.read()) != 0) {\n    process(b);\n}" } },
+        { "id": "c", "text": { "tr": "byte b;\nwhile ((b = in.readByte()) != -1) {\n    process(b);\n}", "en": "byte b;\nwhile ((b = in.readByte()) != -1) {\n    process(b);\n}" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "read() değerini -1 ile karşılaştırmadan ÖNCE byte'a daraltmak veriyi bozar. Karşılaştırmayı int üzerinde yap.", "en": "Narrowing read()'s value to byte BEFORE comparing with -1 corrupts the data. Compare on the int instead." },
+      "explanation": { "tr": "read() 0..255 (ve son için -1) döndürür. Değeri int olarak tutup -1 ile karşılaştırmak gerekir; sadece işlerken byte'a çevirilir. (byte) ile erken daraltırsan 255 değeri -1'e dönüşür ve döngü yanlış yerde durur. b. seçeneği yanlış sentinel (0) kullanır, c. seçeneğindeki readByte() ise InputStream'de yoktur ve son için -1 değil EOFException atar.", "en": "read() returns 0..255 (and -1 at the end). Keep the value as an int and compare with -1; only narrow to byte when processing. Narrowing early with (byte) turns 255 into -1 and stops the loop in the wrong place. Option b uses the wrong sentinel (0), and option c's readByte() does not exist on InputStream and throws EOFException at the end rather than returning -1." }
+    },
+    {
+      "id": "l251-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Akışları otomatik kapatan deyimi tamamla.", "en": "Complete the statement that closes streams automatically." },
+      "code": "try ({{0}} in = new FileInputStream(\"data.bin\")) {\n    int b;\n    while ((b = in.{{1}}()) != -1) {\n        // ...\n    }\n}",
+      "blanks": [
+        { "accepted": ["InputStream", "FileInputStream"], "width": 16 },
+        { "accepted": ["read"], "width": 8 }
+      ],
+      "hint": { "tr": "Try parantezi içinde bir kaynak bildirirsin; tek bayt okuyan metot read'tir.", "en": "You declare a resource inside the try parentheses; the method that reads one byte is read." },
+      "explanation": { "tr": "try-with-resources, parantez içinde AutoCloseable bir kaynak bildirir ve blok bitince close() çağırır. read() tek baytı 0..255 olarak, akış bitince -1 olarak döndürür.", "en": "try-with-resources declares an AutoCloseable resource in the parentheses and calls close() when the block ends. read() returns one byte as 0..255, or -1 when the stream is exhausted." }
+    },
+    {
+      "id": "l251-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Verilen byte[] dizisini bir InputStream üzerinden okuyarak içindeki bayt sayısını döndüren countBytes metodunu yaz. Akışı try-with-resources ile kapat.", "en": "Write countBytes, which reads the given byte[] through an InputStream and returns how many bytes it contains. Close the stream with try-with-resources." },
+      "entryClass": "Solution",
+      "starter": "import java.io.ByteArrayInputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\n\npublic class Solution {\n    public static int countBytes(byte[] data) throws IOException {\n        // TODO: data'yi bir InputStream uzerinden oku ve okunan bayt sayisini dondur\n        return 0;\n    }\n}\n",
+      "solution": "import java.io.ByteArrayInputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\n\npublic class Solution {\n    public static int countBytes(byte[] data) throws IOException {\n        int count = 0;\n        try (InputStream in = new ByteArrayInputStream(data)) {\n            while (in.read() != -1) {\n                count++;\n            }\n        }\n        return count;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsBytes() throws Exception {\n        assertEquals(4, Solution.countBytes(new byte[]{1, 2, 3, 4}));\n    }\n\n    @Test\n    void emptyArrayIsZero() throws Exception {\n        assertEquals(0, Solution.countBytes(new byte[]{}));\n    }\n\n    @Test\n    void handlesHighByteValues() throws Exception {\n        assertEquals(3, Solution.countBytes(new byte[]{-1, -1, -1}));\n    }\n}\n",
+      "hint": { "tr": "byte[]'i ByteArrayInputStream ile sar, read() != -1 olduğu sürece bir sayaç artır.", "en": "Wrap the byte[] in a ByteArrayInputStream and increment a counter while read() != -1." },
+      "explanation": { "tr": "ByteArrayInputStream, bir byte[] dizisini bir InputStream gibi sunar. read()'i -1 dönene kadar çağırıp her seferinde sayacı artırırsın; -1 akışın sonunu işaret eder. try-with-resources akışı otomatik kapatır. (byte) -1 değerinin bile read() tarafından 255 olarak döndürüldüğüne, yani -1 sentinel'iyle karışmadığına dikkat et.", "en": "ByteArrayInputStream presents a byte[] as an InputStream. You call read() until it returns -1, incrementing the counter each time; -1 marks the end of the stream. try-with-resources closes the stream automatically. Note that even a (byte) -1 value is returned by read() as 255, so it does not collide with the -1 sentinel." }
+    }
+  ]
+}

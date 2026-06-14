@@ -1,0 +1,123 @@
+{
+  "id": 107,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "List, Set, Map ve Queue arasından doğru koleksiyon ailesini seçebilmek", "en": "Choose the right collection family among List, Set, Map and Queue" },
+    { "tr": "ArrayList/LinkedList, HashMap/LinkedHashMap/TreeMap gibi uygulamaları kullanım durumuna göre ayırt etmek", "en": "Distinguish implementations like ArrayList/LinkedList and HashMap/LinkedHashMap/TreeMap by use case" },
+    { "tr": "Sıralama, sıra koruma ve performans gereksinimlerinden yola çıkarak koleksiyon kararı vermek", "en": "Make a collection decision based on ordering, insertion-order and performance requirements" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Önce Aileyi Seç: List, Set, Map, Queue", "en": "First Pick the Family: List, Set, Map, Queue" },
+      "body": {
+        "tr": "Doğru koleksiyonu seçmenin ilk adımı, **hangi soruyu** sorduğunu netleştirmektir. Java'nın koleksiyon çatısı dört temel aileye ayrılır:\n\n| İhtiyacın | Aile | Tipik tip |\n|---|---|---|\n| Sıralı, tekrar eden eleman, indeksle erişim | **List** | `ArrayList` |\n| Tekrarsız (benzersiz) eleman | **Set** | `HashSet` |\n| Anahtar → değer eşlemesi | **Map** | `HashMap` |\n| FIFO/LIFO işleme, kuyruk/yığın | **Queue/Deque** | `ArrayDeque` |\n\nKendine sorman gereken sorular:\n\n1. **Tekrar var mı?** Aynı eleman birden fazla olabiliyorsa → `List`. Benzersizlik istiyorsan → `Set`.\n2. **Bir şeyi başka bir şeyle mi arıyorsun?** Bir anahtarla değere ulaşacaksan → `Map`.\n3. **Sıralı işleme mi var?** Başa/sona ekle-çıkar yapıyorsan → `Deque`.\n\n```java\nList<String> names = new ArrayList<>();   // tekrar serbest, sıralı\nSet<String> tags = new HashSet<>();        // benzersiz etiketler\nMap<String, Integer> stock = new HashMap<>(); // ürün -> adet\nDeque<Integer> tasks = new ArrayDeque<>();    // kuyruk veya yığın\n```\n\n> [!tip] Değişkeni her zaman **arayüz** tipiyle (List, Set, Map) bildir, somut sınıfla değil. Böylece uygulamayı tek satırda değiştirebilirsin: `new ArrayList<>()` yerine `new LinkedList<>()`.",
+        "en": "The first step in choosing the right collection is being clear about **which question** you are asking. Java's collection framework splits into four core families:\n\n| What you need | Family | Typical type |\n|---|---|---|\n| Ordered, duplicate elements, index access | **List** | `ArrayList` |\n| Unique (no duplicates) elements | **Set** | `HashSet` |\n| Key → value mapping | **Map** | `HashMap` |\n| FIFO/LIFO processing, queue/stack | **Queue/Deque** | `ArrayDeque` |\n\nThe questions to ask yourself:\n\n1. **Are duplicates allowed?** If the same element can appear more than once → `List`. If you want uniqueness → `Set`.\n2. **Are you looking something up by something else?** If you reach a value via a key → `Map`.\n3. **Is it ordered processing?** If you add/remove at the front/back → `Deque`.\n\n```java\nList<String> names = new ArrayList<>();   // duplicates allowed, ordered\nSet<String> tags = new HashSet<>();        // unique tags\nMap<String, Integer> stock = new HashMap<>(); // product -> count\nDeque<Integer> tasks = new ArrayDeque<>();    // queue or stack\n```\n\n> [!tip] Always declare the variable with the **interface** type (List, Set, Map), not the concrete class. That way you can swap implementations in a single line: `new LinkedList<>()` instead of `new ArrayList<>()`."
+      }
+    },
+    {
+      "heading": { "tr": "List: ArrayList mi LinkedList mi?", "en": "List: ArrayList or LinkedList?" },
+      "body": {
+        "tr": "Bir liste seçtin; peki hangi uygulama? Pratikte cevap neredeyse her zaman **`ArrayList`**.\n\n| İşlem | `ArrayList` | `LinkedList` |\n|---|---|---|\n| Indeksle erişim `get(i)` | O(1) | O(n) |\n| Sona ekleme `add(e)` | Amortize O(1) | O(1) |\n| Ortaya ekleme/silme | O(n) | O(n) (gezinme dahil) |\n| Bellek | Az (bitişik dizi) | Fazla (her düğümde 2 işaretçi) |\n\n`ArrayList`, arka planda büyüyebilen bir dizi tutar; bu yüzden indeksle erişim ışık hızındadır ve önbellek (cache) dostu bir bellek düzenine sahiptir. `LinkedList` ise çift yönlü bağlı listedir; indeksle erişim için baştan saymak zorundadır.\n\n```java\nList<Integer> list = new ArrayList<>();\nlist.add(10);          // sona ekleme\nlist.add(20);\nint x = list.get(0);   // O(1) — hızlı\n```\n\n> [!note] `LinkedList` gerçekten parlaması beklenen yer baş/son ekle-çıkar'dır, ama orada bile `ArrayDeque` genelde daha hızlı ve daha az bellek kullanır. `LinkedList`'i öntanımlı seçmek neredeyse her zaman yanlıştır.\n\n> [!warn] `LinkedList.get(i)`'yi bir döngü içinde çağırmak gizli bir O(n²) felaketidir; her çağrı listeyi baştan tarar.",
+        "en": "You picked a list; but which implementation? In practice the answer is almost always **`ArrayList`**.\n\n| Operation | `ArrayList` | `LinkedList` |\n|---|---|---|\n| Index access `get(i)` | O(1) | O(n) |\n| Append `add(e)` | Amortized O(1) | O(1) |\n| Insert/remove in the middle | O(n) | O(n) (including traversal) |\n| Memory | Low (contiguous array) | High (2 pointers per node) |\n\n`ArrayList` keeps a growable array under the hood, so index access is lightning fast and the memory layout is cache-friendly. `LinkedList` is a doubly linked list; to access by index it must count from the start.\n\n```java\nList<Integer> list = new ArrayList<>();\nlist.add(10);          // append\nlist.add(20);\nint x = list.get(0);   // O(1) — fast\n```\n\n> [!note] Where `LinkedList` is supposed to shine is add/remove at the front/back, but even there `ArrayDeque` is usually faster and uses less memory. Reaching for `LinkedList` by default is almost always the wrong call.\n\n> [!warn] Calling `LinkedList.get(i)` inside a loop is a hidden O(n²) disaster; each call scans the list from the beginning."
+      }
+    },
+    {
+      "heading": { "tr": "Set ve Map: Sıra mı, Sıralama mı, Hız mı?", "en": "Set and Map: Insertion Order, Sorting, or Speed?" },
+      "body": {
+        "tr": "Hem `Set` hem `Map` için üç ana uygulama vardır ve seçim, **sıra (order)** gereksinimine bağlıdır:\n\n| Uygulama | Sıra garantisi | Erişim | Ne zaman |\n|---|---|---|---|\n| `HashMap` / `HashSet` | **Yok** (tahmin edilemez) | O(1) ortalama | En hızlısı; sıra umurunda değilse |\n| `LinkedHashMap` / `LinkedHashSet` | **Ekleme sırası** | O(1) ortalama | Eklediğin sırayı korumak istersen |\n| `TreeMap` / `TreeSet` | **Sıralı (sorted)** | O(log n) | Anahtarları doğal/Comparator sırasında gezmek istersen |\n\nKarar kuralları:\n\n- **Sıra umurumda değil, hız önemli** → `HashMap`/`HashSet`. Öntanımlı tercih budur.\n- **Eklediğim sırayı korumalıyım** (ör. LRU önbellek, deterministik çıktı) → `LinkedHashMap`/`LinkedHashSet`.\n- **Elemanları sıralı tutmalıyım** veya aralık sorgusu (\"X'ten büyük ilk anahtar\") yapacağım → `TreeMap`/`TreeSet`.\n\n```java\nMap<String, Integer> fast   = new HashMap<>();       // sırasız, en hızlı\nMap<String, Integer> stable = new LinkedHashMap<>();  // ekleme sırası korunur\nMap<String, Integer> sorted = new TreeMap<>();        // anahtarlar sıralı\n\nsorted.put(\"banana\", 1);\nsorted.put(\"apple\", 2);\nSystem.out.println(sorted.keySet()); // [apple, banana] — sıralı\n```\n\n> [!warn] `HashMap`'in iterasyon sırası **belirsizdir** ve JVM sürümleri arasında değişebilir. Çıktının sırasına asla güvenme; sıra gerekiyorsa `LinkedHashMap` veya `TreeMap` kullan.\n\n> [!tip] `TreeMap`/`TreeSet` kullandığın elemanların ya `Comparable` olması ya da yapıcıya bir `Comparator` vermen gerekir; aksi halde çalışma zamanında `ClassCastException` alırsın.",
+        "en": "Both `Set` and `Map` have three main implementations, and the choice hinges on your **ordering** requirement:\n\n| Implementation | Order guarantee | Access | When |\n|---|---|---|---|\n| `HashMap` / `HashSet` | **None** (unpredictable) | O(1) average | Fastest; when order doesn't matter |\n| `LinkedHashMap` / `LinkedHashSet` | **Insertion order** | O(1) average | When you must keep insertion order |\n| `TreeMap` / `TreeSet` | **Sorted** | O(log n) | When you traverse keys in natural/Comparator order |\n\nDecision rules:\n\n- **Order doesn't matter, speed does** → `HashMap`/`HashSet`. This is the default choice.\n- **I must preserve insertion order** (e.g. LRU cache, deterministic output) → `LinkedHashMap`/`LinkedHashSet`.\n- **I must keep elements sorted** or do range queries (\"first key greater than X\") → `TreeMap`/`TreeSet`.\n\n```java\nMap<String, Integer> fast   = new HashMap<>();       // unordered, fastest\nMap<String, Integer> stable = new LinkedHashMap<>();  // insertion order kept\nMap<String, Integer> sorted = new TreeMap<>();        // keys sorted\n\nsorted.put(\"banana\", 1);\nsorted.put(\"apple\", 2);\nSystem.out.println(sorted.keySet()); // [apple, banana] — sorted\n```\n\n> [!warn] A `HashMap`'s iteration order is **undefined** and may change across JVM versions. Never rely on output order; if you need order use `LinkedHashMap` or `TreeMap`.\n\n> [!tip] Elements you store in a `TreeMap`/`TreeSet` must either be `Comparable` or you must pass a `Comparator` to the constructor; otherwise you get a `ClassCastException` at runtime."
+      }
+    },
+    {
+      "heading": { "tr": "Stack mı, Queue mu? ArrayDeque", "en": "Stack or Queue? ArrayDeque" },
+      "body": {
+        "tr": "İki uçtan ekleme/çıkarma yaparken eski `Stack` ve `Vector` sınıflarını **kullanma**; bunlar gereksiz yere senkronize ve eskidir. Bunun yerine `Deque` arayüzü ve `ArrayDeque` uygulaması doğru seçimdir.\n\n```java\n// Yığın (LIFO) gibi kullan\nDeque<Integer> stack = new ArrayDeque<>();\nstack.push(1);\nstack.push(2);\nSystem.out.println(stack.pop()); // 2\n\n// Kuyruk (FIFO) gibi kullan\nDeque<Integer> queue = new ArrayDeque<>();\nqueue.offer(1);\nqueue.offer(2);\nSystem.out.println(queue.poll()); // 1\n```\n\n`ArrayDeque` hem yığın hem kuyruk için hızlıdır, `null` eleman kabul etmez ve döngüsel (circular) bir dizi üzerinde çalışır.\n\n> [!note] Eleman önceliğine göre çıkarman gerekiyorsa (\"her zaman en küçüğü al\") `Deque` değil, `PriorityQueue` kullan; o bir min-heap'tir.",
+        "en": "When adding/removing from both ends, do **not** use the old `Stack` and `Vector` classes; they are needlessly synchronized and legacy. Instead, the `Deque` interface with the `ArrayDeque` implementation is the right choice.\n\n```java\n// Use as a stack (LIFO)\nDeque<Integer> stack = new ArrayDeque<>();\nstack.push(1);\nstack.push(2);\nSystem.out.println(stack.pop()); // 2\n\n// Use as a queue (FIFO)\nDeque<Integer> queue = new ArrayDeque<>();\nqueue.offer(1);\nqueue.offer(2);\nSystem.out.println(queue.poll()); // 1\n```\n\n`ArrayDeque` is fast for both stack and queue use, rejects `null` elements, and runs on a circular array.\n\n> [!note] If you need to remove by element priority (\"always take the smallest\") use `PriorityQueue`, not `Deque`; it is a min-heap."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l107-mcq-unique",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir kullanıcının ziyaret ettiği benzersiz şehirleri, tekrar olmadan saklamak istiyorsun. Hangi koleksiyon ailesi en uygunu?", "en": "You want to store the unique cities a user has visited, with no duplicates. Which collection family fits best?" },
+      "options": [
+        { "id": "a", "text": { "tr": "List", "en": "List" } },
+        { "id": "b", "text": { "tr": "Set", "en": "Set" } },
+        { "id": "c", "text": { "tr": "Map", "en": "Map" } },
+        { "id": "d", "text": { "tr": "Deque", "en": "Deque" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Benzersizlik (tekrarsızlık) gereksiniminin doğal cevabı Set'tir. Sıra önemsizse HashSet, ekleme sırasını korumak istersen LinkedHashSet uygundur.", "en": "Uniqueness (no duplicates) maps directly to Set. Use HashSet if order doesn't matter, LinkedHashSet if you want to preserve insertion order." }
+    },
+    {
+      "id": "l107-mcq-impl",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "Çoğunlukla `get(i)` ile indeksle rastgele erişim yapacağın bir liste için hangi uygulamayı seçmelisin?", "en": "For a list where you will mostly do random access by index with `get(i)`, which implementation should you choose?" },
+      "code": "List<String> rows = new ___<>();\nfor (int i = 0; i < rows.size(); i++) {\n    process(rows.get(i));\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "ArrayList", "en": "ArrayList" } },
+        { "id": "b", "text": { "tr": "LinkedList", "en": "LinkedList" } },
+        { "id": "c", "text": { "tr": "TreeSet", "en": "TreeSet" } },
+        { "id": "d", "text": { "tr": "PriorityQueue", "en": "PriorityQueue" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "ArrayList'te get(i) O(1)'dir. LinkedList'te ise O(n) olur; bu döngü içinde toplam O(n²) bir felakete dönüşür. İndeksli erişim için her zaman ArrayList.", "en": "In ArrayList get(i) is O(1). In LinkedList it is O(n), turning this loop into an O(n^2) disaster. For indexed access always use ArrayList." }
+    },
+    {
+      "id": "l107-predict-tree",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Seçilen Map uygulamasının anahtar sırasına dikkat et.", "en": "What does this program print? Pay attention to the key ordering of the chosen Map implementation." },
+      "code": "import java.util.Map;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Map<String, Integer> stock = new TreeMap<>();\n        stock.put(\"pear\", 3);\n        stock.put(\"apple\", 5);\n        stock.put(\"mango\", 1);\n        System.out.println(stock.keySet());\n        System.out.println(stock.get(\"apple\"));\n    }\n}\n",
+      "expected": "[apple, mango, pear]\n5",
+      "hint": { "tr": "TreeMap anahtarları doğal sıralarına (String için alfabetik) göre tutar.", "en": "TreeMap keeps keys in their natural order (alphabetical for String)." },
+      "explanation": { "tr": "TreeMap anahtarları sıralı tutar; bu yüzden keySet alfabetik gelir: [apple, mango, pear]. get(\"apple\") ise 5 döndürür.", "en": "TreeMap keeps keys sorted, so keySet comes out alphabetically: [apple, mango, pear]. get(\"apple\") returns 5." }
+    },
+    {
+      "id": "l107-fix-legacy",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod LIFO bir yığın istiyor ama eski, senkronize ve önerilmeyen Stack sınıfını kullanıyor. Modern ve doğru seçimi belirle.", "en": "This code wants a LIFO stack but uses the old, synchronized, discouraged Stack class. Pick the modern, correct choice." },
+      "code": "Stack<Integer> s = new Stack<>();\ns.push(1);\ns.push(2);\nint top = s.pop();",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Deque<Integer> s = new ArrayDeque<>();", "en": "Deque<Integer> s = new ArrayDeque<>();" } },
+        { "id": "b", "text": { "tr": "List<Integer> s = new ArrayList<>();", "en": "List<Integer> s = new ArrayList<>();" } },
+        { "id": "c", "text": { "tr": "Set<Integer> s = new HashSet<>();", "en": "Set<Integer> s = new HashSet<>();" } },
+        { "id": "d", "text": { "tr": "Vector<Integer> s = new Vector<>();", "en": "Vector<Integer> s = new Vector<>();" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Yığın için modern öneri ArrayDeque'tir; push/pop metotlarını destekler, senkronizasyon yükü yoktur ve Stack/Vector'dan hızlıdır. Set tekrarları engeller, ArrayList push/pop semantiği vermez.", "en": "The modern recommendation for a stack is ArrayDeque; it supports push/pop, has no synchronization overhead, and is faster than Stack/Vector. A Set forbids duplicates, and ArrayList does not give stack push/pop semantics." }
+    },
+    {
+      "id": "l107-fill-decide",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Gereksinimlere göre doğru uygulamaları yaz: (0) anahtar→değer, sıra önemsiz, en hızlı; (1) eklenen sırayı koruyan Set.", "en": "Write the right implementations for the requirements: (0) key->value, order irrelevant, fastest; (1) a Set that preserves insertion order." },
+      "code": "Map<String, Integer> counts = new {{0}}<>();\nSet<String> seen = new {{1}}<>();",
+      "blanks": [
+        { "accepted": ["HashMap"], "width": 14 },
+        { "accepted": ["LinkedHashSet"], "width": 16 }
+      ],
+      "hint": { "tr": "En hızlı, sırasız Map: Hash... ; ekleme sırasını koruyan Set: Linked...Set.", "en": "Fastest, unordered Map: Hash... ; insertion-order Set: Linked...Set." },
+      "explanation": { "tr": "Sıra umurunda değilse en hızlı Map HashMap'tir. Ekleme sırasını korumak isteyen Set ise LinkedHashSet'tir (HashSet sıra garanti etmez).", "en": "When order doesn't matter the fastest Map is HashMap. A Set that preserves insertion order is LinkedHashSet (HashSet guarantees no order)." }
+    },
+    {
+      "id": "l107-code-firstunique",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "firstUnique(int[] nums) metodunu yaz: dizide YALNIZCA bir kez geçen ilk elemanı döndür; öyle bir eleman yoksa -1 döndür. İpucu: sayımı korumak için ekleme sırasını koruyan bir Map kullan.", "en": "Write firstUnique(int[] nums): return the first element that appears exactly ONCE in the array; return -1 if none exists. Hint: use an insertion-order-preserving Map to keep counts." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\n\npublic class Solution {\n    public static int firstUnique(int[] nums) {\n        // TODO: ekleme sırasını koruyan bir Map ile her sayının kaç kez geçtiğini say,\n        // sonra sayımı 1 olan ilk anahtarı döndür; yoksa -1.\n        return -1;\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Solution {\n    public static int firstUnique(int[] nums) {\n        Map<Integer, Integer> counts = new LinkedHashMap<>();\n        for (int n : nums) {\n            counts.merge(n, 1, Integer::sum);\n        }\n        for (Map.Entry<Integer, Integer> e : counts.entrySet()) {\n            if (e.getValue() == 1) {\n                return e.getKey();\n            }\n        }\n        return -1;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void picksFirstUnique() {\n        assertEquals(3, Solution.firstUnique(new int[]{2, 2, 3, 4, 4}));\n    }\n\n    @Test\n    void respectsInsertionOrder() {\n        assertEquals(5, Solution.firstUnique(new int[]{1, 1, 5, 2, 2, 7}));\n    }\n\n    @Test\n    void returnsMinusOneWhenAllRepeat() {\n        assertEquals(-1, Solution.firstUnique(new int[]{8, 8, 9, 9}));\n    }\n\n    @Test\n    void singleElement() {\n        assertEquals(42, Solution.firstUnique(new int[]{42}));\n    }\n}\n",
+      "hint": { "tr": "LinkedHashMap ekleme sırasını korur; merge ile sayımı artır, sonra değeri 1 olan ilk girdiyi döndür.", "en": "LinkedHashMap preserves insertion order; bump counts with merge, then return the first entry whose value is 1." },
+      "explanation": { "tr": "LinkedHashMap, anahtarları ilk eklendikleri sırada gezdirir; bu yüzden 'ilk benzersiz' sorusunda doğru cevabı verir. HashMap kullansaydın sıra belirsiz olur ve yanlış eleman dönebilirdi. merge(n, 1, Integer::sum) sayımı temiz biçimde artırır.", "en": "LinkedHashMap iterates keys in their first-insertion order, so it gives the correct answer for 'first unique'. With a HashMap the order would be undefined and a wrong element could be returned. merge(n, 1, Integer::sum) bumps the count cleanly." }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "id": 201,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "CopyOnWriteArrayList'in kopya-yazma (copy-on-write) modelini ve hangi iş yüklerine uygun olduğunu açıklayabilmek", "en": "Explain the copy-on-write model of CopyOnWriteArrayList and which workloads it fits" },
+    { "tr": "Anlık görüntü (snapshot) iteratörünün ConcurrentModificationException atmamasının nedenini anlamak", "en": "Understand why the snapshot iterator never throws ConcurrentModificationException" },
+    { "tr": "CopyOnWriteArrayList ile synchronizedList ve ArrayList arasında doğru tercihi yapabilmek", "en": "Choose correctly between CopyOnWriteArrayList, synchronizedList and ArrayList" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Kopya-Yazma (Copy-on-Write) Nedir?", "en": "What Is Copy-on-Write?" },
+      "body": {
+        "tr": "`CopyOnWriteArrayList`, `java.util.concurrent` paketinde bulunan, **iş parçacığı güvenli (thread-safe)** bir `List` uygulamasıdır. Adından da anlaşılacağı gibi temel fikri basittir: **her değiştirme işleminde (add, set, remove) içteki dizinin yepyeni bir kopyası oluşturulur**, değişiklik bu kopyaya uygulanır ve ardından dahili referans yeni diziye atomik olarak yönlendirilir.\n\nBunun doğrudan sonucu şudur:\n\n- **Okumalar kilitsizdir.** `get`, `size`, iterasyon gibi işlemler hiçbir kilit almaz; sadece o anki dizinin (anlık görüntünün) üzerinden okur. Bu yüzden okumalar son derece hızlıdır ve birbirini engellemez.\n- **Yazmalar pahalıdır.** Her mutasyon tüm diziyi `O(n)` maliyetle kopyalar. Bir kilit (genelde `ReentrantLock`) yazmaları seri hale getirir.\n\n```java\nimport java.util.concurrent.CopyOnWriteArrayList;\n\nList<String> list = new CopyOnWriteArrayList<>();\nlist.add(\"a\");   // [a]  — yeni dizi kopyalandı\nlist.add(\"b\");   // [a, b] — tekrar kopyalandı\n```\n\n> [!note] İçteki diziye yapılan her başvuru `volatile` bir alan üzerinden gider. Yazma tamamlandığında referansın değişmesi, sonraki okumaların yeni değerleri görmesini garanti eder (happens-before)."
+        ,
+        "en": "`CopyOnWriteArrayList` is a **thread-safe** `List` implementation that lives in the `java.util.concurrent` package. As its name suggests, the core idea is simple: **on every mutating operation (add, set, remove) it allocates a brand-new copy of the backing array**, applies the change to that copy, and then atomically swaps the internal reference to point at the new array.\n\nThe direct consequences are:\n\n- **Reads are lock-free.** Operations such as `get`, `size` and iteration take no lock at all; they simply read the current array (the snapshot). That makes reads extremely fast and non-blocking.\n- **Writes are expensive.** Every mutation copies the whole array at `O(n)` cost. A lock (typically a `ReentrantLock`) serializes writers.\n\n```java\nimport java.util.concurrent.CopyOnWriteArrayList;\n\nList<String> list = new CopyOnWriteArrayList<>();\nlist.add(\"a\");   // [a]  — a fresh array was copied\nlist.add(\"b\");   // [a, b] — copied again\n```\n\n> [!note] Every reference to the backing array goes through a `volatile` field. Swapping the reference once a write completes guarantees that subsequent reads observe the new values (happens-before)."
+      }
+    },
+    {
+      "heading": { "tr": "Anlık Görüntü (Snapshot) İteratörü", "en": "The Snapshot Iterator" },
+      "body": {
+        "tr": "`CopyOnWriteArrayList`'in en ayırt edici özelliği iteratörüdür. Bir iteratör oluşturduğunda, o **anki diziye bir referans yakalar** — yani bir anlık görüntü (snapshot). İterasyon devam ederken liste başka bir iş parçacığı (veya hatta aynı iş parçacığı) tarafından değiştirilse bile iteratör hâlâ eski anlık görüntüyü gezer.\n\nBunun iki büyük sonucu vardır:\n\n1. **Asla `ConcurrentModificationException` atmaz.** Standart `ArrayList` iteratörü `modCount` sayacını kontrol eder ve eşzamanlı değişiklikte hızlı başarısız olur (fail-fast); `CopyOnWriteArrayList` ise zayıf tutarlıdır (weakly consistent) ve sessizce eski görüntüyü kullanır.\n2. **İteratör mutasyon desteklemez.** `iterator.remove()`, `set()` veya `add()` çağrıları `UnsupportedOperationException` atar; çünkü iteratör salt-okunur bir anlık görüntü üzerindedir.\n\n```java\nList<String> list = new CopyOnWriteArrayList<>(List.of(\"a\", \"b\", \"c\"));\nIterator<String> it = list.iterator();   // anlık görüntü: [a, b, c]\nlist.add(\"d\");                            // liste artık [a, b, c, d]\nwhile (it.hasNext()) {\n    System.out.print(it.next());          // yazdırır: abc  (d görünmez!)\n}\n```\n\n> [!warn] İteratör eski diziyi canlı tutar. Çok büyük listelerde uzun ömürlü iteratörler, kullanılmayan eski kopyaların çöp toplanmasını geciktirebilir.\n\n> [!tip] Bu davranış, listede gezerken güvenle ekleme/silme yapmak istediğin gözlemci (listener / observer) kayıtları için idealdir; klasik \"iterasyon sırasında dinleyici çıkarma\" hatasını ortadan kaldırır."
+        ,
+        "en": "The most distinctive feature of `CopyOnWriteArrayList` is its iterator. When you create an iterator it **captures a reference to the current array** — a snapshot. Even if the list is mutated by another thread (or even the same thread) while iteration is in progress, the iterator keeps traversing the old snapshot.\n\nThis has two big consequences:\n\n1. **It never throws `ConcurrentModificationException`.** A standard `ArrayList` iterator checks the `modCount` counter and fails fast on concurrent modification; `CopyOnWriteArrayList` is weakly consistent and silently keeps using the old snapshot.\n2. **The iterator does not support mutation.** Calling `iterator.remove()`, `set()` or `add()` throws `UnsupportedOperationException`, because the iterator sits on a read-only snapshot.\n\n```java\nList<String> list = new CopyOnWriteArrayList<>(List.of(\"a\", \"b\", \"c\"));\nIterator<String> it = list.iterator();   // snapshot: [a, b, c]\nlist.add(\"d\");                            // list is now [a, b, c, d]\nwhile (it.hasNext()) {\n    System.out.print(it.next());          // prints: abc  (d is invisible!)\n}\n```\n\n> [!warn] The iterator keeps the old array alive. With very large lists, long-lived iterators can delay garbage collection of unused old copies.\n\n> [!tip] This behavior is ideal for listener / observer registries where you want to iterate while safely adding/removing entries; it eliminates the classic \"remove a listener during iteration\" bug."
+      }
+    },
+    {
+      "heading": { "tr": "Ne Zaman Kullanmalı (ve Kullanmamalı)?", "en": "When to Use It (and When Not To)" },
+      "body": {
+        "tr": "`CopyOnWriteArrayList` her yazmada tüm diziyi kopyaladığı için, doğru iş yükü **okuma ağırlıklı** olandır: çok sık okunan, çok nadir yazılan, görece küçük listeler.\n\n| Senaryo | Tercih |\n|---|---|\n| Tek iş parçacığı | `ArrayList` |\n| Okuma ≈ yazma, çok iş parçacığı | `Collections.synchronizedList(...)` veya `ConcurrentLinkedQueue` |\n| Çok okuma, az yazma (örn. dinleyici listesi) | **`CopyOnWriteArrayList`** |\n\nUyarılar:\n\n- **Yazma maliyeti `O(n)`'dir.** Sık `add` yapılan büyük bir liste için felakettir; her ekleme tüm diziyi kopyalar.\n- **`size()` çağrısı bile o anki anlık görüntüyü yansıtır;** birden çok iş parçacığı için \"kontrol et sonra hareket et\" (check-then-act) mantığı yine de yarış koşulu içerebilir. Atomik bir bileşik işlem gerekiyorsa harici senkronizasyon gerekir.\n- `synchronizedList`'ten farkı: `synchronizedList` üzerinde **manuel olarak** iterasyonu senkronize etmen gerekir, aksi halde `ConcurrentModificationException` alırsın. `CopyOnWriteArrayList`'te iterasyon her zaman güvenlidir, kilit gerektirmez.\n\n```java\n// synchronizedList ile iterasyon EL İLE kilitlenmeli:\nList<String> sync = Collections.synchronizedList(new ArrayList<>());\nsynchronized (sync) {            // gerekli!\n    for (String s : sync) { /* ... */ }\n}\n\n// CopyOnWriteArrayList ile kilit YOK:\nList<String> cow = new CopyOnWriteArrayList<>();\nfor (String s : cow) { /* ... */ }   // her zaman güvenli\n```\n\n> [!tip] Pratik kural: liste okuma/yazma oranı çok yüksekse ve liste küçükse `CopyOnWriteArrayList`; aksi halde `synchronizedList` veya başka bir eşzamanlı yapı düşün."
+        ,
+        "en": "Because `CopyOnWriteArrayList` copies the entire array on every write, the right workload is a **read-heavy** one: lists that are read very often, written very rarely, and are relatively small.\n\n| Scenario | Pick |\n|---|---|\n| Single thread | `ArrayList` |\n| Reads ≈ writes, many threads | `Collections.synchronizedList(...)` or `ConcurrentLinkedQueue` |\n| Many reads, few writes (e.g. a listener list) | **`CopyOnWriteArrayList`** |\n\nCaveats:\n\n- **Write cost is `O(n)`.** It is a disaster for a large list with frequent `add`; every insertion copies the whole array.\n- **Even `size()` reflects the current snapshot;** across multiple threads a \"check-then-act\" pattern can still have a race. If you need an atomic compound action you must synchronize externally.\n- Difference from `synchronizedList`: with `synchronizedList` you must **manually** synchronize iteration, or you will get a `ConcurrentModificationException`. With `CopyOnWriteArrayList` iteration is always safe and needs no lock.\n\n```java\n// Iterating a synchronizedList must be locked MANUALLY:\nList<String> sync = Collections.synchronizedList(new ArrayList<>());\nsynchronized (sync) {            // required!\n    for (String s : sync) { /* ... */ }\n}\n\n// With CopyOnWriteArrayList there is NO lock:\nList<String> cow = new CopyOnWriteArrayList<>();\nfor (String s : cow) { /* ... */ }   // always safe\n```\n\n> [!tip] Rule of thumb: if the read/write ratio is very high and the list is small, reach for `CopyOnWriteArrayList`; otherwise consider `synchronizedList` or another concurrent structure."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l201-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "CopyOnWriteArrayList hangi iş yükü için tasarlanmıştır?", "en": "Which workload is CopyOnWriteArrayList designed for?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çok sık yazma, nadir okuma", "en": "Very frequent writes, rare reads" } },
+        { "id": "b", "text": { "tr": "Çok sık okuma, nadir yazma", "en": "Very frequent reads, rare writes" } },
+        { "id": "c", "text": { "tr": "Tek iş parçacıklı sıralı erişim", "en": "Single-threaded sequential access" } },
+        { "id": "d", "text": { "tr": "Yalnızca FIFO kuyruk işlemleri", "en": "FIFO queue operations only" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Her yazma tüm diziyi O(n) maliyetle kopyaladığından yazmalar pahalıdır; okumalar ise kilitsiz ve çok hızlıdır. Bu yüzden okuma ağırlıklı, az yazılan küçük listeler için idealdir.", "en": "Because every write copies the whole array at O(n) cost, writes are expensive; reads are lock-free and very fast. That makes it ideal for read-heavy, rarely-written, small lists." }
+    },
+    {
+      "id": "l201-predict-1",
+      "type": "predictOutput",
+      "xp": 30,
+      "prompt": { "tr": "Bu program ne yazdırır? Anlık görüntü iteratörünü dikkatlice düşün.", "en": "What does this program print? Think carefully about the snapshot iterator." },
+      "code": "import java.util.Iterator;\nimport java.util.List;\nimport java.util.concurrent.CopyOnWriteArrayList;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> list = new CopyOnWriteArrayList<>(List.of(\"a\", \"b\", \"c\"));\n        Iterator<String> it = list.iterator();\n        list.add(\"d\");\n        StringBuilder sb = new StringBuilder();\n        while (it.hasNext()) {\n            sb.append(it.next());\n        }\n        System.out.println(sb);\n        System.out.println(list.size());\n    }\n}\n",
+      "expected": "abc\n4",
+      "hint": { "tr": "İteratör, oluşturulduğu andaki anlık görüntüyü gezer; daha sonra eklenen 'd' bu görüntüde yoktur. Ama liste kendisi 'd'yi içerir.", "en": "The iterator traverses the snapshot taken when it was created; the later-added 'd' is not in that snapshot. But the list itself does contain 'd'." },
+      "explanation": { "tr": "it iteratörü [a, b, c] anlık görüntüsünü yakaladı, bu yüzden 'abc' yazdırır — sonradan eklenen 'd' görünmez. Liste nesnesinin kendisi ise 4 eleman içerir.", "en": "The iterator it captured the [a, b, c] snapshot, so it prints 'abc' — the later-added 'd' is invisible. The list object itself contains 4 elements." }
+    },
+    {
+      "id": "l201-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "CopyOnWriteArrayList iteratörü üzerinde it.remove() çağırırsan ne olur?", "en": "What happens if you call it.remove() on a CopyOnWriteArrayList iterator?" },
+      "code": "Iterator<String> it = cowList.iterator();\nit.next();\nit.remove();",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Eleman listeden kaldırılır", "en": "The element is removed from the list" } },
+        { "id": "b", "text": { "tr": "ConcurrentModificationException atılır", "en": "It throws ConcurrentModificationException" } },
+        { "id": "c", "text": { "tr": "UnsupportedOperationException atılır", "en": "It throws UnsupportedOperationException" } },
+        { "id": "d", "text": { "tr": "Yalnızca anlık görüntüden kaldırılır, listeden değil", "en": "It removes only from the snapshot, not the list" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "İteratör salt-okunur bir anlık görüntü üzerindedir; remove/set/add gibi mutasyon metotları UnsupportedOperationException atar. Silmek için doğrudan listenin remove metodunu kullanmalısın.", "en": "The iterator sits on a read-only snapshot; mutating methods like remove/set/add throw UnsupportedOperationException. To delete you must call the list's own remove method directly." }
+    },
+    {
+      "id": "l201-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod, birden çok iş parçacığının okuduğu bir dinleyici listesini, iterasyon sırasında ConcurrentModificationException olmadan güvenli kılmalı. Hatayı düzelt.", "en": "This code should make a listener list that many threads read safe to iterate without a ConcurrentModificationException. Fix the bug." },
+      "code": "List<Runnable> listeners = new ArrayList<>();\n// başka iş parçacıkları iterasyon sırasında listeners.add(...) çağırabilir\nfor (Runnable r : listeners) {\n    r.run();\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<Runnable> listeners = new LinkedList<>();", "en": "List<Runnable> listeners = new LinkedList<>();" } },
+        { "id": "b", "text": { "tr": "List<Runnable> listeners = new CopyOnWriteArrayList<>();", "en": "List<Runnable> listeners = new CopyOnWriteArrayList<>();" } },
+        { "id": "c", "text": { "tr": "List<Runnable> listeners = List.of();", "en": "List<Runnable> listeners = List.of();" } },
+        { "id": "d", "text": { "tr": "List<Runnable> listeners = new ArrayList<>(16);", "en": "List<Runnable> listeners = new ArrayList<>(16);" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "ArrayList'in iteratörü fail-fast'tir: eşzamanlı add CME atar. CopyOnWriteArrayList iteratörü anlık görüntü üzerinden gezer, asla CME atmaz ve dinleyici kayıtları için klasik çözümdür. (List.of() değişmezdir, eleman bile eklenemez.)", "en": "ArrayList's iterator is fail-fast: a concurrent add throws CME. The CopyOnWriteArrayList iterator traverses a snapshot, never throws CME, and is the classic solution for listener registries. (List.of() is immutable — you cannot even add elements.)" }
+    },
+    {
+      "id": "l201-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: iş parçacığı güvenli, okuma ağırlıklı bir liste oluştur ve ona bir eleman ekle.", "en": "Fill in the blanks: create a thread-safe, read-heavy list and add an element to it." },
+      "code": "List<String> tags = new {{0}}<>();\ntags.{{1}}(\"java\");",
+      "blanks": [
+        { "accepted": ["CopyOnWriteArrayList"], "width": 22 },
+        { "accepted": ["add"], "width": 6 }
+      ],
+      "hint": { "tr": "Sınıf adı java.util.concurrent paketindedir ve 'Write' içerir. List arayüzüne eleman eklemenin standart metodu hangisidir?", "en": "The class lives in java.util.concurrent and contains 'Write'. What is the standard List method to append an element?" },
+      "explanation": { "tr": "new CopyOnWriteArrayList<>() iş parçacığı güvenli bir liste verir; add(...) ise içteki diziyi kopyalayıp yeni elemanı ekler.", "en": "new CopyOnWriteArrayList<>() yields a thread-safe list; add(...) copies the backing array and appends the new element." }
+    },
+    {
+      "id": "l201-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "snapshotThenAdd metodunu tamamla: verilen elemanlardan iş parçacığı güvenli bir CopyOnWriteArrayList oluştur, bir iteratör al, ardından \"X\" elemanını ekle ve İTERATÖRÜ gezerek gördüğü elemanları virgülsüz birleştirip döndür. Eklenen \"X\" sonuçta görünmemeli.", "en": "Complete snapshotThenAdd: build a thread-safe CopyOnWriteArrayList from the given elements, take an iterator, then add the element \"X\", and return the concatenation of what the ITERATOR sees. The added \"X\" must NOT appear in the result." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Iterator;\nimport java.util.List;\nimport java.util.concurrent.CopyOnWriteArrayList;\n\npublic class Solution {\n    public static String snapshotThenAdd(List<String> items) {\n        // TODO: CopyOnWriteArrayList oluştur, iteratör al, \"X\" ekle,\n        //       iteratörün gördüklerini birleştirip döndür.\n        return \"\";\n    }\n}\n",
+      "solution": "import java.util.Iterator;\nimport java.util.List;\nimport java.util.concurrent.CopyOnWriteArrayList;\n\npublic class Solution {\n    public static String snapshotThenAdd(List<String> items) {\n        List<String> list = new CopyOnWriteArrayList<>(items);\n        Iterator<String> it = list.iterator();\n        list.add(\"X\");\n        StringBuilder sb = new StringBuilder();\n        while (it.hasNext()) {\n            sb.append(it.next());\n        }\n        return sb.toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void iteratorSeesSnapshotNotTheAddedElement() {\n        assertEquals(\"abc\", Solution.snapshotThenAdd(List.of(\"a\", \"b\", \"c\")));\n    }\n\n    @Test\n    void worksOnEmptyInput() {\n        assertEquals(\"\", Solution.snapshotThenAdd(List.of()));\n    }\n\n    @Test\n    void addedElementIsNeverIncluded() {\n        String result = Solution.snapshotThenAdd(List.of(\"one\", \"two\"));\n        assertEquals(\"onetwo\", result);\n        assertFalse(result.contains(\"X\"));\n    }\n}\n",
+      "hint": { "tr": "İteratörü list.add(\"X\") çağrısından ÖNCE almalısın; böylece eklenen eleman anlık görüntüde yer almaz.", "en": "Take the iterator BEFORE calling list.add(\"X\"); that way the added element is not in the snapshot." },
+      "explanation": { "tr": "İteratör oluşturulduğu anki diziyi yakalar. \"X\" eklenince yeni bir dizi kopyalanır ama eski iteratör hâlâ orijinal anlık görüntüyü gezer; bu yüzden \"X\" sonuçta görünmez.", "en": "The iterator captures the array at creation time. Adding \"X\" copies a new array, but the old iterator still traverses the original snapshot, so \"X\" never appears in the result." }
+    }
+  ]
+}

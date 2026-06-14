@@ -1,0 +1,113 @@
+{
+  "id": 109,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir sınıfın değişmezliğini bozan paylaşılmış referansları (aliasing) tanımak", "en": "Recognize shared references (aliasing) that break a class's immutability" },
+    { "tr": "Yapıcıda gelen ve getter'da dönen değiştirilebilir alanlar için savunmacı kopya yapmak", "en": "Make defensive copies of mutable fields both on the way in (constructor) and on the way out (getter)" },
+    { "tr": "Savunmacı kopya, değişmez tipler ve değiştirilemez görünümler arasında doğru aracı seçmek", "en": "Choose the right tool among defensive copies, immutable types, and unmodifiable views" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Sızan Referanslar: Sorun", "en": "Leaking References: The Problem" },
+      "body": {
+        "tr": "Bir sınıfı değişmez (immutable) yapmaya çalıştığını düşün: tüm alanları `private final` yaptın, hiç setter yazmadın. Bu yeterli mi? **Hayır.** Eğer bir alanın **değiştirilebilir (mutable)** bir nesneye (örneğin `Date`, `int[]`, `ArrayList`) referans veriyorsa, dışarıdaki kod o nesneyi senin arkandan değiştirebilir.\n\nSorun referans paylaşımıdır (aliasing). Yapıcıya verilen nesne ile sınıfın alanı **aynı** nesneyi gösterir. Çağıran taraf hâlâ o referansı elinde tutar:\n\n```java\nimport java.util.Date;\n\npublic final class Period {\n    private final Date start;\n    private final Date end;\n\n    public Period(Date start, Date end) {\n        this.start = start;   // referansı doğrudan sakladık!\n        this.end = end;\n        if (start.after(end))\n            throw new IllegalArgumentException(start + \" > \" + end);\n    }\n    public Date start() { return start; }  // içerideki referansı dışa sızdırdık!\n    public Date end()   { return end; }\n}\n```\n\n```java\nDate start = new Date();\nDate end = new Date();\nPeriod p = new Period(start, end);\nend.setYear(78);          // p'nin içini dışarıdan değiştirdik!\n```\n\n`Date` Java'nın eski, değiştirilebilir bir tipidir. `setYear` çağrısı, `p` nesnesinin asla bozulmaması gereken değişmezliğini (`start <= end`) sessizce ihlal eder.\n\n> [!warn] Bir alan değiştirilebilir bir nesneye referans veriyorsa, `final` anahtar kelimesi yalnızca referansı sabitler; gösterilen nesnenin **içeriğini** korumaz.",
+        "en": "Suppose you try to make a class immutable: you make every field `private final` and write no setters. Is that enough? **No.** If a field references a **mutable** object (such as `Date`, `int[]`, or `ArrayList`), code outside the class can mutate that object behind your back.\n\nThe problem is reference sharing (aliasing). The object passed to the constructor and the class's field point to the **same** object. The caller still holds that reference:\n\n```java\nimport java.util.Date;\n\npublic final class Period {\n    private final Date start;\n    private final Date end;\n\n    public Period(Date start, Date end) {\n        this.start = start;   // we stored the reference directly!\n        this.end = end;\n        if (start.after(end))\n            throw new IllegalArgumentException(start + \" > \" + end);\n    }\n    public Date start() { return start; }  // we leaked the internal reference!\n    public Date end()   { return end; }\n}\n```\n\n```java\nDate start = new Date();\nDate end = new Date();\nPeriod p = new Period(start, end);\nend.setYear(78);          // mutated p's internals from the outside!\n```\n\n`Date` is one of Java's old, mutable types. The `setYear` call silently violates the invariant (`start <= end`) that `p` should never break.\n\n> [!warn] When a field references a mutable object, the `final` keyword only fixes the reference; it does not protect the **contents** of the object it points to."
+      }
+    },
+    {
+      "heading": { "tr": "İki Yönlü Savunma: Giriş ve Çıkış", "en": "Defending Both Ways: In and Out" },
+      "body": {
+        "tr": "Çözüm **savunmacı kopya (defensive copy)**: dış dünyadan gelen ve dış dünyaya giden değiştirilebilir nesnelerin kopyasını sakla/dön. İki ayrı sızıntı yolu vardır ve **ikisini de** kapatman gerekir.\n\n**1) Yapıcıda (giriş):** parametreyi doğrudan saklama, kopyasını sakla.\n\n```java\npublic Period(Date start, Date end) {\n    this.start = new Date(start.getTime());   // önce kopyala\n    this.end   = new Date(end.getTime());\n    if (this.start.after(this.end))           // sonra KOPYA üzerinde doğrula\n        throw new IllegalArgumentException(this.start + \" > \" + this.end);\n}\n```\n\nKopyayı **doğrulamadan önce** yap. Tersini yaparsan, doğrulama ile saklama arasındaki kısa pencerede başka bir thread parametreyi değiştirebilir — buna *time-of-check / time-of-use (TOCTOU)* saldırısı denir.\n\n> [!warn] Parametre değeri bir alt sınıfa ait olabileceğinden, kopyalamada `clone` kullanma; `clone` saldırgan bir alt sınıfın gizli mutable referansını döndürmesine izin verebilir. Güvenilmeyen tipler için bir yapıcı/fabrika kullan.\n\n**2) Getter'da (çıkış):** içerideki referansı dönme, kopyasını dön.\n\n```java\npublic Date start() { return new Date(start.getTime()); }\npublic Date end()   { return new Date(end.getTime()); }\n```\n\nArtık `p.end().setYear(78)` yalnızca *kopyayı* değiştirir; `p`'nin içi güvende kalır.\n\n> [!ej 50] Gerektiğinde savunmacı kopya yap. Bir sınıf, istemcilerden aldığı veya istemcilere döndürdüğü değiştirilebilir bileşenlere sahipse, bu bileşenleri savunmacı şekilde kopyalamalıdır — hem yapıcıda/fabrikada (giriş) hem de erişimci metotlarda (çıkış).",
+        "en": "The fix is a **defensive copy**: store/return copies of mutable objects that come from or go to the outside world. There are two separate leak paths, and you must close **both**.\n\n**1) In the constructor (the way in):** don't store the parameter directly; store a copy.\n\n```java\npublic Period(Date start, Date end) {\n    this.start = new Date(start.getTime());   // copy first\n    this.end   = new Date(end.getTime());\n    if (this.start.after(this.end))           // then validate the COPY\n        throw new IllegalArgumentException(this.start + \" > \" + this.end);\n}\n```\n\nMake the copy **before** validating. Do it the other way around and another thread could change the parameter in the small window between the check and the store — this is a *time-of-check / time-of-use (TOCTOU)* attack.\n\n> [!warn] Because the parameter's value might belong to a subclass, do not use `clone` to copy it; `clone` could let a hostile subclass return a secretly mutable reference. Use a constructor or factory for untrusted types.\n\n**2) In the getter (the way out):** don't return the internal reference; return a copy.\n\n```java\npublic Date start() { return new Date(start.getTime()); }\npublic Date end()   { return new Date(end.getTime()); }\n```\n\nNow `p.end().setYear(78)` mutates only a *copy*; `p`'s internals stay safe.\n\n> [!ej 50] Make defensive copies when needed. If a class has mutable components that it gets from or returns to its clients, it must defensively copy those components — both in its constructors/factories (the way in) and in its accessors (the way out)."
+      }
+    },
+    {
+      "heading": { "tr": "Koleksiyonlar, Daha İyi Alternatifler ve Ölçü", "en": "Collections, Better Alternatives, and Measure" },
+      "body": {
+        "tr": "Aynı kural koleksiyonlar için de geçerlidir. Bir `List` parametresini olduğu gibi saklarsan, çağıran o listeyi değiştirmeye devam edebilir.\n\n```java\nimport java.util.*;\n\npublic final class Team {\n    private final List<String> members;\n\n    public Team(List<String> members) {\n        this.members = new ArrayList<>(members);   // savunmacı kopya (giriş)\n    }\n    public List<String> members() {\n        return Collections.unmodifiableList(members); // değiştirilemez görünüm (çıkış)\n    }\n}\n```\n\nÇıkışta üç farklı strateji vardır; ne istediğine göre seç:\n\n| Strateji | İfade | Davranış |\n|---|---|---|\n| Kopya dön | `new ArrayList<>(members)` | Bağımsız, değiştirilebilir kopya |\n| Değiştirilemez görünüm | `Collections.unmodifiableList(members)` | Canlı ama salt-okunur sarmalayıcı |\n| Değişmez kopya | `List.copyOf(members)` | Bağımsız, gerçekten değişmez (Java 10+) |\n\n> [!note] `Collections.unmodifiableList` bir **görünümdür**: alttaki liste değişirse görünüm de değişir. `List.copyOf` ise anlık bağımsız bir kopya alır.\n\n**En iyi savunmacı kopya — hiç kopyalamamaktır.** Mümkünse alanların tipini en baştan değişmez yap: `Date` yerine `java.time.Instant`/`LocalDate`, dışa açılan listeler için `List.copyOf`. Değişmez bir bileşen asla değiştirilemeyeceği için ne girişte ne çıkışta kopya gerekir.\n\n> [!tip] Savunmacı kopyanın bir maliyeti vardır ve her zaman gerekli değildir. Eğer sınıf ile çağıran aynı paket/güven sınırı içindeyse ve nesnenin sahipliği açıkça devrediliyorsa, kopya yerine belgelenmiş bir sözleşme yeterli olabilir.",
+        "en": "The same rule applies to collections. If you store a `List` parameter as-is, the caller can keep mutating that list.\n\n```java\nimport java.util.*;\n\npublic final class Team {\n    private final List<String> members;\n\n    public Team(List<String> members) {\n        this.members = new ArrayList<>(members);   // defensive copy (in)\n    }\n    public List<String> members() {\n        return Collections.unmodifiableList(members); // unmodifiable view (out)\n    }\n}\n```\n\nOn the way out there are three strategies; pick based on what you want:\n\n| Strategy | Expression | Behavior |\n|---|---|---|\n| Return a copy | `new ArrayList<>(members)` | Independent, mutable copy |\n| Unmodifiable view | `Collections.unmodifiableList(members)` | Live but read-only wrapper |\n| Immutable copy | `List.copyOf(members)` | Independent, truly immutable (Java 10+) |\n\n> [!note] `Collections.unmodifiableList` is a **view**: if the backing list changes, the view reflects it. `List.copyOf` takes an independent snapshot.\n\n**The best defensive copy is no copy at all.** When you can, make the field's type immutable from the start: prefer `java.time.Instant`/`LocalDate` over `Date`, and `List.copyOf` for lists you hand out. An immutable component can never be mutated, so no copy is needed on the way in or out.\n\n> [!tip] Defensive copying has a cost and is not always required. If the class and the caller are within the same package/trust boundary and ownership of the object is clearly transferred, a documented contract may suffice instead of a copy."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l109-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Tüm alanları `private final` olan ve hiç setter'ı olmayan bir sınıf neden yine de değişmez olmayabilir?", "en": "Why might a class with all `private final` fields and no setters still NOT be immutable?" },
+      "options": [
+        { "id": "a", "text": { "tr": "`final` alanlara yapıcıda değer atanamaz", "en": "`final` fields cannot be assigned in a constructor" } },
+        { "id": "b", "text": { "tr": "Bir alan değiştirilebilir bir nesneye referans veriyorsa, o nesnenin içeriği dışarıdan değiştirilebilir", "en": "If a field references a mutable object, that object's contents can be changed from the outside" } },
+        { "id": "c", "text": { "tr": "`private` alanlar başka sınıflardan her zaman okunabilir", "en": "`private` fields are always readable from other classes" } },
+        { "id": "d", "text": { "tr": "`final` sınıflar kalıtılamaz", "en": "`final` classes cannot be subclassed" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "`final` yalnızca referansı sabitler. Alan `Date` veya `List` gibi değiştirilebilir bir nesneyi gösteriyorsa, o nesneye hâlâ referans tutan dış kod içeriğini değiştirerek sınıfın değişmezliğini bozabilir.", "en": "`final` only fixes the reference. If the field points to a mutable object like `Date` or `List`, outside code still holding a reference can mutate its contents and break the class's immutability." }
+    },
+    {
+      "id": "l109-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Savunmacı bir yapıcının gövdesini doğru sıraya koy. TOCTOU saldırılarına karşı korunmalı.", "en": "Order the body of a defensive constructor. It must guard against TOCTOU attacks." },
+      "lines": [
+        { "id": "c1", "text": "this.start = new Date(start.getTime());" },
+        { "id": "c2", "text": "this.end = new Date(end.getTime());" },
+        { "id": "c3", "text": "if (this.start.after(this.end))" },
+        { "id": "c4", "text": "    throw new IllegalArgumentException(this.start + \" > \" + this.end);" }
+      ],
+      "correctOrder": ["c1", "c2", "c3", "c4"],
+      "explanation": { "tr": "Önce parametrelerin savunmacı kopyalarını al, SONRA doğrulamayı kopyalar üzerinde yap. Sırayı tersine çevirirsen, doğrulama ile kopyalama arasındaki pencerede başka bir thread parametreyi değiştirebilir.", "en": "First make defensive copies of the parameters, THEN validate the copies. If you reverse the order, another thread could change the parameter in the window between the check and the copy." }
+    },
+    {
+      "id": "l109-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu getter sınıfın iç referansını sızdırıyor ve çağıranın `Date`'i değiştirmesine izin veriyor. Hangi düzeltme bunu kapatır?", "en": "This getter leaks the class's internal reference and lets the caller mutate the `Date`. Which fix closes the hole?" },
+      "code": "public Date end() {\n    return end;   // leaks the internal reference\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "public final Date end() { return end; }", "en": "public final Date end() { return end; }" } },
+        { "id": "b", "text": { "tr": "public Date end() { return new Date(end.getTime()); }", "en": "public Date end() { return new Date(end.getTime()); }" } },
+        { "id": "c", "text": { "tr": "public Date end() { return end.clone(); }", "en": "public Date end() { return end.clone(); }" } },
+        { "id": "d", "text": { "tr": "private Date end() { return end; }", "en": "private Date end() { return end; }" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "b",
+      "explanation": { "tr": "Çıkışta yeni bir `Date` kopyası dönmek içerideki referansı korur. `final` veya `private` referans sızıntısını çözmez (a, d). `clone` burada çalışsa da, savunmacı çıkış kopyaları için yapıcı/fabrika tabanlı kopya genellikle daha güvenlidir; `new Date(end.getTime())` net ve doğrudur.", "en": "Returning a fresh `Date` copy on the way out protects the internal reference. `final` or `private` do not solve the leak (a, d). While `clone` would work here, constructor/factory-based copies are generally safer for defensive output copies; `new Date(end.getTime())` is clear and correct." }
+    },
+    {
+      "id": "l109-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Bir `List` parametresinden bağımsız, değiştirilebilir bir savunmacı kopya oluştur ve dışarıya gerçekten değişmez bir kopya dön (Java 10+).", "en": "Build an independent, mutable defensive copy from a `List` parameter, and return a truly immutable copy to callers (Java 10+)." },
+      "code": "public Team(List<String> members) {\n    this.members = new {{0}}<>(members);\n}\npublic List<String> members() {\n    return List.{{1}}(members);\n}",
+      "blanks": [
+        { "accepted": ["ArrayList"], "width": 10 },
+        { "accepted": ["copyOf"], "width": 8 }
+      ],
+      "hint": { "tr": "Giriş için en yaygın değiştirilebilir liste uygulamasını kullan; çıkış için `List`'in anlık değişmez kopya fabrikası.", "en": "For the input use the most common mutable list implementation; for output use `List`'s snapshot immutable-copy factory." },
+      "explanation": { "tr": "`new ArrayList<>(members)` çağıranın listesinden bağımsız bir kopya oluşturur (giriş savunması). `List.copyOf(members)` ise bağımsız, değiştirilemeyen bir kopya döner (çıkış savunması).", "en": "`new ArrayList<>(members)` builds a copy independent of the caller's list (defense on the way in). `List.copyOf(members)` returns an independent, unmodifiable copy (defense on the way out)." }
+    },
+    {
+      "id": "l109-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? `Box` yapıcıda savunmacı kopya yapar ama getter'da iç referansı sızdırır.", "en": "What does this program print? `Box` defensively copies in the constructor but leaks the internal reference from the getter." },
+      "code": "import java.util.*;\n\npublic class Main {\n    static final class Box {\n        private final List<Integer> nums;\n        Box(List<Integer> in) { this.nums = new ArrayList<>(in); }\n        List<Integer> get() { return nums; }   // leaks internal reference\n        int size() { return nums.size(); }\n    }\n\n    public static void main(String[] args) {\n        List<Integer> src = new ArrayList<>(List.of(1, 2, 3));\n        Box b = new Box(src);\n        src.add(99);                 // mutate the original source\n        System.out.println(b.size());\n        b.get().add(99);             // mutate via the leaked getter\n        System.out.println(b.size());\n    }\n}",
+      "expected": "3\n4",
+      "explanation": { "tr": "Yapıcıdaki `new ArrayList<>(in)` çağıranın listesinden bağımsız bir kopya yapar; bu yüzden `src.add(99)` `b`'yi etkilemez ve ilk boyut `3`'tür. Ancak `get()` iç referansı sızdırdığından `b.get().add(99)` doğrudan içerideki listeye eleman ekler ve boyut `4` olur.", "en": "The constructor's `new ArrayList<>(in)` makes a copy independent of the caller's list, so `src.add(99)` does not affect `b` and the first size is `3`. But because `get()` leaks the internal reference, `b.get().add(99)` adds directly to the internal list, making the size `4`." }
+    },
+    {
+      "id": "l109-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`IntRange` sınıfını değişmez yap. Yapıcı `int[] bounds` (2 elemanlı: [low, high]) alır; `low() <= high()` olmalı. Hem girişte hem çıkışta savunmacı kopya yap, böylece çağıran diziyi değiştirse bile `IntRange` bozulmasın. Sözleşme: `bounds()` her zaman `[low, high]` döndürür.", "en": "Make the `IntRange` class immutable. The constructor takes `int[] bounds` (2 elements: [low, high]); it requires `low() <= high()`. Defend on the way in AND out so that even if the caller mutates the array, `IntRange` stays intact. Contract: `bounds()` always returns `[low, high]`." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static final class IntRange {\n        private final int[] bounds;\n\n        public IntRange(int[] bounds) {\n            // TODO: defensively copy, then validate low <= high\n            this.bounds = bounds;\n        }\n\n        public int low()  { return bounds[0]; }\n        public int high() { return bounds[1]; }\n\n        public int[] bounds() {\n            // TODO: do not leak the internal array\n            return bounds;\n        }\n    }\n}\n",
+      "solution": "public class Solution {\n    public static final class IntRange {\n        private final int[] bounds;\n\n        public IntRange(int[] bounds) {\n            this.bounds = new int[] { bounds[0], bounds[1] };\n            if (this.bounds[0] > this.bounds[1]) {\n                throw new IllegalArgumentException(this.bounds[0] + \" > \" + this.bounds[1]);\n            }\n        }\n\n        public int low()  { return bounds[0]; }\n        public int high() { return bounds[1]; }\n\n        public int[] bounds() {\n            return new int[] { bounds[0], bounds[1] };\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void exposesBounds() {\n        Solution.IntRange r = new Solution.IntRange(new int[] {3, 7});\n        assertEquals(3, r.low());\n        assertEquals(7, r.high());\n        assertArrayEquals(new int[] {3, 7}, r.bounds());\n    }\n\n    @Test\n    void copiesOnTheWayIn() {\n        int[] src = {1, 5};\n        Solution.IntRange r = new Solution.IntRange(src);\n        src[0] = 999;\n        assertEquals(1, r.low());\n    }\n\n    @Test\n    void copiesOnTheWayOut() {\n        Solution.IntRange r = new Solution.IntRange(new int[] {1, 5});\n        int[] out = r.bounds();\n        out[1] = 999;\n        assertEquals(5, r.high());\n        assertArrayEquals(new int[] {1, 5}, r.bounds());\n    }\n\n    @Test\n    void rejectsInvalidRange() {\n        assertThrows(IllegalArgumentException.class,\n            () -> new Solution.IntRange(new int[] {7, 3}));\n    }\n}\n",
+      "hint": { "tr": "Yapıcıda yeni bir `int[]` oluşturup elemanları kopyala, sonra kopya üzerinde doğrula. `bounds()` içinde de yeni bir dizi dön.", "en": "In the constructor create a new `int[]`, copy the elements, then validate the copy. In `bounds()` also return a fresh array." },
+      "explanation": { "tr": "Diziler değiştirilebilir olduğundan, gelen `int[]` doğrudan saklanırsa çağıran daha sonra onu değiştirip `IntRange`'i bozabilir; aynı şekilde içteki diziyi dönen `bounds()` referansı sızdırır. Yapıcıda yeni bir dizi oluşturup doğrulamayı kopya üzerinde yapmak girişi, `bounds()` içinde yeni bir dizi dönmek çıkışı korur.", "en": "Because arrays are mutable, storing the incoming `int[]` directly lets the caller mutate it later and corrupt `IntRange`; likewise returning the internal array from `bounds()` leaks the reference. Creating a new array in the constructor and validating the copy defends the way in, while returning a fresh array in `bounds()` defends the way out." }
+    }
+  ]
+}

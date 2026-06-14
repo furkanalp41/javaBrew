@@ -1,0 +1,118 @@
+{
+  "id": 95,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Arrays yardımcı sınıfının ne işe yaradığını ve neden kullanıldığını açıklamak", "en": "Explain what the Arrays utility class is for and why you use it" },
+    { "tr": "sort, fill, copyOf, equals, toString gibi temel metotları doğru kullanmak", "en": "Correctly use core methods like sort, fill, copyOf, equals and toString" },
+    { "tr": "binarySearch, asList ve deepToString'in tuzaklarını fark etmek", "en": "Recognize the pitfalls of binarySearch, asList and deepToString" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden Arrays Sınıfı?", "en": "Why the Arrays Class?" },
+      "body": {
+        "tr": "Diziler Java'da çok temel veri yapılarıdır ama kendi başlarına neredeyse hiç davranışa sahip değildir. Bir dizinin tek alanı `length`'tir; üzerinde `sort`, `print`, `copy` gibi metotlar yoktur. İşte bu boşluğu **`java.util.Arrays`** doldurur: dizilerle çalışmak için tasarlanmış, tamamı `static` metotlardan oluşan bir yardımcı (utility) sınıftır.\n\nBir diziyi doğrudan yazdırmaya çalışırsan beklediğini görmezsin:\n\n```java\nint[] nums = {3, 1, 2};\nSystem.out.println(nums);                 // [I@1b6d3586 gibi bir şey\nSystem.out.println(Arrays.toString(nums)); // [3, 1, 2]\n```\n\nDizinin varsayılan `toString`'i sınıf adı + hash kodu verir; okunabilir bir çıktı için `Arrays.toString` kullanırsın.\n\n> [!tip] `Arrays` (`java.util.Arrays`) ile dil seviyesindeki `Array` kavramını karıştırma. `Arrays` bir araç kutusudur; metotlarını her zaman `Arrays.metot(...)` şeklinde statik olarak çağırırsın.\n\nÖnce import etmen gerekir:\n\n```java\nimport java.util.Arrays;\n```",
+        "en": "Arrays are a very fundamental data structure in Java, yet on their own they have almost no behavior. The only field an array has is `length`; there are no `sort`, `print` or `copy` methods on it. **`java.util.Arrays`** fills exactly this gap: it is a utility class made entirely of `static` methods designed for working with arrays.\n\nIf you try to print an array directly, you won't see what you expect:\n\n```java\nint[] nums = {3, 1, 2};\nSystem.out.println(nums);                  // something like [I@1b6d3586\nSystem.out.println(Arrays.toString(nums)); // [3, 1, 2]\n```\n\nAn array's default `toString` gives the class name + a hash code; for readable output you use `Arrays.toString`.\n\n> [!tip] Don't confuse `Arrays` (`java.util.Arrays`) with the language-level concept of an `Array`. `Arrays` is a toolbox; you always call its methods statically as `Arrays.method(...)`.\n\nYou need to import it first:\n\n```java\nimport java.util.Arrays;\n```"
+      }
+    },
+    {
+      "heading": { "tr": "En Çok Kullanılan Metotlar", "en": "The Most-Used Methods" },
+      "body": {
+        "tr": "İşte günlük işte en sık karşılaşacağın metotlar:\n\n| Metot | Ne yapar | Örnek sonuç |\n|---|---|---|\n| `Arrays.toString(a)` | Diziyi okunabilir metne çevirir | `[1, 2, 3]` |\n| `Arrays.sort(a)` | Diziyi yerinde sıralar | `{3,1,2}` → `{1,2,3}` |\n| `Arrays.fill(a, v)` | Tüm elemanları `v` yapar | `{0,0,0}` → `{7,7,7}` |\n| `Arrays.copyOf(a, n)` | `n` uzunluğunda kopya üretir | kısaltır/uzatır |\n| `Arrays.copyOfRange(a, i, j)` | `[i, j)` aralığını kopyalar | dilim alır |\n| `Arrays.equals(a, b)` | İçerikleri karşılaştırır | `true`/`false` |\n\n`sort` ve `fill` diziyi **yerinde (in-place)** değiştirir, geriye bir şey döndürmez. `copyOf`, `copyOfRange` ise **yeni** bir dizi döndürür; orijinali değiştirmez.\n\n```java\nint[] a = {3, 1, 2};\nArrays.sort(a);                  // a artık {1, 2, 3}\nint[] b = Arrays.copyOf(a, 5);   // {1, 2, 3, 0, 0}\nint[] c = Arrays.copyOfRange(a, 1, 3); // {2, 3}\nArrays.fill(b, 9);               // b -> {9, 9, 9, 9, 9}\n```\n\n`copyOf` istenen boyut diziden büyükse kalan yerleri **varsayılan değerle** doldurur (`int` için `0`, nesneler için `null`).\n\nİçerik eşitliği için **`==` kullanma**; o yalnızca referansları karşılaştırır. Eleman eleman karşılaştırma için `Arrays.equals` gerekir:\n\n```java\nint[] x = {1, 2}, y = {1, 2};\nSystem.out.println(x == y);            // false (farklı nesneler)\nSystem.out.println(Arrays.equals(x, y)); // true (aynı içerik)\n```\n\n> [!note] `Arrays.sort(double[])` veya `Arrays.sort(int[])` gibi ilkel tip aşırı yüklemeleri ikili böl-yönet ya da dual-pivot quicksort kullanır; nesne dizileri için ise kararlı (stable) bir merge sort uygulanır.",
+        "en": "Here are the methods you'll meet most often in daily work:\n\n| Method | What it does | Example result |\n|---|---|---|\n| `Arrays.toString(a)` | Turns the array into readable text | `[1, 2, 3]` |\n| `Arrays.sort(a)` | Sorts the array in place | `{3,1,2}` → `{1,2,3}` |\n| `Arrays.fill(a, v)` | Sets every element to `v` | `{0,0,0}` → `{7,7,7}` |\n| `Arrays.copyOf(a, n)` | Makes a copy of length `n` | grows/truncates |\n| `Arrays.copyOfRange(a, i, j)` | Copies the range `[i, j)` | takes a slice |\n| `Arrays.equals(a, b)` | Compares contents | `true`/`false` |\n\n`sort` and `fill` modify the array **in place** and return nothing. `copyOf` and `copyOfRange` return a **new** array; they don't touch the original.\n\n```java\nint[] a = {3, 1, 2};\nArrays.sort(a);                  // a is now {1, 2, 3}\nint[] b = Arrays.copyOf(a, 5);   // {1, 2, 3, 0, 0}\nint[] c = Arrays.copyOfRange(a, 1, 3); // {2, 3}\nArrays.fill(b, 9);               // b -> {9, 9, 9, 9, 9}\n```\n\nIf the requested size is larger than the array, `copyOf` pads the remaining slots with the **default value** (`0` for `int`, `null` for objects).\n\nFor content equality, **don't use `==`**; that only compares references. To compare element by element you need `Arrays.equals`:\n\n```java\nint[] x = {1, 2}, y = {1, 2};\nSystem.out.println(x == y);              // false (different objects)\nSystem.out.println(Arrays.equals(x, y)); // true (same contents)\n```\n\n> [!note] Primitive overloads like `Arrays.sort(double[])` or `Arrays.sort(int[])` use a dual-pivot quicksort, while object arrays are sorted with a stable merge sort."
+      }
+    },
+    {
+      "heading": { "tr": "Arama, asList ve İç İçe Diziler", "en": "Searching, asList and Nested Arrays" },
+      "body": {
+        "tr": "**`Arrays.binarySearch`** bir elemanı ararken **dizinin önceden sıralı olmasını** şart koşar. Sıralı değilse sonuç tanımsızdır (yanlış indeks veya negatif bir değer dönebilir).\n\n```java\nint[] a = {10, 20, 30, 40};\nint i = Arrays.binarySearch(a, 30); // 2\nint j = Arrays.binarySearch(a, 25); // negatif: -(eklenmesi gereken konum) - 1\n```\n\nEleman bulunamazsa dönen değer negatiftir: `-(insertion point) - 1`. Bu sayede hem bulunamadığını hem de nereye eklenmesi gerektiğini öğrenirsin.\n\n**`Arrays.asList(...)`** bir diziyi `List` görünümüne çevirir, ama bu liste **sabit boyutludur**: `set` çalışır, fakat `add`/`remove` `UnsupportedOperationException` fırlatır. Ayrıca ilkel dizilerle beklenmedik davranır:\n\n```java\nString[] names = {\"ada\", \"linus\"};\nList<String> list = Arrays.asList(names); // [ada, linus]\n// list.add(\"x\");  // UnsupportedOperationException!\n\nint[] prim = {1, 2, 3};\nList<int[]> oops = Arrays.asList(prim); // tek elemanlı liste: [the int[] itself]\n```\n\n> [!warn] `Arrays.asList` ile bir `int[]` verirsen, derleyici onu tek bir nesne sayar ve **tek elemanlı** bir `List<int[]>` üretir; üç elemanlı bir liste değil! Bunun yerine `int[]` için `Arrays.stream(prim).boxed().toList()` kullan.\n\nÇok boyutlu diziler için `toString` yetmez; iç dizileri de açmak için **`deepToString`** ve içerik eşitliği için **`deepEquals`** kullanılır:\n\n```java\nint[][] grid = {{1, 2}, {3, 4}};\nSystem.out.println(Arrays.toString(grid));     // [[I@..., [I@...]\nSystem.out.println(Arrays.deepToString(grid)); // [[1, 2], [3, 4]]\n```\n\n> [!tip] Bir diziyi akış (stream) işlemleriyle birleştirmek istediğinde `Arrays.stream(a)` köprüyü kurar: `int total = Arrays.stream(a).sum();`",
+        "en": "**`Arrays.binarySearch`** requires the **array to be sorted beforehand** when searching for an element. If it isn't sorted, the result is undefined (it may return a wrong index or a negative value).\n\n```java\nint[] a = {10, 20, 30, 40};\nint i = Arrays.binarySearch(a, 30); // 2\nint j = Arrays.binarySearch(a, 25); // negative: -(insertion point) - 1\n```\n\nWhen an element isn't found the return value is negative: `-(insertion point) - 1`. That way you learn both that it's missing and where it should be inserted.\n\n**`Arrays.asList(...)`** turns an array into a `List` view, but that list is **fixed-size**: `set` works, but `add`/`remove` throw `UnsupportedOperationException`. It also behaves unexpectedly with primitive arrays:\n\n```java\nString[] names = {\"ada\", \"linus\"};\nList<String> list = Arrays.asList(names); // [ada, linus]\n// list.add(\"x\");  // UnsupportedOperationException!\n\nint[] prim = {1, 2, 3};\nList<int[]> oops = Arrays.asList(prim); // single-element list: [the int[] itself]\n```\n\n> [!warn] If you pass an `int[]` to `Arrays.asList`, the compiler treats it as one object and produces a **single-element** `List<int[]>`, not a three-element list! Instead use `Arrays.stream(prim).boxed().toList()` for an `int[]`.\n\nFor multidimensional arrays `toString` is not enough; to unfold the inner arrays use **`deepToString`**, and for content equality use **`deepEquals`**:\n\n```java\nint[][] grid = {{1, 2}, {3, 4}};\nSystem.out.println(Arrays.toString(grid));     // [[I@..., [I@...]\nSystem.out.println(Arrays.deepToString(grid)); // [[1, 2], [3, 4]]\n```\n\n> [!tip] When you want to combine an array with stream operations, `Arrays.stream(a)` builds the bridge: `int total = Arrays.stream(a).sum();`"
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l95-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir int dizisini okunabilir biçimde yazdırmak için hangisini kullanırsın?", "en": "Which one do you use to print an int array readably?" },
+      "code": "int[] nums = {3, 1, 2};\nSystem.out.println( ??? );",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "nums.toString()", "en": "nums.toString()" } },
+        { "id": "b", "text": { "tr": "Arrays.toString(nums)", "en": "Arrays.toString(nums)" } },
+        { "id": "c", "text": { "tr": "nums.print()", "en": "nums.print()" } },
+        { "id": "d", "text": { "tr": "Arrays.print(nums)", "en": "Arrays.print(nums)" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Dizinin kendi toString'i sınıf adı + hash kodu verir. Okunabilir [3, 1, 2] çıktısı için Arrays.toString(nums) kullanılır; Arrays.print diye bir metot yoktur.", "en": "An array's own toString gives the class name + hash code. For the readable [3, 1, 2] output you use Arrays.toString(nums); there is no Arrays.print method." }
+    },
+    {
+      "id": "l95-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] a = {5, 3, 1, 4, 2};\n        Arrays.sort(a);\n        int[] b = Arrays.copyOfRange(a, 1, 4);\n        System.out.println(Arrays.toString(b));\n    }\n}\n",
+      "expected": "[2, 3, 4]",
+      "hint": { "tr": "Önce sırala: {1,2,3,4,5}. Sonra [1, 4) aralığını al; üst sınır dahil değildir.", "en": "Sort first: {1,2,3,4,5}. Then take range [1, 4); the upper bound is exclusive." },
+      "explanation": { "tr": "Arrays.sort diziyi {1,2,3,4,5} yapar. copyOfRange(a, 1, 4) ise 1. indeksten 4. indekse kadar (4 hariç) elemanları alır: indeks 1,2,3 yani {2, 3, 4}.", "en": "Arrays.sort makes the array {1,2,3,4,5}. copyOfRange(a, 1, 4) takes elements from index 1 up to (but not including) index 4: indexes 1,2,3, i.e. {2, 3, 4}." }
+    },
+    {
+      "id": "l95-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "İki int dizisinin AYNI içeriğe sahip olup olmadığını nasıl kontrol edersin?", "en": "How do you check whether two int arrays have the SAME contents?" },
+      "code": "int[] x = {1, 2, 3};\nint[] y = {1, 2, 3};",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "x == y", "en": "x == y" } },
+        { "id": "b", "text": { "tr": "x.equals(y)", "en": "x.equals(y)" } },
+        { "id": "c", "text": { "tr": "Arrays.equals(x, y)", "en": "Arrays.equals(x, y)" } },
+        { "id": "d", "text": { "tr": "x.contentEquals(y)", "en": "x.contentEquals(y)" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "x == y referansları karşılaştırır (false döner). Dizilerde equals geçersiz kılınmadığı için x.equals(y) de referans karşılaştırması yapar. İçerik eşitliği için Arrays.equals(x, y) gerekir; contentEquals ise CharSequence/StringBuilder içindir, dizide yoktur.", "en": "x == y compares references (returns false). Arrays don't override equals, so x.equals(y) is also reference comparison. For content equality you need Arrays.equals(x, y); contentEquals is for CharSequence/StringBuilder, not arrays." }
+    },
+    {
+      "id": "l95-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod bir int dizisini List'e çevirip 3 elemanlı bir liste bekliyor, ama yanlış davranıyor. Nasıl düzeltirsin?", "en": "This code tries to turn an int array into a List expecting 3 elements, but it misbehaves. How do you fix it?" },
+      "code": "int[] nums = {1, 2, 3};\nList<Integer> list = Arrays.asList(nums); // beklenen 3 eleman değil!",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "List<Integer> list = Arrays.asList(nums);", "en": "List<Integer> list = Arrays.asList(nums);" } },
+        { "id": "b", "text": { "tr": "List<Integer> list = Arrays.stream(nums).boxed().toList();", "en": "List<Integer> list = Arrays.stream(nums).boxed().toList();" } },
+        { "id": "c", "text": { "tr": "List<Integer> list = Arrays.toList(nums);", "en": "List<Integer> list = Arrays.toList(nums);" } },
+        { "id": "d", "text": { "tr": "List<Integer> list = nums.asList();", "en": "List<Integer> list = nums.asList();" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Arrays.asList(int[]) int[]'i tek bir nesne sayar ve tek elemanlı bir List<int[]> üretir (üstelik List<Integer>'a atanamaz). int[]'i Integer listesine çevirmek için Arrays.stream(nums).boxed().toList() kullanılır. Arrays.toList ve nums.asList diye metotlar yoktur.", "en": "Arrays.asList(int[]) treats the int[] as a single object and yields a one-element List<int[]> (which also won't assign to List<Integer>). To get a List of Integer from an int[], use Arrays.stream(nums).boxed().toList(). There are no Arrays.toList or nums.asList methods." }
+    },
+    {
+      "id": "l95-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Boşlukları doldur: önce diziyi yerinde sırala, sonra 30 değerini ikili aramayla bul.", "en": "Fill in the blanks: sort the array in place, then find the value 30 with a binary search." },
+      "code": "int[] a = {30, 10, 20};\nArrays.{{0}}(a);\nint idx = Arrays.{{1}}(a, 30);",
+      "blanks": [
+        { "accepted": ["sort"], "width": 8 },
+        { "accepted": ["binarySearch"], "width": 14 }
+      ],
+      "hint": { "tr": "binarySearch çalışması için dizinin önce sıralı olması gerekir.", "en": "binarySearch requires the array to be sorted first." },
+      "explanation": { "tr": "Arrays.sort(a) diziyi {10,20,30} yapar; ardından Arrays.binarySearch(a, 30) 2 indeksini döndürür. binarySearch yalnızca sıralı dizilerde doğru çalışır.", "en": "Arrays.sort(a) makes the array {10,20,30}; then Arrays.binarySearch(a, 30) returns index 2. binarySearch only works correctly on a sorted array." }
+    },
+    {
+      "id": "l95-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "topN(int[] a, int n) metodunu yaz: diziyi değiştirmeden, en büyük n elemanı büyükten küçüğe sıralı yeni bir int[] olarak döndür. n, dizi uzunluğundan büyük olamaz.", "en": "Write topN(int[] a, int n): without modifying the input, return the n largest elements as a new int[] sorted from largest to smallest. n will not exceed the array length." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Arrays;\n\npublic class Solution {\n    public static int[] topN(int[] a, int n) {\n        // TODO: a'yı değiştirmeden en büyük n elemanı azalan sırada döndür\n        return new int[0];\n    }\n}\n",
+      "solution": "import java.util.Arrays;\n\npublic class Solution {\n    public static int[] topN(int[] a, int n) {\n        int[] copy = Arrays.copyOf(a, a.length);\n        Arrays.sort(copy);\n        int[] result = new int[n];\n        for (int i = 0; i < n; i++) {\n            result[i] = copy[copy.length - 1 - i];\n        }\n        return result;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.Arrays;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void topThree() {\n        int[] in = {5, 1, 4, 2, 3};\n        assertArrayEquals(new int[]{5, 4, 3}, Solution.topN(in, 3));\n    }\n\n    @Test\n    void doesNotModifyInput() {\n        int[] in = {5, 1, 4, 2, 3};\n        Solution.topN(in, 2);\n        assertArrayEquals(new int[]{5, 1, 4, 2, 3}, in);\n    }\n\n    @Test\n    void wholeArray() {\n        int[] in = {2, 7, 1};\n        assertArrayEquals(new int[]{7, 2, 1}, Solution.topN(in, 3));\n    }\n}\n",
+      "hint": { "tr": "Önce Arrays.copyOf ile bir kopya al (orijinali korumak için), kopyayı Arrays.sort ile sırala, sonra sondan başa doğru oku.", "en": "First take a copy with Arrays.copyOf (to protect the original), sort the copy with Arrays.sort, then read it from the end backward." },
+      "explanation": { "tr": "Arrays.sort yerinde sıraladığı için önce Arrays.copyOf ile kopya alıp orijinali korursun. Sıralı kopya artan düzendedir; en büyük n elemanı azalan sırada elde etmek için sondan geriye doğru okursun.", "en": "Because Arrays.sort sorts in place, you first copy with Arrays.copyOf to protect the original. The sorted copy is ascending; to get the n largest in descending order you read it from the end backward." }
+    }
+  ]
+}

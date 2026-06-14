@@ -1,0 +1,115 @@
+{
+  "id": 186,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "happens-before ilişkisinin gerçek zaman değil, görünürlük ve sıralama garantisi olduğunu kavramak", "en": "Grasp that happens-before is a guarantee about visibility and ordering, not about wall-clock time" },
+    { "tr": "JMM'nin temel happens-before kurallarını (program sırası, monitor, volatile, start/join, geçişlilik) sayabilmek", "en": "Enumerate the core happens-before rules of the JMM (program order, monitor, volatile, start/join, transitivity)" },
+    { "tr": "happens-before zincirleriyle veri yarışı olmayan (data-race-free) kod yazmayı öğrenmek", "en": "Use happens-before chains to write data-race-free code" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "happens-before Nedir (ve Ne Değildir)?", "en": "What happens-before Is (and Is Not)" },
+      "body": {
+        "tr": "Bir önceki bölümde Java Bellek Modeli'nin (JMM) thread'lerin paylaşılan belleği nasıl gördüğünü kurallaştırdığını öğrendin. Bu kuralların kalbinde tek bir kavram yatar: **happens-before** ilişkisi.\n\nİki eylem (action) arasında **A happens-before B** ilişkisi varsa, JMM şunu **garanti eder**: A'nın belleğe yazdığı her şey B'ye **görünür** olur ve A, B'den önce gerçekleşmiş **gibi** sıralanır. Bu, derleyicinin/işlemcinin yeniden sıralama (reordering) ve önbellek (cache) özgürlüğüne konan bir sınırdır.\n\nEn sık yapılan hata, happens-before'u **\"daha önce gerçekleşti\"** (zaman olarak) sanmaktır. Değildir.\n\n- happens-before, **wall-clock (duvar saati) zamanı** ile ilgili **değildir**. A, B'den nanosaniyeler önce çalışmış olsa bile, aralarında bir happens-before *kuralı* yoksa B, A'nın yazdığını görmek **zorunda değildir**.\n- happens-before bir **görünürlük + sıralama garantisidir**. Yalnızca JMM'nin tanımladığı belirli yapılar (volatile, kilit, start, join, vb.) bu ilişkiyi **kurar**.\n\n> [!note] happens-before kısmi bir sıralamadır (partial order): bazı eylem çiftleri arasında ilişki vardır, bazıları arasında **hiç yoktur**. İlişki olmayan iki yazma/okuma, bir **veri yarışı (data race)** oluşturabilir.\n\nÖrnek: iki ayrı thread'de, aralarında hiçbir senkronizasyon olmadan yapılan bir yazma ve okuma arasında happens-before **yoktur** — bu yüzden okuyan thread eski (stale) değeri görebilir veya hiç görmeyebilir.",
+        "en": "In the previous lesson you learned that the Java Memory Model (JMM) formalizes how threads see shared memory. At the heart of those rules lies a single concept: the **happens-before** relationship.\n\nIf there is an **A happens-before B** relationship between two actions, the JMM **guarantees** that everything A wrote to memory becomes **visible** to B, and A is ordered **as if** it occurred before B. This is the bound placed on the compiler's/CPU's freedom to reorder and cache.\n\nThe most common mistake is to read happens-before as **\"happened earlier\"** (in time). It is not.\n\n- happens-before is **not** about **wall-clock time**. Even if A ran nanoseconds before B, if there is no happens-before *rule* between them, B is **not** required to see what A wrote.\n- happens-before is a **visibility + ordering guarantee**. Only the specific constructs the JMM defines (volatile, locks, start, join, etc.) **establish** the relationship.\n\n> [!note] happens-before is a partial order: between some pairs of actions a relationship exists, between others there is **none at all**. Two unrelated writes/reads can form a **data race**.\n\nExample: a write in one thread and a read in another, with no synchronization between them, have **no** happens-before — so the reading thread may see a stale value, or none at all."
+      }
+    },
+    {
+      "heading": { "tr": "happens-before Kuralları", "en": "The happens-before Rules" },
+      "body": {
+        "tr": "JMM, happens-before ilişkisini **kuran** belirli kurallar tanımlar. Bir internshipte mülakatta sorulabilecek temel kurallar şunlardır:\n\n| Kural | İlişki |\n|---|---|\n| **Program sırası (program order)** | Tek bir thread içinde, kaynak kodda önce yazılan eylem, sonrakinden önce happens-before'dır. |\n| **Monitor kilidi (monitor lock)** | Bir monitördeki `unlock`, aynı monitördeki **sonraki** `lock`'tan önce happens-before'dır. |\n| **volatile alan** | Bir `volatile` alana **yazma**, o alanın **sonraki her okumasından** önce happens-before'dır. |\n| **Thread start** | `t.start()` çağrısı, başlatılan thread içindeki **her eylemden** önce happens-before'dır. |\n| **Thread join** | Bir thread'in **her eylemi**, başka bir thread'deki başarılı `t.join()` dönüşünden önce happens-before'dır. |\n| **Thread sonlanması** | Bir thread'in bitmesi (`isAlive()` artık false), bunu tespit eden eyleme happens-before'dır. |\n| **Geçişlilik (transitivity)** | A hb B **ve** B hb C ise, A hb C'dir. |\n\nEn güçlü silahın **geçişliliktir**: küçük happens-before bağlarını birleştirip uzun bir **zincir** kurarsın.\n\n```java\nclass Holder {\n    int data = 0;            // sıradan (non-volatile) alan\n    volatile boolean ready = false;\n\n    void publish() {\n        data = 42;           // (1) sıradan yazma\n        ready = true;        // (2) volatile yazma\n    }\n\n    int read() {\n        if (ready) {         // (3) volatile okuma\n            return data;     // (4) sıradan okuma — 42 görmesi GARANTİ\n        }\n        return -1;\n    }\n}\n```\n\nZincir şöyledir: (1) **program sırası** ile (2)'den önce hb; (2) **volatile kuralı** ile (3)'ten önce hb; (3) **program sırası** ile (4)'ten önce hb. **Geçişlilik** ile (1) hb (4). Bu yüzden `ready` true görüldüğünde `data` kesinlikle 42'dir.\n\n> [!tip] Bu, **güvenli yayımlama (safe publication)** denilen klasik bir desendir: `volatile` bir bayrağı en son yazarsan, ondan önce yazdığın **sıradan** alanlar da otomatik görünür hale gelir.\n\n> [!warn] Eğer (2)'yi `volatile` yapmazsan zincir kopar. Okuyan thread `ready == true` görse bile `data`'yı hâlâ 0 görebilir; derleyici (1) ve (2)'yi yeniden sıralamakta veya değerleri önbellekte tutmakta serbesttir.",
+        "en": "The JMM defines specific rules that **establish** happens-before. The core ones — the kind you may be asked about in an internship interview — are:\n\n| Rule | Relationship |\n|---|---|\n| **Program order** | Within a single thread, an action written earlier in source code happens-before a later one. |\n| **Monitor lock** | An `unlock` on a monitor happens-before every **subsequent** `lock` on the **same** monitor. |\n| **volatile field** | A **write** to a `volatile` field happens-before **every subsequent read** of that field. |\n| **Thread start** | A call to `t.start()` happens-before **every action** in the started thread. |\n| **Thread join** | **Every action** in a thread happens-before a successful return from `t.join()` in another thread. |\n| **Thread termination** | A thread finishing (`isAlive()` becomes false) happens-before the action that detects it. |\n| **Transitivity** | If A hb B **and** B hb C, then A hb C. |\n\nYour most powerful weapon is **transitivity**: you combine small happens-before links into a long **chain**.\n\n```java\nclass Holder {\n    int data = 0;            // a plain (non-volatile) field\n    volatile boolean ready = false;\n\n    void publish() {\n        data = 42;           // (1) plain write\n        ready = true;        // (2) volatile write\n    }\n\n    int read() {\n        if (ready) {         // (3) volatile read\n            return data;     // (4) plain read — GUARANTEED to see 42\n        }\n        return -1;\n    }\n}\n```\n\nThe chain is: (1) hb (2) by **program order**; (2) hb (3) by the **volatile rule**; (3) hb (4) by **program order**. By **transitivity**, (1) hb (4). So whenever `ready` is seen true, `data` is definitely 42.\n\n> [!tip] This is the classic **safe-publication** pattern: if you write a `volatile` flag last, the **plain** fields you wrote before it become visible too.\n\n> [!warn] If you do not make (2) `volatile` the chain breaks. The reading thread may see `ready == true` yet still observe `data` as 0; the compiler is free to reorder (1) and (2) or keep the values cached."
+      }
+    },
+    {
+      "heading": { "tr": "Veri Yarışı, DRF Garantisi ve Pratik Kullanım", "en": "Data Races, the DRF Guarantee, and Practical Use" },
+      "body": {
+        "tr": "İki erişimin **veri yarışı (data race)** oluşturması için üç koşulun tümü gerekir:\n\n1. İkisi de **aynı** bellek konumuna erişir,\n2. **en az biri yazmadır**, ve\n3. aralarında **happens-before yoktur**.\n\nJMM'nin temel teoremi olan **DRF (Data-Race-Free) garantisi** şunu söyler: programın **doğru senkronize edilmişse** (yani her veri yarışı bir happens-before ilişkisiyle ortadan kaldırılmışsa), program **sıralı tutarlı (sequentially consistent)** çalışır — yani her şey, kaynak kodda yazdığın basit, sezgisel sırayla olur gibi davranır. Yarışları olan programlarda ise JMM yalnızca sınırlı garantiler verir ve sonuç şaşırtıcı olabilir.\n\nhappens-before ilişkisini kurmanın pratik yolları:\n\n```java\n// 1) Kilit ile (synchronized) — unlock hb sonraki lock\nsynchronized (lock) { shared = compute(); }   // yazan thread\nsynchronized (lock) { use(shared); }           // okuyan thread: güncel görür\n\n// 2) volatile ile — yazma hb sonraki okuma\nvolatile int counter;        // okuyan, en son yazılan değeri görür\n\n// 3) Thread.start ile — start() öncesi yazılanlar thread'e görünür\nshared = 1;\nThread t = new Thread(() -> System.out.println(shared)); // 1 görmesi garanti\nt.start();\n\n// 4) join ile — thread'in tüm işleri join sonrası görünür\nt.join();\nuse(resultProducedByT);      // güncel görünür\n```\n\nÖnceki seviyedeki `worker.join()`'ün çıktıyı neden deterministik yaptığını artık daha derin biliyorsun: join, **thread start kuralı** değil, **thread join kuralı** sayesinde worker'ın tüm yan etkilerini main'e görünür kılar.\n\n> [!note] `final` alanların özel ve daha güçlü bir görünürlük garantisi vardır: bir nesnenin kurucusu **kaçmadan (escape etmeden)** tamamlanırsa, başka thread'ler o nesnenin `final` alanlarını doğru başlatılmış olarak görür — ek senkronizasyon gerekmez.\n\n> [!tip] Mülakat cevabı: \"happens-before zaman değil, **görünürlük ve sıralama** garantisidir; sadece volatile, kilitler, start ve join gibi yapılar onu kurar; ve geçişlilik ile zincirlenir.\"",
+        "en": "For two accesses to form a **data race**, all three conditions must hold:\n\n1. they access the **same** memory location,\n2. **at least one is a write**, and\n3. there is **no happens-before** between them.\n\nThe core theorem of the JMM, the **DRF (Data-Race-Free) guarantee**, says: if your program is **correctly synchronized** (every potential data race is removed by a happens-before relationship), it behaves as if it were **sequentially consistent** — that is, everything appears to happen in the simple, intuitive order you wrote in source code. For racy programs the JMM offers only limited guarantees and the result can be surprising.\n\nPractical ways to establish happens-before:\n\n```java\n// 1) With a lock (synchronized) — unlock hb subsequent lock\nsynchronized (lock) { shared = compute(); }   // writer thread\nsynchronized (lock) { use(shared); }           // reader thread: sees latest\n\n// 2) With volatile — write hb subsequent read\nvolatile int counter;        // a reader sees the most recently written value\n\n// 3) With Thread.start — writes before start() are visible to the thread\nshared = 1;\nThread t = new Thread(() -> System.out.println(shared)); // guaranteed to see 1\nt.start();\n\n// 4) With join — all of the thread's work is visible after join\nt.join();\nuse(resultProducedByT);      // visible and up to date\n```\n\nYou now understand more deeply why `worker.join()` in the earlier lesson made the output deterministic: join makes all of the worker's side effects visible to main thanks to the **thread join rule** (not the start rule).\n\n> [!note] `final` fields have a special, stronger visibility guarantee: if an object's constructor finishes **without letting the object escape**, other threads see its `final` fields correctly initialized — no extra synchronization needed.\n\n> [!tip] Interview answer: \"happens-before is not about time, it's a **visibility and ordering** guarantee; only constructs like volatile, locks, start and join establish it; and it chains through transitivity.\""
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l186-mcq-1",
+      "type": "mcq",
+      "xp": 25,
+      "prompt": { "tr": "happens-before ilişkisi temelde neyi garanti eder?", "en": "What does the happens-before relationship fundamentally guarantee?" },
+      "options": [
+        { "id": "a", "text": { "tr": "A eyleminin B'den daha az CPU zamanı harcamasını", "en": "That action A uses less CPU time than B" } },
+        { "id": "b", "text": { "tr": "A'nın yazdıklarının B'ye görünür olmasını ve A'nın B'den önce sıralanmasını", "en": "That A's writes are visible to B and A is ordered before B" } },
+        { "id": "c", "text": { "tr": "A'nın B'den önce duvar saati (wall-clock) zamanında çalışmasını", "en": "That A runs before B in wall-clock time" } },
+        { "id": "d", "text": { "tr": "A ve B'nin asla yeniden sıralanmamasını, ilişki olmasa bile", "en": "That A and B are never reordered, even without any relationship" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "happens-before zaman değil, görünürlük ve sıralama garantisidir: A happens-before B ise, A'nın bellek etkileri B'ye görünür ve sanki A önce gerçekleşmiş gibi sıralanır.", "en": "happens-before is not about time but visibility and ordering: if A happens-before B, A's memory effects are visible to B and ordered as if A occurred first." }
+    },
+    {
+      "id": "l186-mcq-2",
+      "type": "mcq",
+      "xp": 30,
+      "prompt": { "tr": "Aşağıdaki seçeneklerden hangisi İKİ thread arasında bir happens-before ilişkisi KURMAZ?", "en": "Which of the following does NOT establish a happens-before relationship between two threads?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Bir thread'in volatile alana yazması, başka thread'in aynı alanı okuması", "en": "One thread writing a volatile field, another reading the same field" } },
+        { "id": "b", "text": { "tr": "Bir thread'in monitörü serbest bırakması, başka thread'in aynı monitörü kilitlemesi", "en": "One thread releasing a monitor, another acquiring the same monitor" } },
+        { "id": "c", "text": { "tr": "Bir thread'in başka bir thread üzerinde t.join() ile beklemesi", "en": "One thread waiting on another via t.join()" } },
+        { "id": "d", "text": { "tr": "Bir thread'in sıradan (non-volatile) bir alana yazması, başka thread'in onu hiçbir senkronizasyon olmadan okuması", "en": "One thread writing a plain (non-volatile) field, another reading it with no synchronization" } }
+      ],
+      "correctOptionId": "d",
+      "explanation": { "tr": "Sıradan bir alana senkronizasyonsuz erişim happens-before kurmaz; bu tam olarak bir veri yarışıdır. volatile, monitor kilidi ve join ise ilişkiyi kuran resmi JMM kurallarıdır.", "en": "Plain field access without synchronization establishes no happens-before; that is precisely a data race. volatile, the monitor lock, and join are the official JMM rules that do establish it." }
+    },
+    {
+      "id": "l186-order-1",
+      "type": "orderLines",
+      "xp": 25,
+      "prompt": { "tr": "Güvenli yayımlama (safe publication) için happens-before zincirini doğru sıraya koy: (1) data yazılır, (4) data okunur. Her bağı doğru gerekçeyle sırala.", "en": "Order the happens-before chain for safe publication, from the write of data (1) to the read of data (4). Sequence each link with its correct justification." },
+      "lines": [
+        { "id": "h1", "text": "(1) data = 42  —program sırası→  (2) ready = true (volatile yazma)" },
+        { "id": "h2", "text": "(2) ready = true  —volatile kuralı→  (3) if (ready) (volatile okuma)" },
+        { "id": "h3", "text": "(3) if (ready)  —program sırası→  (4) return data" },
+        { "id": "h4", "text": "geçişlilik: (1) happens-before (4), yani data kesinlikle 42 görülür" }
+      ],
+      "correctOrder": ["h1", "h2", "h3", "h4"],
+      "explanation": { "tr": "Önce her thread içinde program sırası, ortada thread'ler arası volatile kuralı, sonra tekrar program sırası; bu üç bağı geçişlilik birleştirir ve (1) hb (4) sonucunu verir.", "en": "Program order within each thread first, the cross-thread volatile rule in the middle, then program order again; transitivity combines these three links to yield (1) hb (4)." }
+    },
+    {
+      "id": "l186-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "join'in kurduğu happens-before sayesinde bu program ne yazdırır? Çıktı deterministik midir?", "en": "Thanks to the happens-before that join establishes, what does this program print? Is the output deterministic?" },
+      "code": "public class Main {\n    static int data = 0;\n    public static void main(String[] args) throws InterruptedException {\n        Thread writer = new Thread(() -> data = 42);\n        writer.start();\n        writer.join();\n        System.out.println(data);\n    }\n}\n",
+      "expected": "42",
+      "explanation": { "tr": "writer thread'inin data = 42 yazması, thread join kuralı gereği writer.join()'in dönüşünden önce happens-before'dır. Bu yüzden main güncel değeri (42) görmek zorundadır ve çıktı deterministiktir.", "en": "The writer thread's write data = 42 happens-before the return of writer.join() by the thread join rule. So main is required to see the up-to-date value (42), and the output is deterministic." }
+    },
+    {
+      "id": "l186-fix-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu yayımlama deseninde okuyan thread, ready true olduğunda data'yı hâlâ 0 görebilir; happens-before zinciri kopuk. Hangi düzeltme zinciri onarır?", "en": "In this publication pattern the reader may still see data as 0 when ready is true; the happens-before chain is broken. Which fix repairs it?" },
+      "code": "class Holder {\n    int data = 0;\n    boolean ready = false;        // bayrak sıradan (non-volatile)\n    void publish() { data = 42; ready = true; }\n    int read() { return ready ? data : -1; }\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "boolean ready = false; satırını volatile boolean ready = false; yap", "en": "Change boolean ready = false; to volatile boolean ready = false;" } },
+        { "id": "b", "text": { "tr": "int data = 0; satırını static int data = 0; yap", "en": "Change int data = 0; to static int data = 0;" } },
+        { "id": "c", "text": { "tr": "data = 42; ile ready = true; satırlarının yerini değiştir", "en": "Swap the order of the lines data = 42; and ready = true;" } },
+        { "id": "d", "text": { "tr": "read() metodunu int read() { return data; } olarak değiştir", "en": "Change read() to int read() { return data; }" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "hint": { "tr": "Zinciri kuran ortadaki bağ thread'ler arası volatile kuralıdır; bayrak volatile olmalı.", "en": "The middle link that builds the chain is the cross-thread volatile rule; the flag must be volatile." },
+      "explanation": { "tr": "ready'yi volatile yapmak, ona yazmayı sonraki okumadan önce happens-before kılar; program sırası ve geçişlilik ile data = 42 da görünür olur. static yapmak görünürlüğü değiştirmez; satırları takas etmek deseni bozar; ready kontrolünü kaldırmak yarışı kötüleştirir.", "en": "Making ready volatile makes its write happen-before the subsequent read; with program order and transitivity, data = 42 becomes visible too. static does not change visibility; swapping the lines breaks the pattern; removing the ready check makes the race worse." }
+    },
+    {
+      "id": "l186-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Holder sınfını güvenli yayımlama (safe publication) ile tamamla: publish(v) çağrısından sonra ready true ise, get() çağrısı v'yi GÖRMEK ZORUNDA olmalı. Doğru happens-before zinciri için ready'yi volatile yap ve data'yı ready'den ÖNCE yaz.", "en": "Complete the Holder class with safe publication: after publish(v), if ready is true then get() MUST see v. For the correct happens-before chain, make ready volatile and write data BEFORE ready." },
+      "entryClass": "Holder",
+      "starter": "public class Holder {\n    private int data = 0;\n    // TODO: ready alanını volatile yap\n    private boolean ready = false;\n\n    public void publish(int v) {\n        // TODO: data'yı yaz, sonra ready bayrağını set et (sıra önemli)\n    }\n\n    public int get() {\n        // TODO: ready true ise data, değilse -1 döndür\n        return -1;\n    }\n}\n",
+      "solution": "public class Holder {\n    private int data = 0;\n    private volatile boolean ready = false;\n\n    public void publish(int v) {\n        data = v;\n        ready = true;\n    }\n\n    public int get() {\n        if (ready) {\n            return data;\n        }\n        return -1;\n    }\n}\n",
+      "testClass": "HolderTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass HolderTest {\n    @Test\n    void getReturnsMinusOneBeforePublish() {\n        Holder h = new Holder();\n        assertEquals(-1, h.get());\n    }\n\n    @Test\n    void getReturnsPublishedValueAfterPublish() {\n        Holder h = new Holder();\n        h.publish(42);\n        assertEquals(42, h.get());\n    }\n\n    @Test\n    void publishedValueVisibleAcrossThreads() throws InterruptedException {\n        Holder h = new Holder();\n        Thread writer = new Thread(() -> h.publish(7));\n        writer.start();\n        writer.join();\n        assertEquals(7, h.get());\n    }\n}\n",
+      "hint": { "tr": "private volatile boolean ready; data = v; ready = true; ve get() içinde önce ready kontrol et.", "en": "private volatile boolean ready; data = v; ready = true; and in get() check ready first." },
+      "explanation": { "tr": "data'yı önce, volatile ready'yi sonra yazarsın. ready okuması true ise, volatile kuralı + program sırası + geçişlilik sayesinde data yazması da görünür olur; bu yüzden get() yayımlanan değeri döndürür.", "en": "You write data first, then the volatile ready. If a read of ready sees true, then by the volatile rule + program order + transitivity the write to data is visible too, so get() returns the published value." }
+    }
+  ]
+}

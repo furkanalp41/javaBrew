@@ -1,0 +1,112 @@
+{
+  "id": 282,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Bir DTO'nun ne olduğunu ve neden record'ların DTO için ideal olduğunu açıklamak", "en": "Explain what a DTO is and why records are an ideal fit for them" },
+    { "tr": "Domain (entity) ile DTO arasında eşleme (mapping) yapan static factory metotları yazmak", "en": "Write static factory methods that map between a domain entity and a DTO" },
+    { "tr": "DTO'larda değişmezlik, savunmacı kopya ve 'wither' deseni gibi pratik teknikleri uygulamak", "en": "Apply practical techniques in DTOs such as immutability, defensive copies, and the 'wither' pattern" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "DTO Nedir, Record Neden Uygun?", "en": "What Is a DTO, and Why Records?" },
+      "body": {
+        "tr": "Bir **DTO (Data Transfer Object)**, katmanlar arasında — örneğin servis katmanından bir REST denetleyicisine, ya da bir API'den istemciye — yalnızca *veri taşımak* için kullanılan basit bir nesnedir. DTO'nun davranışı (iş mantığı) yoktur; sadece alanlardan oluşur. Tipik amaçları:\n\n- Domain (entity) modelini dış dünyaya **doğrudan sızdırmamak** (örn. `passwordHash` alanını dışarı vermemek).\n- API'nin gönderdiği/aldığı veri **şeklini sabitlemek** (sözleşme).\n- İstemcinin ihtiyaç duyduğu alanları **bir araya getirmek** (örn. iki entity'den tek bir görünüm).\n\nDTO'lar doğası gereği **değişmez ve değer-temelli** olmalıdır: bir kez oluşturulur, ağ/katman üzerinden taşınır, kimse onu mutasyona uğratmaz. İşte tam da bu yüzden **record** mükemmel bir araçtır — değişmezlik, `equals`/`hashCode`/`toString` ve kompakt sözdizimi hazır gelir.\n\n```java\n// Domain entity: dahili, zengin, belki mutable\nclass User {\n    private Long id;\n    private String email;\n    private String passwordHash;   // ASLA dışarı sızmamalı\n    private boolean active;\n    // getter/setter...\n}\n\n// DTO: dışarıya açılan güvenli, değişmez görünüm\nrecord UserDto(Long id, String email, boolean active) {}\n```\n\n`UserDto`'da `passwordHash` yoktur — istemci onu hiç görmez. Sözleşme nettir ve record sayesinde tek satırdır.\n\n> [!tip] Entity ile DTO'yu **ayrı tutmak** sağlıklıdır. Veritabanı şemasını değiştirdiğinde API sözleşmen kırılmaz; API'yi değiştirdiğinde domain'in etkilenmez.",
+        "en": "A **DTO (Data Transfer Object)** is a simple object used only to *carry data* between layers — for example from the service layer to a REST controller, or from an API to a client. A DTO has no behavior (no business logic); it is just fields. Its typical goals are:\n\n- To avoid **leaking the domain (entity) model** directly to the outside world (e.g. never exposing a `passwordHash` field).\n- To **freeze the shape** of the data the API sends/receives (the contract).\n- To **assemble** exactly the fields the client needs (e.g. one view built from two entities).\n\nDTOs should by nature be **immutable and value-based**: created once, carried across the network/layers, mutated by no one. That is precisely why a **record** is the perfect tool — you get immutability, `equals`/`hashCode`/`toString`, and compact syntax for free.\n\n```java\n// Domain entity: internal, rich, possibly mutable\nclass User {\n    private Long id;\n    private String email;\n    private String passwordHash;   // must NEVER leak out\n    private boolean active;\n    // getters/setters...\n}\n\n// DTO: a safe, immutable view exposed to the outside\nrecord UserDto(Long id, String email, boolean active) {}\n```\n\n`UserDto` has no `passwordHash` — the client never sees it. The contract is explicit, and thanks to records it is a single line.\n\n> [!tip] Keeping the entity and the DTO **separate** is healthy. When you change the database schema your API contract does not break; when you change the API your domain is unaffected."
+      }
+    },
+    {
+      "heading": { "tr": "Eşleme (Mapping): Entity ↔ DTO", "en": "Mapping: Entity ↔ DTO" },
+      "body": {
+        "tr": "Entity ile DTO arasında veri taşımak için **eşleme** kodu yazarsın. En temiz yer, dönüşümü bir **static factory metodu** içine koymaktır; böylece kuralları (hangi alanlar geçer, hangileri geçmez) tek bir yerde toplarsın.\n\nİki yaygın yön vardır:\n\n- **Entity → DTO** (`from`): dışarı çıkarken hassas alanları atla.\n- **DTO → Entity** (`toEntity`): içeri girerken (örn. bir oluşturma isteği) bir domain nesnesi kur.\n\n```java\nrecord UserDto(Long id, String email, boolean active) {\n    // Entity'den DTO üret — passwordHash dışarıda kalır\n    static UserDto from(User u) {\n        return new UserDto(u.getId(), u.getEmail(), u.isActive());\n    }\n}\n```\n\nBir koleksiyonu eşlemek için Stream API çok temizdir:\n\n```java\nList<UserDto> dtos = users.stream()\n    .map(UserDto::from)        // metot referansı\n    .toList();                 // değişmez liste (Java 16+)\n```\n\n`UserDto::from` bir **metot referansıdır** ve `Function<User, UserDto>` olarak kullanılır. `.toList()` ile değişmez bir liste elde edersin — DTO koleksiyonları da değişmez olmalıdır.\n\n> [!note] Büyük projelerde elle eşleme yerine MapStruct gibi derleme zamanı eşleyiciler kullanılır; ama mantık hep aynıdır: alanları bir tipten diğerine kopyalamak. Önce eli yormayı öğren, sonra otomatikleştir.",
+        "en": "To move data between an entity and a DTO you write **mapping** code. The cleanest place is inside a **static factory method**, so the rules (which fields cross over and which do not) live in one place.\n\nThere are two common directions:\n\n- **Entity → DTO** (`from`): on the way out, skip sensitive fields.\n- **DTO → Entity** (`toEntity`): on the way in (e.g. a creation request), build a domain object.\n\n```java\nrecord UserDto(Long id, String email, boolean active) {\n    // Build a DTO from an entity — passwordHash is left out\n    static UserDto from(User u) {\n        return new UserDto(u.getId(), u.getEmail(), u.isActive());\n    }\n}\n```\n\nTo map a collection the Stream API is very clean:\n\n```java\nList<UserDto> dtos = users.stream()\n    .map(UserDto::from)        // method reference\n    .toList();                 // immutable list (Java 16+)\n```\n\n`UserDto::from` is a **method reference** used as a `Function<User, UserDto>`. With `.toList()` you get an immutable list — DTO collections should be immutable too.\n\n> [!note] In larger projects, instead of hand mapping you use compile-time mappers like MapStruct; but the logic is always the same: copying fields from one type to another. Learn to do it by hand first, then automate."
+      }
+    },
+    {
+      "heading": { "tr": "Pratik DTO Desenleri: Doğrulama, Savunmacı Kopya, Wither", "en": "Practical DTO Patterns: Validation, Defensive Copies, Wither" },
+      "body": {
+        "tr": "DTO'lar genelde dış dünyadan veri aldığından, **doğrulama** kritiktir. Record'ın **kompakt yapıcısı** bunun doğal yeridir:\n\n```java\nrecord CreateOrderDto(String sku, int quantity) {\n    CreateOrderDto {\n        if (sku == null || sku.isBlank())\n            throw new IllegalArgumentException(\"sku required\");\n        if (quantity <= 0)\n            throw new IllegalArgumentException(\"quantity must be positive\");\n    }\n}\n```\n\nBir bileşen değişebilir bir koleksiyon ise, gerçek değişmezlik için kompakt yapıcıda **savunmacı kopya** al. Aksi halde çağıran taraf elindeki listeyi değiştirerek DTO'nun içini bozabilir:\n\n```java\nrecord CartDto(String userId, List<String> items) {\n    CartDto {\n        items = List.copyOf(items);   // savunmacı, değişmez kopya\n    }\n}\n```\n\nDTO değişmez olduğundan, \"bir alanı değiştirip kalanı aynı tutan yeni bir kopya\" istediğinde **wither** desenini kullanırsın — mevcut nesneyi değil, yeni bir örnek döndürürsün:\n\n```java\nrecord UserDto(Long id, String email, boolean active) {\n    UserDto withActive(boolean newActive) {\n        return new UserDto(id, email, newActive);\n    }\n}\n\nUserDto u = new UserDto(1L, \"a@x.com\", true);\nUserDto disabled = u.withActive(false);   // u değişmedi\n```\n\n> [!warn] `List.copyOf(items)` çağrısı `items` null ise `NullPointerException` fırlatır. Null'a izin veriyorsan önce kontrol et; vermiyorsan bu davranış zaten istediğin korumadır.\n\n> [!tip] Record bileşenleri arasında iç içe record kullanmak son derece doğaldır: `record OrderDto(Long id, CustomerDto customer, List<LineDto> lines) {}`. Karmaşık API yanıtlarını küçük, birleşebilir record'lardan inşa et.",
+        "en": "Because DTOs usually receive data from the outside world, **validation** is critical. The record's **compact constructor** is the natural place for it:\n\n```java\nrecord CreateOrderDto(String sku, int quantity) {\n    CreateOrderDto {\n        if (sku == null || sku.isBlank())\n            throw new IllegalArgumentException(\"sku required\");\n        if (quantity <= 0)\n            throw new IllegalArgumentException(\"quantity must be positive\");\n    }\n}\n```\n\nIf a component is a mutable collection, take a **defensive copy** in the compact constructor for true immutability. Otherwise the caller can mutate the list they passed and corrupt the DTO's contents:\n\n```java\nrecord CartDto(String userId, List<String> items) {\n    CartDto {\n        items = List.copyOf(items);   // defensive, immutable copy\n    }\n}\n```\n\nSince a DTO is immutable, when you want \"a new copy with one field changed and the rest kept the same\" you use the **wither** pattern — you return a new instance, never the existing object:\n\n```java\nrecord UserDto(Long id, String email, boolean active) {\n    UserDto withActive(boolean newActive) {\n        return new UserDto(id, email, newActive);\n    }\n}\n\nUserDto u = new UserDto(1L, \"a@x.com\", true);\nUserDto disabled = u.withActive(false);   // u is unchanged\n```\n\n> [!warn] The call `List.copyOf(items)` throws `NullPointerException` if `items` is null. If you allow null, check first; if you do not, that behavior is exactly the protection you want.\n\n> [!tip] Nesting records inside records is perfectly natural: `record OrderDto(Long id, CustomerDto customer, List<LineDto> lines) {}`. Build complex API responses out of small, composable records."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l282-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir DTO'yu domain entity'sinden AYRI tutmanın en önemli pratik nedeni nedir?", "en": "What is the most important practical reason to keep a DTO SEPARATE from the domain entity?" },
+      "options": [
+        { "id": "a", "text": { "tr": "DTO'lar entity'lerden her zaman daha hızlı çalışır.", "en": "DTOs always run faster than entities." } },
+        { "id": "b", "text": { "tr": "Hassas/dahili alanların dışarı sızmasını önler ve API sözleşmesini domain değişikliklerinden yalıtır.", "en": "It prevents sensitive/internal fields from leaking out and isolates the API contract from domain changes." } },
+        { "id": "c", "text": { "tr": "Record olmadan entity oluşturmak imkânsızdır.", "en": "It is impossible to create an entity without a record." } },
+        { "id": "d", "text": { "tr": "DTO kullanmak veritabanı sorgularını otomatik olarak önbelleğe alır.", "en": "Using a DTO automatically caches database queries." } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "DTO, dışarıya açılan şekli (sözleşmeyi) sabitler ve passwordHash gibi dahili alanları gizler. Böylece domain'i (DB şeması) değiştirdiğinde API kırılmaz, API'yi değiştirdiğinde domain etkilenmez.", "en": "A DTO fixes the externally exposed shape (the contract) and hides internal fields like passwordHash. So changing the domain (DB schema) does not break the API, and changing the API does not affect the domain." }
+    },
+    {
+      "id": "l282-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\n\npublic class Main {\n    record UserDto(Long id, String email, boolean active) {\n        UserDto withActive(boolean newActive) {\n            return new UserDto(id, email, newActive);\n        }\n    }\n\n    public static void main(String[] args) {\n        UserDto u = new UserDto(1L, \"a@x.com\", true);\n        UserDto disabled = u.withActive(false);\n        System.out.println(u.active());\n        System.out.println(disabled.active());\n        System.out.println(u.equals(disabled));\n        System.out.println(disabled);\n    }\n}",
+      "expected": "true\nfalse\nfalse\nUserDto[id=1, email=a@x.com, active=false]",
+      "explanation": { "tr": "withActive yeni bir örnek döndürür; orijinal u değişmez, bu yüzden u.active() hâlâ true. disabled.active() false'tur. Bir bileşen (active) farklı olduğundan equals false döner. toString tüm bileşenleri Record[...] biçiminde basar.", "en": "withActive returns a new instance; the original u is unchanged, so u.active() is still true. disabled.active() is false. Since one component (active) differs, equals returns false. toString prints all components in the Record[...] form." }
+    },
+    {
+      "id": "l282-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Bir entity listesini DTO listesine eşleyen bir pipeline'ı doğru sıraya koy.", "en": "Put the lines of a pipeline that maps an entity list to a DTO list in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "List<UserDto> dtos = users.stream()" },
+        { "id": "s2", "text": "    .filter(u -> u.isActive())" },
+        { "id": "s3", "text": "    .map(UserDto::from)" },
+        { "id": "s4", "text": "    .toList();" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce kaynaktan bir stream açarsın (stream()), aktif kullanıcıları süzersin (filter), her entity'yi DTO'ya eşlersin (map ile metot referansı), son olarak değişmez bir listeye toplarsın (toList). Ara işlemler terminal işlemden (toList) önce gelir.", "en": "First you open a stream from the source (stream()), filter active users (filter), map each entity to a DTO (map with a method reference), and finally collect into an immutable list (toList). Intermediate operations come before the terminal operation (toList)." }
+    },
+    {
+      "id": "l282-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu DTO, dışarıdan gelen değişebilir listeyi doğrudan saklıyor; çağıran taraf listeyi sonradan değiştirerek DTO'nun içeriğini bozabilir. Gerçek değişmezliği sağlayan düzeltme hangisidir?", "en": "This DTO stores the incoming mutable list directly; the caller can later mutate that list and corrupt the DTO's contents. Which fix achieves true immutability?" },
+      "code": "record CartDto(String userId, List<String> items) {\n    // bileşen doğrudan saklanıyor; savunmacı kopya yok\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "record CartDto(String userId, List<String> items) { CartDto { items = List.copyOf(items); } }", "en": "record CartDto(String userId, List<String> items) { CartDto { items = List.copyOf(items); } }" } },
+        { "id": "b", "text": { "tr": "record CartDto(String userId, List<String> items) { CartDto { this.items = items; } }", "en": "record CartDto(String userId, List<String> items) { CartDto { this.items = items; } }" } },
+        { "id": "c", "text": { "tr": "record CartDto(String userId, final List<String> items) { }", "en": "record CartDto(String userId, final List<String> items) { }" } },
+        { "id": "d", "text": { "tr": "record CartDto(String userId, List<String> items) { List<String> items() { return items; } }", "en": "record CartDto(String userId, List<String> items) { List<String> items() { return items; } }" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru çözüm kompakt yapıcıda List.copyOf(items) ile savunmacı, değişmez bir kopya almaktır; böylece dış referansın mutasyonu DTO'yu etkilemez. (b) aynı listeyi paylaşır (üstelik kompakt yapıcıda this.items'a atama derlenmez). (c) bileşeni final yapmak referansı değişmez yapar ama listenin içeriğini korumaz. (d) yine aynı dahili listeyi döndürür.", "en": "The correct fix takes a defensive, immutable copy with List.copyOf(items) in the compact constructor, so mutating the external reference cannot affect the DTO. (b) shares the same list (and assigning this.items in a compact constructor does not even compile). (c) making the component final freezes the reference but not the list's contents. (d) still returns the same internal list." }
+    },
+    {
+      "id": "l282-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "UserDto için bir Entity → DTO eşleyici static factory metodunu tamamla.", "en": "Complete an Entity → DTO mapping static factory method for UserDto." },
+      "code": "record UserDto(Long id, String email, boolean active) {\n    {{0}} UserDto from(User u) {\n        {{1}} new UserDto(u.getId(), u.getEmail(), u.isActive());\n    }\n}",
+      "blanks": [
+        { "accepted": ["static"], "width": 8 },
+        { "accepted": ["return"], "width": 8 }
+      ],
+      "hint": { "tr": "Fabrika metotları örnek gerektirmez (sınıf düzeyi anahtar sözcük) ve hesapladığı değeri geri verir.", "en": "Factory methods need no instance (a class-level keyword) and hand back the value they compute." },
+      "explanation": { "tr": "Eşleyici fabrika metodu 'static' olmalıdır (bir örneğe ihtiyaç duymadan UserDto.from(user) ile çağrılır) ve oluşturduğu DTO'yu 'return' ile döndürür.", "en": "The mapping factory method must be 'static' (called as UserDto.from(user) without needing an instance) and 'return's the DTO it builds." }
+    },
+    {
+      "id": "l282-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`ProductDto` adında bir record yaz: bileşenleri `String name`, `int priceCents`, `boolean inStock` olsun. (1) Kompakt yapıcıda priceCents negatifse IllegalArgumentException fırlat. (2) Fiyatı yüzde olarak indiren `ProductDto withDiscount(int percent)` adında bir wither metodu ekle; yeni fiyat = priceCents * (100 - percent) / 100 (tamsayı bölmesi), diğer alanlar aynı kalsın. Orijinal nesneyi değiştirme.", "en": "Write a record named `ProductDto` with components `String name`, `int priceCents`, `boolean inStock`. (1) In the compact constructor, throw IllegalArgumentException if priceCents is negative. (2) Add a wither method `ProductDto withDiscount(int percent)` that returns a copy with the price reduced by that percentage; new price = priceCents * (100 - percent) / 100 (integer division), keeping the other fields the same. Do not mutate the original object." },
+      "entryClass": "ProductDto",
+      "starter": "public record ProductDto(String name, int priceCents, boolean inStock) {\n    // TODO: kompakt yapıcıda priceCents < 0 ise IllegalArgumentException fırlat\n    // TODO: ProductDto withDiscount(int percent) wither metodunu ekle\n}\n",
+      "solution": "public record ProductDto(String name, int priceCents, boolean inStock) {\n    public ProductDto {\n        if (priceCents < 0) {\n            throw new IllegalArgumentException(\"priceCents must be non-negative\");\n        }\n    }\n\n    public ProductDto withDiscount(int percent) {\n        int discounted = priceCents * (100 - percent) / 100;\n        return new ProductDto(name, discounted, inStock);\n    }\n}\n",
+      "testClass": "ProductDtoTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass ProductDtoTest {\n    @Test\n    void accessorsReturnValues() {\n        ProductDto p = new ProductDto(\"Mug\", 1000, true);\n        assertEquals(\"Mug\", p.name());\n        assertEquals(1000, p.priceCents());\n        assertTrue(p.inStock());\n    }\n\n    @Test\n    void rejectsNegativePrice() {\n        assertThrows(IllegalArgumentException.class, () -> new ProductDto(\"Bad\", -1, true));\n    }\n\n    @Test\n    void withDiscountReturnsNewInstanceUnchangedOriginal() {\n        ProductDto p = new ProductDto(\"Mug\", 1000, true);\n        ProductDto d = p.withDiscount(25);\n        assertEquals(750, d.priceCents());\n        assertEquals(\"Mug\", d.name());\n        assertTrue(d.inStock());\n        assertEquals(1000, p.priceCents());\n        assertNotSame(p, d);\n    }\n\n    @Test\n    void valueEquality() {\n        assertEquals(new ProductDto(\"Mug\", 1000, true), new ProductDto(\"Mug\", 1000, true));\n    }\n}\n",
+      "hint": { "tr": "Kompakt yapıcı 'public ProductDto { ... }' biçimindedir; parametre parantezi yoktur. Wither, mevcut bileşenleri (name, inStock) ve yeni fiyatı kullanarak yeni bir ProductDto döndürür.", "en": "The compact constructor has the form 'public ProductDto { ... }'; no parameter parentheses. The wither returns a new ProductDto using the existing components (name, inStock) and the new price." },
+      "explanation": { "tr": "Kompakt yapıcı negatif fiyatı reddeder; atamalar otomatiktir. withDiscount tamsayı bölmesiyle indirimli fiyatı hesaplar ve yeni bir örnek döndürür; record değişmez olduğundan orijinal nesne hiç değişmez. equals/hashCode/toString ve erişimciler derleyici tarafından sağlanır.", "en": "The compact constructor rejects a negative price; assignments are automatic. withDiscount computes the discounted price with integer division and returns a new instance; since the record is immutable the original object is never changed. equals/hashCode/toString and the accessors are provided by the compiler." }
+    }
+  ]
+}

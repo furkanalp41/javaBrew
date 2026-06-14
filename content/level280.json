@@ -1,0 +1,113 @@
+{
+  "id": 280,
+  "xpReward": 65,
+  "objectives": [
+    { "tr": "Test Güdümlü Geliştirme (TDD) döngüsünü (Kırmızı–Yeşil–Yeniden Düzenle) açıklayabilmek", "en": "Explain the Test-Driven Development (TDD) cycle (Red–Green–Refactor)" },
+    { "tr": "Üretim kodundan önce başarısız bir JUnit 5 testi yazabilmek", "en": "Write a failing JUnit 5 test before the production code" },
+    { "tr": "TDD'nin tasarım, güven ve regresyon güvenliği açısından faydalarını kavramak", "en": "Grasp TDD's benefits for design, confidence and regression safety" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "TDD Nedir? Kırmızı–Yeşil–Yeniden Düzenle", "en": "What Is TDD? Red–Green–Refactor" },
+      "body": {
+        "tr": "**Test Güdümlü Geliştirme (TDD)**, kodu yazmadan *önce* testini yazdığın bir disiplindir. Kent Beck tarafından popülerleştirilen bu yaklaşım üç adımlı kısa bir döngüye dayanır:\n\n1. **Kırmızı (Red)** — Henüz var olmayan davranış için *başarısız olan* bir test yaz. Test başarısız olmalı; bu, testin gerçekten bir şeyi ölçtüğünü kanıtlar.\n2. **Yeşil (Green)** — Testi geçirecek **en basit** üretim kodunu yaz. Şimdilik zarafet değil, yeşil bir bar hedefin.\n3. **Yeniden Düzenle (Refactor)** — Testler yeşilken kodu temizle: tekrarı kaldır, isimleri düzelt. Testler ağ gibi seni korur.\n\nSonra döngü baştan başlar. Her tur dakikalar sürer; küçük adımlarla ilerlersin.\n\n```text\n   ┌─────────┐\n   │   RED   │  başarısız test yaz\n   └────┬────┘\n        ▼\n   ┌─────────┐\n   │  GREEN  │  testi geçir (en basit yol)\n   └────┬────┘\n        ▼\n   ┌──────────┐\n   │ REFACTOR │  testler yeşilken temizle\n   └────┬─────┘\n        └──► tekrar RED\n```\n\n> [!tip] Önce başarısızlığı görmek kritiktir: hiç çalışmamış bir test \"yanlışlıkla geçen\" (false positive) olabilir. Kırmızıyı görmeden yeşile güvenme.",
+        "en": "**Test-Driven Development (TDD)** is a discipline where you write the test *before* the code. Popularized by Kent Beck, it revolves around a short three-step loop:\n\n1. **Red** — Write a *failing* test for behavior that doesn't exist yet. It must fail; that proves the test actually measures something.\n2. **Green** — Write the **simplest** production code that makes the test pass. Right now the goal is a green bar, not elegance.\n3. **Refactor** — With the tests green, clean the code: remove duplication, fix names. The tests are a safety net.\n\nThen the loop restarts. Each turn takes minutes; you advance in tiny steps.\n\n```text\n   ┌─────────┐\n   │   RED   │  write a failing test\n   └────┬────┘\n        ▼\n   ┌─────────┐\n   │  GREEN  │  make it pass (simplest way)\n   └────┬────┘\n        ▼\n   ┌──────────┐\n   │ REFACTOR │  clean up while green\n   └────┬─────┘\n        └──► back to RED\n```\n\n> [!tip] Seeing the failure first is crucial: a test that has never run can be a \"false positive\" that passes by accident. Don't trust green until you've seen red."
+      }
+    },
+    {
+      "heading": { "tr": "JUnit 5 ile İlk TDD Turun", "en": "Your First TDD Turn with JUnit 5" },
+      "body": {
+        "tr": "Java'da fiili (de facto) test çatısı **JUnit 5** (Jupiter)'tir. Bir test, `@Test` ile işaretlenmiş bir metottur ve davranışı `Assertions` sınıfının statik metotlarıyla doğrular.\n\nDiyelim ki iki sayıyı toplayan bir `Calculator` istiyoruz. **Önce test** yazarız — `Calculator` sınıfı henüz yokken:\n\n```java\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass CalculatorTest {\n    @Test\n    void addsTwoNumbers() {\n        Calculator calc = new Calculator();\n        assertEquals(5, calc.add(2, 3));\n    }\n}\n```\n\nBu **derlenmez bile** — `Calculator` yok. Bu da bir tür kırmızıdır. En basit üretim kodunu yazarız:\n\n```java\npublic class Calculator {\n    public int add(int a, int b) {\n        return a + b;\n    }\n}\n```\n\nArtık test yeşil. Yaygın JUnit 5 doğrulamaları:\n\n| Assertion | Anlamı |\n|---|---|\n| `assertEquals(beklenen, gerçek)` | İki değer eşit mi |\n| `assertTrue(koşul)` / `assertFalse(koşul)` | Boolean koşul |\n| `assertNull(x)` / `assertNotNull(x)` | null kontrolü |\n| `assertThrows(Tip.class, () -> ...)` | Beklenen istisna fırlatılıyor mu |\n\n> [!warn] `assertEquals` argüman sırası **(beklenen, gerçek)** şeklindedir. Ters yazarsan kod çalışır ama hata mesajları kafa karıştırıcı olur.\n\n> [!note] `assertEquals` nesneleri `equals()` ile karşılaştırır. Kendi sınıflarını test ederken doğru bir `equals()` (ve `hashCode()`) tanımlamak şarttır.",
+        "en": "The de facto testing framework in Java is **JUnit 5** (Jupiter). A test is a method annotated with `@Test` that verifies behavior via the static methods of the `Assertions` class.\n\nSuppose we want a `Calculator` that adds two numbers. We write the **test first** — while the `Calculator` class doesn't exist yet:\n\n```java\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass CalculatorTest {\n    @Test\n    void addsTwoNumbers() {\n        Calculator calc = new Calculator();\n        assertEquals(5, calc.add(2, 3));\n    }\n}\n```\n\nThis won't **even compile** — there is no `Calculator`. That, too, is a kind of red. We write the simplest production code:\n\n```java\npublic class Calculator {\n    public int add(int a, int b) {\n        return a + b;\n    }\n}\n```\n\nNow the test is green. Common JUnit 5 assertions:\n\n| Assertion | Meaning |\n|---|---|\n| `assertEquals(expected, actual)` | Two values are equal |\n| `assertTrue(cond)` / `assertFalse(cond)` | A boolean condition |\n| `assertNull(x)` / `assertNotNull(x)` | null checks |\n| `assertThrows(Type.class, () -> ...)` | The expected exception is thrown |\n\n> [!warn] The argument order of `assertEquals` is **(expected, actual)**. Swap them and the code still runs, but the failure messages become confusing.\n\n> [!note] `assertEquals` compares objects with `equals()`. When testing your own classes, defining a correct `equals()` (and `hashCode()`) is essential."
+      }
+    },
+    {
+      "heading": { "tr": "Neden TDD? Faydaları ve Tuzakları", "en": "Why TDD? Benefits and Pitfalls" },
+      "body": {
+        "tr": "TDD sadece hata yakalamak değildir; bir **tasarım aracıdır**.\n\n- **Tasarım baskısı**: Testi önce yazmak, sınıfını dışarıdan (kullanıcı gözüyle) kullanmaya zorlar. Kullanması zor bir API'yi test ederken hemen fark edersin.\n- **Yaşayan belge**: Testler, kodun ne yaptığını gösteren çalıştırılabilir örneklerdir.\n- **Regresyon güvenliği**: Yarın bir özellik eklerken, eski testler bir şeyi bozduğunda anında uyarır.\n- **Cesaret**: Yeşil bir test takımı, korkmadan yeniden düzenleme (refactor) yapmana izin verir.\n\nTipik bir TDD iş akışı: küçük bir başarısız test yaz, geçir, temizle; tekrarla. Davranışları teker teker ekleyerek ilerlersin — örneğin FizzBuzz'da önce \"3 → Fizz\", sonra \"5 → Buzz\", sonra \"15 → FizzBuzz\".\n\n```java\n// 1) Red: davranışı tanımla\n@Test void three_isFizz()   { assertEquals(\"Fizz\", fizzBuzz(3)); }\n@Test void five_isBuzz()    { assertEquals(\"Buzz\", fizzBuzz(5)); }\n@Test void fifteen_isBoth() { assertEquals(\"FizzBuzz\", fizzBuzz(15)); }\n@Test void one_isNumber()   { assertEquals(\"1\", fizzBuzz(1)); }\n```\n\n**Tuzaklar:**\n\n- Test çıktıya değil **uygulamaya (implementation)** bağlanırsa, her küçük değişiklikte kırılır. Davranışı test et, iç detayları değil.\n- Testler **deterministik** olmalı: rastgelelik, gerçek tarih/saat, dış servis ve sıralaması belirsiz koleksiyonlar testi kırılgan yapar.\n- Aşırıya kaçma: tek satırlık önemsiz getter'ları test etmek katma değer üretmez.\n\n> [!tip] İyi bir test adı bir cümle gibi okunur: `add_returnsSumOfTwoNumbers`. Test başarısız olduğunda adı tek başına neyin bozulduğunu anlatmalı.",
+        "en": "TDD is not just about catching bugs; it is a **design tool**.\n\n- **Design pressure**: Writing the test first forces you to use your class from the outside (the user's view). You immediately notice an API that is hard to use while testing it.\n- **Living documentation**: Tests are executable examples that show what the code does.\n- **Regression safety**: When you add a feature tomorrow, the old tests warn you instantly if something breaks.\n- **Courage**: A green test suite lets you refactor without fear.\n\nA typical TDD workflow: write a small failing test, make it pass, clean up; repeat. You progress by adding behaviors one at a time — e.g. in FizzBuzz, first \"3 → Fizz\", then \"5 → Buzz\", then \"15 → FizzBuzz\".\n\n```java\n// 1) Red: define the behavior\n@Test void three_isFizz()   { assertEquals(\"Fizz\", fizzBuzz(3)); }\n@Test void five_isBuzz()    { assertEquals(\"Buzz\", fizzBuzz(5)); }\n@Test void fifteen_isBoth() { assertEquals(\"FizzBuzz\", fizzBuzz(15)); }\n@Test void one_isNumber()   { assertEquals(\"1\", fizzBuzz(1)); }\n```\n\n**Pitfalls:**\n\n- If a test couples to the **implementation** rather than the output, it breaks on every tiny change. Test behavior, not internal details.\n- Tests must be **deterministic**: randomness, real dates/times, external services and order-unstable collections make tests flaky.\n- Don't overdo it: testing trivial one-line getters adds no value.\n\n> [!tip] A good test name reads like a sentence: `add_returnsSumOfTwoNumbers`. When a test fails, its name alone should tell you what broke."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l280-mcq-cycle",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "TDD döngüsünün doğru adım sırası hangisidir?", "en": "What is the correct order of the TDD cycle?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Yeşil → Kırmızı → Yeniden Düzenle", "en": "Green → Red → Refactor" } },
+        { "id": "b", "text": { "tr": "Kırmızı → Yeşil → Yeniden Düzenle", "en": "Red → Green → Refactor" } },
+        { "id": "c", "text": { "tr": "Yeniden Düzenle → Yeşil → Kırmızı", "en": "Refactor → Green → Red" } },
+        { "id": "d", "text": { "tr": "Kırmızı → Yeniden Düzenle → Yeşil", "en": "Red → Refactor → Green" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Önce başarısız test (Kırmızı), sonra testi geçiren en basit kod (Yeşil), en son testler yeşilken temizlik (Yeniden Düzenle). Sonra döngü baştan başlar.", "en": "First a failing test (Red), then the simplest code that passes it (Green), finally cleanup while tests are green (Refactor). Then the loop restarts." }
+    },
+    {
+      "id": "l280-mcq-redfirst",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Üretim kodunu yazmadan önce testin başarısız olduğunu (kırmızı) görmek neden önemlidir?", "en": "Why is it important to see the test fail (red) before writing production code?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Derleyiciyi ısıtmak için", "en": "To warm up the compiler" } },
+        { "id": "b", "text": { "tr": "Testin gerçekten bir şeyi ölçtüğünü ve yanlışlıkla geçmediğini kanıtlamak için", "en": "To prove the test really measures something and doesn't pass by accident" } },
+        { "id": "c", "text": { "tr": "JUnit kırmızı testler olmadan çalışmaz", "en": "JUnit won't run without red tests" } },
+        { "id": "d", "text": { "tr": "Kırmızı testler daha hızlı çalışır", "en": "Red tests run faster" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Hiç başarısız olmamış bir test, hatalı yazılmış olup her zaman geçiyor (false positive) olabilir. Önce kırmızıyı görmek, testin gerçekten beklenen davranışı doğruladığını garanti eder.", "en": "A test that has never failed might be miswritten and always pass (a false positive). Seeing red first guarantees the test actually verifies the intended behavior." }
+    },
+    {
+      "id": "l280-fix-asserteq",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu JUnit 5 testi `add(2, 3)`'ün 5 döndürdüğünü doğrulamalı ama assertEquals argümanları yanlış sırada (beklenen, gerçek). Doğru çağrıyı seç.", "en": "This JUnit 5 test should verify add(2, 3) returns 5, but the assertEquals arguments are in the wrong order (expected, actual). Pick the correct call." },
+      "code": "@Test\nvoid addsTwoNumbers() {\n    Calculator calc = new Calculator();\n    assertEquals(calc.add(2, 3), 5);\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "assertEquals(5, calc.add(2, 3));", "en": "assertEquals(5, calc.add(2, 3));" } },
+        { "id": "b", "text": { "tr": "assertTrue(calc.add(2, 3));", "en": "assertTrue(calc.add(2, 3));" } },
+        { "id": "c", "text": { "tr": "assertEquals(calc.add(2, 3));", "en": "assertEquals(calc.add(2, 3));" } },
+        { "id": "d", "text": { "tr": "assertSame(5, calc.add(2, 3));", "en": "assertSame(5, calc.add(2, 3));" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Doğru imza assertEquals(beklenen, gerçek) şeklindedir: önce beklenen değer 5, sonra hesaplanan calc.add(2, 3). assertTrue bir boolean ister; assertEquals tek argümanla derlenmez; assertSame referans eşitliği (==) bakar, int için uygun değildir.", "en": "The correct signature is assertEquals(expected, actual): the expected value 5 first, then the computed calc.add(2, 3). assertTrue wants a boolean; assertEquals with one argument won't compile; assertSame checks reference identity (==), which is wrong for ints." }
+    },
+    {
+      "id": "l280-fill-junit",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "JUnit 5 test metodunu tamamla: metodu test olarak işaretle ve değerlerin eşitliğini doğrula.", "en": "Complete the JUnit 5 test method: mark the method as a test and assert the values are equal." },
+      "code": "@{{0}}\nvoid greetReturnsHello() {\n    {{1}}(\"Hello\", new Greeter().greet());\n}",
+      "blanks": [
+        { "accepted": ["Test"], "width": 6 },
+        { "accepted": ["assertEquals"], "width": 14 }
+      ],
+      "hint": { "tr": "Anotasyon org.junit.jupiter.api.Test'ten gelir; doğrulama Assertions sınıfının en yaygın metodudur.", "en": "The annotation comes from org.junit.jupiter.api.Test; the assertion is the most common method of the Assertions class." },
+      "explanation": { "tr": "@Test metodu JUnit'e bunun bir test olduğunu söyler; assertEquals(beklenen, gerçek) ise iki değerin equals() ile eşit olduğunu doğrular.", "en": "@Test tells JUnit this method is a test; assertEquals(expected, actual) verifies the two values are equal via equals()." }
+    },
+    {
+      "id": "l280-predict-fizzbuzz",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "TDD ile geliştirilen fizzBuzz metodunu çağıran bu program ne yazar?", "en": "What does this program, which calls a TDD-developed fizzBuzz method, print?" },
+      "code": "public class Main {\n    static String fizzBuzz(int n) {\n        if (n % 15 == 0) return \"FizzBuzz\";\n        if (n % 3 == 0) return \"Fizz\";\n        if (n % 5 == 0) return \"Buzz\";\n        return String.valueOf(n);\n    }\n\n    public static void main(String[] args) {\n        int[] inputs = {1, 3, 5, 15};\n        for (int n : inputs) {\n            System.out.println(n + \" -> \" + fizzBuzz(n));\n        }\n    }\n}\n",
+      "expected": "1 -> 1\n3 -> Fizz\n5 -> Buzz\n15 -> FizzBuzz",
+      "explanation": { "tr": "15'in kontrolü ilk sırada olduğu için hem 3'e hem 5'e bölünen 15, \"FizzBuzz\" döndürür. 3 → Fizz, 5 → Buzz, 15'e bölünmeyen 1 ise kendi değeri olarak yazılır. Bu sıra TDD'de davranışları teker teker eklerken ortaya çıkar.", "en": "Because the check for 15 comes first, 15 (divisible by both 3 and 5) returns \"FizzBuzz\". 3 → Fizz, 5 → Buzz, and 1 (not divisible) is printed as its own value. This ordering emerges as you add behaviors one at a time in TDD." }
+    },
+    {
+      "id": "l280-code-fizzbuzz",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "TDD klasiği: fizzBuzz(int n) metodunu tamamla. 3'e bölünüyorsa \"Fizz\", 5'e bölünüyorsa \"Buzz\", her ikisine de bölünüyorsa \"FizzBuzz\", aksi halde sayının kendisini String olarak döndür. Gizli test her durumu kontrol eder.", "en": "TDD classic: complete fizzBuzz(int n). Return \"Fizz\" if divisible by 3, \"Buzz\" if by 5, \"FizzBuzz\" if by both, otherwise the number itself as a String. The hidden test checks every case." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String fizzBuzz(int n) {\n        // TODO: önce 15, sonra 3, sonra 5, sonra sayının kendisi\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String fizzBuzz(int n) {\n        if (n % 15 == 0) return \"FizzBuzz\";\n        if (n % 3 == 0) return \"Fizz\";\n        if (n % 5 == 0) return \"Buzz\";\n        return String.valueOf(n);\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void plainNumber() {\n        assertEquals(\"1\", Solution.fizzBuzz(1));\n        assertEquals(\"2\", Solution.fizzBuzz(2));\n    }\n\n    @Test\n    void divisibleByThree() {\n        assertEquals(\"Fizz\", Solution.fizzBuzz(3));\n        assertEquals(\"Fizz\", Solution.fizzBuzz(9));\n    }\n\n    @Test\n    void divisibleByFive() {\n        assertEquals(\"Buzz\", Solution.fizzBuzz(5));\n        assertEquals(\"Buzz\", Solution.fizzBuzz(20));\n    }\n\n    @Test\n    void divisibleByBoth() {\n        assertEquals(\"FizzBuzz\", Solution.fizzBuzz(15));\n        assertEquals(\"FizzBuzz\", Solution.fizzBuzz(30));\n    }\n}\n",
+      "hint": { "tr": "15'e bölünebilme kontrolünü en başa koy, yoksa 15 için yanlışlıkla \"Fizz\" döndürürsün. Sayıyı String'e çevirmek için String.valueOf(n) kullan.", "en": "Put the divisible-by-15 check first, otherwise 15 wrongly returns \"Fizz\". Use String.valueOf(n) to turn the number into a String." },
+      "explanation": { "tr": "Kontrol sırası önemlidir: en özel durum (15) önce gelmeli. % operatörü kalanı verir; kalan 0 ise tam bölünür. String.valueOf(n) ilkel int'i String'e çevirir.", "en": "Order matters: the most specific case (15) must come first. The % operator gives the remainder; a remainder of 0 means evenly divisible. String.valueOf(n) converts the primitive int to a String." }
+    }
+  ]
+}

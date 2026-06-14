@@ -1,0 +1,101 @@
+{
+  "id": 25,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "System.in, System.out ve System.err arasındaki farkı anlamak", "en": "Understand the difference between System.in, System.out and System.err" },
+    { "tr": "Scanner ile konsoldan satır, kelime ve sayı okumak", "en": "Read lines, tokens and numbers from the console with Scanner" },
+    { "tr": "nextInt/nextLine karışımındaki klasik tuzaktan kaçınmak", "en": "Avoid the classic pitfall of mixing nextInt and nextLine" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Standart Akışlar: in, out, err", "en": "Standard Streams: in, out, err" },
+      "body": {
+        "tr": "Her Java programı üç hazır **standart akışa** sahiptir. Bunlar `System` sınıfının `public static` alanlarıdır:\n\n| Akış | Tipi | Amaç |\n|---|---|---|\n| `System.out` | `PrintStream` | Normal çıktı (stdout) |\n| `System.err` | `PrintStream` | Hata / tanı çıktısı (stderr) |\n| `System.in` | `InputStream` | Klavyeden girdi (stdin) |\n\n`System.out` üzerinde en sık kullandığın metotlar `print`, `println` ve biçimlendirilmiş çıktı için `printf` (ya da `format`):\n\n```java\nSystem.out.print(\"Ad: \");          // satır sonu eklemez\nSystem.out.println(\"Ada\");          // sonuna \\n ekler\nSystem.out.printf(\"%s %d yaşında%n\", \"Ada\", 36); // biçimli\n```\n\n`%n` platforma uygun satır sonunu yazar; düz metinde `\\n` da kullanabilirsin.\n\n`System.err`, hata mesajları içindir. Çıktıyı bir dosyaya yönlendirsen bile (`java App > out.txt`) hata mesajları yine de ekranda görünür, çünkü `err` ayrı bir akıştır.\n\n> [!tip] Gerçek uygulamalarda tanı mesajları için `System.out` yerine bir günlükleme (logging) kütüphanesi kullanılır; ama öğrenirken `System.out` ve `System.err` ikilisi yeterlidir.",
+        "en": "Every Java program has three ready-made **standard streams**. They are `public static` fields of the `System` class:\n\n| Stream | Type | Purpose |\n|---|---|---|\n| `System.out` | `PrintStream` | Normal output (stdout) |\n| `System.err` | `PrintStream` | Error / diagnostic output (stderr) |\n| `System.in` | `InputStream` | Input from the keyboard (stdin) |\n\nThe methods you reach for most on `System.out` are `print`, `println` and `printf` (or `format`) for formatted output:\n\n```java\nSystem.out.print(\"Name: \");         // no newline appended\nSystem.out.println(\"Ada\");           // appends a \\n\nSystem.out.printf(\"%s is %d%n\", \"Ada\", 36); // formatted\n```\n\n`%n` writes the platform-appropriate line separator; in plain text you can also use `\\n`.\n\n`System.err` is for error messages. Even if you redirect output to a file (`java App > out.txt`), error messages still show on screen, because `err` is a separate stream.\n\n> [!tip] In real applications you use a logging library instead of `System.out` for diagnostics; but while learning, the `System.out` / `System.err` pair is plenty."
+      }
+    },
+    {
+      "heading": { "tr": "Scanner ile Girdi Okumak", "en": "Reading Input with Scanner" },
+      "body": {
+        "tr": "Ham `System.in` bir bayt akışıdır; tek tek bayt döndürür. Onu doğrudan kullanmak zahmetlidir. Bunun yerine **`java.util.Scanner`** sınıfı, akışı bizim için kelimelere, satırlara ve sayılara ayrıştırır.\n\n```java\nimport java.util.Scanner;\n\nScanner sc = new Scanner(System.in);\nSystem.out.print(\"Adın ne? \");\nString ad = sc.nextLine();      // tüm satırı oku\nSystem.out.print(\"Yaşın? \");\nint yas = sc.nextInt();         // sıradaki tamsayı tokenını oku\nSystem.out.printf(\"Merhaba %s, %d yaşındasın.%n\", ad, yas);\n```\n\nEn çok kullanılan okuma metotları:\n\n| Metot | Ne okur |\n|---|---|\n| `next()` | Sıradaki **kelime** (token), boşluğa kadar |\n| `nextLine()` | Satır sonuna kadar **tüm satır** |\n| `nextInt()` | Sıradaki `int` |\n| `nextDouble()` | Sıradaki `double` |\n| `nextBoolean()` | `true` / `false` |\n\nDöngüde okumadan önce, gelecek token'ın var olup olmadığını ve doğru tipte olup olmadığını `hasNext`, `hasNextInt`, `hasNextLine` ile yoklayabilirsin:\n\n```java\nint toplam = 0;\nwhile (sc.hasNextInt()) {\n    toplam += sc.nextInt();\n}\nSystem.out.println(toplam);\n```\n\n> [!warn] `nextInt()` sayı yerine `\"abc\"` görürse `InputMismatchException` fırlatır. Tip belirsizse `nextLine()` ile satırı oku, sonra `Integer.parseInt` ile çevir.\n\n> [!note] `Scanner` aynı zamanda bir String'i, dosyayı ya da herhangi bir `InputStream`'i de okuyabilir: `new Scanner(\"3 4 5\")` gibi.",
+        "en": "Raw `System.in` is a byte stream; it hands back bytes one at a time. Using it directly is tedious. Instead, the **`java.util.Scanner`** class parses the stream into words, lines and numbers for us.\n\n```java\nimport java.util.Scanner;\n\nScanner sc = new Scanner(System.in);\nSystem.out.print(\"What is your name? \");\nString name = sc.nextLine();    // read the whole line\nSystem.out.print(\"Your age? \");\nint age = sc.nextInt();         // read the next integer token\nSystem.out.printf(\"Hello %s, you are %d.%n\", name, age);\n```\n\nThe most common reading methods:\n\n| Method | What it reads |\n|---|---|\n| `next()` | The next **word** (token), up to whitespace |\n| `nextLine()` | The **whole line** up to the line break |\n| `nextInt()` | The next `int` |\n| `nextDouble()` | The next `double` |\n| `nextBoolean()` | `true` / `false` |\n\nBefore reading in a loop, you can probe whether the next token exists and is the right type using `hasNext`, `hasNextInt`, `hasNextLine`:\n\n```java\nint sum = 0;\nwhile (sc.hasNextInt()) {\n    sum += sc.nextInt();\n}\nSystem.out.println(sum);\n```\n\n> [!warn] If `nextInt()` sees `\"abc\"` instead of a number it throws `InputMismatchException`. When the type is uncertain, read the line with `nextLine()` and convert it with `Integer.parseInt`.\n\n> [!note] `Scanner` can also read a String, a file, or any `InputStream`: e.g. `new Scanner(\"3 4 5\")`."
+      }
+    },
+    {
+      "heading": { "tr": "Klasik Tuzak: nextInt + nextLine", "en": "The Classic Trap: nextInt + nextLine" },
+      "body": {
+        "tr": "Yeni başlayanların en sık takıldığı hata budur. `nextInt()` yalnızca **sayıyı** tüketir, fakat satır sonundaki `\\n` karakterini akışta **bırakır**. Hemen ardından `nextLine()` çağırırsan, o boş kalan satır sonunu okur ve sana **boş bir String** döner.\n\n```java\nScanner sc = new Scanner(System.in);\nint n = sc.nextInt();      // \"42\\n\" girildi: 42 okundu, \\n kaldı\nString ad = sc.nextLine(); // BEKLENMEDİK: kalan \\n'i okur -> \"\"\n```\n\nÇözüm: `nextInt()`'ten sonra artakalan satır sonunu **boşa harcayan** fazladan bir `nextLine()` ekle:\n\n```java\nint n = sc.nextInt();\nsc.nextLine();             // artakalan satır sonunu yut\nString ad = sc.nextLine(); // şimdi gerçek satırı okur\n```\n\nAlternatif olarak her şeyi `nextLine()` ile satır satır oku ve sayıları kendin `Integer.parseInt(satir.trim())` ile çevir. Bu yaklaşım token sayma derdinden tamamen kurtarır.\n\n> [!tip] Aynı tuzak `next()` ve `nextDouble()` için de geçerlidir: token tabanlı okumalar satır sonunu bırakır, satır tabanlı okuma (`nextLine`) onu tüketir.\n\nİşini bitirince Scanner'ı kapatmak iyi bir alışkanlıktır (`sc.close()`); ancak `System.in`'i saran bir Scanner'ı kapatmak `System.in`'i de kapatır, bu yüzden tek bir Scanner'ı program boyunca kullan.",
+        "en": "This is the bug beginners hit most often. `nextInt()` consumes only the **number**, but it **leaves** the trailing `\\n` newline in the stream. If you call `nextLine()` right after, it reads that leftover newline and hands you an **empty String**.\n\n```java\nScanner sc = new Scanner(System.in);\nint n = sc.nextInt();      // entered \"42\\n\": 42 is read, \\n remains\nString name = sc.nextLine(); // SURPRISE: reads the leftover \\n -> \"\"\n```\n\nThe fix: add an extra, **throwaway** `nextLine()` after `nextInt()` to consume the leftover newline:\n\n```java\nint n = sc.nextInt();\nsc.nextLine();             // swallow the leftover newline\nString name = sc.nextLine(); // now reads the real line\n```\n\nAlternatively, read everything line by line with `nextLine()` and convert numbers yourself with `Integer.parseInt(line.trim())`. This approach frees you from token-counting entirely.\n\n> [!tip] The same trap applies to `next()` and `nextDouble()`: token-based reads leave the newline, while a line-based read (`nextLine`) consumes it.\n\nClosing the Scanner when you are done is good hygiene (`sc.close()`); but closing a Scanner that wraps `System.in` also closes `System.in`, so use a single Scanner throughout the program."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l25-mcq-streams",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Hata ve tanı mesajları yazmak için hangi akış kullanılır?", "en": "Which stream is used for error and diagnostic messages?" },
+      "options": [
+        { "id": "a", "text": { "tr": "System.in", "en": "System.in" } },
+        { "id": "b", "text": { "tr": "System.out", "en": "System.out" } },
+        { "id": "c", "text": { "tr": "System.err", "en": "System.err" } },
+        { "id": "d", "text": { "tr": "System.log", "en": "System.log" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "c",
+      "explanation": { "tr": "System.err, stderr akışıdır ve hata mesajları içindir. Normal çıktı dosyaya yönlendirilse bile err ayrı kalır. System.log diye bir alan yoktur.", "en": "System.err is the stderr stream, meant for error messages. Even if normal output is redirected to a file, err stays separate. There is no System.log field." }
+    },
+    {
+      "id": "l25-predict-sum",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (girdi kullanmıyor; Scanner bir String'i okuyor)", "en": "What does this program print? (it uses no input; the Scanner reads a String)" },
+      "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(\"10 20 x 30\");\n        int sum = 0;\n        while (sc.hasNextInt()) {\n            sum += sc.nextInt();\n        }\n        System.out.println(sum);\n    }\n}",
+      "expected": "30",
+      "hint": { "tr": "hasNextInt() döngüyü ne zaman durdurur? \"x\" bir int değildir.", "en": "When does hasNextInt() stop the loop? \"x\" is not an int." },
+      "explanation": { "tr": "Döngü yalnızca sıradaki token bir int olduğunda devam eder. 10 ve 20 okunur (toplam 30), ardından \"x\" gelince hasNextInt() false döner ve döngü 30'u okumadan durur. Sonuç 30.", "en": "The loop continues only while the next token is an int. It reads 10 and 20 (sum 30), then at \"x\" hasNextInt() returns false and the loop stops before reading 30. The result is 30." }
+    },
+    {
+      "id": "l25-fixbug-nextline",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "nextInt()'ten sonra nextLine() boş String okuyor. Hangi düzeltme bunu giderir?", "en": "After nextInt(), nextLine() reads an empty String. Which fix resolves this?" },
+      "code": "Scanner sc = new Scanner(System.in);\nint n = sc.nextInt();\nString name = sc.nextLine(); // returns \"\"",
+      "options": [
+        { "id": "a", "text": { "tr": "int n = sc.nextInt();\nsc.nextLine();\nString name = sc.nextLine();", "en": "int n = sc.nextInt();\nsc.nextLine();\nString name = sc.nextLine();" } },
+        { "id": "b", "text": { "tr": "int n = sc.nextLine();\nString name = sc.nextInt();", "en": "int n = sc.nextLine();\nString name = sc.nextInt();" } },
+        { "id": "c", "text": { "tr": "int n = sc.nextInt();\nString name = sc.next();", "en": "int n = sc.nextInt();\nString name = sc.next();" } },
+        { "id": "d", "text": { "tr": "int n = sc.nextInt();\nString name = sc.nextInt();", "en": "int n = sc.nextInt();\nString name = sc.nextInt();" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "nextInt() satır sonundaki \\n karakterini akışta bırakır. Araya fazladan bir sc.nextLine() koyarak o artakalan satır sonunu yutarsın; sonraki nextLine() gerçek satırı okur. Seçenek c yalnızca tek kelime okur (cümleyi bölerdi), b ve d tip uyuşmazlığından derlenmez.", "en": "nextInt() leaves the trailing \\n in the stream. Inserting an extra sc.nextLine() swallows that leftover newline, so the next nextLine() reads the real line. Option c reads only one word (it would split a sentence), and b and d fail to compile due to type mismatches." }
+    },
+    {
+      "id": "l25-fill-scanner",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "System.in'i okuyan bir Scanner kur ve bir tamsayı oku.", "en": "Set up a Scanner reading System.in and read one integer." },
+      "code": "Scanner sc = new {{0}}(System.in);\nint n = sc.{{1}}();",
+      "blanks": [
+        { "accepted": ["Scanner"], "width": 10 },
+        { "accepted": ["nextInt"], "width": 10 }
+      ],
+      "hint": { "tr": "İlk boşluk sınıf adı (constructor), ikincisi sıradaki tamsayıyı okuyan metot.", "en": "The first blank is the class name (constructor), the second is the method that reads the next integer." },
+      "explanation": { "tr": "new Scanner(System.in) ile akışı saran bir Scanner oluşturulur; nextInt() sıradaki tamsayı tokenını okur.", "en": "new Scanner(System.in) creates a Scanner wrapping the stream; nextInt() reads the next integer token." }
+    },
+    {
+      "id": "l25-code-readsum",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "sumOf(String input): verilen metindeki boşlukla ayrılmış tüm tamsayıların toplamını bir Scanner kullanarak hesapla ve döndür.", "en": "sumOf(String input): using a Scanner, compute and return the sum of all whitespace-separated integers in the given text." },
+      "entryClass": "Solution",
+      "starter": "import java.util.Scanner;\n\npublic class Solution {\n    public static int sumOf(String input) {\n        // TODO: input'u bir Scanner ile oku ve tüm int'leri topla\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.Scanner;\n\npublic class Solution {\n    public static int sumOf(String input) {\n        Scanner sc = new Scanner(input);\n        int sum = 0;\n        while (sc.hasNextInt()) {\n            sum += sc.nextInt();\n        }\n        sc.close();\n        return sum;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sumsThreeNumbers() {\n        assertEquals(12, Solution.sumOf(\"3 4 5\"));\n    }\n\n    @Test\n    void emptyIsZero() {\n        assertEquals(0, Solution.sumOf(\"\"));\n    }\n\n    @Test\n    void singleNumber() {\n        assertEquals(42, Solution.sumOf(\"42\"));\n    }\n\n    @Test\n    void handlesNegatives() {\n        assertEquals(5, Solution.sumOf(\"10 -3 -2\"));\n    }\n}\n",
+      "hint": { "tr": "new Scanner(input) bir String'i okuyabilir. while (sc.hasNextInt()) döngüsünde sc.nextInt() ile topla.", "en": "new Scanner(input) can read a String. Loop with while (sc.hasNextInt()) and add up sc.nextInt()." },
+      "explanation": { "tr": "Scanner bir String'i de kaynak olarak alabilir. hasNextInt() ile güvenli şekilde dolaşıp nextInt() değerlerini biriktiririz; boş girdide döngü hiç çalışmaz ve 0 döner.", "en": "A Scanner can take a String as its source. We safely iterate with hasNextInt() and accumulate nextInt() values; for empty input the loop never runs and 0 is returned." }
+    }
+  ]
+}

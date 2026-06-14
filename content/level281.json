@@ -1,0 +1,115 @@
+{
+  "id": 281,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "SLF4J cephesi ile Logback gibi bir uygulama arasındaki ayrımı açıklayabilmek", "en": "Explain the split between the SLF4J facade and an implementation like Logback" },
+    { "tr": "Log seviyelerini sıralayıp parametreli (lazy) loglamayı doğru kullanmak", "en": "Order log levels and use parameterized (lazy) logging correctly" },
+    { "tr": "System.out.println yerine yapılandırılmış bir logger tercih etmek", "en": "Prefer a structured logger over System.out.println" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Neden println Değil de Logger?", "en": "Why a Logger, Not println?" },
+      "body": {
+        "tr": "Bir staj projesinde ilk refleks `System.out.println(...)` olur. Üretimde bu bir hatadır: çıktıyı kapatamaz, seviyelendiremez, dosyaya/JSON'a yönlendiremez, zaman damgası veya thread adı ekleyemezsin. **Loglama**, programının ne yaptığını sonradan teşhis edebilmen için bıraktığın denetlenebilir izdir.\n\nJava dünyasında standart yaklaşım iki katmanlıdır:\n\n- **SLF4J** (Simple Logging Facade for Java) — bir **API/cephe**. Kodun yalnızca bu arayüze bağlıdır.\n- **Logback** (veya Log4j 2) — gerçek işi yapan **uygulama**. Hangi seviyenin nereye, hangi formatta yazılacağına karar verir.\n\nKodun SLF4J'e konuşur; çalışma zamanında classpath'teki uygulama devreye girer. Böylece kütüphaneni kullanan kişi, senin kodunu değiştirmeden kendi loglama altyapısını seçebilir.\n\n```java\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\n\npublic class OrderService {\n    // Sınıf başına bir, static final logger — standart deyim\n    private static final Logger log = LoggerFactory.getLogger(OrderService.class);\n\n    public void place(String orderId) {\n        log.info(\"Placing order {}\", orderId);\n    }\n}\n```\n\n> [!tip] Logger'ı her zaman `private static final Logger log = LoggerFactory.getLogger(<SınıfAdı>.class);` deyimiyle tanımla. `getClass()` yerine sınıf literali kullan; alt sınıflar yanlış kategori adı almasın.",
+        "en": "On an internship project the first reflex is `System.out.println(...)`. In production that is a mistake: you cannot turn it off, give it levels, route it to a file/JSON, or attach a timestamp or thread name. **Logging** is the auditable trail you leave so you can later diagnose what your program actually did.\n\nThe standard Java approach is two-layered:\n\n- **SLF4J** (Simple Logging Facade for Java) — an **API/facade**. Your code depends only on this interface.\n- **Logback** (or Log4j 2) — the **implementation** that does the real work. It decides which level goes where, in which format.\n\nYour code talks to SLF4J; at runtime the implementation on the classpath kicks in. That way whoever uses your library can pick their own logging backend without touching your code.\n\n```java\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\n\npublic class OrderService {\n    // One static final logger per class — the standard idiom\n    private static final Logger log = LoggerFactory.getLogger(OrderService.class);\n\n    public void place(String orderId) {\n        log.info(\"Placing order {}\", orderId);\n    }\n}\n```\n\n> [!tip] Always declare the logger with `private static final Logger log = LoggerFactory.getLogger(<ClassName>.class);`. Use the class literal, not `getClass()`, so subclasses don't inherit the wrong category name."
+      }
+    },
+    {
+      "heading": { "tr": "Log Seviyeleri ve Parametreli Mesajlar", "en": "Log Levels and Parameterized Messages" },
+      "body": {
+        "tr": "SLF4J beş seviye tanımlar. En gürültülüden en sessize doğru sıralanır ve her seviye, kendisi ve üzerindekileri görünür kılar:\n\n| Seviye | Ne zaman |\n|---|---|\n| `TRACE` | En ince ayrıntı; nadiren açılır |\n| `DEBUG` | Geliştirme/teşhis ayrıntısı |\n| `INFO` | Normal, beklenen olaylar |\n| `WARN` | Tehlikeli ama kurtarılabilir durum |\n| `ERROR` | Başarısız işlem, müdahale gerektirir |\n\nYapılandırılmış seviye `INFO` ise, `DEBUG` ve `TRACE` çağrıları **bastırılır**. Üretimde tipik eşik `INFO`, geliştirmede `DEBUG`'tır.\n\n**Parametreli loglama** kritik bir performans deyimidir. String'i `+` ile kendin birleştirirsen, mesaj bastırılacak olsa bile birleştirme yapılır:\n\n```java\n// KÖTÜ: log kapalı olsa bile pahalı toString + birleştirme çalışır\nlog.debug(\"Loaded user \" + user + \" with \" + roles.size() + \" roles\");\n\n// İYİ: {} yer tutucuları; argümanlar yalnızca seviye etkinse biçimlenir\nlog.debug(\"Loaded user {} with {} roles\", user, roles.size());\n```\n\n`{}` yer tutucuları sırayla argümanlarla değiştirilir. Son argüman bir `Throwable` ise SLF4J onu yer tutucu saymaz; tüm yığın izini (stack trace) basar:\n\n```java\ntry {\n    risky();\n} catch (IOException e) {\n    log.error(\"Failed to read {}\", path, e); // e için {} yok — stack trace yazdırılır\n}\n```\n\n> [!warn] Asla `log.info(\"x = \" + expensive())` yazma. Yer tutucu kullan ve hesaplamayı SLF4J'e bırak; seviye kapalıysa `expensive()` zaten istenmeyebilir — gerçekten pahalıysa `if (log.isDebugEnabled())` ile koru.",
+        "en": "SLF4J defines five levels. From noisiest to quietest, each level makes itself and everything above it visible:\n\n| Level | When |\n|---|---|\n| `TRACE` | Finest detail; rarely enabled |\n| `DEBUG` | Development/diagnostic detail |\n| `INFO` | Normal, expected events |\n| `WARN` | Dangerous but recoverable situation |\n| `ERROR` | A failed operation needing attention |\n\nIf the configured level is `INFO`, then `DEBUG` and `TRACE` calls are **suppressed**. The typical threshold is `INFO` in production and `DEBUG` in development.\n\n**Parameterized logging** is a crucial performance idiom. If you concatenate the string yourself with `+`, the concatenation happens even when the message will be suppressed:\n\n```java\n// BAD: the costly toString + concatenation runs even if logging is off\nlog.debug(\"Loaded user \" + user + \" with \" + roles.size() + \" roles\");\n\n// GOOD: {} placeholders; arguments are formatted only if the level is enabled\nlog.debug(\"Loaded user {} with {} roles\", user, roles.size());\n```\n\nThe `{}` placeholders are replaced by the arguments in order. If the last argument is a `Throwable`, SLF4J does not treat it as a placeholder; it prints the full stack trace:\n\n```java\ntry {\n    risky();\n} catch (IOException e) {\n    log.error(\"Failed to read {}\", path, e); // no {} for e — its stack trace is printed\n}\n```\n\n> [!warn] Never write `log.info(\"x = \" + expensive())`. Use a placeholder and let SLF4J defer; if the level is off you probably don't want `expensive()` at all — when it is truly costly, guard it with `if (log.isDebugEnabled())`."
+      }
+    },
+    {
+      "heading": { "tr": "Logback'i Yapılandırmak", "en": "Configuring Logback" },
+      "body": {
+        "tr": "Logback'i classpath kökündeki `logback.xml` ile yapılandırırsın. Bir **appender** çıktının nereye gideceğini (konsol, dosya), bir **encoder** ise satırın nasıl biçimleneceğini söyler. **Logger** ve **root** öğeleri eşikleri belirler.\n\n```xml\n<configuration>\n  <appender name=\"STDOUT\" class=\"ch.qos.logback.core.ConsoleAppender\">\n    <encoder>\n      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>\n    </encoder>\n  </appender>\n\n  <!-- Sadece bu paket için DEBUG -->\n  <logger name=\"com.acme.orders\" level=\"DEBUG\"/>\n\n  <!-- Diğer her şey için varsayılan eşik -->\n  <root level=\"INFO\">\n    <appender-ref ref=\"STDOUT\"/>\n  </root>\n</configuration>\n```\n\nLogger isimleri **hiyerarşiktir**: `com.acme.orders.OrderService`, `com.acme.orders` logger'ından seviyeyi miras alır; o da bulunamazsa `root`'a düşer. Böylece tek bir satırla bir alt sistemin ayrıntısını açıp gerisini sessiz tutabilirsin.\n\nBağımlılık tarafında SLF4J API'sini ve **tek bir** uygulamayı eklersin (Logback, kendi içinde `slf4j-api`'yi sürükler):\n\n```xml\n<dependency>\n  <groupId>ch.qos.logback</groupId>\n  <artifactId>logback-classic</artifactId>\n  <version>1.5.18</version>\n</dependency>\n```\n\n> [!note] Classpath'te **birden fazla** SLF4J uygulaması olursa (ör. hem Logback hem Log4j köprüsü) SLF4J uyarı verir ve birini rastgele seçer. Yalnızca bir bağlama (binding) bırak; gereksiz olanları `exclusions` ile çıkar.\n\n> [!tip] Geçici hata ayıklama için `System.out.println` ekleyip unutma. Bunun yerine `log.debug(...)` kullan: kalıcıdır, kapatılabilir ve sürüm kontrolünde gürültü yaratmaz.",
+        "en": "You configure Logback with a `logback.xml` at the classpath root. An **appender** says where output goes (console, file), and an **encoder** says how the line is formatted. The **logger** and **root** elements set the thresholds.\n\n```xml\n<configuration>\n  <appender name=\"STDOUT\" class=\"ch.qos.logback.core.ConsoleAppender\">\n    <encoder>\n      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>\n    </encoder>\n  </appender>\n\n  <!-- DEBUG only for this package -->\n  <logger name=\"com.acme.orders\" level=\"DEBUG\"/>\n\n  <!-- Default threshold for everything else -->\n  <root level=\"INFO\">\n    <appender-ref ref=\"STDOUT\"/>\n  </root>\n</configuration>\n```\n\nLogger names are **hierarchical**: `com.acme.orders.OrderService` inherits its level from the `com.acme.orders` logger, falling back to `root` if none is found. So a single line lets you turn up the detail of one subsystem while keeping the rest quiet.\n\nOn the dependency side you add the SLF4J API and exactly **one** implementation (Logback transitively pulls in `slf4j-api`):\n\n```xml\n<dependency>\n  <groupId>ch.qos.logback</groupId>\n  <artifactId>logback-classic</artifactId>\n  <version>1.5.18</version>\n</dependency>\n```\n\n> [!note] If **multiple** SLF4J implementations are on the classpath (e.g. both Logback and a Log4j bridge), SLF4J warns and picks one arbitrarily. Keep a single binding; remove the extras with `exclusions`.\n\n> [!tip] Don't add a `System.out.println` for temporary debugging and forget it. Use `log.debug(...)` instead: it persists, can be switched off, and doesn't create noise in version control."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l281-mcq-facade",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "SLF4J ile Logback arasındaki ilişki nedir?", "en": "What is the relationship between SLF4J and Logback?" },
+      "options": [
+        { "id": "a", "text": { "tr": "SLF4J loglama uygulamasıdır; Logback onu çağıran cephedir", "en": "SLF4J is the logging implementation; Logback is the facade that calls it" } },
+        { "id": "b", "text": { "tr": "SLF4J bir cephe/API'dir; Logback çalışma zamanındaki uygulamadır", "en": "SLF4J is a facade/API; Logback is the implementation at runtime" } },
+        { "id": "c", "text": { "tr": "İkisi de aynı şeydir, sadece farklı sürüm adlarıdır", "en": "They are the same thing, just different version names" } },
+        { "id": "d", "text": { "tr": "Logback'i kullanmak için SLF4J'i classpath'ten çıkarman gerekir", "en": "You must remove SLF4J from the classpath to use Logback" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Kodun SLF4J arayüzüne bağlanır; Logback gibi bir uygulama çalışma zamanında classpath'te bulunarak gerçek loglamayı yapar. Bu sayede backend'i kod değişmeden değiştirilebilir.", "en": "Your code binds to the SLF4J interface; an implementation like Logback is found on the classpath at runtime and does the actual logging. This lets the backend change without touching your code." }
+    },
+    {
+      "id": "l281-order-levels",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "SLF4J log seviyelerini en sessizden (en kritik) en gürültülüye (en ayrıntılı) doğru sırala.", "en": "Order the SLF4J log levels from quietest (most critical) to noisiest (most detailed)." },
+      "lines": [
+        { "id": "lv-error", "text": "ERROR" },
+        { "id": "lv-warn", "text": "WARN" },
+        { "id": "lv-info", "text": "INFO" },
+        { "id": "lv-debug", "text": "DEBUG" },
+        { "id": "lv-trace", "text": "TRACE" }
+      ],
+      "correctOrder": ["lv-error", "lv-warn", "lv-info", "lv-debug", "lv-trace"],
+      "explanation": { "tr": "Önem sırası ERROR > WARN > INFO > DEBUG > TRACE'tir. Eşiği INFO yaparsan ERROR, WARN ve INFO görünür; DEBUG ve TRACE bastırılır.", "en": "Severity order is ERROR > WARN > INFO > DEBUG > TRACE. Setting the threshold to INFO shows ERROR, WARN and INFO; DEBUG and TRACE are suppressed." }
+    },
+    {
+      "id": "l281-fix-concat",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu DEBUG çağrısı, seviye kapalı olsa bile pahalı string birleştirme yapıyor. Hangi düzeltme SLF4J'in lazy/parametreli deyimini doğru kullanır?", "en": "This DEBUG call performs costly string concatenation even when the level is off. Which fix correctly uses SLF4J's lazy/parameterized idiom?" },
+      "code": "log.debug(\"Loaded user \" + user + \" with \" + roles.size() + \" roles\");",
+      "options": [
+        { "id": "a", "text": { "tr": "log.debug(\"Loaded user {} with {} roles\", user, roles.size());", "en": "log.debug(\"Loaded user {} with {} roles\", user, roles.size());" } },
+        { "id": "b", "text": { "tr": "log.debug(\"Loaded user %s with %d roles\", user, roles.size());", "en": "log.debug(\"Loaded user %s with %d roles\", user, roles.size());" } },
+        { "id": "c", "text": { "tr": "log.debug(String.format(\"Loaded user %s with %d roles\", user, roles.size()));", "en": "log.debug(String.format(\"Loaded user %s with %d roles\", user, roles.size()));" } },
+        { "id": "d", "text": { "tr": "System.out.println(\"Loaded user \" + user + \" with \" + roles.size() + \" roles\");", "en": "System.out.println(\"Loaded user \" + user + \" with \" + roles.size() + \" roles\");" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "SLF4J yer tutucusu `%s` değil `{}`'dir. `{}` ile argümanlar yalnızca seviye etkinse biçimlenir. `String.format` (c) yine her zaman çalışır; `%s` (b) SLF4J tarafından değiştirilmez; println (d) loglama değildir.", "en": "SLF4J's placeholder is `{}`, not `%s`. With `{}` the arguments are formatted only if the level is enabled. `String.format` (c) still always runs; `%s` (b) is not substituted by SLF4J; println (d) is not logging." }
+    },
+    {
+      "id": "l281-fill-decl",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "OrderService için standart logger tanımını ve bir hata loglamasını tamamla. Son boşlukta exception'ı stack trace olarak yazdır.", "en": "Complete the standard logger declaration for OrderService and an error log. In the last blank, print the exception as a stack trace." },
+      "code": "private static final Logger log =\n    LoggerFactory.getLogger({{0}});\n// ...\ntry {\n    process();\n} catch (Exception e) {\n    log.{{1}}(\"Failed to process order {}\", id, {{2}});\n}",
+      "blanks": [
+        { "accepted": ["OrderService.class"], "width": 18 },
+        { "accepted": ["error"], "width": 8 },
+        { "accepted": ["e"], "width": 4 }
+      ],
+      "hint": { "tr": "Logger'ı sınıf literali ile al. Hata için 'error' seviyesini kullan ve son argüman olarak Throwable'ı (mesaj yer tutucusu olmadan) ekle.", "en": "Get the logger with the class literal. Use the 'error' level, and pass the Throwable as the last argument (without a message placeholder)." },
+      "explanation": { "tr": "`getLogger(OrderService.class)` doğru kategori adını verir. `log.error(...)` hatalar içindir. Son argüman bir Throwable olduğunda SLF4J onu yer tutucu saymaz ve tüm stack trace'i basar.", "en": "`getLogger(OrderService.class)` yields the correct category name. `log.error(...)` is for failures. When the last argument is a Throwable, SLF4J does not treat it as a placeholder and prints the full stack trace." }
+    },
+    {
+      "id": "l281-predict-threshold",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program, eşiğe göre filtreleyen minik bir logger'ı taklit eder (gerçek SLF4J seviye davranışı gibi). Tam olarak ne yazdırır?", "en": "This program simulates a tiny threshold-filtering logger (like real SLF4J level behavior). What exactly does it print?" },
+      "code": "public class Main {\n    enum Level { ERROR, WARN, INFO, DEBUG, TRACE }\n\n    static Level threshold = Level.INFO;\n\n    static void log(Level level, String msg) {\n        // A message is shown only if its level is at or above the threshold.\n        if (level.ordinal() <= threshold.ordinal()) {\n            System.out.println(level + \" - \" + msg);\n        }\n    }\n\n    public static void main(String[] args) {\n        log(Level.DEBUG, \"connecting\");\n        log(Level.INFO, \"started\");\n        log(Level.WARN, \"retrying\");\n        log(Level.ERROR, \"giving up\");\n        log(Level.TRACE, \"byte dump\");\n    }\n}",
+      "expected": "INFO - started\nWARN - retrying\nERROR - giving up",
+      "explanation": { "tr": "Eşik INFO. enum'da ERROR=0, WARN=1, INFO=2, DEBUG=3, TRACE=4 olduğundan, ordinal değeri INFO'nunkinden (2) küçük ya da eşit olanlar gösterilir: INFO, WARN, ERROR. DEBUG (3) ve TRACE (4) bastırılır. Çağrı sırası korunur.", "en": "The threshold is INFO. Since the enum has ERROR=0, WARN=1, INFO=2, DEBUG=3, TRACE=4, only those with an ordinal at or below INFO's (2) are shown: INFO, WARN, ERROR. DEBUG (3) and TRACE (4) are suppressed. Call order is preserved." }
+    },
+    {
+      "id": "l281-code-format",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "SLF4J'in parametreli mesaj biçimlendirmesini taklit et: `format` metodu, şablondaki her `{}` yer tutucusunu sırayla verilen argümanların String.valueOf değeriyle değiştirsin. Fazla argüman olursa yok say; argüman yetmezse kalan `{}`'leri olduğu gibi bırak.", "en": "Reproduce SLF4J's parameterized message formatting: the `format` method must replace each `{}` placeholder in the template, in order, with String.valueOf of the given arguments. Ignore extra arguments; if arguments run out, leave the remaining `{}` as-is." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    /**\n     * Replace each \"{}\" in template, left to right, with String.valueOf(args[i]).\n     * Extra args are ignored; leftover \"{}\" placeholders are kept verbatim.\n     */\n    public static String format(String template, Object... args) {\n        // TODO: implement\n        return template;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String format(String template, Object... args) {\n        StringBuilder sb = new StringBuilder();\n        int argIndex = 0;\n        int i = 0;\n        while (i < template.length()) {\n            if (i + 1 < template.length()\n                    && template.charAt(i) == '{'\n                    && template.charAt(i + 1) == '}'\n                    && argIndex < args.length) {\n                sb.append(String.valueOf(args[argIndex++]));\n                i += 2;\n            } else {\n                sb.append(template.charAt(i));\n                i++;\n            }\n        }\n        return sb.toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void substitutesInOrder() {\n        assertEquals(\"Loaded user bob with 3 roles\",\n            Solution.format(\"Loaded user {} with {} roles\", \"bob\", 3));\n    }\n\n    @Test\n    void noPlaceholders() {\n        assertEquals(\"started\", Solution.format(\"started\"));\n    }\n\n    @Test\n    void extraArgsIgnored() {\n        assertEquals(\"only one: x\", Solution.format(\"only one: {}\", \"x\", \"y\"));\n    }\n\n    @Test\n    void leftoverPlaceholdersKept() {\n        assertEquals(\"a=1 b={}\", Solution.format(\"a={} b={}\", 1));\n    }\n\n    @Test\n    void handlesNull() {\n        assertEquals(\"value=null\", Solution.format(\"value={}\", new Object[]{ null }));\n    }\n}\n",
+      "hint": { "tr": "Şablonu karakter karakter tara. Bir '{' ardından '}' görürsen ve hâlâ argüman varsa, ikisini atlayıp sıradaki argümanı ekle; yoksa karakteri olduğu gibi yaz.", "en": "Scan the template char by char. When you see a '{' followed by '}' and arguments remain, skip both and append the next arg; otherwise write the character as-is." },
+      "explanation": { "tr": "Gerçek SLF4J de mesajı bu şekilde 'tembel' biçimlendirir: yer tutucuları soldan sağa argümanlarla değiştirir, String.format'tan daha hızlıdır ve seviye kapalıysa hiç çalışmaz. Burada String.valueOf null'ı 'null' olarak güvenle ele alır.", "en": "Real SLF4J formats the message 'lazily' the same way: it substitutes placeholders left to right with the arguments, which is faster than String.format and is skipped entirely when the level is off. Here String.valueOf safely renders null as 'null'." }
+    }
+  ]
+}

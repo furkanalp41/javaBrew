@@ -1,0 +1,113 @@
+{
+  "id": 12,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "String birleştirmenin neden yeni nesne ürettiğini anlamak", "en": "Understand why string concatenation creates new objects" },
+    { "tr": "Döngülerde StringBuilder ile verimli string oluşturmak", "en": "Build strings efficiently with StringBuilder in loops" },
+    { "tr": "append, insert, reverse ve toString metotlarını kullanmak", "en": "Use the append, insert, reverse and toString methods" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "String Neden Değişmez ve Bu Neden Önemli?", "en": "Why Is String Immutable and Why Does It Matter?" },
+      "body": {
+        "tr": "Java'da `String` **değişmezdir** (immutable): bir kez oluşturulan karakter dizisi asla değiştirilemez. `+` operatörü ile iki String'i \"birleştirdiğinde\" mevcut nesneleri değiştirmez; bunun yerine **yeni bir String nesnesi** oluşturur.\n\n```java\nString a = \"Java\";\nString b = a + \"Brew\";   // YENİ bir String: \"JavaBrew\"\n// a hâlâ \"Java\"\n```\n\nTek bir birleştirme ucuzdur. Problem, bunu bir **döngü içinde** yaptığında başlar. Her tur yeni bir String ayırır ve önceki tüm karakterleri kopyalar:\n\n```java\nString result = \"\";\nfor (int i = 0; i < n; i++) {\n    result += i;   // her turda YENİ String + kopyalama\n}\n```\n\nBu kod `n` arttıkça **O(n²)** karaktere mal olur: çöp toplayıcıyı zorlar ve yavaşlar.\n\n> [!warn] `result += x;` döngü içinde masum görünür ama gizli bir performans tuzağıdır: her iterasyonda tüm string yeniden kopyalanır.",
+        "en": "In Java, `String` is **immutable**: once a character sequence is created, it can never be changed. When you \"concatenate\" two Strings with the `+` operator, you do not modify the existing objects; instead you create a **brand-new String object**.\n\n```java\nString a = \"Java\";\nString b = a + \"Brew\";   // a NEW String: \"JavaBrew\"\n// a is still \"Java\"\n```\n\nA single concatenation is cheap. The problem begins when you do it **inside a loop**. Every iteration allocates a new String and copies all the previous characters:\n\n```java\nString result = \"\";\nfor (int i = 0; i < n; i++) {\n    result += i;   // a NEW String + a full copy each round\n}\n```\n\nAs `n` grows this costs **O(n²)** characters of work: it stresses the garbage collector and slows down.\n\n> [!warn] `result += x;` inside a loop looks innocent but is a hidden performance trap: the entire string is re-copied on every iteration."
+      }
+    },
+    {
+      "heading": { "tr": "StringBuilder: Değişebilir Çözüm", "en": "StringBuilder: The Mutable Solution" },
+      "body": {
+        "tr": "`StringBuilder` **değişebilir** (mutable) bir karakter tamponudur. Karakterleri yerinde ekler; her seferinde yeni nesne oluşturmaz. Döngüde string biriktirmenin doğru yolu budur.\n\n```java\nStringBuilder sb = new StringBuilder();\nfor (int i = 0; i < 5; i++) {\n    sb.append(i);          // tamponu büyütür, kopyalamaz\n}\nString result = sb.toString();   // \"01234\"\n```\n\nEn çok kullanılan metotlar:\n\n| Metot | Ne yapar |\n|---|---|\n| `append(x)` | Sona ekler (her tipi kabul eder) |\n| `insert(i, x)` | `i` konumuna ekler |\n| `reverse()` | İçeriği ters çevirir |\n| `length()` | Karakter sayısı |\n| `toString()` | Sonucu `String` olarak verir |\n\n`append` çağrıları **zincirlenebilir**, çünkü her biri aynı `StringBuilder` referansını döndürür:\n\n```java\nString s = new StringBuilder()\n    .append(\"a\").append(\"b\").append(\"c\")\n    .toString();           // \"abc\"\n```\n\n> [!ej 63] Effective Java Madde 63: Yığın halinde string birleştirmeden kaçının. `n` parçayı `+` ile birleştirmek O(n²)'dir; bunun yerine `StringBuilder.append` kullanın.\n\n> [!tip] Beklenen boyutu kabaca biliyorsan `new StringBuilder(256)` gibi başlangıç kapasitesi vererek tamponun yeniden boyutlandırılmasını azaltabilirsin.",
+        "en": "`StringBuilder` is a **mutable** character buffer. It appends characters in place; it does not create a new object each time. This is the correct way to accumulate a string in a loop.\n\n```java\nStringBuilder sb = new StringBuilder();\nfor (int i = 0; i < 5; i++) {\n    sb.append(i);          // grows the buffer, no copy\n}\nString result = sb.toString();   // \"01234\"\n```\n\nThe most-used methods:\n\n| Method | What it does |\n|---|---|\n| `append(x)` | Appends to the end (accepts any type) |\n| `insert(i, x)` | Inserts at position `i` |\n| `reverse()` | Reverses the content |\n| `length()` | The character count |\n| `toString()` | Yields the result as a `String` |\n\n`append` calls are **chainable**, because each returns the same `StringBuilder` reference:\n\n```java\nString s = new StringBuilder()\n    .append(\"a\").append(\"b\").append(\"c\")\n    .toString();           // \"abc\"\n```\n\n> [!ej 63] Effective Java Item 63: Beware the performance of string concatenation. Concatenating `n` pieces with `+` is O(n²); use `StringBuilder.append` instead.\n\n> [!tip] If you roughly know the expected size, you can give an initial capacity like `new StringBuilder(256)` to reduce buffer re-sizing."
+      }
+    },
+    {
+      "heading": { "tr": "Derleyici Ne Yapar? StringBuilder vs StringBuffer", "en": "What Does the Compiler Do? StringBuilder vs StringBuffer" },
+      "body": {
+        "tr": "Modern Java derleyicisi, **tek bir ifadedeki** `+` birleştirmelerini zaten verimli koda çevirir (genellikle `StringBuilder` veya `invokedynamic` ile). Yani şu satır sorun değildir:\n\n```java\nString msg = \"Merhaba \" + name + \"!\";   // tek ifade, sorun yok\n```\n\nDerleyicinin **optimize edemediği** durum döngüdür: her `result += x;` ayrı bir ifadedir, dolayısıyla her turda yeni bir `StringBuilder` oluşturulur ve atılır. İşte bu yüzden döngüde kendi `StringBuilder`'ını dışarıda oluşturursun.\n\n`StringBuilder`'ın bir de eski kardeşi vardır: **`StringBuffer`**. İkisi aynı API'ye sahiptir, tek fark `StringBuffer`'ın **senkronize** (thread-safe) olmasıdır. Bu senkronizasyon tek thread'li kodda gereksiz bir maliyettir.\n\n| Sınıf | Thread-safe? | Ne zaman |\n|---|---|---|\n| `StringBuilder` | Hayır | Neredeyse her zaman (varsayılan tercih) |\n| `StringBuffer` | Evet | Yalnızca tampon thread'ler arası paylaşılıyorsa |\n\n> [!note] Java 11+ ile bir String'i tekrarlamak için `\"=\".repeat(20)` gibi `String.repeat` da kullanabilirsin; sabit bir parçayı çoğaltmak için döngüden daha temizdir.\n\n> [!tip] Kararsızsan `StringBuilder` kullan. `StringBuffer`'a yalnızca aynı tamponu birden çok thread değiştiriyorsa ihtiyacın olur.",
+        "en": "The modern Java compiler already turns `+` concatenations **within a single expression** into efficient code (typically via `StringBuilder` or `invokedynamic`). So this line is not a problem:\n\n```java\nString msg = \"Hello \" + name + \"!\";   // single expression, fine\n```\n\nWhat the compiler **cannot optimize** is the loop: each `result += x;` is a separate statement, so a new `StringBuilder` is created and thrown away every round. That is exactly why you create your own `StringBuilder` outside the loop.\n\n`StringBuilder` also has an older sibling: **`StringBuffer`**. The two share the same API; the only difference is that `StringBuffer` is **synchronized** (thread-safe). That synchronization is unnecessary overhead in single-threaded code.\n\n| Class | Thread-safe? | When |\n|---|---|---|\n| `StringBuilder` | No | Almost always (the default choice) |\n| `StringBuffer` | Yes | Only if the buffer is shared across threads |\n\n> [!note] In Java 11+ you can also repeat a String with `String.repeat`, like `\"=\".repeat(20)`; for duplicating a fixed piece it is cleaner than a loop.\n\n> [!tip] When in doubt, use `StringBuilder`. You only need `StringBuffer` if multiple threads mutate the same buffer."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l12-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir döngüde binlerce parçayı string'e eklerken hangisi en verimlidir?", "en": "When appending thousands of pieces to a string in a loop, which is most efficient?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Döngü içinde += ile String birleştirmek", "en": "Concatenating with += inside the loop" } },
+        { "id": "b", "text": { "tr": "Döngü dışında bir StringBuilder oluşturup append kullanmak", "en": "Creating one StringBuilder outside the loop and using append" } },
+        { "id": "c", "text": { "tr": "Her turda new String(...) çağırmak", "en": "Calling new String(...) each round" } },
+        { "id": "d", "text": { "tr": "Her turda yeni bir StringBuilder oluşturmak", "en": "Creating a new StringBuilder each round" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Tek bir StringBuilder'ı döngü dışında oluşturup içeride append etmek O(n) çalışır. += ise her turda yeni String kopyaladığı için O(n²)'dir.", "en": "Creating a single StringBuilder outside the loop and appending inside runs in O(n). With += you copy a new String each round, making it O(n²)." }
+    },
+    {
+      "id": "l12-predict-1",
+      "type": "predictOutput",
+      "xp": 20,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "public class Main {\n    public static void main(String[] args) {\n        StringBuilder sb = new StringBuilder(\"Java\");\n        sb.append(\"Brew\");\n        sb.insert(0, \">> \");\n        sb.append('!');\n        System.out.println(sb.toString());\n        System.out.println(sb.length());\n    }\n}\n",
+      "expected": ">> JavaBrew!\n12",
+      "hint": { "tr": "insert(0, ...) baştan ekler; length() son karakter sayısıdır.", "en": "insert(0, ...) adds at the front; length() is the final character count." },
+      "explanation": { "tr": "\"Java\" + \"Brew\" = \"JavaBrew\", insert(0, \">> \") başa ekler → \">> JavaBrew\", append('!') sona '!' koyar → \">> JavaBrew!\". Bu 12 karakterdir (>, >, boşluk, JavaBrew = 8, !).", "en": "\"Java\" + \"Brew\" = \"JavaBrew\", insert(0, \">> \") prepends → \">> JavaBrew\", append('!') adds '!' → \">> JavaBrew!\". That is 12 characters (>, >, space, JavaBrew = 8, !)." }
+    },
+    {
+      "id": "l12-fixbug-1",
+      "type": "fixBug",
+      "xp": 20,
+      "prompt": { "tr": "Bu metot 0..n-1 sayılarını birleştirmeli ama döngüde verimsiz string birleştirmesi kullanıyor. En iyi düzeltme hangisi?", "en": "This method should join the numbers 0..n-1 but uses inefficient string concatenation in a loop. Which is the best fix?" },
+      "code": "static String build(int n) {\n    String result = \"\";\n    for (int i = 0; i < n; i++) {\n        result += i;\n    }\n    return result;\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "StringBuilder sb = new StringBuilder();\nfor (int i = 0; i < n; i++) sb.append(i);\nreturn sb.toString();", "en": "StringBuilder sb = new StringBuilder();\nfor (int i = 0; i < n; i++) sb.append(i);\nreturn sb.toString();" } },
+        { "id": "b", "text": { "tr": "for (int i = 0; i < n; i++) new StringBuilder().append(i);\nreturn result;", "en": "for (int i = 0; i < n; i++) new StringBuilder().append(i);\nreturn result;" } },
+        { "id": "c", "text": { "tr": "String result = \"\";\nfor (int i = 0; i < n; i++) result = result + new String(\"\" + i);\nreturn result;", "en": "String result = \"\";\nfor (int i = 0; i < n; i++) result = result + new String(\"\" + i);\nreturn result;" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Döngü dışında tek bir StringBuilder oluşturup içeride append etmek doğru ve verimli (O(n)) çözümdür. Diğer seçenekler ya derlenmez ya da hâlâ O(n²) String kopyalaması yapar.", "en": "Creating a single StringBuilder outside the loop and appending inside is the correct, efficient (O(n)) fix. The other options either do not compile or still do O(n²) String copying." }
+    },
+    {
+      "id": "l12-fill-1",
+      "type": "fillBlank",
+      "xp": 15,
+      "prompt": { "tr": "StringBuilder ile verimli string oluşturmayı tamamla.", "en": "Complete efficient string building with StringBuilder." },
+      "code": "StringBuilder sb = new {{0}}();\nfor (int i = 0; i < 3; i++) {\n    sb.{{1}}(i);\n}\nString result = sb.{{2}}();   // \"012\"",
+      "blanks": [
+        { "accepted": ["StringBuilder"], "width": 14 },
+        { "accepted": ["append"], "width": 8 },
+        { "accepted": ["toString"], "width": 10 }
+      ],
+      "hint": { "tr": "Tampon sona ekleme yapar (append) ve sonunda String'e çevrilir (toString).", "en": "The buffer appends to the end (append) and is finally converted to a String (toString)." },
+      "explanation": { "tr": "new StringBuilder() boş tampon oluşturur, append(i) her sayıyı ekler ve toString() biriken sonucu \"012\" String'i olarak verir.", "en": "new StringBuilder() creates an empty buffer, append(i) adds each number, and toString() yields the accumulated result as the String \"012\"." }
+    },
+    {
+      "id": "l12-order-1",
+      "type": "orderLines",
+      "xp": 15,
+      "prompt": { "tr": "Bir StringBuilder kullanıp \"Hi!\" üretmek için satırları doğru sıraya koy.", "en": "Order the lines to build \"Hi!\" using a StringBuilder." },
+      "lines": [
+        { "id": "s1", "text": "StringBuilder sb = new StringBuilder();" },
+        { "id": "s2", "text": "sb.append(\"Hi\");" },
+        { "id": "s3", "text": "sb.append('!');" },
+        { "id": "s4", "text": "String s = sb.toString();" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Önce tamponu oluşturursun, sonra parçaları sırayla append edersin, en son toString() ile String'e çevirirsin.", "en": "First you create the buffer, then append the pieces in order, and finally convert to a String with toString()." }
+    },
+    {
+      "id": "l12-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "join metodunu, verilen String dizisini ayraçla birleştirip döndürecek şekilde StringBuilder ile yaz. Örn: join([\"a\",\"b\",\"c\"], \"-\") → \"a-b-c\". Boş dizi için \"\" döndür.", "en": "Write join with StringBuilder so it joins the given String array with a separator. E.g. join([\"a\",\"b\",\"c\"], \"-\") → \"a-b-c\". Return \"\" for an empty array." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static String join(String[] parts, String sep) {\n        // TODO: parçaları sep ile birleştir, StringBuilder kullan\n        return \"\";\n    }\n}\n",
+      "solution": "public class Solution {\n    public static String join(String[] parts, String sep) {\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < parts.length; i++) {\n            if (i > 0) {\n                sb.append(sep);\n            }\n            sb.append(parts[i]);\n        }\n        return sb.toString();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void joinsWithSeparator() {\n        assertEquals(\"a-b-c\", Solution.join(new String[]{\"a\", \"b\", \"c\"}, \"-\"));\n    }\n\n    @Test\n    void singleElementHasNoSeparator() {\n        assertEquals(\"x\", Solution.join(new String[]{\"x\"}, \", \"));\n    }\n\n    @Test\n    void emptyArrayIsEmptyString() {\n        assertEquals(\"\", Solution.join(new String[]{}, \"-\"));\n    }\n\n    @Test\n    void usesMultiCharSeparator() {\n        assertEquals(\"1, 2, 3\", Solution.join(new String[]{\"1\", \"2\", \"3\"}, \", \"));\n    }\n}\n",
+      "hint": { "tr": "Ayraç parçalar arasına girer: ilk parçadan önce ayraç ekleme. i > 0 olduğunda append(sep) yapabilirsin.", "en": "The separator goes between parts: do not prepend it before the first part. You can append(sep) only when i > 0." },
+      "explanation": { "tr": "StringBuilder ile her parçayı append edersin; ilk parça hariç (i > 0) önce ayracı eklersin. Bu O(n) çalışır ve sondaki fazladan ayracı önler.", "en": "With StringBuilder you append each part; for every part except the first (i > 0) you prepend the separator. This runs in O(n) and avoids a trailing separator." }
+    }
+  ]
+}

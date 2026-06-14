@@ -1,0 +1,111 @@
+{
+  "id": 144,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Comparator.comparing ile akışları tek bir anahtara göre sıralamak", "en": "Sort streams by a single key with Comparator.comparing" },
+    { "tr": "thenComparing ile eşitlik durumunda ikincil/üçüncül sıralama eklemek", "en": "Add secondary/tertiary tie-breakers with thenComparing" },
+    { "tr": "reversed, naturalOrder ve nullsFirst gibi Comparator yardımcılarını kullanmak", "en": "Use Comparator helpers like reversed, naturalOrder and nullsFirst" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Stream.sorted ve Comparator", "en": "Stream.sorted and Comparator" },
+      "body": {
+        "tr": "Bir `Stream`'i sıralamak için `sorted()` ara işlemini kullanırız. Argümansız `sorted()` elemanların **doğal sıralamasını** (`Comparable`) kullanır; ama çoğu zaman bir alana göre sıralamak isteriz ve bunun için bir `Comparator` veririz.\n\nModern Java'da elle `(a, b) -> ...` yazmak yerine **Comparator fabrika metotlarını** tercih et. `Comparator.comparing`, sıralanacak anahtarı çıkaran bir fonksiyon alır:\n\n```java\nrecord Person(String name, int age) {}\n\nList<Person> people = List.of(\n    new Person(\"Bora\", 30),\n    new Person(\"Ada\", 25),\n    new Person(\"Can\", 30)\n);\n\nList<Person> byAge = people.stream()\n    .sorted(Comparator.comparingInt(Person::age))\n    .toList();\n// [Ada(25), Bora(30), Can(30)]\n```\n\n`int`/`long`/`double` anahtarlar için `comparingInt`, `comparingLong`, `comparingDouble` kullan; bunlar **autoboxing'i** önler ve niyeti netleştirir.\n\n> [!tip] `Comparator.comparing(Person::name)` gibi bir metot referansı, `(p1, p2) -> p1.name().compareTo(p2.name())` yazmaktan hem daha kısa hem daha okunaklıdır.",
+        "en": "To sort a `Stream` we use the `sorted()` intermediate operation. The no-arg `sorted()` uses the elements' **natural ordering** (`Comparable`); but most of the time we want to sort by a field, so we pass a `Comparator`.\n\nIn modern Java, prefer the **Comparator factory methods** over hand-writing `(a, b) -> ...`. `Comparator.comparing` takes a function that extracts the sort key:\n\n```java\nrecord Person(String name, int age) {}\n\nList<Person> people = List.of(\n    new Person(\"Bora\", 30),\n    new Person(\"Ada\", 25),\n    new Person(\"Can\", 30)\n);\n\nList<Person> byAge = people.stream()\n    .sorted(Comparator.comparingInt(Person::age))\n    .toList();\n// [Ada(25), Bora(30), Can(30)]\n```\n\nFor `int`/`long`/`double` keys use `comparingInt`, `comparingLong`, `comparingDouble`; these avoid **autoboxing** and make intent clear.\n\n> [!tip] A method reference like `Comparator.comparing(Person::name)` is both shorter and more readable than writing `(p1, p2) -> p1.name().compareTo(p2.name())`."
+      }
+    },
+    {
+      "heading": { "tr": "thenComparing ile Eşitlikleri Çözmek", "en": "Breaking Ties with thenComparing" },
+      "body": {
+        "tr": "Yukarıdaki örnekte `Bora` ve `Can`'ın yaşı eşit. Birincil anahtar eşit olduğunda sırayı belirlemek için **`thenComparing`** zincirleriz. İlk comparator `0` (eşit) döndürdüğünde bir sonraki devreye girer:\n\n```java\nList<Person> sorted = people.stream()\n    .sorted(Comparator.comparingInt(Person::age)\n                      .thenComparing(Person::name))\n    .toList();\n// [Ada(25), Bora(30), Can(30)]  // 30'lar isme göre çözüldü\n```\n\nİstediğin kadar `thenComparing` ekleyebilirsin; her biri bir önceki eşit kaldığında değerlendirilir. Bir anahtarı ters sıralamak için o adıma `reversed()` uygula veya `Comparator.reverseOrder()` ver:\n\n```java\n// Yaşa göre AZALAN, sonra isme göre ARTAN\nComparator<Person> cmp = Comparator\n    .comparingInt(Person::age).reversed()\n    .thenComparing(Person::name);\n```\n\n> [!warn] `reversed()` **kendisinden önceki tüm zinciri** ters çevirir. `comparing(A).thenComparing(B).reversed()` hem A'yı hem B'yi ters çevirir. Yalnızca tek bir anahtarı tersine çevirmek için o anahtara özgü ters comparator kullan: `thenComparing(Comparator.comparing(B).reversed())`.\n\n> [!ej 14] Effective Java Madde 14, sıralama mantığını elle `compareTo`/`compare` içinde kurmak yerine **comparator oluşturma metotlarını** (`comparing`, `thenComparing`, `reversed`) kullanmayı önerir: kod daha kısa, daha okunaklı ve hataya daha az açık olur. Küçük bir performans bedeli vardır ama çoğu durumda kabul edilebilir.",
+        "en": "In the example above, `Bora` and `Can` have the same age. To decide the order when the primary key is equal, we chain **`thenComparing`**. When the first comparator returns `0` (equal), the next one kicks in:\n\n```java\nList<Person> sorted = people.stream()\n    .sorted(Comparator.comparingInt(Person::age)\n                      .thenComparing(Person::name))\n    .toList();\n// [Ada(25), Bora(30), Can(30)]  // the 30s resolved by name\n```\n\nYou can add as many `thenComparing` steps as you like; each is evaluated only when the previous one ties. To reverse one key, apply `reversed()` to that step or pass `Comparator.reverseOrder()`:\n\n```java\n// DESCENDING by age, then ASCENDING by name\nComparator<Person> cmp = Comparator\n    .comparingInt(Person::age).reversed()\n    .thenComparing(Person::name);\n```\n\n> [!warn] `reversed()` reverses the **entire chain before it**. `comparing(A).thenComparing(B).reversed()` reverses both A and B. To reverse only one key, use a per-key reversed comparator: `thenComparing(Comparator.comparing(B).reversed())`.\n\n> [!ej 14] Effective Java Item 14 recommends using the **comparator construction methods** (`comparing`, `thenComparing`, `reversed`) instead of hand-rolling sort logic inside `compareTo`/`compare`: the code is shorter, more readable and less error-prone. There is a small performance cost, but it is acceptable in most cases."
+      }
+    },
+    {
+      "heading": { "tr": "null'lar, Doğal Sıra ve Tersi", "en": "nulls, Natural Order and Reverse" },
+      "body": {
+        "tr": "Gerçek verilerde anahtar `null` olabilir; o zaman ham bir comparator `NullPointerException` fırlatır. `Comparator.nullsFirst` / `nullsLast`, `null` değerleri güvenli biçimde bir uca yerleştirir:\n\n```java\nComparator<Person> cmp = Comparator.comparing(\n    Person::name, Comparator.nullsLast(Comparator.naturalOrder()));\n```\n\nFaydalı durağan (static) yardımcılar:\n\n| Metot | Ne yapar |\n|---|---|\n| `Comparator.naturalOrder()` | `Comparable` doğal sıra |\n| `Comparator.reverseOrder()` | doğal sıranın tersi |\n| `Comparator.nullsFirst(c)` | `null`'lar başa, kalanlar `c` ile |\n| `Comparator.nullsLast(c)` | `null`'lar sona, kalanlar `c` ile |\n\n> [!note] `sorted()` **kararlıdır** (stable): comparator'a göre eşit kalan elemanlar, akıştaki orijinal göreli sıralarını korur. Bu yüzden çok seviyeli sıralamada en az önemli anahtardan en önemliye doğru ardışık `sorted()` çağırmak yerine tek bir zincirlenmiş comparator kullanmak hem daha verimli hem daha açıktır.\n\n> [!ej 14] Madde 14, `compareTo`'da değerleri çıkarırken `<` ve `>` ile elle karşılaştırma yapmaktan kaçınmayı; bunun yerine kutu tipi `compare` metotlarını (`Integer.compare` vb.) veya comparator oluşturma metotlarını kullanmayı önerir. Bu, taşma kaynaklı sıralama hatalarını da önler.",
+        "en": "In real data a key can be `null`, and then a naive comparator throws `NullPointerException`. `Comparator.nullsFirst` / `nullsLast` place `null` values safely at one end:\n\n```java\nComparator<Person> cmp = Comparator.comparing(\n    Person::name, Comparator.nullsLast(Comparator.naturalOrder()));\n```\n\nUseful static helpers:\n\n| Method | What it does |\n|---|---|\n| `Comparator.naturalOrder()` | `Comparable` natural order |\n| `Comparator.reverseOrder()` | reverse of natural order |\n| `Comparator.nullsFirst(c)` | `null`s first, rest by `c` |\n| `Comparator.nullsLast(c)` | `null`s last, rest by `c` |\n\n> [!note] `sorted()` is **stable**: elements that compare equal keep their original relative order from the stream. That is why, for multi-level sorting, a single chained comparator is both more efficient and clearer than calling `sorted()` repeatedly from least to most significant key.\n\n> [!ej 14] Item 14 advises against comparing values with `<` and `>` by hand inside `compareTo`; instead use the boxed `compare` methods (`Integer.compare`, etc.) or the comparator construction methods. This also avoids ordering bugs caused by integer overflow."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l144-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "thenComparing ne zaman devreye girer?", "en": "When does thenComparing take effect?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her zaman, birincil comparator'ı yok sayar", "en": "Always, ignoring the primary comparator" } },
+        { "id": "b", "text": { "tr": "Sadece önceki comparator 0 (eşit) döndürdüğünde", "en": "Only when the previous comparator returns 0 (equal)" } },
+        { "id": "c", "text": { "tr": "Sadece akış paralel olduğunda", "en": "Only when the stream is parallel" } },
+        { "id": "d", "text": { "tr": "Sadece anahtar null olduğunda", "en": "Only when the key is null" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "thenComparing bir eşitlik çözücüdür: yalnızca önceki comparator iki elemanı eşit (0) bulduğunda değerlendirilir.", "en": "thenComparing is a tie-breaker: it is evaluated only when the previous comparator finds two elements equal (0)." }
+    },
+    {
+      "id": "l144-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    record Person(String name, int age) {}\n    public static void main(String[] args) {\n        List<Person> people = List.of(\n            new Person(\"Bora\", 30),\n            new Person(\"Ada\", 25),\n            new Person(\"Can\", 30)\n        );\n        String out = people.stream()\n            .sorted(Comparator.comparingInt(Person::age)\n                              .thenComparing(Person::name))\n            .map(Person::name)\n            .collect(Collectors.joining(\",\"));\n        System.out.println(out);\n    }\n}",
+      "expected": "Ada,Bora,Can",
+      "hint": { "tr": "Önce yaşa göre artan, eşit yaşlarda isme göre artan sırala.", "en": "Sort by age ascending first, then by name ascending for equal ages." },
+      "explanation": { "tr": "Ada (25) en küçük yaş. Bora ve Can yaşı 30 ile eşit; thenComparing(name) ile B < C olduğundan Bora önce gelir.", "en": "Ada (25) has the smallest age. Bora and Can tie at age 30; thenComparing(name) breaks the tie with B < C, so Bora comes first." }
+    },
+    {
+      "id": "l144-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "reversed() zincirin tamamını etkiler. Bu program ne yazdırır?", "en": "reversed() affects the whole chain. What does this program print?" },
+      "code": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    record Person(String name, int age) {}\n    public static void main(String[] args) {\n        List<Person> people = List.of(\n            new Person(\"Bora\", 30),\n            new Person(\"Ada\", 25),\n            new Person(\"Can\", 30)\n        );\n        String out = people.stream()\n            .sorted(Comparator.comparingInt(Person::age)\n                              .thenComparing(Person::name)\n                              .reversed())\n            .map(Person::name)\n            .collect(Collectors.joining(\",\"));\n        System.out.println(out);\n    }\n}",
+      "expected": "Can,Bora,Ada",
+      "hint": { "tr": "reversed() hem yaş hem isim sıralamasını tersine çevirir.", "en": "reversed() reverses both the age and the name ordering." },
+      "explanation": { "tr": "Artan sıra Ada,Bora,Can olurdu; reversed() tüm zinciri tersine çevirdiği için sonuç Can,Bora,Ada olur.", "en": "Ascending order would be Ada,Bora,Can; since reversed() flips the whole chain, the result is Can,Bora,Ada." }
+    },
+    {
+      "id": "l144-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu comparator, isim null olduğunda NullPointerException fırlatıyor. null'ları sona koyacak şekilde düzelt.", "en": "This comparator throws NullPointerException when a name is null. Fix it so nulls go last." },
+      "code": "people.stream()\n    .sorted(Comparator.comparing(Person::name))\n    .toList();",
+      "options": [
+        { "id": "a", "text": { "tr": "Comparator.comparing(Person::name, Comparator.nullsLast(Comparator.naturalOrder()))", "en": "Comparator.comparing(Person::name, Comparator.nullsLast(Comparator.naturalOrder()))" } },
+        { "id": "b", "text": { "tr": "Comparator.comparing(Person::name).reversed()", "en": "Comparator.comparing(Person::name).reversed()" } },
+        { "id": "c", "text": { "tr": "Comparator.nullsLast(Person::name)", "en": "Comparator.nullsLast(Person::name)" } },
+        { "id": "d", "text": { "tr": "Comparator.comparing(Person::name).thenComparing(Person::age)", "en": "Comparator.comparing(Person::name).thenComparing(Person::age)" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "hint": { "tr": "comparing'in iki argümanlı sürümü bir anahtar çıkarıcı ve bir anahtar comparator'ı alır.", "en": "The two-arg version of comparing takes a key extractor and a key comparator." },
+      "explanation": { "tr": "Comparator.comparing(keyExtractor, keyComparator) ile anahtar çıkarılır ve null güvenli bir comparator (nullsLast(naturalOrder())) ile karşılaştırılır. nullsLast tek başına bir anahtar çıkarıcı almaz.", "en": "Comparator.comparing(keyExtractor, keyComparator) extracts the key and compares it with a null-safe comparator (nullsLast(naturalOrder())). nullsLast alone does not take a key extractor." }
+    },
+    {
+      "id": "l144-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Yaşa göre AZALAN, eşitse isme göre ARTAN sıralayan comparator'ı tamamla.", "en": "Complete the comparator that sorts DESCENDING by age, then ASCENDING by name." },
+      "code": "people.stream()\n    .sorted(Comparator.comparingInt(Person::age).{{0}}\n                      .{{1}}(Person::name))\n    .toList();",
+      "blanks": [
+        { "accepted": ["reversed()"], "width": 12 },
+        { "accepted": ["thenComparing"], "width": 16 }
+      ],
+      "hint": { "tr": "Tek bir anahtarı tersine çevirmek için o anahtara reversed() uygula; eşitlik çözücü thenComparing'dir.", "en": "Reverse a single key by applying reversed() to it; the tie-breaker is thenComparing." },
+      "explanation": { "tr": "comparingInt(age).reversed() yaşı azalan yapar; reversed()'tan SONRA eklenen thenComparing(name) yine artan kalır çünkü reversed yalnızca kendisinden önceki kısmı etkiler.", "en": "comparingInt(age).reversed() makes age descending; thenComparing(name) added AFTER reversed() stays ascending because reversed only affects what comes before it." }
+    },
+    {
+      "id": "l144-code-1",
+      "type": "code",
+      "xp": 40,
+      "prompt": { "tr": "sortByLengthThenAlpha(List<String>) metodunu yaz: önce string uzunluğuna göre ARTAN, eşit uzunlukta alfabetik (doğal) sıraya göre sıralanmış yeni bir liste döndür. Stream + Comparator kullan.", "en": "Write sortByLengthThenAlpha(List<String>): return a new list sorted ASCENDING by string length, breaking ties alphabetically (natural order). Use Stream + Comparator." },
+      "entryClass": "Solution",
+      "starter": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    public static List<String> sortByLengthThenAlpha(List<String> input) {\n        // TODO: uzunluğa göre artan, sonra alfabetik sırala\n        return List.of();\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Solution {\n    public static List<String> sortByLengthThenAlpha(List<String> input) {\n        return input.stream()\n            .sorted(Comparator.comparingInt(String::length)\n                              .thenComparing(Comparator.naturalOrder()))\n            .collect(Collectors.toList());\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void sortsByLengthThenAlpha() {\n        List<String> in = List.of(\"banana\", \"fig\", \"kiwi\", \"apple\", \"pear\");\n        assertEquals(List.of(\"fig\", \"kiwi\", \"pear\", \"apple\", \"banana\"),\n                     Solution.sortByLengthThenAlpha(in));\n    }\n\n    @Test\n    void tieBrokenAlphabetically() {\n        List<String> in = List.of(\"cb\", \"ca\", \"bb\", \"aa\");\n        assertEquals(List.of(\"aa\", \"bb\", \"ca\", \"cb\"),\n                     Solution.sortByLengthThenAlpha(in));\n    }\n\n    @Test\n    void emptyStaysEmpty() {\n        assertEquals(List.of(), Solution.sortByLengthThenAlpha(List.of()));\n    }\n}\n",
+      "hint": { "tr": "Comparator.comparingInt(String::length) birincil anahtar; thenComparing(Comparator.naturalOrder()) eşitlik çözücü.", "en": "Comparator.comparingInt(String::length) is the primary key; thenComparing(Comparator.naturalOrder()) is the tie-breaker." },
+      "explanation": { "tr": "comparingInt(String::length) ile uzunluğa göre artan sıralarsın; thenComparing(naturalOrder()) eşit uzunlukları alfabetik çözer. toList ile yeni bir liste toplanır.", "en": "comparingInt(String::length) sorts ascending by length; thenComparing(naturalOrder()) resolves equal lengths alphabetically. toList collects a new list." }
+    }
+  ]
+}

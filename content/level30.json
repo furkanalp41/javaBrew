@@ -1,0 +1,114 @@
+{
+  "id": 30,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Bir stack trace'i yukarıdan aşağıya okuyup hatanın kaynağını bulmak", "en": "Read a stack trace top-to-bottom to locate the source of an error" },
+    { "tr": "İstisna tipi, mesaj ve 'Caused by' zincirini ayırt etmek", "en": "Distinguish the exception type, message, and the 'Caused by' chain" },
+    { "tr": "println, assert ve hata ayıklayıcı ile sistematik hata ayıklamak", "en": "Debug systematically with println, assert, and the debugger" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Stack Trace Nedir?", "en": "What Is a Stack Trace?" },
+      "body": {
+        "tr": "Bir program istisna (exception) fırlattığında ve kimse onu yakalamazsa, JVM programı durdurur ve standart hata akışına (`System.err`) bir **stack trace** yazar. Stack trace, hatanın **tam olarak nerede** ve **hangi çağrı zinciri** sonucu oluştuğunu gösteren en değerli ipucundur.\n\nÖrnek bir program:\n\n```java\npublic class Main {\n    static int firstChar(String s) {\n        return s.charAt(0); // s null ise burada patlar\n    }\n    public static void main(String[] args) {\n        System.out.println(firstChar(null));\n    }\n}\n```\n\nÇıktısı (standart hataya):\n\n```text\nException in thread \"main\" java.lang.NullPointerException: Cannot invoke \"String.charAt(int)\" because \"<parameter1>\" is null\n\tat Main.firstChar(Main.java:3)\n\tat Main.main(Main.java:6)\n```\n\nİlk satır **istisnanın tipini** (`NullPointerException`) ve **mesajını** verir. Altındaki `at ...` satırları **çağrı yığınını** (call stack) en içteki çağrıdan dışa doğru listeler.\n\n> [!tip] Java 14+ ile gelen \"Helpful NullPointerExceptions\" mesaja tam olarak hangi referansın `null` olduğunu yazar. Bu çok değerli; mesajı dikkatle oku.",
+        "en": "When a program throws an exception and nobody catches it, the JVM stops the program and prints a **stack trace** to the standard error stream (`System.err`). The stack trace is your single most valuable clue for finding **exactly where** an error happened and **through which chain of calls**.\n\nA sample program:\n\n```java\npublic class Main {\n    static int firstChar(String s) {\n        return s.charAt(0); // blows up here if s is null\n    }\n    public static void main(String[] args) {\n        System.out.println(firstChar(null));\n    }\n}\n```\n\nIts output (to standard error):\n\n```text\nException in thread \"main\" java.lang.NullPointerException: Cannot invoke \"String.charAt(int)\" because \"<parameter1>\" is null\n\tat Main.firstChar(Main.java:3)\n\tat Main.main(Main.java:6)\n```\n\nThe first line gives the **exception type** (`NullPointerException`) and its **message**. The `at ...` lines below list the **call stack**, from the innermost call outward.\n\n> [!tip] The \"Helpful NullPointerExceptions\" feature (Java 14+) tells you exactly which reference was `null`. That is gold — read the message carefully."
+      }
+    },
+    {
+      "heading": { "tr": "Stack Trace'i Okuma Sırası", "en": "Reading a Stack Trace in Order" },
+      "body": {
+        "tr": "Bir stack trace'i **yukarıdan aşağıya** üç parçada okuruz:\n\n1. **İlk satır** — istisna tipi + mesaj. \"Ne oldu?\"\n2. **En üstteki `at` satırı** — hatanın gerçekleştiği tam dosya ve satır numarası. \"Nerede?\"\n3. **Sonraki `at` satırları** — oraya nasıl gelindiğini gösteren çağrı zinciri. \"Nasıl?\"\n\n| Satır | Anlamı |\n|---|---|\n| `Exception in thread \"main\" java.lang.X: mesaj` | Tip ve mesaj |\n| `\tat Paket.Sinif.metot(Dosya.java:42)` | Çağrı yığınının bir kaydı (frame) |\n| `... 5 more` | Tekrar eden frame'ler kısaltıldı |\n\nGenellikle ilgilendiğin satır, **senin kendi kodundan** olan en üstteki `at` satırıdır — kütüphane iç satırlarını (örneğin `java.base/...`) genellikle atlayabilirsin.\n\n```text\nException in thread \"main\" java.lang.ArithmeticException: / by zero\n\tat Calc.divide(Calc.java:8)   <-- senin kodun, hatanın kaynağı\n\tat Calc.run(Calc.java:4)\n\tat Calc.main(Calc.java:12)\n```\n\n> [!warn] En üstteki satır en *son* çağrılan metottur, ilk çağrılan değil. Yığın ters çevrilmiş gibi okunur: tepe = en derin nokta.",
+        "en": "We read a stack trace **top-to-bottom** in three parts:\n\n1. **First line** — the exception type + message. \"What happened?\"\n2. **Top `at` line** — the exact file and line number where the error occurred. \"Where?\"\n3. **Remaining `at` lines** — the chain of calls that led there. \"How?\"\n\n| Line | Meaning |\n|---|---|\n| `Exception in thread \"main\" java.lang.X: message` | Type and message |\n| `\tat Package.Class.method(File.java:42)` | One frame of the call stack |\n| `... 5 more` | Repeated frames were truncated |\n\nUsually the line you care about is the topmost `at` line that belongs to **your own code** — you can often skip internal library lines (e.g. `java.base/...`).\n\n```text\nException in thread \"main\" java.lang.ArithmeticException: / by zero\n\tat Calc.divide(Calc.java:8)   <-- your code, the source of the error\n\tat Calc.run(Calc.java:4)\n\tat Calc.main(Calc.java:12)\n```\n\n> [!warn] The top line is the *last* method called, not the first. The stack reads inverted: the top = the deepest point."
+      }
+    },
+    {
+      "heading": { "tr": "Caused by ve Hata Ayıklama Teknikleri", "en": "Caused by and Debugging Techniques" },
+      "body": {
+        "tr": "Bir istisna başka bir istisnayı sararak yeniden fırlatıldığında, stack trace içinde **`Caused by:`** bölümleri görürsün. Bu, **istisna zincirini** (exception chaining) gösterir. Kök nedeni (root cause) bulmak için **en alttaki `Caused by:`** bloğunu oku — asıl sorun oradadır.\n\n```text\nException in thread \"main\" java.lang.RuntimeException: İş başarısız\n\tat Service.process(Service.java:20)\nCaused by: java.lang.NumberFormatException: For input string: \"abc\"\n\tat java.base/java.lang.Integer.parseInt(Integer.java:...)\n\tat Service.parse(Service.java:14)\n```\n\nKök neden: bir `NumberFormatException` — `\"abc\"` sayıya çevrilemedi.\n\nStack trace'i programlı incelemek için:\n\n```java\ntry {\n    risky();\n} catch (Exception e) {\n    e.printStackTrace();       // tüm trace'i System.err'e yazar\n    System.out.println(e.getMessage()); // sadece mesaj\n}\n```\n\nDiğer faydalı teknikler:\n\n- **`System.out.println`** — hızlı ve kirli; değişken değerlerini ara noktalarda yazdır.\n- **`assert`** — bir varsayımı doğrula (çalıştırırken `-ea` bayrağı gerekir).\n- **Hata ayıklayıcı (debugger)** — IDE'de breakpoint koy, adım adım (step over/into) ilerle, değişkenleri incele. En güçlü yöntem budur.\n\n> [!note] `e.printStackTrace()` üretim kodunda kötü bir alışkanlıktır; bunun yerine bir loglama çatısı (SLF4J/Logback gibi) kullan. Öğrenirken hızlı tanı için yine de pratiktir.",
+        "en": "When an exception is rethrown wrapping another exception, you'll see **`Caused by:`** sections in the stack trace. This shows the **exception chain**. To find the **root cause**, read the **lowest `Caused by:`** block — that's where the real problem is.\n\n```text\nException in thread \"main\" java.lang.RuntimeException: Job failed\n\tat Service.process(Service.java:20)\nCaused by: java.lang.NumberFormatException: For input string: \"abc\"\n\tat java.base/java.lang.Integer.parseInt(Integer.java:...)\n\tat Service.parse(Service.java:14)\n```\n\nRoot cause: a `NumberFormatException` — `\"abc\"` could not be parsed as a number.\n\nTo inspect a stack trace programmatically:\n\n```java\ntry {\n    risky();\n} catch (Exception e) {\n    e.printStackTrace();       // prints the whole trace to System.err\n    System.out.println(e.getMessage()); // just the message\n}\n```\n\nOther useful techniques:\n\n- **`System.out.println`** — quick and dirty; print variable values at intermediate points.\n- **`assert`** — verify an assumption (requires the `-ea` flag at runtime).\n- **The debugger** — set breakpoints in your IDE, step over/into, and inspect variables. This is the most powerful method.\n\n> [!note] `e.printStackTrace()` is a bad habit in production code; use a logging framework (like SLF4J/Logback) instead. While learning, it's still handy for quick diagnosis."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l30-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir stack trace'te hatanın gerçekleştiği tam satırı bulmak için hangi `at` satırına bakarsın?", "en": "In a stack trace, which `at` line do you look at to find the exact line where the error occurred?" },
+      "options": [
+        { "id": "a", "text": { "tr": "En alttaki (genellikle main)", "en": "The bottom-most one (usually main)" } },
+        { "id": "b", "text": { "tr": "Kendi kodundan olan en üstteki at satırı", "en": "The topmost at line that belongs to your code" } },
+        { "id": "c", "text": { "tr": "İlk satır (Exception in thread)", "en": "The first line (Exception in thread)" } },
+        { "id": "d", "text": { "tr": "java.base ile başlayan herhangi bir satır", "en": "Any line starting with java.base" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yığın ters okunur: en üstteki at satırı en son çağrılan, yani hatanın gerçekleştiği noktadır. Kütüphane (java.base) satırlarını genellikle atlayıp kendi kodundaki ilk satırı incelersin.", "en": "The stack reads inverted: the topmost at line is the last method called, i.e. where the error happened. You usually skip library (java.base) lines and inspect the first line in your own code." }
+    },
+    {
+      "id": "l30-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir stack trace birden çok `Caused by:` bloğu içeriyor. Kök nedeni (root cause) hangisi verir?", "en": "A stack trace contains several `Caused by:` blocks. Which one gives the root cause?" },
+      "options": [
+        { "id": "a", "text": { "tr": "En üstteki istisna (ilk satır)", "en": "The top exception (first line)" } },
+        { "id": "b", "text": { "tr": "Ortadaki herhangi bir Caused by", "en": "Any middle Caused by" } },
+        { "id": "c", "text": { "tr": "En alttaki Caused by bloğu", "en": "The lowest Caused by block" } },
+        { "id": "d", "text": { "tr": "Caused by blokları kök nedeni göstermez", "en": "Caused by blocks don't show the root cause" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "İstisna zincirinde her Caused by bir önceki istisnayı saran alttaki gerçek nedeni gösterir. En alttaki Caused by bloğu asıl kök nedendir.", "en": "In an exception chain each Caused by reveals the underlying cause it wraps. The lowest Caused by block is the actual root cause." }
+    },
+    {
+      "id": "l30-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (İstisna yakalanıp mesajı yazılıyor.)", "en": "What does this program print? (The exception is caught and its message printed.)" },
+      "code": "public class Main {\n    static int divide(int a, int b) {\n        return a / b;\n    }\n    public static void main(String[] args) {\n        try {\n            int r = divide(10, 0);\n            System.out.println(\"result = \" + r);\n        } catch (ArithmeticException e) {\n            System.out.println(\"Caught: \" + e.getMessage());\n        }\n        System.out.println(\"done\");\n    }\n}\n",
+      "expected": "Caught: / by zero\ndone",
+      "hint": { "tr": "Sıfıra bölme bir ArithmeticException fırlatır; mesajı \"/ by zero\" olur. catch bloğundan sonra program devam eder.", "en": "Dividing by zero throws an ArithmeticException whose message is \"/ by zero\". After the catch block the program continues." },
+      "explanation": { "tr": "10 / 0 ArithmeticException fırlatır, bu yüzden 'result = ...' satırına hiç ulaşılmaz. catch bloğu mesajı yazar: 'Caught: / by zero'. İstisna yakalandığı için program çökmez ve 'done' yazılır.", "en": "10 / 0 throws an ArithmeticException, so the 'result = ...' line is never reached. The catch block prints the message: 'Caught: / by zero'. Because the exception was caught, the program doesn't crash and 'done' is printed." }
+    },
+    {
+      "id": "l30-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod bir NullPointerException ile çöküyor çünkü name null. Hatayı engellemek için en uygun düzeltme hangisi?", "en": "This code crashes with a NullPointerException because name is null. Which fix best prevents the error?" },
+      "code": "static int nameLength(String name) {\n    return name.length(); // NPE when name is null\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "return name == null ? 0 : name.length();", "en": "return name == null ? 0 : name.length();" } },
+        { "id": "b", "text": { "tr": "return name.length() == null ? 0 : name.length();", "en": "return name.length() == null ? 0 : name.length();" } },
+        { "id": "c", "text": { "tr": "return (int) name;", "en": "return (int) name;" } },
+        { "id": "d", "text": { "tr": "return name.length(0);", "en": "return name.length(0);" } }
+      ],
+      "correctOptionId": "a",
+      "optionsMono": true,
+      "explanation": { "tr": "Metodu çağırmadan ÖNCE referansın null olup olmadığını kontrol etmelisin. b yanlış çünkü name.length() zaten NPE fırlatır ve int null ile karşılaştırılamaz. c derlenmez (String int'e cast edilemez). d derlenmez (length() argüman almaz).", "en": "You must check whether the reference is null BEFORE calling the method. b is wrong because name.length() already throws an NPE and an int can't be compared to null. c won't compile (String can't be cast to int). d won't compile (length() takes no argument)." }
+    },
+    {
+      "id": "l30-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Yakalanan bir istisnanın tüm stack trace'ini ve sadece mesajını yazdıran metotları doldur.", "en": "Fill in the methods that print a caught exception's full stack trace and just its message." },
+      "code": "try {\n    risky();\n} catch (Exception e) {\n    e.{{0}}();\n    System.out.println(e.{{1}}());\n}",
+      "blanks": [
+        { "accepted": ["printStackTrace"], "width": 16 },
+        { "accepted": ["getMessage"], "width": 12 }
+      ],
+      "hint": { "tr": "Biri tüm yığını System.err'e yazar (print...Trace), diğeri yalnızca açıklama metnini döndürür (get...).", "en": "One prints the whole stack to System.err (print...Trace), the other returns only the description text (get...)." },
+      "explanation": { "tr": "e.printStackTrace() istisnanın tipini, mesajını ve tüm çağrı yığınını System.err'e yazar. e.getMessage() ise yalnızca istisnanın mesaj metnini (veya null) döndürür.", "en": "e.printStackTrace() prints the exception's type, message, and full call stack to System.err. e.getMessage() returns only the exception's message text (or null)." }
+    },
+    {
+      "id": "l30-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "safeParse(s) metodunu tamamla: s geçerli bir int ise onu döndür; değilse (NumberFormatException) -1 döndür. İstisnayı yakalayıp güvenli bir varsayılan döndürmek temel bir hata ayıklama/dayanıklılık desenidir.", "en": "Complete safeParse(s): if s is a valid int, return it; otherwise (NumberFormatException) return -1. Catching the exception and returning a safe default is a core debugging/robustness pattern." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    public static int safeParse(String s) {\n        // TODO: Integer.parseInt(s) dene; NumberFormatException olursa -1 döndür\n        return 0;\n    }\n}\n",
+      "solution": "public class Solution {\n    public static int safeParse(String s) {\n        try {\n            return Integer.parseInt(s);\n        } catch (NumberFormatException e) {\n            return -1;\n        }\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void parsesValidNumber() {\n        assertEquals(42, Solution.safeParse(\"42\"));\n    }\n    @Test\n    void parsesNegative() {\n        assertEquals(-7, Solution.safeParse(\"-7\"));\n    }\n    @Test\n    void returnsMinusOneOnGarbage() {\n        assertEquals(-1, Solution.safeParse(\"abc\"));\n    }\n    @Test\n    void returnsMinusOneOnEmpty() {\n        assertEquals(-1, Solution.safeParse(\"\"));\n    }\n}\n",
+      "hint": { "tr": "Integer.parseInt(s) çağrısını bir try bloğuna koy; catch (NumberFormatException e) bloğunda -1 döndür.", "en": "Put the Integer.parseInt(s) call inside a try block; in the catch (NumberFormatException e) block return -1." },
+      "explanation": { "tr": "Integer.parseInt geçersiz girdide NumberFormatException fırlatır. Bunu yakalayıp -1 döndürerek programın çökmesini engelleriz. '42' -> 42, '-7' -> -7, 'abc' ve '' -> -1.", "en": "Integer.parseInt throws a NumberFormatException on invalid input. By catching it and returning -1, we keep the program from crashing. '42' -> 42, '-7' -> -7, 'abc' and '' -> -1." }
+    }
+  ]
+}

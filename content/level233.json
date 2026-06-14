@@ -1,0 +1,114 @@
+{
+  "id": 233,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Bir nesnenin GC açısından ne zaman \"erişilebilir\" olduğunu açıklayabilmek", "en": "Explain when an object is \"reachable\" from the GC's point of view" },
+    { "tr": "GC kök (root) kavramını ve mark-sweep'in işaretleme aşamasını anlamak", "en": "Understand GC roots and the marking phase of mark-sweep" },
+    { "tr": "Referansları bırakarak nesneleri GC'ye uygun (eligible) hale getirebilmek", "en": "Make objects eligible for GC by dropping references" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Çöp Nedir? Erişilebilirlik", "en": "What Is Garbage? Reachability" },
+      "body": {
+        "tr": "Java'da belleği elle serbest bırakmazsın; bunu **çöp toplayıcı (Garbage Collector, GC)** yapar. Peki GC bir nesnenin artık gerekmediğini nereden bilir? Cevap tek bir kavramda gizli: **erişilebilirlik (reachability)**.\n\nBir nesne, programın canlı bir parçasından bir referans zinciri ile takip edilebiliyorsa **erişilebilir** sayılır. Erişilebilen hiçbir nesne toplanmaz. Hiçbir zincirden ulaşılamayan nesne ise **çöptür** ve toplanmaya uygundur (eligible for GC).\n\nÖnemli incelik: bir nesnenin GC'ye uygun olması, **hemen toplanacağı anlamına gelmez**. GC kendi zamanlamasına göre çalışır; sen sadece nesneyi *erişilemez* hale getirirsin.\n\n```java\nString a = new String(\"data\");  // 1 nesne, a ile erişilebilir\na = null;                        // artık hiçbir referans yok -> çöp\n```\n\nReferans **değişkeni** ile **nesne** farklı şeylerdir. Değişken null olabilir; toplanan ise heap'teki nesnedir.\n\n> [!note] `System.gc()` çağırmak yalnızca bir *öneridir*; JVM çalıştırmayı tamamen yok sayabilir. Üretim kodunda buna güvenme.",
+        "en": "In Java you do not free memory by hand; the **Garbage Collector (GC)** does it for you. But how does the GC know an object is no longer needed? The answer hinges on a single idea: **reachability**.\n\nAn object is **reachable** if it can be followed through a chain of references starting from a live part of the program. No reachable object is ever collected. An object that cannot be reached through any chain is **garbage** and becomes eligible for GC.\n\nA subtle point: being eligible for GC does **not** mean it is collected immediately. The GC runs on its own schedule; all you do is make the object *unreachable*.\n\n```java\nString a = new String(\"data\");  // 1 object, reachable via a\na = null;                        // no reference left -> garbage\n```\n\nA reference **variable** and an **object** are different things. The variable can be set to null; what gets collected is the object on the heap.\n\n> [!note] Calling `System.gc()` is only a *hint*; the JVM may ignore the request entirely. Never rely on it in production code."
+      }
+    },
+    {
+      "heading": { "tr": "GC Kökleri (Roots)", "en": "GC Roots" },
+      "body": {
+        "tr": "Erişilebilirlik bir başlangıç noktasından ölçülür. Bu başlangıç noktalarına **GC kökleri (GC roots)** denir. Bir nesne, bir kökten zincirleme takip edilebiliyorsa canlıdır.\n\nTipik GC kökleri şunlardır:\n\n- Çalışan thread'lerin **yığın çerçevelerindeki (stack frames)** yerel değişkenler ve metot parametreleri\n- **static** alanlar (sınıf yüklendiği sürece yaşar)\n- Etkin **JNI** referansları (native kod)\n- Çalışan **thread** nesnelerinin kendisi\n\nBir zinciri düşün:\n\n```java\nclass Node { Node next; }\n\nNode head = new Node();   // head bir GC köküdür (yerel değişken)\nhead.next = new Node();   // 2. nesne, head.next ile erişilebilir\n```\n\nBurada iki `Node` da canlıdır: `head` kök, `head.next` ise köke bağlı. Eğer `head = null` yaparsan **her ikisi de** birden erişilemez olur; çünkü ikinci nesneye yalnızca birincisi üzerinden ulaşılıyordu.\n\n> [!tip] \"Sızıntı\" çoğu zaman bir koleksiyonun (örn. static bir `List` veya `Map`) nesneleri tutmaya devam etmesidir. Kök hâlâ zincirini koruduğu için GC onları toplayamaz. Çözüm: işin bitince referansı kaldır.",
+        "en": "Reachability is measured from a starting set. These starting points are the **GC roots**. An object is alive if it can be followed, link by link, from some root.\n\nTypical GC roots include:\n\n- Local variables and method parameters in the **stack frames** of running threads\n- **static** fields (alive as long as their class is loaded)\n- Active **JNI** references (native code)\n- The running **thread** objects themselves\n\nConsider a chain:\n\n```java\nclass Node { Node next; }\n\nNode head = new Node();   // head is a GC root (local variable)\nhead.next = new Node();   // 2nd object, reachable via head.next\n```\n\nBoth `Node`s are alive here: `head` is the root and `head.next` hangs off it. If you do `head = null`, **both** become unreachable at once, because the second object was only reachable through the first.\n\n> [!tip] A \"leak\" is most often a collection (e.g. a static `List` or `Map`) that keeps holding objects. The root still owns the chain, so the GC cannot reclaim them. The fix: drop the reference when you are done."
+      }
+    },
+    {
+      "heading": { "tr": "Mark-Sweep: İşaretleme & Süpürme", "en": "Mark-Sweep: Marking & Sweeping" },
+      "body": {
+        "tr": "En temel GC algoritması **mark-and-sweep** iki aşamadan oluşur:\n\n1. **Mark (İşaretle):** GC, tüm köklerden başlar ve erişilebilir her nesneyi gezerek (graph traversal) \"canlı\" olarak işaretler. İşaretlenmeyen her nesne çöptür.\n2. **Sweep (Süpür):** İşaretlenmemiş nesnelerin kapladığı bellek geri alınır ve yeniden kullanılabilir hale gelir.\n\nBu yaklaşım, C'deki referans sayımı tabanlı yöntemlerin aksine **döngüsel referansları (cycles)** doğru biçimde toplar. İki nesne birbirini gösterse bile, hiçbir kökten erişilemiyorlarsa ikisi de işaretlenmez ve süpürülür.\n\n```java\nclass Node { Node ref; }\n\nNode x = new Node();\nNode y = new Node();\nx.ref = y;   // x -> y\ny.ref = x;   // y -> x  (döngü!)\nx = null;\ny = null;    // artık adaya hiçbir kökten erişilemez -> toplanır\n```\n\nModern toplayıcılar (G1, ZGC, Shenandoah) bunun çok daha gelişmiş, çoğunlukla nesilsel (generational) ve eşzamanlı (concurrent) sürümlerini kullanır; ama hepsinin kalbinde aynı fikir vardır: **kökten eriş, işaretle, gerisini geri al.**\n\n> [!warn] Bir nesneyi `null` yapmak onu *hemen* silmez. Yalnızca bir referansı koparır. Aynı nesneye başka erişilebilir bir referans varsa nesne hâlâ canlıdır.",
+        "en": "The most fundamental GC algorithm, **mark-and-sweep**, has two phases:\n\n1. **Mark:** Starting from all the roots, the GC walks every reachable object (graph traversal) and marks it \"live\". Any object not marked is garbage.\n2. **Sweep:** The memory occupied by unmarked objects is reclaimed and made reusable.\n\nUnlike reference-counting schemes, this approach correctly collects **cyclic references**. Even if two objects point at each other, if neither is reachable from any root, neither gets marked and both are swept.\n\n```java\nclass Node { Node ref; }\n\nNode x = new Node();\nNode y = new Node();\nx.ref = y;   // x -> y\ny.ref = x;   // y -> x  (a cycle!)\nx = null;\ny = null;    // the island is unreachable from any root -> collected\n```\n\nModern collectors (G1, ZGC, Shenandoah) use far more advanced, usually generational and concurrent versions of this; but at the heart of all of them is the same idea: **reach from roots, mark, reclaim the rest.**\n\n> [!warn] Setting an object to `null` does not delete it *immediately*. It only severs one reference. If any other reachable reference to that object exists, the object is still alive."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l233-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Çöp toplayıcı bir nesneyi hangi durumda toplamaya uygun (eligible) sayar?", "en": "When does the garbage collector consider an object eligible for collection?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Nesne çok büyük olduğunda", "en": "When the object is very large" } },
+        { "id": "b", "text": { "tr": "Hiçbir GC kökünden referans zinciriyle erişilemediğinde", "en": "When it is unreachable from any GC root through a reference chain" } },
+        { "id": "c", "text": { "tr": "Bir metot her döndüğünde tüm nesneler", "en": "Every object, each time a method returns" } },
+        { "id": "d", "text": { "tr": "Yalnızca System.gc() açıkça çağrıldığında", "en": "Only when System.gc() is explicitly called" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "GC için tek ölçüt erişilebilirliktir: bir nesneye hiçbir kökten (stack yerel değişkenleri, static alanlar vb.) ulaşılamıyorsa çöptür. Boyut, metot dönüşü veya System.gc() çağrısı belirleyici değildir.", "en": "The only criterion for the GC is reachability: if an object cannot be reached from any root (stack locals, static fields, etc.) it is garbage. Size, method returns, or a System.gc() call are not what decide it." }
+    },
+    {
+      "id": "l233-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Aşağıdakilerden hangisi tipik bir GC kökü (root) DEĞİLDİR?", "en": "Which of the following is NOT a typical GC root?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Çalışan bir thread'in stack çerçevesindeki yerel değişken", "en": "A local variable in a running thread's stack frame" } },
+        { "id": "b", "text": { "tr": "Yüklü bir sınıfın static alanı", "en": "A static field of a loaded class" } },
+        { "id": "c", "text": { "tr": "Yalnızca başka bir çöp nesne tarafından gösterilen heap nesnesi", "en": "A heap object referenced only by another garbage object" } },
+        { "id": "d", "text": { "tr": "Çalışan thread nesnesinin kendisi", "en": "The running thread object itself" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "GC kökleri stack yerel değişkenleri, static alanlar, JNI referansları ve canlı thread'lerdir. Yalnızca başka bir çöp nesne tarafından gösterilen bir nesne kök değildir; tam tersine o da erişilemez olduğu için toplanır.", "en": "GC roots are stack locals, static fields, JNI references, and live threads. An object referenced only by another garbage object is not a root; on the contrary, it too is unreachable and gets collected." }
+    },
+    {
+      "id": "l233-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Aliasing (takma ad) ile erişilebilirliği düşün.", "en": "What does this program print? Think about reachability with aliasing." },
+      "code": "public class Main {\n    static StringBuilder shared;\n    public static void main(String[] args) {\n        StringBuilder a = new StringBuilder(\"live\");\n        shared = a;      // ikinci bir erişilebilir referans\n        a = null;        // bir referans koptu, ama nesne hala canli\n        System.out.println(shared.toString());\n        System.out.println(shared.length());\n    }\n}\n",
+      "expected": "live\n4",
+      "hint": { "tr": "a null olsa bile static shared aynı nesneyi gösteriyor; nesne hâlâ erişilebilir.", "en": "Even though a is null, the static field shared still points at the same object; it remains reachable." },
+      "explanation": { "tr": "a = null yalnızca a değişkenini koparır; nesne static shared alanı üzerinden hâlâ erişilebilir olduğu için yaşamaya devam eder ve metotları normal çalışır. \"live\" uzunluğu 4'tür.", "en": "a = null only severs the a variable; the object is still reachable through the static shared field, so it stays alive and its methods work normally. The length of \"live\" is 4." }
+    },
+    {
+      "id": "l233-order-1",
+      "type": "orderLines",
+      "xp": 20,
+      "prompt": { "tr": "Mark-and-sweep çöp toplamanın adımlarını doğru sıraya koy.", "en": "Put the steps of mark-and-sweep garbage collection in the correct order." },
+      "lines": [
+        { "id": "s1", "text": "GC roots'tan (stack locals, static alanlar) başla" },
+        { "id": "s2", "text": "Erişilebilir her nesneyi gezerek 'canlı' işaretle" },
+        { "id": "s3", "text": "İşaretlenmemiş nesneleri çöp olarak belirle" },
+        { "id": "s4", "text": "İşaretlenmemiş nesnelerin belleğini geri al (sweep)" }
+      ],
+      "correctOrder": ["s1", "s2", "s3", "s4"],
+      "explanation": { "tr": "Mark fazı köklerden başlar, erişilebilir nesneleri işaretler. İşaretlenmeyen her şey çöptür ve sweep fazında belleği geri alınır.", "en": "The mark phase starts at the roots and marks reachable objects. Anything unmarked is garbage and its memory is reclaimed in the sweep phase." }
+    },
+    {
+      "id": "l233-fix-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu basit yığın (stack) sınıfı bir bellek sızıntısı içeriyor: pop edilen elemanlar dizide kalmaya devam ediyor ve GC tarafından toplanamıyor. Sızıntıyı hangi düzeltme giderir?", "en": "This simple stack class has a memory leak: popped elements stay in the array and cannot be collected by the GC. Which fix removes the leak?" },
+      "code": "public Object pop() {\n    if (size == 0) throw new EmptyStackException();\n    return elements[--size];\n    // eski referans dizide kaliyor -> sizinti\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "Object result = elements[--size]; elements[size] = null; return result;", "en": "Object result = elements[--size]; elements[size] = null; return result;" } },
+        { "id": "b", "text": { "tr": "return elements[size--];", "en": "return elements[size--];" } },
+        { "id": "c", "text": { "tr": "System.gc(); return elements[--size];", "en": "System.gc(); return elements[--size];" } },
+        { "id": "d", "text": { "tr": "size = size - 1; return elements[size + 1];", "en": "size = size - 1; return elements[size + 1];" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Sorun, dizinin pop edilen yuvada hâlâ nesneye referans tutmasıdır; bu yuva canlı bir kökten (dizi) erişilebilir olduğundan GC nesneyi toplayamaz. Çözüm artık geçersiz olan referansı null'a ayarlamaktır: elements[size] = null. System.gc() bir öneridir ve referansı koparmaz; (b) ve (d) yanlış indeksleme yapar ve sızıntıyı gidermez.", "en": "The problem is that the array still holds a reference in the popped slot; since that slot is reachable from a live root (the array), the GC cannot collect the object. The fix is to null out the now-obsolete reference: elements[size] = null. System.gc() is only a hint and does not sever the reference; (b) and (d) index incorrectly and do not remove the leak." }
+    },
+    {
+      "id": "l233-code-1",
+      "type": "code",
+      "xp": 30,
+      "prompt": { "tr": "release(box) metodunu, verilen Box'ın tuttuğu içeriği serbest bırakıp (payload alanını null yaparak) o içeriği GC'ye uygun hale getirecek şekilde tamamla. Metot, içeriğin gerçekten bırakıldığını doğrulamak için box.hasPayload() çağrısının false döndüğü duruma karşılık gelmeli.", "en": "Complete release(box) so it releases the content held by the given Box (by setting its payload field to null), making that content eligible for GC. The method should correspond to box.hasPayload() returning false to prove the content was actually released." },
+      "entryClass": "Solution",
+      "starter": "public class Solution {\n    static class Box {\n        private Object payload;\n        Box(Object payload) { this.payload = payload; }\n        boolean hasPayload() { return payload != null; }\n    }\n\n    // Box'in payload referansini koparir, boylece icerik GC'ye uygun olur.\n    public static void release(Box box) {\n        // TODO: payload alanini null yap\n    }\n}\n",
+      "solution": "public class Solution {\n    static class Box {\n        private Object payload;\n        Box(Object payload) { this.payload = payload; }\n        boolean hasPayload() { return payload != null; }\n    }\n\n    public static void release(Box box) {\n        box.payload = null;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void hasPayloadBeforeRelease() {\n        Solution.Box box = new Solution.Box(new Object());\n        assertTrue(box.hasPayload());\n    }\n\n    @Test\n    void releaseDropsReference() {\n        Solution.Box box = new Solution.Box(new Object());\n        Solution.release(box);\n        assertFalse(box.hasPayload());\n    }\n\n    @Test\n    void releaseIsIdempotent() {\n        Solution.Box box = new Solution.Box(\"data\");\n        Solution.release(box);\n        Solution.release(box);\n        assertFalse(box.hasPayload());\n    }\n}\n",
+      "hint": { "tr": "Bir nesneyi GC'ye uygun yapmanın yolu, ona giden referansı koparmaktır: box.payload = null;", "en": "The way to make an object eligible for GC is to sever the reference to it: box.payload = null;" },
+      "explanation": { "tr": "payload alanını null'a ayarlayarak Box'tan içeriğe giden tek referansı koparırsın. Başka erişilebilir referans yoksa içerik artık çöptür ve GC tarafından toplanabilir. hasPayload() artık false döner.", "en": "By setting the payload field to null you sever the only reference from the Box to the content. With no other reachable reference, the content becomes garbage and can be collected by the GC. hasPayload() now returns false." }
+    }
+  ]
+}

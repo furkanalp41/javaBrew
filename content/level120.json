@@ -1,0 +1,108 @@
+{
+  "id": 120,
+  "xpReward": 55,
+  "objectives": [
+    { "tr": "Lambda ve anonim sınıfların hangi değişkenleri yakaladığını açıklamak", "en": "Explain which variables a lambda or anonymous class captures" },
+    { "tr": "\"effectively final\" kuralını ve neden var olduğunu anlamak", "en": "Understand the \"effectively final\" rule and why it exists" },
+    { "tr": "Yakalama tuzaklarını (döngü değişkeni, mutasyon) güvenli kalıplarla çözmek", "en": "Solve capture pitfalls (loop variables, mutation) with safe patterns" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Lambda Neyi Yakalar?", "en": "What Does a Lambda Capture?" },
+      "body": {
+        "tr": "Bir lambda, yazıldığı yerdeki çevreleyen kapsamdan bazı değerlere erişebilir. Buna **yakalama** (capture) denir; lambda ile çevresindeki durum arasında bir **kapanış** (closure) oluşur.\n\nLambda üç tür şeye erişebilir:\n\n- **Yerel değişkenler** — ama yalnızca `final` veya **effectively final** iseler.\n- **Örnek alanları** (`this.field`) ve **statik alanlar** — kısıtlama yoktur, serbestçe okunup yazılabilir.\n- **Lambda'nın kendi parametreleri** — zaten lambda'ya aittir.\n\n```java\nint base = 10;            // effectively final\nString tag = \"x\";         // effectively final\n\nFunction<Integer, Integer> add = n -> n + base;   // base yakalanır\nSupplier<String> label = () -> tag + \"!\";         // tag yakalanır\n\nSystem.out.println(add.apply(5));   // 15\nSystem.out.println(label.get());    // x!\n```\n\nYerel bir değişken yakalandığında, lambda onun **o andaki değerinin bir kopyasını** alır; değişkenin kendisine bağlı kalmaz. İşte tam bu yüzden değişkenin değişmemesi gerekir.\n\n> [!note] Yakalama yalnızca yerel değişkenler için kısıtlıdır. Alanlar (instance/static) lambda içinde okunabilir ve değiştirilebilir; çünkü lambda aslında alanı içeren nesneyi (veya sınıfı) yakalar, ilkel kopyasını değil.",
+        "en": "A lambda can read certain values from the enclosing scope where it is written. This is called **capture**, and it forms a **closure** between the lambda and the state around it.\n\nA lambda can access three kinds of things:\n\n- **Local variables** — but only if they are `final` or **effectively final**.\n- **Instance fields** (`this.field`) and **static fields** — no restriction; they may be read and written freely.\n- **The lambda's own parameters** — these belong to the lambda already.\n\n```java\nint base = 10;            // effectively final\nString tag = \"x\";         // effectively final\n\nFunction<Integer, Integer> add = n -> n + base;   // captures base\nSupplier<String> label = () -> tag + \"!\";         // captures tag\n\nSystem.out.println(add.apply(5));   // 15\nSystem.out.println(label.get());    // x!\n```\n\nWhen a local variable is captured, the lambda takes a **copy of its value at that moment**; it does not stay bound to the variable itself. That is precisely why the variable must not change.\n\n> [!note] The capture restriction applies only to local variables. Fields (instance/static) can be both read and modified inside a lambda, because the lambda really captures the object (or class) that holds the field, not a primitive copy of it."
+      }
+    },
+    {
+      "heading": { "tr": "effectively final Kuralı", "en": "The effectively final Rule" },
+      "body": {
+        "tr": "Bir yerel değişken **effectively final**'dır eğer ilk atamasından sonra ona bir daha hiç değer atanmazsa. Yani `final` anahtar kelimesini yazmasan bile, değiştirmediğin sürece derleyici onu `final` saymış gibi davranır.\n\n```java\nint count = 0;          // effectively final DEĞİL\ncount = count + 1;      // ikinci atama → artık değişiyor\nRunnable r = () -> System.out.println(count);  // DERLEME HATASI\n```\n\nHata mesajı tanıdıktır:\n\n> *local variables referenced from a lambda must be final or effectively final*\n\n**Neden bu kural var?** Lambda, onu oluşturan metot bittikten çok sonra (örneğin başka bir thread'de) çalışabilir. Yerel değişkenler ise metot dönünce yığından (stack) silinir. Java bu yüzden değişkenin **değerini kopyalar**. Eğer değişken sonradan değişebilseydi, kopya ile orijinal birbirini tutmaz, kafa karıştırıcı ve thread açısından güvensiz bir durum doğardı. Değişmezlik şartı bu tutarsızlığı baştan engeller.\n\n```java\nfor (int i = 0; i < 3; i++) {\n    int snapshot = i;                 // her turda yeni, effectively final\n    Runnable r = () -> System.out.println(snapshot);  // OK\n    r.run();\n}\n```\n\n> [!tip] `final` yazmak zorunda değilsin ama yazmak niyetini belgeler. Çoğu modern stil rehberi, açıkça gerekmedikçe `final`'i atlamana izin verir; önemli olan değeri değiştirmemendir.",
+        "en": "A local variable is **effectively final** if it is never assigned again after its initial assignment. In other words, even without writing the `final` keyword, as long as you never reassign it the compiler treats it as if it were `final`.\n\n```java\nint count = 0;          // NOT effectively final\ncount = count + 1;      // second assignment → it now changes\nRunnable r = () -> System.out.println(count);  // COMPILE ERROR\n```\n\nThe error message is familiar:\n\n> *local variables referenced from a lambda must be final or effectively final*\n\n**Why does this rule exist?** A lambda can run long after the method that created it has finished (for example on another thread). Local variables, however, are erased from the stack once the method returns. So Java **copies the variable's value**. If the variable could later change, the copy and the original would diverge — a confusing, thread-unsafe situation. The immutability requirement prevents that inconsistency from ever arising.\n\n```java\nfor (int i = 0; i < 3; i++) {\n    int snapshot = i;                 // fresh each turn, effectively final\n    Runnable r = () -> System.out.println(snapshot);  // OK\n    r.run();\n}\n```\n\n> [!tip] You are not required to write `final`, but writing it documents intent. Most modern style guides let you omit `final` unless it is genuinely needed; what matters is that you do not reassign the value."
+      }
+    },
+    {
+      "heading": { "tr": "Tuzaklar ve Güvenli Kalıplar", "en": "Pitfalls and Safe Patterns" },
+      "body": {
+        "tr": "**Tuzak 1 — Klasik döngü değişkeni.** Geliştiriciler genellikle bir döngü içinde lambda'ların `i`'yi yakalamasını ister, ama `for (int i = ...)` sayacı her turda değiştiği için effectively final değildir:\n\n```java\nList<Runnable> tasks = new ArrayList<>();\nfor (int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println(i));  // DERLEME HATASI\n}\n```\n\nÇözüm: ya turun içinde yerel bir kopya al, ya da for-each kullan (döngü değişkeni her elemanda yeniden bildirilir, dolayısıyla effectively final'dır):\n\n```java\nfor (int n : List.of(0, 1, 2)) {\n    tasks.add(() -> System.out.println(n));  // OK\n}\n```\n\n**Tuzak 2 — \"Sayaç\" hilesi.** Kapanışın içinde bir şey biriktirmek isteyince bazıları kuralı bir dizi ya da `AtomicInteger` ile aşmaya çalışır:\n\n```java\nint[] counter = {0};\nlist.forEach(x -> counter[0]++);   // derlenir: referans (counter) sabit, içeriği değişir\n```\n\nBu **derlenir** çünkü `counter` referansı değişmiyor; yalnızca işaret ettiği dizinin içeriği değişiyor. Ama bu, mutasyonu yan kapıdan sokar; tek thread'de işe yarar, paralel çalışırsa bozulur. Doğrusu, yan etki yerine `stream().count()`, `reduce` veya bir collector kullanmaktır.\n\n```java\nlong count = list.stream().filter(pred).count();   // yan etki yok, paralel güvenli\n```\n\n> [!warn] Effectively final kuralını bir dizi/`AtomicInteger` kutusuyla atlatmak \"akıllıca\" görünür ama tasarım kokusu olabilir. Lambda'ları **yan etkisiz** tutmaya çalış: durumu mutasyona uğratmak yerine değer döndür veya akış (stream) toplama operasyonlarını kullan.\n\n> [!note] Anonim sınıflar da tam olarak aynı effectively final kuralına tabidir. Lambda'ların onlardan tek farkı, anonim sınıfların kendi `this`'ine sahip olması; lambda'da `this` çevreleyen örneği gösterir.",
+        "en": "**Pitfall 1 — The classic loop variable.** Developers often want lambdas inside a loop to capture `i`, but the `for (int i = ...)` counter is not effectively final because it changes every turn:\n\n```java\nList<Runnable> tasks = new ArrayList<>();\nfor (int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println(i));  // COMPILE ERROR\n}\n```\n\nFix it by taking a local copy inside the turn, or by using for-each (its loop variable is redeclared for each element, so it is effectively final):\n\n```java\nfor (int n : List.of(0, 1, 2)) {\n    tasks.add(() -> System.out.println(n));  // OK\n}\n```\n\n**Pitfall 2 — The \"counter\" hack.** When people want to accumulate something inside a closure, some try to dodge the rule with an array or an `AtomicInteger`:\n\n```java\nint[] counter = {0};\nlist.forEach(x -> counter[0]++);   // compiles: the reference (counter) is fixed, its contents change\n```\n\nThis **compiles** because the `counter` reference never changes; only the contents of the array it points to change. But it smuggles mutation in through the back door; it works on one thread and breaks under parallelism. The right approach is to use `stream().count()`, `reduce`, or a collector instead of a side effect.\n\n```java\nlong count = list.stream().filter(pred).count();   // no side effect, parallel-safe\n```\n\n> [!warn] Defeating the effectively final rule with an array/`AtomicInteger` box looks \"clever\" but can be a design smell. Try to keep lambdas **side-effect-free**: return a value or use stream reduction operations instead of mutating state.\n\n> [!note] Anonymous classes follow the exact same effectively final rule. The only difference from lambdas is that an anonymous class has its own `this`, whereas in a lambda `this` refers to the enclosing instance."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l120-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "Bir lambda hangi yerel değişkenleri yakalayabilir?", "en": "Which local variables can a lambda capture?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Her türlü yerel değişkeni, kısıtlama yok", "en": "Any local variable, with no restriction" } },
+        { "id": "b", "text": { "tr": "Yalnızca final veya effectively final olanları", "en": "Only those that are final or effectively final" } },
+        { "id": "c", "text": { "tr": "Yalnızca açıkça final yazılmış olanları", "en": "Only those explicitly written as final" } },
+        { "id": "d", "text": { "tr": "Hiçbirini; lambda yalnızca alanlara erişebilir", "en": "None; a lambda can only access fields" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": { "tr": "Yerel değişkenler ancak final veya effectively final (ilk atamadan sonra hiç değiştirilmemiş) iseler yakalanabilir. final anahtar kelimesini yazman şart değildir; değeri değiştirmemen yeterlidir.", "en": "Local variables can be captured only if they are final or effectively final (never reassigned after the first assignment). You need not write the final keyword; it is enough not to reassign the value." }
+    },
+    {
+      "id": "l120-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.function.Supplier;\n\npublic class Main {\n    public static void main(String[] args) {\n        int base = 10;\n        Supplier<Integer> s = () -> base + 5;\n        // base bir daha değiştirilmiyor → effectively final\n        System.out.println(s.get());\n        System.out.println(base);\n    }\n}\n",
+      "expected": "15\n10",
+      "explanation": { "tr": "Lambda, base'in o andaki değerini (10) yakalar ve 5 ekleyerek 15 üretir. base'in kendisi hiç değişmediği için ikinci satır 10 yazar; lambda zaten orijinal değişkeni değil, değerinin kopyasını kullanır.", "en": "The lambda captures base's value at that moment (10) and adds 5 to produce 15. Since base itself never changes, the second line prints 10; the lambda uses a copy of the value, not the original variable." }
+    },
+    {
+      "id": "l120-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu döngü derlenmiyor: \"local variables referenced from a lambda must be final or effectively final\". Hangi düzeltme bunu derlenebilir kılar ve niyeti korur?", "en": "This loop does not compile: \"local variables referenced from a lambda must be final or effectively final\". Which fix makes it compile while preserving the intent?" },
+      "code": "List<Runnable> tasks = new ArrayList<>();\nfor (int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println(i));\n}",
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "for (int i = 0; i < 3; i++) {\n    int snapshot = i;\n    tasks.add(() -> System.out.println(snapshot));\n}", "en": "for (int i = 0; i < 3; i++) {\n    int snapshot = i;\n    tasks.add(() -> System.out.println(snapshot));\n}" } },
+        { "id": "b", "text": { "tr": "for (final int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println(i));\n}", "en": "for (final int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println(i));\n}" } },
+        { "id": "c", "text": { "tr": "for (int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println(this.i));\n}", "en": "for (int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println(this.i));\n}" } },
+        { "id": "d", "text": { "tr": "for (int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println((final) i));\n}", "en": "for (int i = 0; i < 3; i++) {\n    tasks.add(() -> System.out.println((final) i));\n}" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Tur içinde bildirilen snapshot her iterasyonda yeni bir değişkendir ve bir daha atanmadığı için effectively final'dır; lambda onu güvenle yakalar. (b) yanlıştır çünkü final bir sayaç artırılamaz; i yerel olduğundan this.i de yoktur; (final) diye bir cast yoktur.", "en": "snapshot, declared inside the turn, is a fresh variable each iteration and is effectively final since it is never reassigned, so the lambda captures it safely. (b) is wrong because a final counter cannot be incremented; there is no this.i since i is local; and there is no (final) cast." }
+    },
+    {
+      "id": "l120-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Cümleyi tamamla: Bir yerel değişken, ilk atamasından sonra hiç ____ (0) yapılmazsa ____ (1) final'dır.", "en": "Complete the sentence: A local variable is ____ (1) final if it is never ____ (0) after its first assignment." },
+      "code": "A local variable is never {{0}} after init → it is {{1}} final.",
+      "blanks": [
+        { "accepted": ["reassigned", "yeniden atama", "reassign"], "width": 14 },
+        { "accepted": ["effectively"], "width": 14 }
+      ],
+      "hint": { "tr": "İlk boşluk: değişkene yeniden değer atamak. İkinci boşluk: \"fiilen / etkin biçimde\" anlamına gelen İngilizce sıfat.", "en": "First blank: assigning the variable a new value again. Second blank: the English adjective meaning \"in effect\"." },
+      "explanation": { "tr": "İlk atamadan sonra değişkene bir daha değer atanmazsa (never reassigned), o değişken effectively final sayılır ve bir lambda tarafından yakalanabilir.", "en": "If a variable is never reassigned after its first assignment, it is considered effectively final and may be captured by a lambda." }
+    },
+    {
+      "id": "l120-predict-2",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? (Dikkat: alan mı, yerel değişken mi?)", "en": "What does this program print? (Watch: field or local variable?)" },
+      "code": "public class Main {\n    static int total = 0;   // static field, kural dışı\n\n    public static void main(String[] args) {\n        Runnable r = () -> total += 5;   // alanı yakalar, değiştirebilir\n        r.run();\n        r.run();\n        System.out.println(total);\n    }\n}\n",
+      "expected": "10",
+      "explanation": { "tr": "total bir static alandır, yerel değişken değildir; bu yüzden lambda içinde serbestçe okunup yazılabilir (effectively final kuralı yalnızca yerel değişkenler için geçerlidir). r.run() iki kez çağrılır, her seferinde total'a 5 eklenir: 0 → 5 → 10.", "en": "total is a static field, not a local variable, so it can be freely read and written inside the lambda (the effectively final rule applies only to local variables). r.run() is called twice, adding 5 each time: 0 → 5 → 10." }
+    },
+    {
+      "id": "l120-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "makeAdder(int base) metodunu tamamla: çağrıldığı andaki base değerini yakalayan ve verilen n'e ekleyen bir IntUnaryOperator döndürsün. Örn. makeAdder(10).applyAsInt(5) == 15.", "en": "Complete makeAdder(int base): it must return an IntUnaryOperator that captures the base value at call time and adds it to the given n. E.g. makeAdder(10).applyAsInt(5) == 15." },
+      "entryClass": "Solution",
+      "starter": "import java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static IntUnaryOperator makeAdder(int base) {\n        // TODO: base'i yakalayan bir lambda döndür\n        return null;\n    }\n}\n",
+      "solution": "import java.util.function.IntUnaryOperator;\n\npublic class Solution {\n    public static IntUnaryOperator makeAdder(int base) {\n        return n -> n + base;\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.function.IntUnaryOperator;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void capturesBase() {\n        assertEquals(15, Solution.makeAdder(10).applyAsInt(5));\n    }\n\n    @Test\n    void independentInstances() {\n        IntUnaryOperator addTwo = Solution.makeAdder(2);\n        IntUnaryOperator addHundred = Solution.makeAdder(100);\n        assertEquals(9, addTwo.applyAsInt(7));\n        assertEquals(103, addHundred.applyAsInt(3));\n    }\n\n    @Test\n    void zeroBase() {\n        assertEquals(42, Solution.makeAdder(0).applyAsInt(42));\n    }\n}\n",
+      "hint": { "tr": "base bu metodun parametresidir ve değiştirilmediği için effectively final'dır; doğrudan lambda gövdesinde kullanabilirsin: n -> n + base.", "en": "base is this method's parameter and, since it is not reassigned, it is effectively final; you can use it directly in the lambda body: n -> n + base." },
+      "explanation": { "tr": "Döndürülen lambda, çevreleyen metodun base parametresini yakalar. Her makeAdder çağrısı kendi base kopyasıyla ayrı bir kapanış üretir; bu yüzden addTwo ve addHundred birbirinden bağımsız çalışır. Buna fonksiyon fabrikası (closure factory) denir.", "en": "The returned lambda captures the enclosing method's base parameter. Each makeAdder call produces a separate closure with its own copy of base, so addTwo and addHundred work independently. This is called a closure (function) factory." }
+    }
+  ]
+}

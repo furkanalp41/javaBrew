@@ -1,0 +1,113 @@
+{
+  "id": 198,
+  "xpReward": 70,
+  "objectives": [
+    { "tr": "Semaphore'un izin (permit) sayacı modelini ve acquire/release ikilisini açıklamak", "en": "Explain the Semaphore's permit-counter model and the acquire/release pair" },
+    { "tr": "Sınırlı bir kaynağa eşzamanlı erişimi bir Semaphore ile sınırlamak", "en": "Limit concurrent access to a bounded resource with a Semaphore" },
+    { "tr": "tryAcquire, adil (fair) mod ve binary semaphore'u kilitten ayırmak", "en": "Distinguish tryAcquire, fair mode, and the binary semaphore from a lock" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "İzin Sayacı Olarak Semaphore", "en": "The Semaphore as a Permit Counter" },
+      "body": {
+        "tr": "`java.util.concurrent.Semaphore`, içinde **izin (permit)** adı verilen soyut jetonlar tutan bir sayaçtır. Her `acquire()` çağrısı bir izin alır (sayacı bir azaltır); her `release()` bir izin geri verir (sayacı bir artırır). İzin kalmadığında, `acquire()` çağıran thread bir izin serbest kalana kadar **bloke olur (bekler)**.\n\nBenzetme: bir kütüphanede yalnızca 3 çalışma kabini var. Kapıda 3 anahtar asılı. Kabin isteyen biri bir anahtar alır; anahtar bittiğinde sıradakiler beklemek zorundadır. Biri çıkıp anahtarı geri astığında bekleyenlerden biri girer.\n\n```java\nSemaphore sem = new Semaphore(3); // 3 izinle başla\n\nsem.acquire();   // izin al (yoksa bekle)\ntry {\n    // en fazla 3 thread aynı anda buraya girebilir\n    useResource();\n} finally {\n    sem.release(); // izni MUTLAKA geri ver\n}\n```\n\nİzin sayısı **toplam kaynak kapasitesini** temsil eder: aynı anda en fazla kaç thread'in kritik bölgede olmasına izin verdiğin.\n\n> [!warn] `release()`'i her zaman bir `finally` bloğunda çağır. Aksi halde kritik bölgede bir istisna fırlarsa izin geri verilmez (permit sızıntısı) ve havuz zamanla tükenerek tüm thread'ler sonsuza dek bloke olur.",
+        "en": "`java.util.concurrent.Semaphore` is a counter that holds abstract tokens called **permits**. Each `acquire()` takes one permit (decrements the counter); each `release()` returns one permit (increments the counter). When no permits remain, a thread calling `acquire()` **blocks (waits)** until one becomes available.\n\nAnalogy: a library has only 3 study booths and 3 keys hanging at the door. Someone who wants a booth takes a key; once the keys run out, the next people must wait. When someone leaves and hangs a key back, one of the waiters gets in.\n\n```java\nSemaphore sem = new Semaphore(3); // start with 3 permits\n\nsem.acquire();   // take a permit (block if none)\ntry {\n    // at most 3 threads can be in here at once\n    useResource();\n} finally {\n    sem.release(); // ALWAYS give the permit back\n}\n```\n\nThe permit count represents the **total resource capacity**: the maximum number of threads you allow inside the critical region at once.\n\n> [!warn] Always call `release()` in a `finally` block. Otherwise, if an exception is thrown in the critical region the permit is never returned (a permit leak), and the pool eventually drains until every thread blocks forever."
+      }
+    },
+    {
+      "heading": { "tr": "tryAcquire, Adillik ve Binary Semaphore", "en": "tryAcquire, Fairness & the Binary Semaphore" },
+      "body": {
+        "tr": "Sonsuza dek beklemek istemiyorsan **`tryAcquire()`** kullan: izin varsa hemen alıp `true` döner, yoksa beklemeden `true` yerine `false` döner. Zaman aşımlı sürümü de vardır: `tryAcquire(2, TimeUnit.SECONDS)` en fazla 2 saniye bekler.\n\n```java\nif (sem.tryAcquire()) {\n    try { useResource(); }\n    finally { sem.release(); }\n} else {\n    // meşgul: geri çekil, kuyruğa al ya da reddet\n}\n```\n\n**Toplu izin:** `acquire(n)` ve `release(n)` ile birden çok izni tek seferde alıp verebilirsin. `availablePermits()` o anki izin sayısını döndürür (yalnızca izleme/teşhis amaçlıdır; karar vermek için ona güvenme, çünkü yarış koşullarına açıktır).\n\n**Adillik (fairness):** Varsayılan semaphore **adil değildir** — bir thread, daha uzun bekleyen başka bir thread'in önüne geçebilir (barging). `new Semaphore(permits, true)` ile **adil (FIFO)** mod açılır: izinler bekleme sırasına göre verilir. Adillik açlığı önler ama biraz daha yavaştır.\n\n**Binary semaphore (1 izinli):** `new Semaphore(1)` aynı anda yalnızca bir thread'e izin verir, yani bir kilit gibi davranır. Ama önemli bir fark vardır: semaphore'da **sahiplik yoktur**. Bir thread `acquire()` edip başka bir thread `release()` edebilir; ayrıca aynı thread tekrar `acquire()` ederse **kendini kilitler (reentrant değildir)**. Karşılıklı dışlama için genellikle `ReentrantLock` daha güvenlidir; semaphore'u asıl gücü olan *birden çok* izin için kullan.\n\n| Özellik | Semaphore(1) | ReentrantLock |\n|---|---|---|\n| Sahiplik | Yok | Var (kilidi alan bırakır) |\n| Reentrant (yeniden girişli) | Hayır | Evet |\n| Farklı thread bırakabilir | Evet | Hayır |\n| Birden çok izin | Evet (>1) | Hayır |",
+        "en": "If you do not want to wait forever, use **`tryAcquire()`**: it takes a permit and returns `true` immediately if one is available, otherwise it returns `false` without blocking. There is also a timed version: `tryAcquire(2, TimeUnit.SECONDS)` waits at most 2 seconds.\n\n```java\nif (sem.tryAcquire()) {\n    try { useResource(); }\n    finally { sem.release(); }\n} else {\n    // busy: back off, enqueue, or reject\n}\n```\n\n**Bulk permits:** with `acquire(n)` and `release(n)` you can take or return several permits at once. `availablePermits()` returns the current permit count (for monitoring/diagnostics only; do not base decisions on it, since it is subject to race conditions).\n\n**Fairness:** the default semaphore is **not fair** — a thread can jump ahead of another that has been waiting longer (barging). `new Semaphore(permits, true)` enables **fair (FIFO)** mode: permits are granted in arrival order. Fairness prevents starvation but is slightly slower.\n\n**Binary semaphore (1 permit):** `new Semaphore(1)` allows only one thread at a time, so it behaves like a lock. But there is a crucial difference: a semaphore has **no ownership**. One thread can `acquire()` and a different thread can `release()`; also, if the same thread `acquire()`s again it **deadlocks itself (it is not reentrant)**. For mutual exclusion a `ReentrantLock` is usually safer; use a semaphore for its real strength: *multiple* permits.\n\n| Feature | Semaphore(1) | ReentrantLock |\n|---|---|---|\n| Ownership | None | Yes (acquirer releases) |\n| Reentrant | No | Yes |\n| Different thread can release | Yes | No |\n| Multiple permits | Yes (>1) | No |"
+      }
+    },
+    {
+      "heading": { "tr": "Klasik Kullanım: Sınırlı Kaynak Havuzu", "en": "Classic Use: A Bounded Resource Pool" },
+      "body": {
+        "tr": "Semaphore'un en doğal kullanımı **sınırlı bir kaynağı paylaşmaktır**: bir veritabanı bağlantı havuzu, dış bir API'ye yapılan eşzamanlı çağrı sayısı veya belirli bir donanımı kullanan thread sayısı.\n\nÖrnek: en fazla 2 eşzamanlı indirmeye izin veren basit bir hız sınırlayıcı (rate limiter):\n\n```java\nclass Downloader {\n    private final Semaphore slots = new Semaphore(2);\n\n    void download(String url) throws InterruptedException {\n        slots.acquire();              // boş bir slot bekle\n        try {\n            fetch(url);               // aynı anda en fazla 2 fetch\n        } finally {\n            slots.release();          // slotu serbest bırak\n        }\n    }\n}\n```\n\nGözlemlenebilir değişmez (invariant): kaç thread `download` çağırırsa çağırsın, herhangi bir anda `fetch` içinde **en fazla 2 thread** bulunur. Semaphore bu üst sınırı zorlar.\n\n> [!tip] Semaphore'u tek bir paylaşılan değişkeni korumak için DEĞİL, bir **kaynak havuzunun kapasitesini** zorlamak için kullan. Tek değişkenli karşılıklı dışlama için `synchronized` ya da `ReentrantLock` daha açık ve güvenlidir.\n\n> [!note] İzin sayısını başlangıçta `0` yapıp sonra `release()` çağırarak semaphore'u bir **sinyalleme** aracı olarak da kullanabilirsin: bir thread `acquire()` ile bir olayı beklerken, başka bir thread `release()` ile o olayı haber verir. Bu, bir thread'in diğerini 'uyandırması' gereken üretici-tüketici desenlerinde işe yarar.",
+        "en": "The most natural use of a semaphore is to **share a bounded resource**: a database connection pool, the number of concurrent calls to an external API, or the number of threads using a particular piece of hardware.\n\nExample: a simple rate limiter that allows at most 2 concurrent downloads:\n\n```java\nclass Downloader {\n    private final Semaphore slots = new Semaphore(2);\n\n    void download(String url) throws InterruptedException {\n        slots.acquire();              // wait for a free slot\n        try {\n            fetch(url);               // at most 2 fetches at once\n        } finally {\n            slots.release();          // free the slot\n        }\n    }\n}\n```\n\nThe observable invariant: no matter how many threads call `download`, at any instant **at most 2 threads** are inside `fetch`. The semaphore enforces this upper bound.\n\n> [!tip] Use a semaphore to enforce the **capacity of a resource pool**, NOT to protect a single shared variable. For single-variable mutual exclusion, `synchronized` or `ReentrantLock` is clearer and safer.\n\n> [!note] By starting the permit count at `0` and then calling `release()`, you can also use a semaphore as a **signaling** device: one thread waits for an event with `acquire()` while another announces that event with `release()`. This is handy in producer-consumer patterns where one thread must 'wake' another."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l198-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "new Semaphore(3) ile başlayan bir semaphore'da acquire() çağrısı ne zaman bloke olur?", "en": "With a semaphore started as new Semaphore(3), when does acquire() block?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Hiçbir izin (permit) kalmadığında, yani 3 izin alınıp henüz geri verilmediğinde", "en": "When no permits remain, i.e. all 3 have been acquired and not yet released" } },
+        { "id": "b", "text": { "tr": "İlk acquire() çağrısında her zaman bloke olur", "en": "Always on the first acquire() call" } },
+        { "id": "c", "text": { "tr": "release() bir kez bile çağrılana kadar bloke olur", "en": "Until release() is called at least once" } },
+        { "id": "d", "text": { "tr": "Asla bloke olmaz; acquire() her zaman hemen döner", "en": "Never; acquire() always returns immediately" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "Her acquire() izin sayacını bir azaltır. Sayaç 0'a düştüğünde (3 izin de alınmışken) sonraki acquire() çağrıları, bir thread release() ile izin geri verene kadar bloke olur.", "en": "Each acquire() decrements the permit counter. Once it reaches 0 (all 3 acquired), further acquire() calls block until some thread returns a permit with release()." }
+    },
+    {
+      "id": "l198-mcq-2",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "new Semaphore(1) (binary semaphore) ile bir ReentrantLock arasındaki temel fark hangisidir?", "en": "What is a key difference between a new Semaphore(1) (binary semaphore) and a ReentrantLock?" },
+      "options": [
+        { "id": "a", "text": { "tr": "Semaphore'da sahiplik yoktur ve reentrant değildir; aynı thread tekrar acquire() ederse kendini kilitler", "en": "A semaphore has no ownership and is not reentrant; if the same thread acquires again it deadlocks itself" } },
+        { "id": "b", "text": { "tr": "Semaphore yalnızca tek thread'li programlarda çalışır", "en": "A semaphore only works in single-threaded programs" } },
+        { "id": "c", "text": { "tr": "ReentrantLock birden fazla izin tutabilir, Semaphore tutamaz", "en": "A ReentrantLock can hold multiple permits, a Semaphore cannot" } },
+        { "id": "d", "text": { "tr": "İkisi de tamamen aynıdır, hiçbir fark yoktur", "en": "They are exactly the same, with no differences" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "ReentrantLock kilidi alan thread'e aittir ve reentrant'tır (aynı thread tekrar girebilir). Semaphore'da sahiplik yoktur: bir thread acquire edip başkası release edebilir ve reentrant olmadığından aynı thread'in ikinci acquire()'i kendini kilitler.", "en": "A ReentrantLock is owned by the acquiring thread and is reentrant (the same thread can re-enter). A semaphore has no ownership: one thread can acquire and another release, and since it is not reentrant, a second acquire() by the same thread deadlocks itself." }
+    },
+    {
+      "id": "l198-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır? Tüm çağrılar tek thread'den yapıldığı için çıktı deterministiktir.", "en": "What does this program print? All calls are from a single thread, so the output is deterministic." },
+      "code": "import java.util.concurrent.Semaphore;\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Semaphore sem = new Semaphore(2);\n        System.out.println(sem.availablePermits());\n        sem.acquire();\n        System.out.println(sem.availablePermits());\n        System.out.println(sem.tryAcquire());\n        System.out.println(sem.tryAcquire());\n        System.out.println(sem.availablePermits());\n        sem.release();\n        System.out.println(sem.availablePermits());\n    }\n}",
+      "expected": "2\n1\ntrue\nfalse\n0\n1",
+      "explanation": { "tr": "Başta 2 izin. acquire() bir alır → 1. İlk tryAcquire() son izni alır ve true döner → 0. İkinci tryAcquire() izin kalmadığından beklemeden false döner; sayaç 0'da kalır. release() bir izin geri verir → 1.", "en": "Starts with 2 permits. acquire() takes one → 1. The first tryAcquire() takes the last permit and returns true → 0. The second tryAcquire() returns false immediately since none remain; the count stays 0. release() returns one → 1." }
+    },
+    {
+      "id": "l198-fix-1",
+      "type": "fixBug",
+      "xp": 30,
+      "prompt": { "tr": "Bu metot bir kaynağı semaphore ile sınırlamaya çalışıyor ama bir izin sızıntısı (permit leak) hatası var. Doğru düzeltmeyi seç.", "en": "This method tries to limit a resource with a semaphore but has a permit-leak bug. Pick the correct fix." },
+      "code": "void useResource(Semaphore sem) throws InterruptedException {\n    sem.acquire();\n    doWork();          // doWork() bir istisna fırlatabilir\n    sem.release();\n}",
+      "options": [
+        { "id": "a", "text": { "tr": "sem.acquire();\ntry {\n    doWork();\n} finally {\n    sem.release();\n}", "en": "sem.acquire();\ntry {\n    doWork();\n} finally {\n    sem.release();\n}" } },
+        { "id": "b", "text": { "tr": "try {\n    sem.acquire();\n    doWork();\n    sem.release();\n} catch (Exception e) {}", "en": "try {\n    sem.acquire();\n    doWork();\n    sem.release();\n} catch (Exception e) {}" } },
+        { "id": "c", "text": { "tr": "sem.acquire();\nsem.release();\ndoWork();", "en": "sem.acquire();\nsem.release();\ndoWork();" } },
+        { "id": "d", "text": { "tr": "doWork();\nsem.acquire();\nsem.release();", "en": "doWork();\nsem.acquire();\nsem.release();" } }
+      ],
+      "optionsMono": true,
+      "correctOptionId": "a",
+      "explanation": { "tr": "doWork() istisna fırlatırsa orijinal kodda release() çalışmaz ve izin kalıcı olarak kaybolur. acquire()'i try'ın DIŞINDA tutup release()'i finally'ye koymak (a), istisna olsa bile iznin her zaman geri verilmesini sağlar. (c) ve (d) kritik bölgeyi korumadan release eder; (b) istisnayı yutar ve normal yolda yine release'i atlayabilir.", "en": "If doWork() throws, the original code never runs release() and the permit is lost forever. Keeping acquire() OUTSIDE the try and release() in finally (a) guarantees the permit is always returned, even on exception. (c) and (d) release without protecting the critical region; (b) swallows the exception and can still skip release on the normal path if doWork throws." }
+    },
+    {
+      "id": "l198-fill-1",
+      "type": "fillBlank",
+      "xp": 25,
+      "prompt": { "tr": "Adil (FIFO) modda, en fazla 5 eşzamanlı kullanıcıya izin veren bir semaphore oluşturup beklemeden izin almayı deneyen kodu tamamla.", "en": "Complete the code that creates a fair (FIFO) semaphore allowing at most 5 concurrent users and tries to take a permit without blocking." },
+      "code": "Semaphore sem = new Semaphore(5, {{0}});\nif (sem.{{1}}()) {\n    try { useResource(); }\n    finally { sem.release(); }\n}",
+      "blanks": [
+        { "accepted": ["true"], "width": 6 },
+        { "accepted": ["tryAcquire"], "width": 12 }
+      ],
+      "hint": { "tr": "İkinci yapıcı argümanı adilliği (fairness) açar; beklemeden izin denemek için boolean dönen metodu kullan.", "en": "The second constructor argument enables fairness; use the method that returns a boolean to try without blocking." },
+      "explanation": { "tr": "new Semaphore(5, true) adil (FIFO) bir semaphore kurar. tryAcquire() izin varsa hemen alır ve true, yoksa beklemeden false döner; bu da bloke olmadan denemek için doğru metottur.", "en": "new Semaphore(5, true) builds a fair (FIFO) semaphore. tryAcquire() takes a permit immediately and returns true if one is available, otherwise returns false without blocking; that is the right method to try without blocking." }
+    },
+    {
+      "id": "l198-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "Bir Semaphore kullanarak run() metoduna aynı anda en fazla 'limit' thread'in girmesini sağlayan LimitedRunner sınıfını tamamla. run() içinde sayacı artırıp gözlemlenen en yüksek eşzamanlılığı kaydet, sonra azalt. Çok sayıda thread çağırsa bile maxObserved değeri asla limit'i aşmamalı.", "en": "Complete LimitedRunner so that, using a Semaphore, at most 'limit' threads can be inside run() at once. Inside run(), increment the counter, record the highest observed concurrency, then decrement. Even with many threads calling, maxObserved must never exceed limit." },
+      "entryClass": "Solution",
+      "starter": "import java.util.concurrent.Semaphore;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Solution {\n    private final Semaphore sem;\n    private final AtomicInteger active = new AtomicInteger();\n    private final AtomicInteger maxObserved = new AtomicInteger();\n\n    public Solution(int limit) {\n        // TODO: create a semaphore with 'limit' permits\n        this.sem = null;\n    }\n\n    public void run() throws InterruptedException {\n        // TODO: acquire a permit, then in a try/finally:\n        //   - increment 'active'\n        //   - update 'maxObserved' to the max of itself and 'active'\n        //   - decrement 'active'\n        //   - release the permit in finally\n    }\n\n    public int getMaxObserved() {\n        return maxObserved.get();\n    }\n}\n",
+      "solution": "import java.util.concurrent.Semaphore;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Solution {\n    private final Semaphore sem;\n    private final AtomicInteger active = new AtomicInteger();\n    private final AtomicInteger maxObserved = new AtomicInteger();\n\n    public Solution(int limit) {\n        this.sem = new Semaphore(limit);\n    }\n\n    public void run() throws InterruptedException {\n        sem.acquire();\n        try {\n            int now = active.incrementAndGet();\n            maxObserved.accumulateAndGet(now, Math::max);\n            Thread.sleep(2);\n            active.decrementAndGet();\n        } finally {\n            sem.release();\n        }\n    }\n\n    public int getMaxObserved() {\n        return maxObserved.get();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\nimport java.util.ArrayList;\nimport java.util.List;\n\nclass SolutionTest {\n    @Test\n    void neverExceedsLimit() throws InterruptedException {\n        int limit = 3;\n        Solution s = new Solution(limit);\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < 30; i++) {\n            Thread t = new Thread(() -> {\n                try { s.run(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n            });\n            threads.add(t);\n        }\n        for (Thread t : threads) t.start();\n        for (Thread t : threads) t.join();\n        assertTrue(s.getMaxObserved() <= limit,\n            \"observed concurrency \" + s.getMaxObserved() + \" exceeded limit \" + limit);\n        assertTrue(s.getMaxObserved() >= 1, \"run() should have executed\");\n    }\n\n    @Test\n    void singlePermitSerializes() throws InterruptedException {\n        Solution s = new Solution(1);\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < 10; i++) {\n            Thread t = new Thread(() -> {\n                try { s.run(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n            });\n            threads.add(t);\n        }\n        for (Thread t : threads) t.start();\n        for (Thread t : threads) t.join();\n        assertEquals(1, s.getMaxObserved());\n    }\n}\n",
+      "hint": { "tr": "Yapıcıda new Semaphore(limit) kullan. run() içinde sem.acquire() çağır, try bloğunda active.incrementAndGet() ile maxObserved.accumulateAndGet(now, Math::max) yap, sonra active.decrementAndGet(); release()'i finally'ye koy.", "en": "Use new Semaphore(limit) in the constructor. In run(), call sem.acquire(), then in the try block do active.incrementAndGet() and maxObserved.accumulateAndGet(now, Math::max), then active.decrementAndGet(); put release() in finally." },
+      "explanation": { "tr": "Semaphore aynı anda en fazla 'limit' thread'in acquire()'den geçmesine izin verir, böylece kritik bölgedeki 'active' sayısı limit'i asla aşamaz; bu da maxObserved <= limit değişmezini garanti eder. release()'in finally'de olması iznin her zaman geri verilmesini sağlar.", "en": "The semaphore lets at most 'limit' threads pass acquire() at once, so 'active' inside the critical region can never exceed limit, guaranteeing the invariant maxObserved <= limit. Putting release() in finally ensures the permit is always returned." }
+    }
+  ]
+}

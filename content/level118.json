@@ -1,0 +1,101 @@
+{
+  "id": 118,
+  "xpReward": 60,
+  "objectives": [
+    { "tr": "Dört metot referansı türünü tanıyıp lambda karşılıklarına çevirmek", "en": "Recognize the four kinds of method reference and map them to their lambda equivalents" },
+    { "tr": "Bir lambda yerine ne zaman metot referansı kullanılacağına karar vermek", "en": "Decide when to use a method reference instead of a lambda" },
+    { "tr": "Sınırlı, sınırsız ve statik metot referanslarını doğru yazmak", "en": "Write bound, unbound and static method references correctly" }
+  ],
+  "sections": [
+    {
+      "heading": { "tr": "Lambda'dan Metot Referansına", "en": "From Lambda to Method Reference" },
+      "body": {
+        "tr": "Bir lambda çoğu zaman zaten var olan tek bir metodu çağırmaktan ibarettir. Böyle durumlarda Java, lambda'yı `::` operatörüyle yazılan bir **metot referansı**na (method reference) kısaltmana izin verir. Aynı işi yapar, ama daha az gürültü vardır ve niyet daha okunaklıdır.\n\n```java\n// Lambda: parametreyi alıp aynı metoda iletiyor\nFunction<String, Integer> f1 = s -> Integer.parseInt(s);\n// Metot referansı: aynı şey, ama parametre adı yok\nFunction<String, Integer> f2 = Integer::parseInt;\n```\n\nİkisi de `String` alıp `Integer` döndüren bir fonksiyondur. Derleyici hedef tipe (burada `Function<String, Integer>`) bakarak `parseInt`'in hangi aşırı yüklemesinin kastedildiğini çözer.\n\n> [!tip] İyi bir sezgi: lambda'nın gövdesi *tek bir metot çağrısından* ibaretse ve parametreler sadece o çağrıya aynen aktarılıyorsa, neredeyse her zaman bir metot referansına dönüştürülebilir.\n\n> [!ej 43] Metot referanslarını lambda'lara tercih et: bir metot referansı daha kısa ve daha nettir. Ama kısalık tek başına amaç değildir; lambda daha okunaklıysa (özellikle metot ve lambda aynı sınıftaysa) lambda'da kal.",
+        "en": "A lambda is often just a call to a single method that already exists. In those cases Java lets you shorten the lambda into a **method reference**, written with the `::` operator. It does exactly the same job, but with less noise and clearer intent.\n\n```java\n// Lambda: takes the parameter and forwards it to the same method\nFunction<String, Integer> f1 = s -> Integer.parseInt(s);\n// Method reference: the same thing, without naming the parameter\nFunction<String, Integer> f2 = Integer::parseInt;\n```\n\nBoth are functions taking a `String` and returning an `Integer`. The compiler uses the target type (here `Function<String, Integer>`) to figure out which overload of `parseInt` you mean.\n\n> [!tip] A good rule of thumb: if the lambda body is *a single method call* and the parameters are simply forwarded to that call, it can almost always be turned into a method reference.\n\n> [!ej 43] Prefer method references to lambdas: a method reference is shorter and clearer. But brevity is not the only goal; if a lambda reads better (especially when the method lives in the same class as the lambda), keep the lambda."
+      }
+    },
+    {
+      "heading": { "tr": "Dört Metot Referansı Türü", "en": "The Four Kinds of Method Reference" },
+      "body": {
+        "tr": "Effective Java metot referanslarını dört türe ayırır. Hepsini tanımak, ne zaman hangisini yazacağını bilmenin anahtarıdır.\n\n| Tür | Örnek | Eşdeğer lambda |\n|---|---|---|\n| **Static** | `Integer::parseInt` | `s -> Integer.parseInt(s)` |\n| **Bound** (örneğe bağlı) | `Instant.now()::isAfter` | `t -> now.isAfter(t)` |\n| **Unbound** (sınıfa, ilk argüman alıcı) | `String::toLowerCase` | `s -> s.toLowerCase()` |\n| **Constructor** | `TreeMap::new` | `() -> new TreeMap<>()` |\n\nİki orta türü karıştırmak kolaydır:\n\n```java\nString prefix = \"java\";\n// BOUND: alıcı zaten sabit (prefix nesnesi). Argüman, startsWith'in parametresi olur.\nPredicate<String> startsWithJava = prefix::startsWith; // YANLIŞ mantık örneği değil ama dikkat:\n// Aslında prefix.startsWith(arg) çağrılır → arg'ın 'java' ile başlayıp başlamadığını DEĞİL,\n// 'java'nın arg ile başlayıp başlamadığını sorar.\n\n// UNBOUND: alıcı çağrı anında ilk argümandan gelir.\nFunction<String, String> upper = String::toUpperCase; // s -> s.toUpperCase()\n```\n\n> [!note] **Bound**'da alıcı nesne referans yazıldığı anda sabitlenir; **unbound**'da alıcı, fonksiyonel arayüzün ilk parametresi olarak çalışma anında belirlenir.\n\n> [!warn] Constructor referansı `ClassName::new`, dizi için ise `int[]::new` biçimindedir. Doğru fonksiyonel arayüz seçilmezse (örneğin `Supplier` vs `Function`) derleme hatası alırsın.",
+        "en": "Effective Java groups method references into four kinds. Knowing all of them is the key to knowing which one to write.\n\n| Kind | Example | Equivalent lambda |\n|---|---|---|\n| **Static** | `Integer::parseInt` | `s -> Integer.parseInt(s)` |\n| **Bound** (to an instance) | `Instant.now()::isAfter` | `t -> now.isAfter(t)` |\n| **Unbound** (on a class, receiver is first arg) | `String::toLowerCase` | `s -> s.toLowerCase()` |\n| **Constructor** | `TreeMap::new` | `() -> new TreeMap<>()` |\n\nThe two middle kinds are easy to confuse:\n\n```java\nString prefix = \"java\";\n// BOUND: the receiver is already fixed (the prefix object). The argument becomes startsWith's parameter.\nPredicate<String> startsWithJava = prefix::startsWith; // careful about the meaning:\n// it actually calls prefix.startsWith(arg) -> it asks whether 'java' starts with arg,\n// NOT whether arg starts with 'java'.\n\n// UNBOUND: the receiver comes from the first argument at call time.\nFunction<String, String> upper = String::toUpperCase; // s -> s.toUpperCase()\n```\n\n> [!note] In **bound** references the receiver object is fixed at the moment you write the reference; in **unbound** references the receiver is supplied as the first parameter of the functional interface at runtime.\n\n> [!warn] A constructor reference is `ClassName::new`, and for arrays `int[]::new`. If you pick the wrong functional interface (e.g. `Supplier` vs `Function`) you get a compile error."
+      }
+    },
+    {
+      "heading": { "tr": "Pratikte: Stream ve Collection'larda", "en": "In Practice: Streams and Collections" },
+      "body": {
+        "tr": "Metot referansları en çok stream pipeline'larında parlar; kod neredeyse İngilizce gibi okunur.\n\n```java\nList<String> names = List.of(\"ada\", \"linus\", \"grace\");\nList<String> upper = names.stream()\n    .map(String::toUpperCase)   // unbound\n    .sorted()\n    .toList();                  // [ADA, GRACE, LINUS]\n\n// Sık kullanılan referanslar:\nnames.forEach(System.out::println);            // bound (alıcı: System.out)\nint total = names.stream().mapToInt(String::length).sum(); // unbound\nMap<Integer, List<String>> byLen = names.stream()\n    .collect(Collectors.groupingBy(String::length));\n```\n\nConstructor referansları, fabrika gerektiğinde kullanışlıdır:\n\n```java\n// Supplier: argümansız yapıcı\nSupplier<List<String>> listFactory = ArrayList::new;\nList<String> fresh = listFactory.get();\n\n// toCollection: hangi koleksiyon tipine toplanacağını seç\nTreeSet<String> sorted = names.stream()\n    .collect(Collectors.toCollection(TreeSet::new));\n```\n\n> [!tip] Eğer IDE'n bir lambda'yı \"metot referansına dönüştürebilirsin\" diye uyarıyorsa, genellikle haklıdır. Ama anlamı değişmediğinden emin ol (özellikle bound vs unbound karışıklığında).",
+        "en": "Method references shine most in stream pipelines, where the code reads almost like English.\n\n```java\nList<String> names = List.of(\"ada\", \"linus\", \"grace\");\nList<String> upper = names.stream()\n    .map(String::toUpperCase)   // unbound\n    .sorted()\n    .toList();                  // [ADA, GRACE, LINUS]\n\n// Common references:\nnames.forEach(System.out::println);            // bound (receiver: System.out)\nint total = names.stream().mapToInt(String::length).sum(); // unbound\nMap<Integer, List<String>> byLen = names.stream()\n    .collect(Collectors.groupingBy(String::length));\n```\n\nConstructor references are handy when a factory is needed:\n\n```java\n// Supplier: a no-arg constructor\nSupplier<List<String>> listFactory = ArrayList::new;\nList<String> fresh = listFactory.get();\n\n// toCollection: choose which collection type to gather into\nTreeSet<String> sorted = names.stream()\n    .collect(Collectors.toCollection(TreeSet::new));\n```\n\n> [!tip] If your IDE suggests \"this lambda can be a method reference\", it is usually right. But make sure the meaning doesn't change (especially around the bound vs unbound confusion)."
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "id": "l118-mcq-1",
+      "type": "mcq",
+      "xp": 20,
+      "prompt": { "tr": "`String::toLowerCase` referansı hangi türdendir ve hangi lambda'ya eşdeğerdir?", "en": "What kind of reference is `String::toLowerCase`, and which lambda is it equivalent to?" },
+      "optionsMono": true,
+      "options": [
+        { "id": "a", "text": { "tr": "Static — `() -> String.toLowerCase()`", "en": "Static — `() -> String.toLowerCase()`" } },
+        { "id": "b", "text": { "tr": "Bound — `s.toLowerCase()`, alıcı sabit", "en": "Bound — `s.toLowerCase()` with a fixed receiver" } },
+        { "id": "c", "text": { "tr": "Unbound — `s -> s.toLowerCase()`", "en": "Unbound — `s -> s.toLowerCase()`" } },
+        { "id": "d", "text": { "tr": "Constructor — `() -> new String()`", "en": "Constructor — `() -> new String()`" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": { "tr": "Bir örnek metodu sınıf adıyla yazıldığında (ClassName::instanceMethod) alıcı çağrı anında ilk argümandan gelir. Yani `String::toLowerCase` tam olarak `s -> s.toLowerCase()` demektir — sınırsız (unbound) referans.", "en": "When an instance method is written via the class name (ClassName::instanceMethod), the receiver comes from the first argument at call time. So `String::toLowerCase` is exactly `s -> s.toLowerCase()` — an unbound reference." }
+    },
+    {
+      "id": "l118-predict-1",
+      "type": "predictOutput",
+      "xp": 25,
+      "prompt": { "tr": "Bu program ne yazdırır?", "en": "What does this program print?" },
+      "code": "import java.util.List;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Function<String, Integer> len = String::length;\n        List<String> words = List.of(\"hi\", \"java\", \"ok\");\n        int total = 0;\n        for (String w : words) {\n            total += len.apply(w);\n        }\n        System.out.println(total);\n        System.out.println(len.apply(\"method\"));\n    }\n}\n",
+      "expected": "8\n6",
+      "hint": { "tr": "String::length sınırsız bir referanstır: arg.length() çağırır. \"hi\"=2, \"java\"=4, \"ok\"=2.", "en": "String::length is unbound: it calls arg.length(). \"hi\"=2, \"java\"=4, \"ok\"=2." },
+      "explanation": { "tr": "`len.apply(w)` her kelime için `w.length()` çağırır: 2 + 4 + 2 = 8. Ardından \"method\" 6 karakterdir.", "en": "`len.apply(w)` calls `w.length()` for each word: 2 + 4 + 2 = 8. Then \"method\" has 6 characters." }
+    },
+    {
+      "id": "l118-fill-1",
+      "type": "fillBlank",
+      "xp": 20,
+      "prompt": { "tr": "Lambda'ları eşdeğer metot referanslarıyla değiştir.", "en": "Replace the lambdas with the equivalent method references." },
+      "code": "List<String> names = List.of(\"ada\", \"grace\");\n// s -> System.out.println(s)\nnames.forEach({{0}});\n// s -> Integer.parseInt(s)\nFunction<String, Integer> p = {{1}};\n// () -> new ArrayList<>()\nSupplier<List<String>> sup = {{2}};",
+      "blanks": [
+        { "accepted": ["System.out::println"], "width": 22 },
+        { "accepted": ["Integer::parseInt"], "width": 20 },
+        { "accepted": ["ArrayList::new"], "width": 16 }
+      ],
+      "hint": { "tr": "Sırasıyla: bound (System.out alıcı), static, constructor referansı.", "en": "In order: bound (receiver System.out), static, and a constructor reference." },
+      "explanation": { "tr": "`System.out::println` System.out nesnesine bağlı (bound); `Integer::parseInt` statik; `ArrayList::new` argümansız yapıcı referansıdır.", "en": "`System.out::println` is bound to the System.out object; `Integer::parseInt` is static; `ArrayList::new` is a no-arg constructor reference." }
+    },
+    {
+      "id": "l118-fixbug-1",
+      "type": "fixBug",
+      "xp": 25,
+      "prompt": { "tr": "Bu kod derlenmiyor. Amaç: her ismi büyük harfe çevirmek. Hangi düzeltme doğrudur?", "en": "This code does not compile. The goal: uppercase each name. Which fix is correct?" },
+      "code": "List<String> names = List.of(\"ada\", \"grace\");\nList<String> upper = names.stream()\n    .map(String.toUpperCase)   // does not compile\n    .toList();",
+      "options": [
+        { "id": "a", "text": { "tr": ".map(String::toUpperCase)", "en": ".map(String::toUpperCase)" } },
+        { "id": "b", "text": { "tr": ".map(s -> String.toUpperCase(s))", "en": ".map(s -> String.toUpperCase(s))" } },
+        { "id": "c", "text": { "tr": ".map(String::new)", "en": ".map(String::new)" } },
+        { "id": "d", "text": { "tr": ".map(toUpperCase::String)", "en": ".map(toUpperCase::String)" } }
+      ],
+      "correctOptionId": "a",
+      "explanation": { "tr": "`toUpperCase` bir örnek metodudur; statik gibi `String.toUpperCase(s)` çağrılamaz. Doğru sınırsız referans `String::toUpperCase`'tir, yani `s -> s.toUpperCase()`. `::` operatörü gereklidir; `.` ile yazılamaz.", "en": "`toUpperCase` is an instance method; it cannot be called statically as `String.toUpperCase(s)`. The correct unbound reference is `String::toUpperCase`, i.e. `s -> s.toUpperCase()`. The `::` operator is required; you cannot write it with `.`." }
+    },
+    {
+      "id": "l118-code-1",
+      "type": "code",
+      "xp": 35,
+      "prompt": { "tr": "`countNonEmpty` metodunu, listedeki boş OLMAYAN String'lerin sayısını döndürecek şekilde tamamla. Stream + metot referansı kullan (örn. String::isEmpty).", "en": "Complete `countNonEmpty` to return how many non-empty Strings are in the list. Use a stream + method reference (e.g. String::isEmpty)." },
+      "entryClass": "Solution",
+      "starter": "import java.util.List;\n\npublic class Solution {\n    public static long countNonEmpty(List<String> items) {\n        // TODO: boş olmayan elemanları say (String::isEmpty kullanabilirsin)\n        return 0;\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.function.Predicate;\n\npublic class Solution {\n    public static long countNonEmpty(List<String> items) {\n        return items.stream()\n                .filter(Predicate.not(String::isEmpty))\n                .count();\n    }\n}\n",
+      "testClass": "SolutionTest",
+      "testSource": "import org.junit.jupiter.api.Test;\nimport java.util.List;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass SolutionTest {\n    @Test\n    void countsNonEmpty() {\n        assertEquals(3L, Solution.countNonEmpty(List.of(\"a\", \"\", \"bb\", \"\", \"ccc\")));\n    }\n\n    @Test\n    void allEmpty() {\n        assertEquals(0L, Solution.countNonEmpty(List.of(\"\", \"\", \"\")));\n    }\n\n    @Test\n    void noneEmpty() {\n        assertEquals(2L, Solution.countNonEmpty(List.of(\"x\", \"y\")));\n    }\n\n    @Test\n    void emptyList() {\n        assertEquals(0L, Solution.countNonEmpty(List.of()));\n    }\n}\n",
+      "hint": { "tr": "`Predicate.not(String::isEmpty)` boş olmayanları geçirir; sonra `count()` ile say.", "en": "`Predicate.not(String::isEmpty)` keeps the non-empty ones; then count with `count()`." },
+      "explanation": { "tr": "`String::isEmpty` sınırsız bir referanstır (`s -> s.isEmpty()`). `Predicate.not(...)` ile tersine çevirip boş olmayanları filtreler, `count()` de sayar. Alternatif: `.filter(s -> !s.isEmpty())`.", "en": "`String::isEmpty` is an unbound reference (`s -> s.isEmpty()`). `Predicate.not(...)` negates it to keep non-empty strings, and `count()` counts them. An alternative is `.filter(s -> !s.isEmpty())`." }
+    }
+  ]
+}
